@@ -8,8 +8,12 @@ export default function LateReviewModal({ shift, schedules = [], adminAuth, onCl
   if (!shift) return null;
 
   const shiftInfo = resolveShift(shift, schedules);
-  const scheduledStart = shift.scheduled_start || shiftInfo.start_time || '10:00';
-  const scheduledEnd = shift.scheduled_end || shiftInfo.end_time || '19:00';
+  const scheduledStart = (shiftInfo.startTime && shiftInfo.startTime !== '-')
+    ? shiftInfo.startTime
+    : (shift.scheduled_start || '10:00');
+  const scheduledEnd = (shiftInfo.endTime && shiftInfo.endTime !== '-')
+    ? shiftInfo.endTime
+    : (shift.scheduled_end || '19:00');
 
   // Calculate Grace Period Time (+10 minutes)
   let graceTimeStr = '-';

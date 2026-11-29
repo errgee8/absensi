@@ -117,8 +117,13 @@ export function resolveShift(shift, schedules = []) {
 
   let matchedSchedule = null;
 
-  // Try matching by scheduled_start
-  if (shift.scheduled_start) {
+  // 1. Try matching by explicit shift_number first (e.g. Shift 3 -> 18:30)
+  if (rawShiftNumber != null && !Number.isNaN(rawShiftNumber)) {
+    matchedSchedule = activePool.find((s) => Number(s.shift_number) === rawShiftNumber);
+  }
+
+  // 2. Try matching by scheduled_start
+  if (!matchedSchedule && shift.scheduled_start) {
     matchedSchedule = activePool.find((s) => s.start_time === shift.scheduled_start);
   }
 
@@ -152,8 +157,8 @@ export function resolveShift(shift, schedules = []) {
 
   const shiftNum = rawShiftNumber || matchedSchedule?.shift_number || 1;
   const shiftName = rawShiftName || matchedSchedule?.name || `Shift ${shiftNum}`;
-  const startTime = shift.scheduled_start || matchedSchedule?.start_time || '-';
-  const endTime = shift.scheduled_end || matchedSchedule?.end_time || '-';
+  const startTime = (rawShiftNumber && matchedSchedule?.start_time) || shift.scheduled_start || matchedSchedule?.start_time || '-';
+  const endTime = (rawShiftNumber && matchedSchedule?.end_time) || shift.scheduled_end || matchedSchedule?.end_time || '-';
   const timeRange = startTime !== '-' && endTime !== '-' ? `${startTime} - ${endTime}` : '-';
 
   // Format badge label nicely
