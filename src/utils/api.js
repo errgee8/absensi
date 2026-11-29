@@ -519,12 +519,16 @@ export async function getAnnouncementReaders(id) {
         throw staffData.error;
       }
 
+      const staffList = Array.isArray(staffData?.data) ? staffData.data : [];
+      if (staffList.length === 0) {
+        throw new Error('Staff list unavailable via anon client (RLS), falling back to server');
+      }
+
       const allReads = Array.isArray(readsData) ? readsData : [];
       const thisReads = allReads.filter((r) => String(r.announcement_id) === String(id));
       const readStaffIds = new Set(thisReads.map((r) => String(r.staff_id || '').toLowerCase()));
       const readStaffNames = new Set(thisReads.map((r) => String(r.staff_name || '').toLowerCase()));
 
-      const staffList = Array.isArray(staffData?.data) ? staffData.data : [];
       const activeStaff = staffList.filter((s) => s.is_active && s.division !== 'Management');
 
       const readers = thisReads

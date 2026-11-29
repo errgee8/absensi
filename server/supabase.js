@@ -718,8 +718,8 @@ export const cloudDb = {
         const checkinTime = log.check_in_time ? new Date(log.check_in_time) : new Date(log.created_at);
         const elapsedHours = (now.getTime() - checkinTime.getTime()) / (1000 * 3600);
 
-        // Condition: Past cutoff if shift_date < currentOpDate AND elapsed >= 8 hours, OR elapsed >= 14 hours
-        const isPastCutoff = (log.shift_date && log.shift_date < currentOpDate && elapsedHours >= 8) || (elapsedHours >= 14);
+        // Condition: Past cutoff if shift_date < currentOpDate AND elapsed >= 8 hours, OR elapsed >= 18 hours (allows long overtime shifts)
+        const isPastCutoff = (log.shift_date && log.shift_date < currentOpDate && elapsedHours >= 8) || (elapsedHours >= 18);
 
         if (isPastCutoff) {
           let flags = Array.isArray(log.flags)

@@ -1516,6 +1516,8 @@ router.post('/staff/verify-pin', async (req, res) => {
         break_status: isOnBreak ? 'ON_BREAK' : (hasCompletedBreak ? 'COMPLETED' : 'NONE'),
         break_count: hasCompletedBreak ? 1 : 0,
         break_start_time: supaBreak?.break_start || supaShift.break_start_time || null,
+        shift_number: parsedNotes.shift_number != null ? Number(parsedNotes.shift_number) : null,
+        shift_name: parsedNotes.shift_name || null,
         scheduled_start: supaShift.scheduled_start || parsedNotes.scheduled_start || staff.shift_start || '13:00',
         scheduled_end: supaShift.scheduled_end || parsedNotes.scheduled_end || staff.shift_end || '22:00'
       };
