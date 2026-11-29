@@ -19,7 +19,12 @@ import {
   ShieldAlert,
   ChevronRight,
   FileText,
-  Zap
+  Zap,
+  Timer,
+  SlidersHorizontal,
+  XCircle,
+  EyeOff,
+  Camera
 } from 'lucide-react';
 import {
   getStaffAttendanceHistory,
@@ -34,7 +39,10 @@ import {
   deleteShift,
   deleteLeaveRequest,
   getFlexible9hSettings,
-  updateFlexible9hEligibleStaff
+  updateFlexible9hEligibleStaff,
+  getManagerOvertimeLogs,
+  reviewManagerOvertime,
+  deleteManagerOvertime
 } from '../../utils/api';
 import { showToast } from '../Common/Toast';
 import PointDeletionLogsModal from './PointDeletionLogsModal';
@@ -118,6 +126,13 @@ export default function StaffDetailManagementModal({
   const [attendanceData, setAttendanceData] = useState(null);
   const [pointsList, setPointsList] = useState([]);
   const [auditLogs, setAuditLogs] = useState([]);
+  const [overtimeLogs, setOvertimeLogs] = useState([]);
+  const [otBusyId, setOtBusyId] = useState(null);
+  const [otEditItem, setOtEditItem] = useState(null);
+  const [otEditMode, setOtEditMode] = useState('PARTIAL');
+  const [otPartialMins, setOtPartialMins] = useState('');
+  const [otManagerNote, setOtManagerNote] = useState('');
+  const [otPhotoPreview, setOtPhotoPreview] = useState(null);
 
   // Point creation form state
   const [showAddPointForm, setShowAddPointForm] = useState(false);
@@ -197,15 +212,31 @@ export default function StaffDetailManagementModal({
       }
 
       const staffIdentifier = staff.id;
-      const [histData, auditData, ptsData] = await Promise.all([
+      const [histData, auditData, ptsData, otData] = await Promise.all([
         getStaffAttendanceHistory(staffIdentifier, targetMonthKey).catch(() => null),
         getStaffAuditTrail(staffIdentifier).catch(() => []),
-        getPoints({ staffId: staffIdentifier }).catch(() => ({ points: [] }))
+        getPoints({ staffId: staffIdentifier }).catch(() => ({ points: [] })),
+        getManagerOvertimeLogs().catch(() => ({ logs: [] }))
       ]);
 
       setAttendanceData(histData);
       setAuditLogs(Array.isArray(auditData) ? auditData : []);
       setPointsList(ptsData?.points || []);
+
+      const staffKeys = new Set(
+        [staff.id, staff.uuid, staff.legacy_code]
+          .filter(Boolean)
+          .map((k) => String(k).trim().toUpperCase())
+      );
+      const staffNameLower = (staff.name || '').trim().toLowerCase();
+      const matchedOt = (otData?.logs || []).filter((ot) => {
+        const candidates = [ot.staff_id, ot.staff_uuid, ot.legacy_code]
+          .filter(Boolean)
+          .map((k) => String(k).trim().toUpperCase());
+        if (candidates.some((c) => staffKeys.has(c))) return true;
+        return staffNameLower && (ot.staff_name || '').trim().toLowerCase() === staffNameLower;
+      });
+      setOvertimeLogs(matchedOt);
     } catch (err) {
       console.error('Failed to load staff details:', err);
       setErrorMsg(err.message || 'Gagal memuat detail data karyawan.');
@@ -536,6 +567,23 @@ export default function StaffDetailManagementModal({
             <span>Izin &amp; Cuti</span>
             <span className="ml-1 px-1.5 py-0.2 rounded-md font-mono text-[10px] bg-purple-500/30 text-purple-300">
               {absenceRecords.length}
+            </span>
+          </button>
+
+          {/* Tab 5: Riwayat Lembur */}
+          <button
+            type="button"
+            onClick={() => setActiveTab('OVERTIME')}
+            className={`px-3.5 py-2 rounded-xl text-xs font-black transition flex items-center space-x-1.5 whitespace-nowrap cursor-pointer ${
+              activeTab === 'OVERTIME'
+                ? 'bg-violet-500/20 text-violet-300 border border-violet-500/40 shadow-xs'
+                : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/50'
+            }`}
+          >
+            <Timer className="w-3.5 h-3.5 text-violet-400" />
+            <span>Lembur</span>
+            <span className="ml-1 px-1.5 py-0.2 rounded-md font-mono text-[10px] bg-violet-500/30 text-violet-300">
+              {overtimeLogs.length}
             </span>
           </button>
 
@@ -1255,7 +1303,309 @@ export default function StaffDetailManagementModal({
                 </div>
               )}
 
-              {/* TAB 5: AUDIT TRAIL */}
+              {/* TAB 5: RIWAYAT LEMBUR & UBAH KEPUTUSAN */}
+              {activeTab === 'OVERTIME' && (() => {
+                const formatOtMins = (mins) => {
+                  const m = Math.max(0, Math.round(Number(mins) || 0));
+                  const h = Math.floor(m / 60);
+                  const rem = m % 60;
+                  if (h > 0 && rem > 0) return `${h}j ${rem}m`;
+                  if (h > 0) return `${h}j`;
+                  return `${rem}m`;
+                };
+                const reviewer = adminAuth?.staffName || adminAuth?.role || 'Management';
+                const handleOtReview = async (item, action, mins, note) => {
+                  setOtBusyId(item.id);
+                  try {
+                    await reviewManagerOvertime(item.id, {
+                      action,
+                      approvedMinutes: mins,
+                      managerNote: note,
+                      reviewedBy: reviewer
+                    });
+                    showToast('Keputusan lembur berhasil diperbarui!', 'success');
+                    setOtEditItem(null);
+                    await loadStaffDetails(monthChoice);
+                    if (onUpdate) onUpdate();
+                  } catch (err) {
+                    showToast(err.message || 'Gagal memperbarui keputusan lembur', 'error');
+                  } finally {
+                    setOtBusyId(null);
+                  }
+                };
+                const handleOtDelete = async (item) => {
+                  if (!window.confirm(`Hapus catatan lembur ${item.overtime_date}?`)) return;
+                  setOtBusyId(item.id);
+                  try {
+                    await deleteManagerOvertime(item.id);
+                    showToast('Catatan lembur dihapus.', 'success');
+                    await loadStaffDetails(monthChoice);
+                    if (onUpdate) onUpdate();
+                  } catch (err) {
+                    showToast(err.message || 'Gagal menghapus lembur', 'error');
+                  } finally {
+                    setOtBusyId(null);
+                  }
+                };
+
+                const totalApprovedMins = overtimeLogs
+                  .filter((o) => o.status === 'APPROVED' || o.status === 'PARTIAL')
+                  .reduce((acc, o) => acc + Number(o.approved_minutes || 0), 0);
+
+                return (
+                  <div className="space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2 bg-[#12161f] border border-violet-500/30 rounded-2xl p-3">
+                      <div>
+                        <div className="text-xs font-black text-white">Riwayat Lembur {staff.name}</div>
+                        <div className="text-[10.5px] text-slate-400">
+                          Setiap keputusan ACC / Partial / Tolak dapat diubah kapan saja sesuai lembur aktual.
+                        </div>
+                      </div>
+                      <div className="px-3 py-1.5 rounded-xl bg-violet-500/20 border border-violet-400/30 text-xs font-black text-violet-200">
+                        Total ACC: {formatOtMins(totalApprovedMins)} ({totalApprovedMins} mnt)
+                      </div>
+                    </div>
+
+                    {overtimeLogs.length === 0 ? (
+                      <div className="p-8 bg-[#12161f] border border-slate-800 rounded-2xl text-center text-slate-400">
+                        <Timer className="w-8 h-8 text-slate-500 mx-auto mb-2" />
+                        <p className="font-bold text-sm text-slate-300">Belum ada riwayat lembur</p>
+                        <p className="text-xs text-slate-500 mt-0.5">Staf ini belum memiliki pengajuan atau catatan lembur.</p>
+                      </div>
+                    ) : (
+                      <div className="space-y-2.5">
+                        {overtimeLogs.map((ot) => {
+                          const isBusy = otBusyId === ot.id;
+                          const dayLabel = ot.overtime_date
+                            ? formatWitaDateFull(`${ot.overtime_date}T12:00:00+08:00`)
+                            : '-';
+                          const statusBadge =
+                            ot.status === 'APPROVED'
+                              ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                              : ot.status === 'PARTIAL'
+                              ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+                              : ot.status === 'CANCELLED_SILENT'
+                              ? 'bg-slate-700/60 text-slate-300 border-slate-500/40'
+                              : ot.status === 'REJECTED'
+                              ? 'bg-rose-500/15 text-rose-300 border-rose-500/30'
+                              : ot.status === 'IN_PROGRESS'
+                              ? 'bg-violet-500/20 text-violet-200 border-violet-400/40'
+                              : 'bg-sky-500/15 text-sky-300 border-sky-500/30';
+                          const statusText =
+                            ot.status === 'APPROVED'
+                              ? `✓ ACC Penuh (${formatOtMins(ot.approved_minutes)})`
+                              : ot.status === 'PARTIAL'
+                              ? `⚡ ACC Partial (${formatOtMins(ot.approved_minutes)} / ${formatOtMins(ot.requested_minutes)})`
+                              : ot.status === 'CANCELLED_SILENT'
+                              ? '🔇 ACC Dibatalkan (Silent • Payroll 0m)'
+                              : ot.status === 'REJECTED'
+                              ? '✕ Ditolak (0m)'
+                              : ot.status === 'IN_PROGRESS'
+                              ? '● Sedang Lembur'
+                              : '⏳ Menunggu Keputusan';
+
+                          return (
+                            <div key={ot.id} className="p-3.5 bg-[#12161f] border border-slate-800 rounded-2xl space-y-2.5">
+                              <div className="flex flex-wrap items-start justify-between gap-2">
+                                <div>
+                                  <div className="text-xs font-black text-white">{dayLabel}</div>
+                                  <div className="text-[11px] font-mono text-violet-300 font-bold mt-0.5">
+                                    Jam: {ot.start_time_hm || '-'} – {ot.end_time_hm || 'Berjalan'} WITA
+                                    {ot.requested_minutes > 0 ? ` (${formatOtMins(ot.requested_minutes)})` : ''}
+                                  </div>
+                                  <div className="text-[10px] text-slate-400 mt-0.5">
+                                    {ot.mode === 'RETROACTIVE' ? '📝 Pengajuan Susulan (Tanpa Foto)' : '📸 Live (Foto Datang & Pulang)'}
+                                  </div>
+                                </div>
+                                <span className={`px-2.5 py-1 rounded-full text-[10px] font-black border ${statusBadge}`}>
+                                  {statusText}
+                                </span>
+                              </div>
+
+                              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 bg-[#161b24] p-2.5 rounded-xl border border-slate-800/80">
+                                <div className="space-y-1 text-xs text-slate-200">
+                                  <div><span className="text-slate-400 font-bold">Alasan:</span> {ot.reason}</div>
+                                  {ot.manager_note && (
+                                    <div className="text-[11px] text-amber-300">
+                                      <span className="font-bold">Catatan Manager:</span> {ot.manager_note}
+                                    </div>
+                                  )}
+                                  {ot.reviewed_by && (
+                                    <div className="text-[10px] text-slate-500">
+                                      Diputuskan oleh {ot.reviewed_by} • {formatWitaDateTime(ot.reviewed_at)}
+                                    </div>
+                                  )}
+                                </div>
+
+                                {(ot.start_photo_url || ot.end_photo_url) && (
+                                  <div className="flex items-center gap-1.5 shrink-0">
+                                    {ot.start_photo_url && (
+                                      <button
+                                        type="button"
+                                        onClick={() => setOtPhotoPreview({ url: ot.start_photo_url, title: `Foto Datang Lembur - ${staff.name}` })}
+                                        className="relative w-12 h-12 rounded-lg overflow-hidden border border-slate-700 hover:border-violet-400 cursor-pointer"
+                                      >
+                                        <img src={ot.start_photo_url} alt="Datang" className="w-full h-full object-cover" loading="lazy" />
+                                        <span className="absolute bottom-0 inset-x-0 bg-black/75 text-[8px] font-black text-center text-violet-200">DATANG</span>
+                                      </button>
+                                    )}
+                                    {ot.end_photo_url && (
+                                      <button
+                                        type="button"
+                                        onClick={() => setOtPhotoPreview({ url: ot.end_photo_url, title: `Foto Pulang Lembur - ${staff.name}` })}
+                                        className="relative w-12 h-12 rounded-lg overflow-hidden border border-slate-700 hover:border-emerald-400 cursor-pointer"
+                                      >
+                                        <img src={ot.end_photo_url} alt="Pulang" className="w-full h-full object-cover" loading="lazy" />
+                                        <span className="absolute bottom-0 inset-x-0 bg-black/75 text-[8px] font-black text-center text-emerald-200">PULANG</span>
+                                      </button>
+                                    )}
+                                  </div>
+                                )}
+                              </div>
+
+                              {canEditStaffData && ot.status !== 'IN_PROGRESS' && (
+                                <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                                  {ot.status !== 'APPROVED' && (
+                                    <button
+                                      type="button"
+                                      disabled={isBusy}
+                                      onClick={() => handleOtReview(ot, 'APPROVE_FULL', ot.requested_minutes, ot.manager_note || '')}
+                                      className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-black flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                                    >
+                                      <CheckCircle2 className="w-3 h-3" />
+                                      <span>ACC Penuh</span>
+                                    </button>
+                                  )}
+                                  <button
+                                    type="button"
+                                    disabled={isBusy}
+                                    onClick={() => {
+                                      setOtEditItem(ot);
+                                      setOtEditMode('PARTIAL');
+                                      setOtPartialMins(String(ot.approved_minutes > 0 ? ot.approved_minutes : Math.max(1, Math.floor((ot.requested_minutes || 60) / 2))));
+                                      setOtManagerNote(ot.manager_note || '');
+                                    }}
+                                    className="px-2.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-[10px] font-black flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                                  >
+                                    <SlidersHorizontal className="w-3 h-3" />
+                                    <span>Ubah / ACC Partial</span>
+                                  </button>
+                                  {ot.status !== 'REJECTED' && (
+                                    <button
+                                      type="button"
+                                      disabled={isBusy}
+                                      onClick={() => {
+                                        setOtEditItem(ot);
+                                        setOtEditMode('REJECT');
+                                        setOtManagerNote(ot.manager_note || '');
+                                      }}
+                                      className="px-2.5 py-1.5 rounded-lg bg-rose-600/20 hover:bg-rose-600/35 text-rose-300 border border-rose-500/30 text-[10px] font-black flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                                    >
+                                      <XCircle className="w-3 h-3" />
+                                      <span>Tolak</span>
+                                    </button>
+                                  )}
+                                  {(ot.status === 'APPROVED' || ot.status === 'PARTIAL') && (
+                                    <button
+                                      type="button"
+                                      disabled={isBusy}
+                                      onClick={() => handleOtReview(ot, 'SILENT_CANCEL', 0, ot.manager_note || '')}
+                                      className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-rose-950/60 text-slate-300 hover:text-rose-200 border border-slate-700 text-[10px] font-bold flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                                    >
+                                      <EyeOff className="w-3 h-3" />
+                                      <span>Batalkan Silent</span>
+                                    </button>
+                                  )}
+                                  <button
+                                    type="button"
+                                    disabled={isBusy}
+                                    onClick={() => handleOtDelete(ot)}
+                                    className="px-2 py-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 text-[10px] font-bold flex items-center gap-1 cursor-pointer ml-auto"
+                                    title="Hapus permanen"
+                                  >
+                                    <Trash2 className="w-3 h-3" />
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    {/* Inline Re-Review Partial / Reject Box */}
+                    {otEditItem && (
+                      <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+                        <div className="bg-[#161b24] border border-violet-500/40 rounded-3xl max-w-sm w-full p-5 shadow-2xl space-y-3">
+                          <div className="flex items-center justify-between">
+                            <h4 className="text-sm font-black text-white">
+                              {otEditMode === 'PARTIAL' ? 'Ubah / ACC Partial Lembur' : 'Tolak Lembur'}
+                            </h4>
+                            <button type="button" onClick={() => setOtEditItem(null)} className="text-slate-400 hover:text-white cursor-pointer">
+                              <X className="w-4 h-4" />
+                            </button>
+                          </div>
+                          <div className="text-xs text-slate-300">
+                            {otEditItem.overtime_date} • Pengajuan: <strong>{otEditItem.requested_minutes} mnt</strong>
+                          </div>
+                          {otEditMode === 'PARTIAL' && (
+                            <div>
+                              <label className="block text-[11px] font-bold text-slate-300 mb-1">
+                                Menit Di-ACC (1 – {otEditItem.requested_minutes} mnt):
+                              </label>
+                              <input
+                                type="number"
+                                min={1}
+                                max={otEditItem.requested_minutes}
+                                value={otPartialMins}
+                                onChange={(e) => setOtPartialMins(e.target.value)}
+                                className="w-full px-3 py-2 bg-[#12161f] border border-slate-700 rounded-xl text-xs font-mono text-white"
+                              />
+                            </div>
+                          )}
+                          <div>
+                            <label className="block text-[11px] font-bold text-slate-300 mb-1">Catatan Manager (Opsional):</label>
+                            <textarea
+                              rows={2}
+                              value={otManagerNote}
+                              onChange={(e) => setOtManagerNote(e.target.value)}
+                              className="w-full px-3 py-2 bg-[#12161f] border border-slate-700 rounded-xl text-xs text-white"
+                              placeholder="Alasan penyesuaian keputusan..."
+                            />
+                          </div>
+                          <div className="flex gap-2">
+                            <button type="button" onClick={() => setOtEditItem(null)} className="flex-1 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold cursor-pointer">
+                              Batal
+                            </button>
+                            <button
+                              type="button"
+                              disabled={otBusyId === otEditItem.id}
+                              onClick={() => handleOtReview(otEditItem, otEditMode === 'PARTIAL' ? 'APPROVE_PARTIAL' : 'REJECT', otPartialMins, otManagerNote)}
+                              className="flex-1 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-black cursor-pointer"
+                            >
+                              Simpan Keputusan
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {otPhotoPreview && (
+                      <div className="fixed inset-0 z-[75] flex items-center justify-center p-4 bg-black/85" onClick={() => setOtPhotoPreview(null)}>
+                        <div className="max-w-md w-full bg-[#161b24] border border-slate-700 rounded-2xl overflow-hidden" onClick={(e) => e.stopPropagation()}>
+                          <div className="px-4 py-2.5 border-b border-slate-800 flex items-center justify-between text-xs font-black text-white">
+                            <span>{otPhotoPreview.title}</span>
+                            <button type="button" onClick={() => setOtPhotoPreview(null)} className="text-slate-400 hover:text-white cursor-pointer"><X className="w-4 h-4" /></button>
+                          </div>
+                          <img src={otPhotoPreview.url} alt={otPhotoPreview.title} className="w-full max-h-[70vh] object-contain bg-black" />
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
+
+              {/* TAB 6: AUDIT TRAIL */}
               {activeTab === 'AUDIT' && (
                 <div className="space-y-3">
                   <div className="flex items-center justify-between text-xs font-black text-slate-400 px-1">

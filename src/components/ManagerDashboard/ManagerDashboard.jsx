@@ -53,6 +53,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
   const [pendingLeaveCount, setPendingLeaveCount] = useState(0);
   const [pendingPointsCount, setPendingPointsCount] = useState(0);
   const [pendingOvertimeCount, setPendingOvertimeCount] = useState(0);
+  const [overtimeSummaryByStaff, setOvertimeSummaryByStaff] = useState({});
 
   // Filters - Default to TODAY's operational shift cycle (07:00 AM cutoff)
   const [dateRange, setDateRange] = useState('TODAY');
@@ -281,8 +282,25 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
   const loadPendingOvertimeCount = async () => {
     try {
       const res = await getManagerOvertimeLogs();
-      const pending = (res?.logs || []).filter((l) => l.status === 'PENDING').length;
+      const allOt = res?.logs || [];
+      const pending = allOt.filter((l) => l.status === 'PENDING').length;
       setPendingOvertimeCount(pending);
+
+      const map = {};
+      const addKey = (k, mins, isApproved) => {
+        if (!k) return;
+        if (!map[k]) map[k] = { approvedMinutes: 0, totalCount: 0 };
+        map[k].totalCount += 1;
+        if (isApproved) map[k].approvedMinutes += mins;
+      };
+      allOt.forEach((ot) => {
+        const isApproved = ot.status === 'APPROVED' || ot.status === 'PARTIAL';
+        const mins = Number(ot.approved_minutes || 0);
+        if (ot.staff_id) addKey(String(ot.staff_id).toUpperCase(), mins, isApproved);
+        if (ot.staff_uuid) addKey(String(ot.staff_uuid).toUpperCase(), mins, isApproved);
+        if (ot.staff_name) addKey(String(ot.staff_name).trim().toLowerCase(), mins, isApproved);
+      });
+      setOvertimeSummaryByStaff(map);
     } catch {}
   };
 
@@ -896,6 +914,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
               onReviewLate={(shift) => setLateReviewShift(shift)}
               onAuthorizeEarlyCheckout={handleOpenEarlyCheckoutModal}
               onGiveOvertime={handleOpenGiveOvertimeModal}
+              overtimeSummaryByStaff={overtimeSummaryByStaff}
               onVisitStaffProfile={(staffId) => setVisitedStaffId(staffId)}
               onInspectStaff={(shift, initialTab = 'POINTS') => {
                 setSelectedStaffHistory({

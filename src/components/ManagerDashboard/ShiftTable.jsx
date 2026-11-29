@@ -19,7 +19,8 @@ import {
   Unlock,
   Check,
   FileText,
-  Zap
+  Zap,
+  Timer
 } from 'lucide-react';
 import { formatWitaTimeOnly, formatWitaDateOnly, formatDuration } from '../../utils/time';
 import { resolveShift } from '../../utils/shiftResolver';
@@ -33,6 +34,7 @@ export default function ShiftTable({
   onAuthorizeEarlyCheckout,
   onGiveOvertime,
   onVisitStaffProfile,
+  overtimeSummaryByStaff = {},
   readersSet,
   hasActiveAnnouncement,
   density = 'compact'
@@ -629,7 +631,7 @@ export default function ShiftTable({
                             </span>
                           </div>
 
-                          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2 text-xs">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2 text-xs">
                             {/* Card 1: Jumlah Point */}
                             <div
                               onClick={() => onInspectStaff?.(shift, 'POINTS')}
@@ -731,6 +733,41 @@ export default function ShiftTable({
                                 Klik utk riwayat &amp; hapus izin ➔
                               </p>
                             </div>
+
+                            {/* Card 5: Riwayat Lembur */}
+                            {(() => {
+                              const otInfo =
+                                overtimeSummaryByStaff[String(shift.staff_id || '').toUpperCase()] ||
+                                overtimeSummaryByStaff[String(shift.staff_uuid || '').toUpperCase()] ||
+                                overtimeSummaryByStaff[String(shift.staff_name || '').trim().toLowerCase()] ||
+                                { approvedMinutes: 0, totalCount: 0 };
+                              const otH = Math.floor((otInfo.approvedMinutes || 0) / 60);
+                              const otM = (otInfo.approvedMinutes || 0) % 60;
+                              const otLabel = otH > 0 ? (otM > 0 ? `${otH}j ${otM}m` : `${otH}j`) : `${otM}m`;
+                              return (
+                                <div
+                                  onClick={() => onInspectStaff?.(shift, 'OVERTIME')}
+                                  className="bg-[#181e2b] hover:bg-[#202738] p-3 rounded-xl border border-violet-500/30 hover:border-violet-400/70 shadow-md transition cursor-pointer group"
+                                  title="Klik untuk melihat riwayat lembur (hari, tanggal, jam, ACC/tolak) & ubah keputusan"
+                                >
+                                  <div className="flex items-center justify-between text-slate-400 mb-0.5">
+                                    <span className="text-[9px] font-black uppercase tracking-wider group-hover:text-violet-300 transition">Lembur</span>
+                                    <Timer className="w-3.5 h-3.5 text-violet-400" />
+                                  </div>
+                                  <div className="flex items-baseline space-x-1">
+                                    <span className={`text-xl font-black font-mono ${
+                                      otInfo.approvedMinutes > 0 ? 'text-violet-300' : 'text-slate-300'
+                                    }`}>
+                                      {otInfo.approvedMinutes > 0 ? otLabel : '0m'}
+                                    </span>
+                                    <span className="text-[9px] text-slate-400 font-bold">({otInfo.totalCount || 0} Riwayat)</span>
+                                  </div>
+                                  <p className="text-[9px] text-slate-400 mt-0.5 font-medium leading-tight group-hover:text-violet-200 transition">
+                                    Klik utk riwayat &amp; ubah ACC ➔
+                                  </p>
+                                </div>
+                              );
+                            })()}
 
                             {/* Card 5: Aksi yang Harus Diambil */}
                             <div className={`p-3 rounded-xl border shadow-md flex flex-col justify-between ${

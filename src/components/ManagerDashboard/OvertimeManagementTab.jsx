@@ -24,7 +24,7 @@ import {
   getStaffList,
   subscribeRealtimeEvents
 } from '../../utils/api';
-import { formatWitaDateTime, getWitaDateYMD } from '../../utils/time';
+import { formatWitaDateTime, formatWitaDateFull, getWitaDateYMD } from '../../utils/time';
 import { showToast } from '../Common/Toast';
 
 function formatMinutesLabel(mins) {
@@ -485,7 +485,7 @@ export default function OvertimeManagementTab({ adminAuth, onOvertimeChanged }) 
                       <div className="text-xs text-slate-300 flex flex-wrap items-center gap-x-3 gap-y-1">
                         <span className="inline-flex items-center gap-1 font-mono font-bold text-white">
                           <Clock className="w-3.5 h-3.5 text-violet-400" />
-                          {item.overtime_date} • {item.start_time_hm} – {item.end_time_hm || 'Berjalan'} WITA
+                          {item.overtime_date ? formatWitaDateFull(`${item.overtime_date}T12:00:00+08:00`) : '-'} • {item.start_time_hm} – {item.end_time_hm || 'Berjalan'} WITA
                         </span>
                         {item.requested_minutes > 0 && (
                           <span className="text-slate-400">
@@ -574,18 +574,20 @@ export default function OvertimeManagementTab({ adminAuth, onOvertimeChanged }) 
                     )}
                   </div>
 
-                  {/* Manager Decision Buttons (for PENDING) */}
-                  {isPending && (
+                  {/* Manager Decision & Re-Review Buttons (available on PENDING and any completed/reviewed record so Manager can adjust anytime) */}
+                  {item.status !== 'IN_PROGRESS' && (
                     <div className="flex flex-wrap items-center gap-2 pt-1">
-                      <button
-                        type="button"
-                        disabled={isBusy}
-                        onClick={() => handleFullApprove(item)}
-                        className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black flex items-center gap-1.5 transition shadow-sm cursor-pointer disabled:opacity-50"
-                      >
-                        <CheckCircle2 className="w-3.5 h-3.5" />
-                        <span>ACC Penuh ({formatMinutesLabel(item.requested_minutes)})</span>
-                      </button>
+                      {item.status !== 'APPROVED' && (
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => handleFullApprove(item)}
+                          className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black flex items-center gap-1.5 transition shadow-sm cursor-pointer disabled:opacity-50"
+                        >
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          <span>{isPending ? `ACC Penuh (${formatMinutesLabel(item.requested_minutes)})` : `Ubah ke ACC Penuh (${formatMinutesLabel(item.requested_minutes)})`}</span>
+                        </button>
+                      )}
 
                       <button
                         type="button"
@@ -594,34 +596,33 @@ export default function OvertimeManagementTab({ adminAuth, onOvertimeChanged }) 
                         className="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black flex items-center gap-1.5 transition shadow-sm cursor-pointer disabled:opacity-50"
                       >
                         <SlidersHorizontal className="w-3.5 h-3.5" />
-                        <span>ACC Partial</span>
+                        <span>{isPending ? 'ACC Partial' : 'Ubah / ACC Partial'}</span>
                       </button>
 
-                      <button
-                        type="button"
-                        disabled={isBusy}
-                        onClick={() => openPartialModal(item, 'REJECT')}
-                        className="px-3.5 py-2 rounded-xl bg-rose-600/20 hover:bg-rose-600/35 text-rose-300 border border-rose-500/30 text-xs font-black flex items-center gap-1.5 transition cursor-pointer disabled:opacity-50"
-                      >
-                        <XCircle className="w-3.5 h-3.5" />
-                        <span>Tolak</span>
-                      </button>
-                    </div>
-                  )}
+                      {item.status !== 'REJECTED' && (
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => openPartialModal(item, 'REJECT')}
+                          className="px-3.5 py-2 rounded-xl bg-rose-600/20 hover:bg-rose-600/35 text-rose-300 border border-rose-500/30 text-xs font-black flex items-center gap-1.5 transition cursor-pointer disabled:opacity-50"
+                        >
+                          <XCircle className="w-3.5 h-3.5" />
+                          <span>{isPending ? 'Tolak' : 'Ubah ke Tolak'}</span>
+                        </button>
+                      )}
 
-                  {/* Silent Cancel Button for Manager on already-APPROVED or PARTIAL items */}
-                  {(item.status === 'APPROVED' || item.status === 'PARTIAL') && (
-                    <div className="flex flex-wrap items-center gap-2 pt-1">
-                      <button
-                        type="button"
-                        disabled={isBusy}
-                        onClick={() => handleSilentCancel(item)}
-                        className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-rose-950/60 text-slate-300 hover:text-rose-200 border border-slate-700 hover:border-rose-500/40 text-[11px] font-bold flex items-center gap-1.5 transition cursor-pointer disabled:opacity-50"
-                        title="Batalkan ACC lembur ini tanpa sepengetahuan/notifikasi ke staff (khusus Manager, otomatis menjadi 0 di payroll)"
-                      >
-                        <EyeOff className="w-3.5 h-3.5" />
-                        <span>Batalkan ACC (Tanpa Sepengetahuan Staff)</span>
-                      </button>
+                      {(item.status === 'APPROVED' || item.status === 'PARTIAL') && (
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => handleSilentCancel(item)}
+                          className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-rose-950/60 text-slate-300 hover:text-rose-200 border border-slate-700 hover:border-rose-500/40 text-xs font-bold flex items-center gap-1.5 transition cursor-pointer disabled:opacity-50"
+                          title="Batalkan ACC lembur ini tanpa sepengetahuan/notifikasi ke staff (khusus Manager, otomatis menjadi 0 di payroll)"
+                        >
+                          <EyeOff className="w-3.5 h-3.5" />
+                          <span>Batalkan ACC (Silent)</span>
+                        </button>
+                      )}
                     </div>
                   )}
                 </div>
