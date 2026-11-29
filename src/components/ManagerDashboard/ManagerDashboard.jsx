@@ -25,6 +25,7 @@ import LoungeChatModal from '../StaffView/LoungeChatModal';
 import KudosAuditLogsModal from './KudosAuditLogsModal';
 import HodAuditSummaryTable from './HodAuditSummaryTable';
 import { EditShiftModal, ManualShiftModal } from './ShiftEditModals';
+import LatenessReviewTab from './LatenessReviewTab';
 import { exportMonthlyPayrollReport, exportTimesheetToExcel } from '../../utils/excelExport';
 import { getShifts, getStats, getShiftSchedules, getStaffList, getLeaveRequests, getAnnouncements, getAnnouncementReaders, getPoints, getStaffDayAdjustments, subscribeRealtimeEvents, sendPresenceHeartbeat, authorizeEarlyCheckout, getManagerOvertimeLogs, createManagerOvertimeLog } from '../../utils/api';
 import { getOperationalDateYMD, getOperationalYesterdayYMD, getWitaDateYMD, getAppNow, formatWitaDateTime, formatWitaTimeOnly } from '../../utils/time';
@@ -55,6 +56,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
   const [pendingLeaveCount, setPendingLeaveCount] = useState(0);
   const [pendingPointsCount, setPendingPointsCount] = useState(0);
   const [pendingOvertimeCount, setPendingOvertimeCount] = useState(0);
+  const [pendingLateCount, setPendingLateCount] = useState(0);
   const [overtimeSummaryByStaff, setOvertimeSummaryByStaff] = useState({});
   const [auditViewMode, setAuditViewMode] = useState('SHIFT_LOGS'); // 'SHIFT_LOGS' | 'HOD_SUMMARY'
   const [editingShift, setEditingShift] = useState(null);
@@ -592,6 +594,26 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
             </button>
 
             <button
+              onClick={() => setActiveTab('LATE_REVIEW')}
+              className={`flex items-center space-x-2 px-4 py-2.5 rounded-xl text-xs font-bold transition relative cursor-pointer ${
+                activeTab === 'LATE_REVIEW'
+                  ? 'bg-amber-500 text-slate-950 shadow-md shadow-amber-500/30'
+                  : 'text-amber-300 hover:text-white hover:bg-amber-950/40 border border-amber-500/20'
+              }`}
+              title="Daftar ringkas flag keterlambatan yang belum di-ACC / terlewat / butuh tindakan"
+            >
+              <AlertCircle className="w-4 h-4 stroke-[2.2]" />
+              <span>Review Telat</span>
+              {pendingLateCount > 0 && (
+                <span className={`ml-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                  activeTab === 'LATE_REVIEW' ? 'bg-slate-950 text-amber-300' : 'bg-amber-500 text-slate-950 animate-pulse'
+                }`}>
+                  {pendingLateCount}
+                </span>
+              )}
+            </button>
+
+            <button
               onClick={() => setActiveTab('TOILET')}
               className={`flex items-center space-x-2 px-4 py-2.5 rounded-xl text-xs font-bold transition ${
                 activeTab === 'TOILET'
@@ -1046,6 +1068,32 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
               />
             )}
         </div>
+
+        {/* Tab 1b: LATE_REVIEW (Preserved in DOM for instant 0ms switching) */}
+        {visitedTabs.has('LATE_REVIEW') && (
+          <div className={activeTab === 'LATE_REVIEW' ? 'block' : 'hidden'}>
+            <LatenessReviewTab
+              schedules={schedules}
+              adminAuth={adminAuth}
+              isReadOnly={isReadOnly}
+              onReviewLateModal={(shift) => setLateReviewShift(shift)}
+              onInspectStaff={(shift, initialTab = 'LATE') => {
+                setSelectedStaffHistory({
+                  id: shift.staff_id,
+                  uuid: shift.staff_uuid,
+                  name: shift.staff_name,
+                  venue: shift.staff_venue,
+                  role: shift.staff_role,
+                  division: shift.staff_division,
+                  photo_url: shift.staff_profile_photo_url
+                });
+                setStaffModalInitialTab(initialTab);
+              }}
+              onCountChange={setPendingLateCount}
+              onDataChanged={() => loadData()}
+            />
+          </div>
+        )}
 
         {/* Tab 2: TOILET (Preserved in DOM for instant 0ms switching) */}
         {visitedTabs.has('TOILET') && (
