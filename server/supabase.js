@@ -1422,6 +1422,173 @@ export const cloudDb = {
     return updated;
   },
 
+  async updateShiftRecord({
+    shiftId,
+    checkinTime,
+    checkoutTime,
+    shiftNumber,
+    shiftName,
+    status,
+    clearLate = false,
+    reviewerName,
+    reason
+  }) {
+    if (!supabase) return null;
+    const { data: log, error: fetchErr } = await supabase
+      .from('attendance_logs')
+      .select('id, staff_id, shift_date, check_in_time, check_out_time, status, flags, notes')
+      .eq('id', shiftId)
+      .maybeSingle();
+
+    if (fetchErr) throw fetchErr;
+    if (!log) throw new Error('Shift record not found: ' + shiftId);
+
+    let parsedNotes = {};
+    try {
+      if (typeof log.notes === 'string') parsedNotes = JSON.parse(log.notes);
+      else if (log.notes) parsedNotes = { ...log.notes };
+    } catch {}
+
+    let parsedFlags = Array.isArray(log.flags)
+      ? [...log.flags]
+      : (typeof log.flags === 'string' ? JSON.parse(log.flags || '[]') : []);
+
+    const now = new Date().toISOString();
+    const updates = { updated_at: now };
+
+    if (checkinTime) {
+      updates.check_in_time = checkinTime;
+      const witaYmd = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Makassar' }).format(new Date(checkinTime));
+      if (witaYmd) updates.shift_date = witaYmd;
+    }
+
+    if (checkoutTime !== undefined) {
+      updates.check_out_time = checkoutTime || null;
+      if (checkoutTime) {
+        updates.status = status || 'COMPLETED';
+        parsedFlags = parsedFlags.filter(
+          (f) => f !== 'FLAG_MISSING_CHECKOUT' && f !== 'CUTOFF_07_MISSED_CHECKOUT'
+        );
+        delete parsedNotes.auto_closed;
+        delete parsedNotes.auto_close_reason;
+      } else if (status) {
+        updates.status = status;
+      }
+    } else if (status) {
+      updates.status = status;
+    }
+
+    if (shiftNumber !== undefined && shiftNumber !== null && shiftNumber !== '') {
+      if (String(shiftNumber).toUpperCase() === 'FLEX') {
+        parsedNotes.shift_number = null;
+        parsedNotes.shift_name = shiftName || 'Shift Fleksibel (Management)';
+      } else {
+        parsedNotes.shift_number = Number(shiftNumber);
+        parsedNotes.shift_name = shiftName || `Shift ${shiftNumber}`;
+      }
+    } else if (shiftName) {
+      parsedNotes.shift_name = shiftName;
+    }
+
+    if (clearLate) {
+      parsedFlags = parsedFlags.filter((f) => !String(f).toLowerCase().includes('late'));
+      parsedNotes.late_status = 'CLEARED_BY_MANAGER';
+      parsedNotes.late_reason = null;
+      parsedNotes.late_manager_note = reason || 'Status telat dihapus saat penyesuaian audit';
+      parsedNotes.late_reviewed_by = reviewerName || 'Management';
+      parsedNotes.late_reviewed_at = now;
+    }
+
+    parsedNotes.manager_edited_by = reviewerName || 'Management';
+    parsedNotes.manager_edited_at = now;
+    parsedNotes.manager_edit_reason = reason || 'Penyesuaian audit oleh Manajer';
+
+    updates.notes = JSON.stringify(parsedNotes);
+    updates.flags = parsedFlags;
+
+    const { data: updated, error: updateErr } = await supabase
+      .from('attendance_logs')
+      .update(updates)
+      .eq('id', shiftId)
+      .select('*, staff:staff_id(*)')
+      .maybeSingle();
+
+    if (updateErr) throw updateErr;
+
+    try {
+      await this.logStaffAudit({
+        staffId: log.staff_id,
+        action: 'SHIFT_EDITED_BY_MANAGER',
+        description: `Manajer menyesuaikan data shift tanggal ${updates.shift_date || log.shift_date}.`,
+        reason: reason || 'Penyesuaian audit oleh Manajer',
+        actor: reviewerName || 'Management'
+      });
+    } catch (e) {
+      console.warn('Audit log for shift edit note:', e.message);
+    }
+
+    return updated;
+  },
+
+  async createManualShift({
+    staffId,
+    shiftDate,
+    shiftNumber,
+    shiftName,
+    checkinTime,
+    checkoutTime,
+    reviewerName,
+    reason
+  }) {
+    if (!supabase) return null;
+    const staff = await findStaffInSupabase(staffId);
+    if (!staff) throw new Error('Staff tidak ditemukan: ' + staffId);
+
+    const now = new Date().toISOString();
+    const isFlex = String(shiftNumber || '').toUpperCase() === 'FLEX';
+    const notesObj = {
+      manual_entry: true,
+      shift_number: isFlex ? null : (shiftNumber ? Number(shiftNumber) : 1),
+      shift_name: shiftName || (isFlex ? 'Shift Fleksibel (Management)' : `Shift ${shiftNumber || 1}`),
+      face_recog_status: 'VERIFIED',
+      manager_edited_by: reviewerName || 'Management',
+      manager_edited_at: now,
+      manager_edit_reason: reason || 'Input shift manual saat audit HOD'
+    };
+
+    const { data: inserted, error } = await supabase
+      .from('attendance_logs')
+      .insert({
+        staff_id: staff.id,
+        shift_date: shiftDate,
+        check_in_time: checkinTime,
+        check_out_time: checkoutTime || null,
+        check_in_wifi_pass: true,
+        check_in_network_status: 'PASS',
+        status: checkoutTime ? 'COMPLETED' : 'ON_DUTY',
+        flags: [],
+        notes: JSON.stringify(notesObj)
+      })
+      .select('*, staff:staff_id(*)')
+      .single();
+
+    if (error) throw error;
+
+    try {
+      await this.logStaffAudit({
+        staffId: staff.id,
+        action: 'MANUAL_SHIFT_ADDED',
+        description: `Manajer menambahkan shift manual untuk tanggal ${shiftDate}.`,
+        reason: reason || 'Input shift manual saat audit HOD',
+        actor: reviewerName || 'Management'
+      });
+    } catch (e) {
+      console.warn('Audit log for manual shift note:', e.message);
+    }
+
+    return inserted;
+  },
+
   async getLeaveRequests({ staffId, status, type, year } = {}) {
     if (!supabase) return [];
     try {

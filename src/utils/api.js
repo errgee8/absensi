@@ -900,6 +900,54 @@ export async function authorizeEarlyCheckout(shiftId, pin, reason) {
   return data;
 }
 
+// 9m. Edit Shift Record (Adjust check-in/out time, shift number, status, clear lateness - Manager Only)
+export async function updateShiftRecord(shiftId, { pin, checkinTime, checkoutTime, shiftNumber, shiftName, status, clearLate, reason }) {
+  const res = await fetch(`${API_BASE}/shifts/${encodeURIComponent(shiftId)}`, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-manager-pin': String(pin || '').trim()
+    },
+    body: JSON.stringify({
+      pin: String(pin || '').trim(),
+      checkinTime,
+      checkoutTime,
+      shiftNumber,
+      shiftName,
+      status,
+      clearLate,
+      reason
+    })
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Gagal mengubah data shift');
+  return data;
+}
+
+// 9n. Create Manual Shift Record (Input shift manual saat audit HOD - Manager Only)
+export async function createManualShift({ pin, staffId, shiftDate, shiftNumber, shiftName, checkinTime, checkoutTime, reason }) {
+  const res = await fetch(`${API_BASE}/shifts/manual`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-manager-pin': String(pin || '').trim()
+    },
+    body: JSON.stringify({
+      pin: String(pin || '').trim(),
+      staffId,
+      shiftDate,
+      shiftNumber,
+      shiftName,
+      checkinTime,
+      checkoutTime,
+      reason
+    })
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Gagal menambah shift manual');
+  return data;
+}
+
 // 10. Whistleblower & Staff Reports (LAPOR)
 export async function submitStaffReport({ staffId, venue, category, title, description, photoBase64, isAnonymous }) {
   const res = await fetch(`${API_BASE}/reports`, {

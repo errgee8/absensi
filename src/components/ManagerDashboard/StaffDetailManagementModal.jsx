@@ -47,6 +47,7 @@ import {
 import { showToast } from '../Common/Toast';
 import PointDeletionLogsModal from './PointDeletionLogsModal';
 import KudosAuditLogsModal from './KudosAuditLogsModal';
+import { EditShiftModal, ManualShiftModal } from './ShiftEditModals';
 import {
   formatWitaDateFull,
   formatWitaDateOnly,
@@ -136,6 +137,8 @@ export default function StaffDetailManagementModal({
 
   // Point creation form state
   const [showAddPointForm, setShowAddPointForm] = useState(false);
+  const [editingShift, setEditingShift] = useState(null);
+  const [showManualShiftModal, setShowManualShiftModal] = useState(false);
   const [newPointType, setNewPointType] = useState('MINUS'); // 'PLUS' | 'MINUS'
   const [newPointValue, setNewPointValue] = useState(1);
   const [newPointCategory, setNewPointCategory] = useState('Kedisiplinan');
@@ -1024,9 +1027,20 @@ export default function StaffDetailManagementModal({
 
                   {/* List of Shifts */}
                   <div className="space-y-2">
-                    <div className="flex items-center justify-between text-xs font-black text-slate-400 px-1">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-black text-slate-400 px-1">
                       <span>Rincian Shift Selesai Bulan Ini ({shifts.length})</span>
-                      <span className="text-[10px] text-slate-500">Hapus shift jika ada data duplikat/salah</span>
+                      <div className="flex items-center space-x-2">
+                        {canEditStaffData && (
+                          <button
+                            type="button"
+                            onClick={() => setShowManualShiftModal(true)}
+                            className="px-2.5 py-1 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/40 text-emerald-300 text-[11px] font-black flex items-center space-x-1 transition cursor-pointer"
+                          >
+                            <Plus className="w-3 h-3 stroke-[2.5]" />
+                            <span>Tambah Shift Manual</span>
+                          </button>
+                        )}
+                      </div>
                     </div>
 
                     {shifts.length === 0 ? (
@@ -1074,7 +1088,19 @@ export default function StaffDetailManagementModal({
                           </div>
 
                           {canEditStaffData && (
-                            <div className="pt-2 border-t border-slate-800/80 flex items-center justify-end">
+                            <div className="pt-2 border-t border-slate-800/80 flex items-center justify-end space-x-2">
+                              <button
+                                type="button"
+                                onClick={() => setEditingShift({
+                                  ...shift,
+                                  staff_name: staff?.name,
+                                  staff_venue: staff?.venue
+                                })}
+                                className="px-2.5 py-1.5 bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/30 rounded-xl text-[11px] font-black transition flex items-center space-x-1 cursor-pointer"
+                              >
+                                <Edit3 className="w-3 h-3 text-amber-400" />
+                                <span>Edit Jam / Shift</span>
+                              </button>
                               <button
                                 type="button"
                                 onClick={() => handleOpenActionModal({
@@ -1757,6 +1783,30 @@ export default function StaffDetailManagementModal({
         isOpen={showKudosModal}
         onClose={() => setShowKudosModal(false)}
       />
+
+      {editingShift && (
+        <EditShiftModal
+          shift={editingShift}
+          adminAuth={adminAuth}
+          onClose={() => setEditingShift(null)}
+          onSuccess={() => {
+            loadStaffDetails();
+            if (onUpdate) onUpdate();
+          }}
+        />
+      )}
+
+      {showManualShiftModal && (
+        <ManualShiftModal
+          staff={staff}
+          adminAuth={adminAuth}
+          onClose={() => setShowManualShiftModal(false)}
+          onSuccess={() => {
+            loadStaffDetails();
+            if (onUpdate) onUpdate();
+          }}
+        />
+      )}
     </div>
   );
 }

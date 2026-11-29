@@ -4381,6 +4381,174 @@ router.delete('/shifts/:id', async (req, res) => {
   }
 });
 
+const parseWitaOrIsoToUtc = (val) => {
+  if (!val) return null;
+  const s = String(val).trim();
+  if (!s) return null;
+  // If already has Z or timezone offset, parse directly
+  if (s.endsWith('Z') || /[+-]\d{2}:\d{2}$/.test(s)) {
+    const d = new Date(s);
+    return Number.isNaN(d.getTime()) ? null : d.toISOString();
+  }
+  // Treat naive YYYY-MM-DDTHH:mm or YYYY-MM-DD HH:mm as WITA (+08:00)
+  const norm = s.replace(' ', 'T');
+  const withSec = norm.length === 16 ? `${norm}:00` : norm;
+  const d = new Date(`${withSec}+08:00`);
+  return Number.isNaN(d.getTime()) ? null : d.toISOString();
+};
+
+// 1d. Edit Shift Record (Adjust check-in/out time, shift number, status, clear lateness - Manager Only)
+router.put('/shifts/:id', async (req, res) => {
+  const { id } = req.params;
+  const pin = req.headers['x-manager-pin'] || req.body?.pin;
+  const { checkinTime, checkoutTime, shiftNumber, shiftName, status, clearLate, reason } = req.body || {};
+
+  const auth = await verifyManagementAuth(pin);
+  if (!auth.authorized || (auth.role !== 'MANAGER' && auth.role !== 'FULL_ADMIN')) {
+    return res.status(403).json({ error: 'Akses ditolak: Hanya Operational Manager yang berwenang mengubah data shift.' });
+  }
+
+  try {
+    const parsedCheckin = checkinTime ? parseWitaOrIsoToUtc(checkinTime) : undefined;
+    const parsedCheckout = checkoutTime === null || checkoutTime === ''
+      ? null
+      : (checkoutTime ? parseWitaOrIsoToUtc(checkoutTime) : undefined);
+
+    if (checkinTime && !parsedCheckin) {
+      return res.status(400).json({ error: 'Format jam masuk tidak valid.' });
+    }
+    if (checkoutTime && !parsedCheckout) {
+      return res.status(400).json({ error: 'Format jam pulang tidak valid.' });
+    }
+
+    let updatedShift = null;
+    if (isSupabaseConfigured) {
+      updatedShift = await cloudDb.updateShiftRecord({
+        shiftId: id,
+        checkinTime: parsedCheckin,
+        checkoutTime: parsedCheckout,
+        shiftNumber,
+        shiftName,
+        status,
+        clearLate: Boolean(clearLate),
+        reviewerName: auth.reviewerName,
+        reason
+      });
+    }
+
+    try {
+      const shiftRow = db.prepare('SELECT * FROM shifts WHERE id = ? OR supabase_id = ?').get(id, id);
+      if (shiftRow) {
+        let parsedNotes = {};
+        try { parsedNotes = JSON.parse(shiftRow.notes || '{}'); } catch {}
+        let parsedFlags = [];
+        try { parsedFlags = JSON.parse(shiftRow.flags || '[]'); } catch {}
+
+        if (shiftNumber !== undefined && shiftNumber !== null && shiftNumber !== '') {
+          if (String(shiftNumber).toUpperCase() === 'FLEX') {
+            parsedNotes.shift_number = null;
+            parsedNotes.shift_name = shiftName || 'Shift Fleksibel (Management)';
+          } else {
+            parsedNotes.shift_number = Number(shiftNumber);
+            parsedNotes.shift_name = shiftName || `Shift ${shiftNumber}`;
+          }
+        }
+        if (clearLate) {
+          parsedFlags = parsedFlags.filter((f) => !String(f).toLowerCase().includes('late'));
+          parsedNotes.late_status = 'CLEARED_BY_MANAGER';
+        }
+        if (parsedCheckout) {
+          parsedFlags = parsedFlags.filter((f) => f !== 'FLAG_MISSING_CHECKOUT' && f !== 'CUTOFF_07_MISSED_CHECKOUT');
+        }
+        parsedNotes.manager_edited_by = auth.reviewerName;
+        parsedNotes.manager_edited_at = new Date().toISOString();
+        parsedNotes.manager_edit_reason = reason || 'Penyesuaian audit oleh Manajer';
+
+        db.prepare(`
+          UPDATE shifts SET
+            checkin_time = COALESCE(?, checkin_time),
+            checkout_time = ?,
+            status = COALESCE(?, status),
+            notes = ?,
+            flags = ?,
+            updated_at = datetime('now')
+          WHERE id = ?
+        `).run(
+          parsedCheckin || null,
+          parsedCheckout === undefined ? shiftRow.checkout_time : parsedCheckout,
+          parsedCheckout ? (status || 'COMPLETED') : (status || null),
+          JSON.stringify(parsedNotes),
+          JSON.stringify(parsedFlags),
+          shiftRow.id
+        );
+      }
+    } catch (e) {
+      console.warn('SQLite edit shift warning:', e.message);
+    }
+
+    broadcastEvent('SHIFT_UPDATE');
+    return res.json({
+      success: true,
+      message: 'Data shift berhasil disesuaikan.',
+      shift: updatedShift
+    });
+  } catch (err) {
+    console.error('Error updating shift:', err);
+    return res.status(500).json({ error: 'Gagal mengubah data shift: ' + err.message });
+  }
+});
+
+// 1e. Create Manual Shift Record (Input shift manual saat audit HOD - Manager Only)
+router.post('/shifts/manual', async (req, res) => {
+  const pin = req.headers['x-manager-pin'] || req.body?.pin;
+  const { staffId, shiftDate, shiftNumber, shiftName, checkinTime, checkoutTime, reason } = req.body || {};
+
+  const auth = await verifyManagementAuth(pin);
+  if (!auth.authorized || (auth.role !== 'MANAGER' && auth.role !== 'FULL_ADMIN')) {
+    return res.status(403).json({ error: 'Akses ditolak: Hanya Operational Manager yang berwenang menambah shift manual.' });
+  }
+
+  if (!staffId || !shiftDate || !checkinTime) {
+    return res.status(400).json({ error: 'Staff, tanggal shift, dan jam masuk wajib diisi.' });
+  }
+
+  const parsedCheckin = parseWitaOrIsoToUtc(checkinTime);
+  const parsedCheckout = checkoutTime ? parseWitaOrIsoToUtc(checkoutTime) : null;
+
+  if (!parsedCheckin) {
+    return res.status(400).json({ error: 'Format jam masuk tidak valid.' });
+  }
+  if (checkoutTime && !parsedCheckout) {
+    return res.status(400).json({ error: 'Format jam pulang tidak valid.' });
+  }
+
+  try {
+    let createdShift = null;
+    if (isSupabaseConfigured) {
+      createdShift = await cloudDb.createManualShift({
+        staffId,
+        shiftDate,
+        shiftNumber,
+        shiftName,
+        checkinTime: parsedCheckin,
+        checkoutTime: parsedCheckout,
+        reviewerName: auth.reviewerName,
+        reason
+      });
+    }
+
+    broadcastEvent('SHIFT_UPDATE');
+    return res.json({
+      success: true,
+      message: 'Shift manual berhasil ditambahkan.',
+      shift: createdShift
+    });
+  } catch (err) {
+    console.error('Error creating manual shift:', err);
+    return res.status(500).json({ error: 'Gagal menambah shift manual: ' + err.message });
+  }
+});
+
 // 2. Get Staff Leave Quota Balance
 router.get('/leave-balance/:staffId', async (req, res) => {
   const { staffId } = req.params;

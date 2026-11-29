@@ -23,6 +23,8 @@ import OvertimeManagementTab from './OvertimeManagementTab';
 import StaffPublicProfileModal from '../StaffView/StaffPublicProfileModal';
 import LoungeChatModal from '../StaffView/LoungeChatModal';
 import KudosAuditLogsModal from './KudosAuditLogsModal';
+import HodAuditSummaryTable from './HodAuditSummaryTable';
+import { EditShiftModal, ManualShiftModal } from './ShiftEditModals';
 import { exportMonthlyPayrollReport, exportTimesheetToExcel } from '../../utils/excelExport';
 import { getShifts, getStats, getShiftSchedules, getStaffList, getLeaveRequests, getAnnouncements, getAnnouncementReaders, getPoints, getStaffDayAdjustments, subscribeRealtimeEvents, sendPresenceHeartbeat, authorizeEarlyCheckout, getManagerOvertimeLogs, createManagerOvertimeLog } from '../../utils/api';
 import { getOperationalDateYMD, getOperationalYesterdayYMD, getWitaDateYMD, getAppNow, formatWitaDateTime, formatWitaTimeOnly } from '../../utils/time';
@@ -54,6 +56,18 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
   const [pendingPointsCount, setPendingPointsCount] = useState(0);
   const [pendingOvertimeCount, setPendingOvertimeCount] = useState(0);
   const [overtimeSummaryByStaff, setOvertimeSummaryByStaff] = useState({});
+  const [auditViewMode, setAuditViewMode] = useState('SHIFT_LOGS'); // 'SHIFT_LOGS' | 'HOD_SUMMARY'
+  const [editingShift, setEditingShift] = useState(null);
+  const [manualShiftModalState, setManualShiftModalState] = useState(null);
+  const [hodAuditData, setHodAuditData] = useState({
+    staffList: [],
+    leaveRequests: [],
+    overtimeLogs: [],
+    pointTotals: [],
+    dayAdjustments: [],
+    startDate: '',
+    endDate: ''
+  });
 
   // Filters - Default to TODAY's operational shift cycle (07:00 AM cutoff)
   const [dateRange, setDateRange] = useState('TODAY');
@@ -254,7 +268,8 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
         endDate = `${year}-${month}-${String(lastDay).padStart(2, '0')}`;
       }
 
-      const [shiftsData, statsData] = await Promise.all([
+      const currentMonthKey = currentOpToday.slice(0, 7);
+      const [shiftsData, statsData, staffListData, leaveData, otRes, ptData, adjData] = await Promise.all([
         getShifts({
           startDate,
           endDate,
@@ -263,11 +278,25 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
           flagFilter,
           search
         }),
-        getStats()
+        getStats(),
+        getStaffList().catch(() => []),
+        getLeaveRequests({}).catch(() => []),
+        getManagerOvertimeLogs().catch(() => ({ logs: [] })),
+        getPoints({ month: currentMonthKey }).catch(() => ({ staffTotals: [] })),
+        getStaffDayAdjustments(currentMonthKey).catch(() => [])
       ]);
 
       setShifts(shiftsData || []);
       setStats(statsData);
+      setHodAuditData({
+        staffList: Array.isArray(staffListData) ? staffListData : (staffListData?.staff || []),
+        leaveRequests: Array.isArray(leaveData) ? leaveData : [],
+        overtimeLogs: otRes?.logs || [],
+        pointTotals: ptData?.staffTotals || [],
+        dayAdjustments: Array.isArray(adjData) ? adjData : [],
+        startDate: startDate || '',
+        endDate: endDate || ''
+      });
     } catch (err) {
       console.error('Failed to load dashboard data:', err);
     } finally {
@@ -904,31 +933,118 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
               totalResults={displayedShifts.length}
             />
 
-            <ShiftTable
-              shifts={displayedShifts}
-              schedules={schedules}
-              readersSet={announcementCompliance?.readersSet}
-              hasActiveAnnouncement={Boolean(activeAnnouncement)}
-              density={density}
-              onInspectPhoto={(shift, type) => setInspectData({ shift, type })}
-              onReviewLate={(shift) => setLateReviewShift(shift)}
-              onAuthorizeEarlyCheckout={handleOpenEarlyCheckoutModal}
-              onGiveOvertime={handleOpenGiveOvertimeModal}
-              overtimeSummaryByStaff={overtimeSummaryByStaff}
-              onVisitStaffProfile={(staffId) => setVisitedStaffId(staffId)}
-              onInspectStaff={(shift, initialTab = 'POINTS') => {
-                setSelectedStaffHistory({
-                  id: shift.staff_id,
-                  uuid: shift.staff_uuid,
-                  name: shift.staff_name,
-                  venue: shift.staff_venue,
-                  role: shift.staff_role,
-                  division: shift.staff_division,
-                  photo_url: shift.staff_profile_photo_url
-                });
-                setStaffModalInitialTab(initialTab);
-              }}
-            />
+            {/* Audit View Switcher: Log Shift Harian vs Rekap Audit HOD (Per Staff) */}
+            <div className="flex flex-wrap items-center justify-between gap-3 bg-[#161b24] border border-slate-800 rounded-2xl p-2.5 shadow-sm">
+              <div className="flex items-center space-x-2">
+                <button
+                  type="button"
+                  onClick={() => setAuditViewMode('HOD_SUMMARY')}
+                  className={`px-3.5 py-2 rounded-xl text-xs font-black transition flex items-center space-x-1.5 cursor-pointer ${
+                    auditViewMode === 'HOD_SUMMARY'
+                      ? 'bg-blue-600 text-white shadow-md shadow-blue-600/25'
+                      : 'bg-[#12161f] text-slate-300 hover:text-white border border-slate-800'
+                  }`}
+                >
+                  <Users className="w-3.5 h-3.5" />
+                  <span>Rekap Audit HOD (Per Staff)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAuditViewMode('SHIFT_LOGS')}
+                  className={`px-3.5 py-2 rounded-xl text-xs font-black transition flex items-center space-x-1.5 cursor-pointer ${
+                    auditViewMode === 'SHIFT_LOGS'
+                      ? 'bg-blue-600 text-white shadow-md shadow-blue-600/25'
+                      : 'bg-[#12161f] text-slate-300 hover:text-white border border-slate-800'
+                  }`}
+                >
+                  <Clock className="w-3.5 h-3.5" />
+                  <span>Log Shift Harian ({displayedShifts.length})</span>
+                </button>
+              </div>
+
+              <div className="flex items-center space-x-2">
+                {auditViewMode === 'HOD_SUMMARY' && dateRange !== 'THIS_MONTH' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSpecificDate('');
+                      setDateRange('THIS_MONTH');
+                    }}
+                    className="px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 text-[11px] font-black transition cursor-pointer"
+                  >
+                    Tampilkan Bulan Ini (1 s/d Hari Ini)
+                  </button>
+                )}
+                {!isReadOnly && (
+                  <button
+                    type="button"
+                    onClick={() => setManualShiftModalState({ staff: null })}
+                    className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black shadow-md shadow-emerald-600/25 transition flex items-center space-x-1.5 cursor-pointer"
+                  >
+                    <span>+ Tambah Shift Manual</span>
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {auditViewMode === 'HOD_SUMMARY' ? (
+              <HodAuditSummaryTable
+                staffList={hodAuditData.staffList}
+                shifts={displayedShifts}
+                leaveRequests={hodAuditData.leaveRequests}
+                overtimeLogs={hodAuditData.overtimeLogs}
+                staffPointTotals={hodAuditData.pointTotals}
+                dayAdjustments={hodAuditData.dayAdjustments}
+                schedules={schedules}
+                startDate={hodAuditData.startDate}
+                endDate={hodAuditData.endDate}
+                venue={venue}
+                department={department}
+                search={search}
+                isReadOnly={isReadOnly}
+                onInspectStaff={(staffObj, initialTab = 'WORK_DAYS') => {
+                  setSelectedStaffHistory(staffObj);
+                  setStaffModalInitialTab(initialTab);
+                }}
+                onAddManualShift={(staffObj) => setManualShiftModalState({ staff: staffObj })}
+                onGiveOvertime={(staffObj) =>
+                  handleOpenGiveOvertimeModal({
+                    staff_id: staffObj.id,
+                    staff_uuid: staffObj.uuid,
+                    staff_name: staffObj.name,
+                    staff_venue: staffObj.venue,
+                    staff_division: staffObj.division
+                  })
+                }
+              />
+            ) : (
+              <ShiftTable
+                shifts={displayedShifts}
+                schedules={schedules}
+                readersSet={announcementCompliance?.readersSet}
+                hasActiveAnnouncement={Boolean(activeAnnouncement)}
+                density={density}
+                onInspectPhoto={(shift, type) => setInspectData({ shift, type })}
+                onReviewLate={(shift) => setLateReviewShift(shift)}
+                onAuthorizeEarlyCheckout={handleOpenEarlyCheckoutModal}
+                onGiveOvertime={handleOpenGiveOvertimeModal}
+                onEditShift={!isReadOnly ? (shift) => setEditingShift(shift) : undefined}
+                overtimeSummaryByStaff={overtimeSummaryByStaff}
+                onVisitStaffProfile={(staffId) => setVisitedStaffId(staffId)}
+                onInspectStaff={(shift, initialTab = 'POINTS') => {
+                  setSelectedStaffHistory({
+                    id: shift.staff_id,
+                    uuid: shift.staff_uuid,
+                    name: shift.staff_name,
+                    venue: shift.staff_venue,
+                    role: shift.staff_role,
+                    division: shift.staff_division,
+                    photo_url: shift.staff_profile_photo_url
+                  });
+                  setStaffModalInitialTab(initialTab);
+                }}
+              />
+            )}
         </div>
 
         {/* Tab 2: TOILET (Preserved in DOM for instant 0ms switching) */}
@@ -1464,6 +1580,29 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
         shifts={displayedShifts}
         venueName={venueSettings?.venue_name || 'JP Karaoke & LuckyCat Outlets'}
       />
+
+      {editingShift && (
+        <EditShiftModal
+          shift={editingShift}
+          adminAuth={adminAuth}
+          onClose={() => setEditingShift(null)}
+          onSuccess={() => {
+            loadData();
+          }}
+        />
+      )}
+
+      {manualShiftModalState && (
+        <ManualShiftModal
+          staff={manualShiftModalState.staff}
+          staffList={hodAuditData.staffList}
+          adminAuth={adminAuth}
+          onClose={() => setManualShiftModalState(null)}
+          onSuccess={() => {
+            loadData();
+          }}
+        />
+      )}
     </div>
   );
 }

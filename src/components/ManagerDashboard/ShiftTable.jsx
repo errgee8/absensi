@@ -20,7 +20,8 @@ import {
   Check,
   FileText,
   Zap,
-  Timer
+  Timer,
+  Edit3
 } from 'lucide-react';
 import { formatWitaTimeOnly, formatWitaDateOnly, formatDuration } from '../../utils/time';
 import { resolveShift } from '../../utils/shiftResolver';
@@ -33,6 +34,7 @@ export default function ShiftTable({
   onInspectStaff,
   onAuthorizeEarlyCheckout,
   onGiveOvertime,
+  onEditShift,
   onVisitStaffProfile,
   overtimeSummaryByStaff = {},
   readersSet,
@@ -879,6 +881,18 @@ export default function ShiftTable({
                                   >
                                     <Zap className="w-2.5 h-2.5" />
                                     <span>Beri Lembur</span>
+                                  </button>
+                                )}
+
+                                {onEditShift && (
+                                  <button
+                                    type="button"
+                                    onClick={() => onEditShift(shift)}
+                                    className="px-2 py-1 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-black text-[9px] uppercase tracking-wider transition cursor-pointer shadow-xs flex items-center space-x-1"
+                                    title="Edit jam masuk, jam pulang, atau jadwal shift (Penyesuaian Audit HOD)"
+                                  >
+                                    <Edit3 className="w-2.5 h-2.5" />
+                                    <span>Edit Jam</span>
                                   </button>
                                 )}
                               </div>
