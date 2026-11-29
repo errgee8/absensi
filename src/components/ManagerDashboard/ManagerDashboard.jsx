@@ -247,6 +247,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
       let startDate = null;
       let endDate = null;
 
+      const CLEAN_RESET_DATE = '2026-11-23';
       if (dateRange === 'CUSTOM' && specificDate) {
         startDate = specificDate;
         endDate = specificDate;
@@ -261,13 +262,17 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
         const [y, m, d] = currentOpToday.split('-').map(Number);
         const past7 = new Date(Date.UTC(y, m - 1, d - 7, 12, 0, 0));
         const past7Str = `${past7.getUTCFullYear()}-${String(past7.getUTCMonth() + 1).padStart(2, '0')}-${String(past7.getUTCDate()).padStart(2, '0')}`;
-        startDate = past7Str;
+        startDate = past7Str < CLEAN_RESET_DATE ? CLEAN_RESET_DATE : past7Str;
         endDate = currentOpToday;
       } else if (dateRange === 'THIS_MONTH') {
         const [year, month] = currentOpToday.split('-');
-        startDate = `${year}-${month}-01`;
+        const mStart = `${year}-${month}-01`;
+        startDate = mStart < CLEAN_RESET_DATE ? CLEAN_RESET_DATE : mStart;
         const lastDay = new Date(Number(year), Number(month), 0).getDate();
         endDate = `${year}-${month}-${String(lastDay).padStart(2, '0')}`;
+      } else if (dateRange === 'SINCE_RESET' || dateRange === 'ALL') {
+        startDate = CLEAN_RESET_DATE;
+        endDate = currentOpToday;
       }
 
       const currentMonthKey = currentOpToday.slice(0, 7);
@@ -281,23 +286,35 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
           search
         }),
         getStats(),
-        getStaffList().catch(() => []),
+        getStaffList('ALL').catch(() => []),
         getLeaveRequests({}).catch(() => []),
         getManagerOvertimeLogs().catch(() => ({ logs: [] })),
-        getPoints({ month: currentMonthKey }).catch(() => ({ staffTotals: [] })),
-        getStaffDayAdjustments(currentMonthKey).catch(() => [])
+        getPoints({ cycleKey: 'ALL' }).catch(() => ({ staffTotals: [] })),
+        getStaffDayAdjustments(currentMonthKey).catch(() => ({ adjustments: [] }))
       ]);
+
+      const rawLeave = Array.isArray(leaveData) ? leaveData : [];
+      const cleanLeave = rawLeave.filter((lr) => {
+        const d = String(lr.start_date || lr.date || lr.created_at || '').slice(0, 10);
+        return !d || d >= CLEAN_RESET_DATE;
+      });
+      const rawOt = otRes?.logs || [];
+      const cleanOt = rawOt.filter((ot) => {
+        const d = String(ot.overtime_date || '').slice(0, 10);
+        return !d || d >= CLEAN_RESET_DATE;
+      });
+      const cleanAdj = Array.isArray(adjData) ? adjData : (adjData?.adjustments || []);
 
       setShifts(shiftsData || []);
       setStats(statsData);
       setHodAuditData({
         staffList: Array.isArray(staffListData) ? staffListData : (staffListData?.staff || []),
-        leaveRequests: Array.isArray(leaveData) ? leaveData : [],
-        overtimeLogs: otRes?.logs || [],
+        leaveRequests: cleanLeave,
+        overtimeLogs: cleanOt,
         pointTotals: ptData?.staffTotals || [],
-        dayAdjustments: Array.isArray(adjData) ? adjData : [],
-        startDate: startDate || '',
-        endDate: endDate || ''
+        dayAdjustments: cleanAdj,
+        startDate: startDate || CLEAN_RESET_DATE,
+        endDate: endDate || currentOpToday
       });
     } catch (err) {
       console.error('Failed to load dashboard data:', err);
@@ -402,11 +419,13 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
   const lcOnDuty = React.useMemo(() => onDutyShifts.filter((s) => s.staff_venue !== 'JP Karaoke'), [onDutyShifts]);
 
   const getExportDateBounds = () => {
+    const CLEAN_RESET_DATE = '2026-11-23';
     const nowApp = getAppNow();
     const todayYmd = getOperationalDateYMD(nowApp);
     const [y, m, d] = todayYmd.split('-').map(Number);
     const minDt = new Date(Date.UTC(y, m - 1, d - EXPORT_RETENTION_DAYS, 12, 0, 0));
-    const minYmd = `${minDt.getUTCFullYear()}-${String(minDt.getUTCMonth() + 1).padStart(2, '0')}-${String(minDt.getUTCDate()).padStart(2, '0')}`;
+    const rawMinYmd = `${minDt.getUTCFullYear()}-${String(minDt.getUTCMonth() + 1).padStart(2, '0')}-${String(minDt.getUTCDate()).padStart(2, '0')}`;
+    const minYmd = rawMinYmd < CLEAN_RESET_DATE ? CLEAN_RESET_DATE : rawMinYmd;
     const monthStart = `${String(y)}-${String(m).padStart(2, '0')}-01`;
     const defaultStart = monthStart < minYmd ? minYmd : monthStart;
     return { todayYmd, minYmd, defaultStart };
@@ -460,7 +479,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
         Promise.all(Array.from(yearKeys).map((yr) => getLeaveRequests({ year: yr }).catch(() => []))),
         Promise.all(monthKeys.map((ym) => getStaffDayAdjustments(ym).catch(() => ({ adjustments: [] })))),
         getManagerOvertimeLogs().catch(() => ({ logs: [] })),
-        getPoints({ cycleKey: 'CURRENT' }).catch(() => null)
+        getPoints({ cycleKey: 'ALL' }).catch(() => null)
       ]);
 
       const allLeaveRequests = leaveResults.flat();
@@ -960,7 +979,13 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
               <div className="flex items-center space-x-2">
                 <button
                   type="button"
-                  onClick={() => setAuditViewMode('HOD_SUMMARY')}
+                  onClick={() => {
+                    setAuditViewMode('HOD_SUMMARY');
+                    if (dateRange === 'TODAY' || dateRange === 'YESTERDAY') {
+                      setSpecificDate('');
+                      setDateRange('SINCE_RESET');
+                    }
+                  }}
                   className={`px-3.5 py-2 rounded-xl text-xs font-black transition flex items-center space-x-1.5 cursor-pointer ${
                     auditViewMode === 'HOD_SUMMARY'
                       ? 'bg-blue-600 text-white shadow-md shadow-blue-600/25'
@@ -985,16 +1010,16 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
               </div>
 
               <div className="flex items-center space-x-2">
-                {auditViewMode === 'HOD_SUMMARY' && dateRange !== 'THIS_MONTH' && (
+                {auditViewMode === 'HOD_SUMMARY' && dateRange !== 'SINCE_RESET' && (
                   <button
                     type="button"
                     onClick={() => {
                       setSpecificDate('');
-                      setDateRange('THIS_MONTH');
+                      setDateRange('SINCE_RESET');
                     }}
                     className="px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 text-[11px] font-black transition cursor-pointer"
                   >
-                    Tampilkan Bulan Ini (1 s/d Hari Ini)
+                    Tampilkan Sejak Reset (23 Nov - Hari Ini)
                   </button>
                 )}
                 {!isReadOnly && (

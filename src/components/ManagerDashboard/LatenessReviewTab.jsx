@@ -40,26 +40,33 @@ export default function LatenessReviewTab({
   const loadLateShifts = useCallback(async () => {
     setLoading(true);
     try {
+      const CLEAN_RESET_DATE = '2026-11-23';
       const now = new Date();
       const opToday = getOperationalDateYMD(now);
-      let startDate = null;
-      let endDate = null;
+      let startDate = CLEAN_RESET_DATE;
+      let endDate = opToday;
 
       if (period === 'THIS_MONTH') {
         const [y, m] = opToday.split('-');
-        startDate = `${y}-${m}-01`;
+        const monthStart = `${y}-${m}-01`;
+        startDate = monthStart < CLEAN_RESET_DATE ? CLEAN_RESET_DATE : monthStart;
         const lastDay = new Date(Number(y), Number(m), 0).getDate();
         endDate = `${y}-${m}-${String(lastDay).padStart(2, '0')}`;
       } else if (period === 'LAST_7') {
         const [y, m, d] = opToday.split('-').map(Number);
         const dt = new Date(Date.UTC(y, m - 1, d - 7, 12, 0, 0));
-        startDate = dt.toISOString().slice(0, 10);
+        const d7 = dt.toISOString().slice(0, 10);
+        startDate = d7 < CLEAN_RESET_DATE ? CLEAN_RESET_DATE : d7;
         endDate = opToday;
       } else if (period === 'LAST_30') {
         const [y, m, d] = opToday.split('-').map(Number);
         const dt = new Date(Date.UTC(y, m - 1, d - 30, 12, 0, 0));
-        startDate = dt.toISOString().slice(0, 10);
+        const d30 = dt.toISOString().slice(0, 10);
+        startDate = d30 < CLEAN_RESET_DATE ? CLEAN_RESET_DATE : d30;
         endDate = opToday;
+      } else if (period === 'ALL') {
+        startDate = CLEAN_RESET_DATE;
+        endDate = null;
       }
 
       const data = await getShifts({ startDate, endDate });

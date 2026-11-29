@@ -228,6 +228,18 @@ export default function FilterBar({
             </button>
             <button
               type="button"
+              onClick={() => handlePresetDate('SINCE_RESET')}
+              className={`px-2.5 py-1.5 rounded-xl text-xs font-bold transition active:scale-95 ${
+                dateRange === 'SINCE_RESET' && !specificDate
+                  ? 'bg-emerald-600 text-white shadow-sm'
+                  : 'bg-[#1c2230] text-emerald-300 hover:text-white hover:bg-emerald-700/40 border border-emerald-500/30'
+              }`}
+              title="Data bersih sejak reset terakhir (23 Nov 2026 s/d Hari Ini)"
+            >
+              Sejak Reset (23 Nov)
+            </button>
+            <button
+              type="button"
               onClick={() => handlePresetDate('ALL')}
               className={`px-2.5 py-1.5 rounded-xl text-xs font-bold transition active:scale-95 ${
                 dateRange === 'ALL' && !specificDate
