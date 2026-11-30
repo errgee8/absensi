@@ -192,3 +192,48 @@ export function resolveShift(shift, schedules = []) {
     badgeClass: selectedColor.badgeClass
   };
 }
+
+export function computeShiftLateMinutes(shift, schedules = [], preResolvedInfo = null) {
+  if (!shift) return 0;
+  const info = preResolvedInfo || resolveShift(shift, schedules);
+  if (
+    info?.shiftNumber === 99 ||
+    String(info?.shiftName || '').toLowerCase().includes('fleksibel')
+  ) {
+    return 0;
+  }
+
+  const scheduledStart =
+    info?.startTime && info.startTime !== '-'
+      ? info.startTime
+      : shift.scheduled_start;
+  const checkinIso = shift.checkin_time || shift.check_in_time;
+
+  if (!scheduledStart || !String(scheduledStart).includes(':') || !checkinIso) {
+    return 0;
+  }
+
+  try {
+    const [schedH, schedM] = String(scheduledStart).split(':').map(Number);
+    if (Number.isNaN(schedH) || Number.isNaN(schedM)) return 0;
+
+    const parts = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Makassar',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false
+    }).formatToParts(new Date(checkinIso));
+
+    const curH = parseInt(parts.find((p) => p.type === 'hour')?.value || '0', 10);
+    const curM = parseInt(parts.find((p) => p.type === 'minute')?.value || '0', 10);
+    const curTotal = curH * 60 + curM;
+    const schedTotal = schedH * 60 + schedM;
+
+    let diff = curTotal - schedTotal;
+    if (diff < -720) diff += 1440;
+    if (diff > 720) diff -= 1440;
+    return Math.max(0, diff);
+  } catch {
+    return 0;
+  }
+}

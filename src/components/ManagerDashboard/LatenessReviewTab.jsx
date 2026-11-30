@@ -17,7 +17,7 @@ import {
   formatWitaTimeOnly,
   formatWitaDateOnly
 } from '../../utils/time';
-import { resolveShift } from '../../utils/shiftResolver';
+import { resolveShift, computeShiftLateMinutes } from '../../utils/shiftResolver';
 import { showToast } from '../Common/Toast';
 
 export default function LatenessReviewTab({
@@ -89,7 +89,7 @@ export default function LatenessReviewTab({
     (shifts || []).forEach((s) => {
       const flags = Array.isArray(s.flags) ? s.flags : [];
       const info = resolveShift(s, schedules);
-      const resolvedMins = info?.lateMinutes > 0 ? info.lateMinutes : 0;
+      const resolvedMins = computeShiftLateMinutes(s, schedules, info);
 
       const isApproved =
         s.late_status === 'APPROVED' ||
