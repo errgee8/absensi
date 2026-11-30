@@ -25,10 +25,10 @@ export default function ToiletScannerModal({ isOpen, onClose, onLocationSelected
       let token = decodedText.trim();
       if (token.includes('/inspect/')) {
         const parts = token.split('/inspect/');
-        token = parts[1].split('?')[0].trim();
-      } else if (token.includes('token=')) {
+        token = parts[1].split('?')[0].split('/')[0].trim();
+      } else if (token.includes('?')) {
         const urlParams = new URLSearchParams(token.split('?')[1]);
-        token = urlParams.get('token') || token;
+        token = urlParams.get('toilet') || urlParams.get('token') || urlParams.get('scan') || urlParams.get('qr') || token;
       }
 
       const matched = RESTROOM_LOCATIONS.find(

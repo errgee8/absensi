@@ -37,8 +37,9 @@ export default function ToiletInspectionTab() {
   const handleGenerateQr = async (loc) => {
     const token = loc?.qr_token || loc?.id || '';
     if (!token) return;
+    const qrPayloadUrl = `${window.location.origin}/?toilet=${encodeURIComponent(token)}`;
     try {
-      const qrDataUrl = await QRCode.toDataURL(token, {
+      const qrDataUrl = await QRCode.toDataURL(qrPayloadUrl, {
         width: 520,
         margin: 2,
         errorCorrectionLevel: 'H',
