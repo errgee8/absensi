@@ -1,5 +1,5 @@
 import React, { useState, useRef } from 'react';
-import { X, CheckCircle, AlertTriangle, Camera, RefreshCw, Send, Loader2, Sparkles, Building2, User } from 'lucide-react';
+import { X, CheckCircle, AlertTriangle, Camera, RefreshCw, Send, Loader2, Sparkles, Building2, User, Circle } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { ROUTINE_TASKS, submitRestroomInspection } from '../../utils/toiletService';
 import { stampPhotoWithAppTime } from '../../utils/watermark';
@@ -10,9 +10,9 @@ export default function ToiletChecklistForm({ location, staff, onClose, onSucces
     (t) => t.applicable_gender === 'all' || t.applicable_gender === location.gender
   );
 
-  // Default all tasks to 'pass'
+  // Default all tasks to neutral (null = Belum Dicek) so staff must inspect each item
   const [taskStatuses, setTaskStatuses] = useState(
-    applicableTasks.reduce((acc, t) => ({ ...acc, [t.id]: 'pass' }), {})
+    applicableTasks.reduce((acc, t) => ({ ...acc, [t.id]: null }), {})
   );
 
   // Photo capture state
@@ -27,11 +27,15 @@ export default function ToiletChecklistForm({ location, staff, onClose, onSucces
   const streamRef = useRef(null);
 
   const toggleTask = (taskId) => {
-    setTaskStatuses((prev) => ({
-      ...prev,
-      [taskId]: prev[taskId] === 'pass' ? 'fail' : 'pass'
-    }));
+    setTaskStatuses((prev) => {
+      const cur = prev[taskId];
+      const next = cur === null || cur === undefined ? 'pass' : cur === 'pass' ? 'fail' : 'pass';
+      return { ...prev, [taskId]: next };
+    });
   };
+
+  const checkedCount = applicableTasks.filter((t) => taskStatuses[t.id] === 'pass' || taskStatuses[t.id] === 'fail').length;
+  const uncheckedCount = applicableTasks.length - checkedCount;
 
   const startCamera = async (mode = facingMode) => {
     setCameraActive(true);
@@ -95,8 +99,23 @@ export default function ToiletChecklistForm({ location, staff, onClose, onSucces
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setSubmitting(true);
     setErrorMsg(null);
+
+    if (uncheckedCount > 0) {
+      const msg = `Harap periksa semua poin checklist terlebih dahulu (${uncheckedCount} poin masih belum dicek).`;
+      setErrorMsg(msg);
+      showToast(msg, 'error');
+      return;
+    }
+
+    if (!photoBase64) {
+      const msg = 'Foto bukti kondisi toilet wajib diambil dari kamera sebelum mengirim laporan.';
+      setErrorMsg(msg);
+      showToast(msg, 'error');
+      return;
+    }
+
+    setSubmitting(true);
 
     try {
       await submitRestroomInspection({
@@ -170,15 +189,17 @@ export default function ToiletChecklistForm({ location, staff, onClose, onSucces
           {/* Checklist Tasks List */}
           <div>
             <div className="flex items-center justify-between mb-2">
-              <label className="text-slate-950 font-black text-xs uppercase tracking-wider">
-                Daftar Pengecekan Standar ({applicableTasks.length} Poin)
+              <label className="text-slate-100 font-black text-xs uppercase tracking-wider">
+                Daftar Pengecekan ({checkedCount}/{applicableTasks.length} Dicek)
               </label>
-              <span className="text-[11px] text-slate-700 font-bold">Klik item untuk ubah status</span>
+              <span className="text-[11px] text-slate-400 font-bold">Tap item untuk cek (OK / Bermasalah)</span>
             </div>
 
             <div className="space-y-2">
               {applicableTasks.map((task) => {
-                const isPass = taskStatuses[task.id] === 'pass';
+                const status = taskStatuses[task.id];
+                const isPass = status === 'pass';
+                const isFail = status === 'fail';
                 return (
                   <div
                     key={task.id}
@@ -186,16 +207,24 @@ export default function ToiletChecklistForm({ location, staff, onClose, onSucces
                     className={`p-3.5 rounded-2xl border-2 transition-all cursor-pointer flex items-center justify-between select-none ${
                       isPass
                         ? 'bg-emerald-50 border-emerald-300 hover:bg-emerald-100/70 shadow-sm'
-                        : 'bg-amber-50 border-amber-400 hover:bg-amber-100/70 shadow-sm'
+                        : isFail
+                        ? 'bg-amber-50 border-amber-400 hover:bg-amber-100/70 shadow-sm'
+                        : 'bg-[#12161f] border-slate-700 hover:border-slate-500 shadow-sm'
                     }`}
                   >
                     <div className="flex items-center space-x-2.5">
                       {isPass ? (
                         <CheckCircle className="w-5 h-5 text-emerald-700 shrink-0 stroke-[2.5]" />
-                      ) : (
+                      ) : isFail ? (
                         <AlertTriangle className="w-5 h-5 text-amber-700 shrink-0 stroke-[2.5]" />
+                      ) : (
+                        <Circle className="w-5 h-5 text-slate-400 shrink-0 stroke-[2.2]" />
                       )}
-                      <span className={`text-sm font-black ${isPass ? 'text-slate-950' : 'text-amber-950'}`}>
+                      <span
+                        className={`text-sm font-black ${
+                          isPass ? 'text-slate-950' : isFail ? 'text-amber-950' : 'text-slate-200'
+                        }`}
+                      >
                         {task.title}
                       </span>
                     </div>
@@ -204,10 +233,12 @@ export default function ToiletChecklistForm({ location, staff, onClose, onSucces
                       className={`px-3 py-1 rounded-xl text-xs font-black uppercase tracking-wider shadow-sm ${
                         isPass
                           ? 'bg-emerald-700 text-white'
-                          : 'bg-amber-600 text-white'
+                          : isFail
+                          ? 'bg-amber-600 text-white'
+                          : 'bg-slate-700 text-slate-200'
                       }`}
                     >
-                      {isPass ? 'Bersih / OK' : 'Perlu Perhatian'}
+                      {isPass ? 'Bersih / OK' : isFail ? 'Perlu Perhatian' : 'Belum Dicek'}
                     </span>
                   </div>
                 );
@@ -217,8 +248,8 @@ export default function ToiletChecklistForm({ location, staff, onClose, onSucces
 
           {/* Photo Capture Section */}
           <div>
-            <label className="text-slate-950 font-black text-xs uppercase tracking-wider block mb-2">
-              Foto Bukti Kondisi Toilet (Langsung dari Kamera)
+            <label className="text-slate-100 font-black text-xs uppercase tracking-wider block mb-2">
+              Foto Bukti Kondisi Toilet <span className="text-rose-400">*Wajib</span>
             </label>
 
             {cameraActive ? (
@@ -295,7 +326,7 @@ export default function ToiletChecklistForm({ location, staff, onClose, onSucces
 
           {/* Notes */}
           <div>
-            <label className="text-slate-950 font-black text-xs uppercase tracking-wider block mb-1">
+            <label className="text-slate-100 font-black text-xs uppercase tracking-wider block mb-1">
               Catatan Tambahan (Opsional)
             </label>
             <textarea
