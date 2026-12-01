@@ -484,7 +484,9 @@ export async function computeLeaderboard(targetMonthStr) {
       ? Math.round((ts.pass_count / ts.total_inspections) * 100)
       : 100;
 
-    const photoUrl = (matchedStaff && staffPhotoMap[matchedStaff.id]) ? staffPhotoMap[matchedStaff.id] : (ts.latest_photo_url || null);
+    const photoUrl = (matchedStaff && (staffPhotoMap[matchedStaff.id] || matchedStaff.photo_url))
+      ? (staffPhotoMap[matchedStaff.id] || matchedStaff.photo_url)
+      : (ts.latest_photo_url || null);
 
     return {
       name: ts.name,

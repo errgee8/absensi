@@ -491,11 +491,11 @@ function LeaderCongratulationBanner({ monthName, attendanceLeader, toiletLeader,
                   <span>#1</span>
                 </div>
                 <StaffAvatarFrame
-                  src={st.photo_url}
+                  photo={st.photo_url}
                   name={st.name}
-                  tier={getStreakTier(st.streak_count)}
+                  streak={st.streak_count || 0}
                   size="lg"
-                  isVip={isVipStaff(st.name)}
+                  isVip={isVipStaff({ name: st.name })}
                 />
               </div>
 
