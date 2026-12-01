@@ -437,18 +437,129 @@ function NeedsImprovementSpotlight({ staff }) {
   );
 }
 
+// Monthly Leader Congratulation Showcase Banner (Top #1 for Every Category)
+function LeaderCongratulationBanner({ monthName, attendanceLeader, toiletLeader, onVisitStaff }) {
+  if (!attendanceLeader && !toiletLeader) return null;
+
+  const categories = [
+    attendanceLeader && {
+      key: 'attendance',
+      categoryLabel: '1. Kedisiplinan Absensi',
+      leader: attendanceLeader,
+      metricText: `${attendanceLeader.score} Poin • ${attendanceLeader.total_days} Hari Kerja`,
+      cardClass: 'bg-gradient-to-br from-amber-500/20 via-slate-900/90 to-yellow-500/10 border-amber-400/60',
+      badgeClass: 'bg-amber-400 text-slate-950',
+      accentText: 'text-amber-300'
+    },
+    toiletLeader && {
+      key: 'toilet',
+      categoryLabel: '2. Inspeksi Toilet QR',
+      leader: toiletLeader,
+      metricText: `${toiletLeader.score} Poin • ${toiletLeader.inspection_count || 0} Inspeksi`,
+      cardClass: 'bg-gradient-to-br from-cyan-500/20 via-slate-900/90 to-emerald-500/10 border-cyan-400/60',
+      badgeClass: 'bg-cyan-400 text-slate-950',
+      accentText: 'text-cyan-300'
+    }
+  ].filter(Boolean);
+
+  return (
+    <div className="rounded-3xl border-2 border-amber-400/70 bg-gradient-to-r from-amber-950/60 via-slate-950/95 to-cyan-950/60 p-4 sm:p-5 shadow-2xl relative overflow-hidden">
+      <div className="absolute -top-10 left-1/2 -translate-x-1/2 w-96 h-24 bg-amber-400/20 blur-3xl pointer-events-none" />
+
+      <div className="text-center mb-4 relative z-10">
+        <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-amber-400/15 border border-amber-400/40 text-amber-300 text-[10px] font-black uppercase tracking-widest mb-1.5">
+          <Crown className="w-3.5 h-3.5" />
+          <span>Hall of Fame • Juara #1 Setiap Kategori</span>
+        </div>
+        <h3 className="text-base sm:text-xl font-black tracking-tight bg-gradient-to-r from-amber-200 via-yellow-100 to-cyan-200 bg-clip-text text-transparent">
+          🎉 Congratulation for {monthName || 'This Month'} Leader 🏆
+        </h3>
+      </div>
+
+      <div className={`grid grid-cols-1 ${categories.length > 1 ? 'md:grid-cols-2' : ''} gap-3 sm:gap-4 relative z-10`}>
+        {categories.map((cat) => {
+          const st = cat.leader;
+          return (
+            <div
+              key={cat.key}
+              onClick={() => onVisitStaff?.(st)}
+              className={`${cat.cardClass} border-2 rounded-2xl p-3.5 sm:p-4 flex items-center space-x-3.5 cursor-pointer hover:scale-[1.01] transition shadow-lg`}
+            >
+              <div className="relative shrink-0">
+                <div className={`absolute -top-2 -left-2 z-20 px-2 py-0.5 rounded-full text-[10px] font-black shadow-md flex items-center space-x-1 ${cat.badgeClass}`}>
+                  <Crown className="w-3 h-3" />
+                  <span>#1</span>
+                </div>
+                <StaffAvatarFrame
+                  src={st.photo_url}
+                  name={st.name}
+                  tier={getStreakTier(st.streak_count)}
+                  size="lg"
+                  isVip={isVipStaff(st.name)}
+                />
+              </div>
+
+              <div className="min-w-0 flex-1">
+                <span className={`text-[10px] font-black uppercase tracking-wider ${cat.accentText} block`}>
+                  {cat.categoryLabel}
+                </span>
+                <h4 className="text-base sm:text-lg font-black text-white truncate mt-0.5">
+                  {st.name}
+                </h4>
+                <p className="text-[11px] text-slate-300 font-bold truncate">
+                  {st.venue} • {st.division || st.role}
+                </p>
+                <div className="mt-1.5 inline-flex items-center px-2.5 py-0.5 rounded-lg bg-slate-950/80 border border-white/10 text-[11px] font-black text-white">
+                  {cat.metricText}
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+const MONTH_NAMES_SHORT = [
+  'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+  'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
+];
+
+function getRecentMonthsOptions(count = 4) {
+  const now = new Date();
+  const witaStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Makassar' }).format(now);
+  const [y, m] = witaStr.split('-').map(Number);
+  const opts = [];
+  for (let i = 0; i < count; i++) {
+    const dt = new Date(Date.UTC(y, m - 1 - i, 15));
+    const yy = dt.getUTCFullYear();
+    const mm = dt.getUTCMonth() + 1;
+    const key = `${yy}-${String(mm).padStart(2, '0')}`;
+    const label = `${MONTH_NAMES_SHORT[mm - 1]} ${yy}${i === 0 ? ' (Bulan Ini)' : i === 1 ? ' (Bulan Lalu)' : ''}`;
+    opts.push({ key, label });
+  }
+  return opts;
+}
+
 export default function LeaderboardModal({ isOpen, onClose, onVisitStaff = null }) {
   if (!isOpen) return null;
 
+  const monthOptions = React.useMemo(() => getRecentMonthsOptions(4), []);
+  const currentMonthKey = monthOptions[0]?.key || '';
+  const prevMonthKey = monthOptions[1]?.key || '';
+
+  const [selectedMonth, setSelectedMonth] = useState(currentMonthKey);
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  const fetchLeaderboard = async () => {
+  const fetchLeaderboard = async (targetMonth = selectedMonth) => {
     try {
       setLoading(true);
       setError(null);
-      const res = await fetch('/api/leaderboard');
+      const qs = targetMonth ? `?month=${encodeURIComponent(targetMonth)}` : '';
+      const res = await fetch(`/api/leaderboard${qs}`, { cache: 'no-store' });
       if (!res.ok) throw new Error('Gagal mengambil data peringkat.');
       const json = await res.json();
       setData(json);
@@ -461,13 +572,16 @@ export default function LeaderboardModal({ isOpen, onClose, onVisitStaff = null 
   };
 
   useEffect(() => {
-    fetchLeaderboard();
-  }, []);
+    fetchLeaderboard(selectedMonth);
+  }, [selectedMonth]);
 
   const period = data?.period;
   const attendanceList = data?.attendance || [];
   const toiletList = data?.toilet || [];
   const needsImprovementStaff = data?.needsImprovement;
+  const isCurrentMonth = selectedMonth === currentMonthKey;
+  const attendanceLeader = attendanceList.filter((item) => item.total_days > 0)[0] || null;
+  const toiletLeader = toiletList[0] || null;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-slate-950/85 backdrop-blur-md animate-fade-in overflow-y-auto">
@@ -516,9 +630,13 @@ export default function LeaderboardModal({ isOpen, onClose, onVisitStaff = null 
                   <span>LEADERBOARD STAF TERAJIN</span>
                   <span className="anim-float-delay">✨</span>
                 </span>
-                <span className="px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-amber-400/15 text-amber-300 border border-amber-400/30 flex items-center space-x-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
-                  <span>Real-Time MTD</span>
+                <span className={`px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider border flex items-center space-x-1 ${
+                  isCurrentMonth
+                    ? 'bg-amber-400/15 text-amber-300 border-amber-400/30'
+                    : 'bg-cyan-400/15 text-cyan-300 border-cyan-400/30'
+                }`}>
+                  {isCurrentMonth && <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />}
+                  <span>{isCurrentMonth ? 'Real-Time MTD' : `Arsip ${period?.monthName || selectedMonth}`}</span>
                 </span>
               </div>
               <p className="text-xs text-slate-400 font-bold mt-0.5">
@@ -527,18 +645,41 @@ export default function LeaderboardModal({ isOpen, onClose, onVisitStaff = null 
             </div>
           </div>
 
-          {/* Action buttons */}
-          <div className="flex items-center space-x-2 self-end sm:self-auto">
-            <div className="hidden sm:flex items-center space-x-1 text-[11px] font-black text-amber-300/80 bg-slate-800/80 px-3 py-1.5 rounded-xl border border-amber-500/20">
-              <Columns className="w-3.5 h-3.5 text-amber-400" />
-              <span>Side-by-Side View</span>
-            </div>
+          {/* Action buttons + Month Selector */}
+          <div className="flex flex-wrap items-center gap-2 self-end sm:self-auto">
+            {prevMonthKey && (
+              <button
+                type="button"
+                onClick={() => setSelectedMonth(isCurrentMonth ? prevMonthKey : currentMonthKey)}
+                className={`px-3 py-1.5 rounded-xl text-[11px] font-black border transition cursor-pointer ${
+                  !isCurrentMonth
+                    ? 'bg-amber-500 text-slate-950 border-amber-400 shadow-md'
+                    : 'bg-slate-800/90 hover:bg-slate-700 text-amber-300 border-amber-500/30'
+                }`}
+                title="Lihat leaderboard bulan sebelumnya / kembali ke bulan ini"
+              >
+                {isCurrentMonth ? '📅 Bulan Sebelumnya' : '📅 Kembali ke Bulan Ini'}
+              </button>
+            )}
+
+            <select
+              value={selectedMonth}
+              onChange={(e) => setSelectedMonth(e.target.value)}
+              className="bg-slate-800/90 border border-amber-500/30 rounded-xl px-2.5 py-1.5 text-[11px] font-black text-white focus:outline-none focus:border-amber-400 cursor-pointer"
+              title="Pilih Bulan Leaderboard"
+            >
+              {monthOptions.map((opt) => (
+                <option key={opt.key} value={opt.key}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
 
             <button
-              onClick={fetchLeaderboard}
+              onClick={() => fetchLeaderboard(selectedMonth)}
               disabled={loading}
               className="p-2 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-amber-300 border border-amber-500/30 transition shadow-sm disabled:opacity-50"
-              title="Perbarui Data Real-time"
+              title="Perbarui Data"
             >
               <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
             </button>
@@ -573,6 +714,14 @@ export default function LeaderboardModal({ isOpen, onClose, onVisitStaff = null 
 
           {!loading && data && (
             <>
+              {/* CONGRATULATION FOR MONTH LEADER BANNER */}
+              <LeaderCongratulationBanner
+                monthName={period?.monthName || monthOptions.find((o) => o.key === selectedMonth)?.label}
+                attendanceLeader={attendanceLeader}
+                toiletLeader={toiletLeader}
+                onVisitStaff={onVisitStaff}
+              />
+
               {/* SIDE BY SIDE 2-COLUMN GRID */}
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5">
                 
