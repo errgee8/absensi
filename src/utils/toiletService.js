@@ -171,11 +171,61 @@ export async function submitRestroomInspection({
   const overallStatus = allPassed ? 'pass' : 'fail';
   const inspectionId = `ins-${Date.now()}`;
 
+  // Resolve or auto-sync staff_id in Toilet Supabase's staff_members table (prevents inspections_staff_id_fkey error)
+  let resolvedStaffId = staff?.id || staff?.legacy_code || staff?.uuid || null;
+  try {
+    const candidateIds = [staff?.id, staff?.legacy_code, staff?.uuid, staff?.id ? `staff-${staff.id}` : null]
+      .filter(Boolean)
+      .map(String);
+
+    let matchedMember = null;
+    if (candidateIds.length > 0) {
+      const { data: byIds } = await toiletClient
+        .from('staff_members')
+        .select('id')
+        .in('id', candidateIds)
+        .limit(1);
+      if (byIds && byIds.length > 0) matchedMember = byIds[0];
+    }
+
+    if (!matchedMember && staff?.name) {
+      const { data: byName } = await toiletClient
+        .from('staff_members')
+        .select('id')
+        .ilike('name', staff.name.trim())
+        .limit(1);
+      if (byName && byName.length > 0) matchedMember = byName[0];
+    }
+
+    if (matchedMember?.id) {
+      resolvedStaffId = matchedMember.id;
+    } else if (resolvedStaffId) {
+      const { error: upsertErr } = await toiletClient
+        .from('staff_members')
+        .upsert(
+          {
+            id: String(resolvedStaffId),
+            name: staff?.name || 'Staff',
+            pin: String(staff?.pin || '0000'),
+            role: `${staff?.venue || ''} - ${staff?.division || staff?.role || 'Staff'}`.replace(/^\s*-\s*/, '').trim(),
+            avatar_url: staff?.photo_url || null,
+            is_active: true
+          },
+          { onConflict: 'id' }
+        );
+      if (upsertErr) {
+        console.warn('staff_members auto-sync note:', upsertErr.message);
+      }
+    }
+  } catch (syncErr) {
+    console.warn('staff_members resolve note:', syncErr.message);
+  }
+
   const payload = {
     id: inspectionId,
     location_id: location.id,
     qr_token: location.qr_token,
-    staff_id: staff.id,
+    staff_id: resolvedStaffId,
     staff_name: staff.name,
     overall_status: overallStatus,
     photo_url: uploadedPhotoUrl,
@@ -186,11 +236,22 @@ export async function submitRestroomInspection({
     created_at: timestamp
   };
 
-  const { data, error } = await toiletClient
+  let { data, error } = await toiletClient
     .from('inspections')
     .insert(payload)
     .select()
     .single();
+
+  // Safety fallback: if FK still rejects staff_id, retry with staff_id: null so inspection is never lost
+  if (error && (error.code === '23503' || String(error.message || '').includes('inspections_staff_id_fkey'))) {
+    const retryRes = await toiletClient
+      .from('inspections')
+      .insert({ ...payload, staff_id: null })
+      .select()
+      .single();
+    data = retryRes.data;
+    error = retryRes.error;
+  }
 
   if (error) {
     console.error('Failed to insert inspection:', error);
