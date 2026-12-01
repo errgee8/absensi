@@ -455,7 +455,7 @@ function LeaderCongratulationBanner({ monthName, attendanceLeader, toiletLeader,
       key: 'toilet',
       categoryLabel: '2. Inspeksi Toilet QR',
       leader: toiletLeader,
-      metricText: `${toiletLeader.score} Poin • ${toiletLeader.inspection_count || 0} Inspeksi`,
+      metricText: `${toiletLeader.score} Poin • ${toiletLeader.total_inspections || toiletLeader.inspection_count || 0} Inspeksi`,
       cardClass: 'bg-gradient-to-br from-cyan-500/20 via-slate-900/90 to-emerald-500/10 border-cyan-400/60',
       badgeClass: 'bg-cyan-400 text-slate-950',
       accentText: 'text-cyan-300'
@@ -551,6 +551,7 @@ export default function LeaderboardModal({ isOpen, onClose, onVisitStaff = null 
 
   const [selectedMonth, setSelectedMonth] = useState(currentMonthKey);
   const [data, setData] = useState(null);
+  const [prevMonthData, setPrevMonthData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
@@ -559,10 +560,24 @@ export default function LeaderboardModal({ isOpen, onClose, onVisitStaff = null 
       setLoading(true);
       setError(null);
       const qs = targetMonth ? `?month=${encodeURIComponent(targetMonth)}` : '';
-      const res = await fetch(`/api/leaderboard${qs}`, { cache: 'no-store' });
+      const promises = [fetch(`/api/leaderboard${qs}`, { cache: 'no-store' })];
+      // Also fetch previous completed month for the Hall of Fame banner when viewing ongoing current month
+      const shouldFetchPrev = targetMonth === currentMonthKey && prevMonthKey;
+      if (shouldFetchPrev) {
+        promises.push(fetch(`/api/leaderboard?month=${encodeURIComponent(prevMonthKey)}`, { cache: 'no-store' }));
+      }
+
+      const [res, prevRes] = await Promise.all(promises);
       if (!res.ok) throw new Error('Gagal mengambil data peringkat.');
       const json = await res.json();
       setData(json);
+
+      if (shouldFetchPrev && prevRes?.ok) {
+        const prevJson = await prevRes.json();
+        setPrevMonthData(prevJson);
+      } else if (!shouldFetchPrev) {
+        setPrevMonthData(null);
+      }
     } catch (err) {
       console.error('Error fetching leaderboard:', err);
       setError(err.message || 'Terjadi kesalahan saat memuat leaderboard.');
@@ -580,8 +595,14 @@ export default function LeaderboardModal({ isOpen, onClose, onVisitStaff = null 
   const toiletList = data?.toilet || [];
   const needsImprovementStaff = data?.needsImprovement;
   const isCurrentMonth = selectedMonth === currentMonthKey;
-  const attendanceLeader = attendanceList.filter((item) => item.total_days > 0)[0] || null;
-  const toiletLeader = toiletList[0] || null;
+
+  // Hall of Fame Congratulation Banner: always celebrate the last completed month (e.g. November) when viewing ongoing month
+  const bannerSource = isCurrentMonth && prevMonthData ? prevMonthData : data;
+  const bannerMonthName = isCurrentMonth
+    ? (prevMonthData?.period?.monthName || monthOptions[1]?.label?.replace(' (Bulan Lalu)', '') || 'Bulan Lalu')
+    : (period?.monthName || monthOptions.find((o) => o.key === selectedMonth)?.label);
+  const attendanceLeader = (bannerSource?.attendance || []).filter((item) => item.total_days > 0)[0] || null;
+  const toiletLeader = (bannerSource?.toilet || [])[0] || null;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-slate-950/85 backdrop-blur-md animate-fade-in overflow-y-auto">
@@ -716,7 +737,7 @@ export default function LeaderboardModal({ isOpen, onClose, onVisitStaff = null 
             <>
               {/* CONGRATULATION FOR MONTH LEADER BANNER */}
               <LeaderCongratulationBanner
-                monthName={period?.monthName || monthOptions.find((o) => o.key === selectedMonth)?.label}
+                monthName={bannerMonthName}
                 attendanceLeader={attendanceLeader}
                 toiletLeader={toiletLeader}
                 onVisitStaff={onVisitStaff}
