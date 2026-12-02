@@ -12,14 +12,12 @@ import {
   Circle
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
-import { ROUTINE_TASKS, submitRestroomInspection } from '../../utils/toiletService';
+import { getApplicableToiletTasks, submitRestroomInspection } from '../../utils/toiletService';
 import { stampPhotoWithAppTime } from '../../utils/watermark';
 import { showToast } from '../Common/Toast';
 
 export default function ToiletChecklistForm({ location, staff, onClose, onSuccess }) {
-  const applicableTasks = ROUTINE_TASKS.filter(
-    (t) => t.applicable_gender === 'all' || t.applicable_gender === location.gender
-  );
+  const applicableTasks = getApplicableToiletTasks(location);
 
   // Default all tasks to neutral (null = Belum Dicek) so staff must inspect each item
   const [taskStatuses, setTaskStatuses] = useState(

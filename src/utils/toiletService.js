@@ -64,12 +64,26 @@ export const ROUTINE_TASKS = [
   { id: 'task-kaca-bersih', title: 'KACA BERSIH', applicable_gender: 'all' },
   { id: 'task-tissue-roll-terisi', title: 'TISSUE ROLL TERISI', applicable_gender: 'all' },
   { id: 'task-tissue-tangan-terisi', title: 'TISSUE TANGAN TERISI', applicable_gender: 'all' },
-  { id: 'task-sabun-tangan-terisi', title: 'SABUN TANGAN TERISI', applicable_gender: 'all' },
+  { id: 'task-sabun-tangan-terisi', title: 'SABUN TANGAN TERISI DAN BOTOL BERSIH', applicable_gender: 'all' },
   { id: 'task-urinoir-bersih', title: 'URINOIR BERSIH', applicable_gender: 'male' },
+  { id: 'task-es-batu-urinoir', title: 'ES BATU DI URINOIR', applicable_gender: 'male', applicable_building: 'LuckyCat' },
   { id: 'task-toilet-bersih', title: 'TOILET BERSIH', applicable_gender: 'all' },
   { id: 'task-sampah-kosong', title: 'SAMPAH KOSONG', applicable_gender: 'all' },
   { id: 'task-ruangan-harum', title: 'RUANGAN HARUM', applicable_gender: 'all' }
 ];
+
+export function getApplicableToiletTasks(location) {
+  return ROUTINE_TASKS.filter((t) => {
+    const genderOk = t.applicable_gender === 'all' || t.applicable_gender === location?.gender;
+    if (!genderOk) return false;
+    if (t.applicable_building) {
+      const b = String(location?.building || '').toLowerCase();
+      const id = String(location?.id || '').toLowerCase();
+      return b.includes(t.applicable_building.toLowerCase()) || id.startsWith('lc-');
+    }
+    return true;
+  });
+}
 
 export async function getToiletLocations() {
   try {
@@ -155,9 +169,7 @@ export async function submitRestroomInspection({
     uploadedPhotoUrl = await uploadToiletPhoto(photoBase64, location.qr_token);
   }
 
-  const applicableTasks = ROUTINE_TASKS.filter(
-    (t) => t.applicable_gender === 'all' || t.applicable_gender === location.gender
-  );
+  const applicableTasks = getApplicableToiletTasks(location);
 
   // Upload each checklist item's distinct photo proof in parallel
   const uploadedTaskUrls = await Promise.all(
