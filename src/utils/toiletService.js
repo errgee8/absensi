@@ -164,7 +164,7 @@ export async function submitRestroomInspection({
     status: taskStatuses[t.id] || 'pass',
     isAdhoc: false,
     priority: 'normal',
-    photo_url: t.photo_url || uploadedPhotoUrl
+    photo_url: t.photo_url || null
   }));
 
   const allPassed = taskResults.every((t) => t.status === 'pass');

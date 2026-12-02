@@ -25,6 +25,15 @@ import { getToiletLocations, getRecentToiletInspections } from '../../utils/toil
 import ZoomableImage from '../Common/ZoomableImage';
 
 export default function ToiletInspectionTab() {
+  const getUniqueInspectionPhotos = (ins) => {
+    if (!ins) return [];
+    const urls = new Set();
+    if (ins.photo_url) urls.add(ins.photo_url);
+    (ins.task_results || []).forEach((t) => {
+      if (t?.photo_url) urls.add(t.photo_url);
+    });
+    return Array.from(urls);
+  };
   const [locations, setLocations] = useState([]);
   const [inspections, setInspections] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -517,7 +526,7 @@ export default function ToiletInspectionTab() {
                               <Eye className="w-3.5 h-3.5 text-white stroke-[2.5]" />
                             </div>
                             <span className="absolute bottom-0.5 right-0.5 bg-blue-950/90 text-white text-[9px] font-black px-1 rounded shadow">
-                              {ins.task_results?.filter((t) => t.photo_url)?.length || 1} 📷
+                              {getUniqueInspectionPhotos(ins).length || 1} 📷
                             </span>
                           </button>
                         ) : (
@@ -531,7 +540,7 @@ export default function ToiletInspectionTab() {
                           onClick={() => handleOpenInspection(ins, 0)}
                           className="px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-black border border-blue-200 transition shadow-sm"
                         >
-                          Lihat ({ins.task_results?.filter((t) => t.photo_url)?.length || 0} Foto)
+                          Lihat ({getUniqueInspectionPhotos(ins).length} Foto)
                         </button>
                       </td>
                     </tr>
@@ -546,9 +555,11 @@ export default function ToiletInspectionTab() {
       {/* Inspection Detail Modal */}
       {selectedInspection && (() => {
         const tasks = selectedInspection.task_results || [];
+        const uniquePhotos = getUniqueInspectionPhotos(selectedInspection);
+        const hasMultipleDistinctPhotos = uniquePhotos.length > 1;
         const activeTask = tasks[selectedTaskIndex] || tasks[0] || null;
         const activePhoto = activeTask?.photo_url || selectedInspection.photo_url;
-        const totalPhotos = tasks.filter((t) => t.photo_url).length || (selectedInspection.photo_url ? 1 : 0);
+        const totalPhotos = uniquePhotos.length;
         const isPass = activeTask?.status === 'pass';
 
         return (
@@ -599,10 +610,10 @@ export default function ToiletInspectionTab() {
                   <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
                     <div className="flex items-center space-x-2">
                       <span className="px-2.5 py-1 rounded-xl bg-blue-600 text-white text-xs font-black shadow-sm">
-                        Foto {selectedTaskIndex + 1} dari {tasks.length}
+                        {hasMultipleDistinctPhotos ? `Foto ${selectedTaskIndex + 1} dari ${tasks.length}` : 'Foto Bukti Toilet'}
                       </span>
-                      <h4 className="text-sm font-black text-slate-950">
-                        {activeTask?.taskTitle || activeTask?.taskId || 'Foto Bukti Toilet'}
+                      <h4 className="text-sm font-black text-slate-100">
+                        {hasMultipleDistinctPhotos ? (activeTask?.taskTitle || activeTask?.taskId || 'Foto Bukti Toilet') : 'Bukti Inspeksi Keseluruhan'}
                       </h4>
                     </div>
 
@@ -689,8 +700,8 @@ export default function ToiletInspectionTab() {
                     )}
                   </div>
 
-                  {/* Horizontal Thumbnail Slider / Quick Switcher */}
-                  {tasks.length > 0 && (
+                  {/* Horizontal Thumbnail Slider / Quick Switcher (Only when tasks have distinct photos) */}
+                  {hasMultipleDistinctPhotos && tasks.length > 0 && (
                     <div className="flex items-center space-x-2 overflow-x-auto py-2.5 mt-1 no-scrollbar">
                       {tasks.map((t, idx) => {
                         const isCurrent = idx === selectedTaskIndex;
@@ -835,7 +846,9 @@ export default function ToiletInspectionTab() {
               {/* Modal Footer */}
               <div className="p-4 bg-slate-50 border-t-2 border-slate-200 flex items-center justify-between">
                 <span className="text-xs text-slate-600 font-bold">
-                  Menampilkan foto {selectedTaskIndex + 1} dari {tasks.length} item checklist
+                  {hasMultipleDistinctPhotos
+                    ? `Menampilkan foto ${selectedTaskIndex + 1} dari ${tasks.length} item checklist`
+                    : `Menampilkan 1 foto bukti • ${tasks.length} poin checklist`}
                 </span>
                 <button
                   type="button"
