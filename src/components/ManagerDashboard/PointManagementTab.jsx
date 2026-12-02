@@ -645,11 +645,12 @@ export default function PointManagementTab({ adminAuth, isReadOnly = false, onPo
         </div>
       </div>
 
-      {/* SECTION 1: Give Point Form (OM & AM) */}
-      <form
-        onSubmit={handleSubmitPoint}
-        className="bg-[#161b24] border border-slate-800 rounded-3xl p-5 shadow-xl space-y-4"
-      >
+      {/* SECTION 1: Give Point Form (OM & AM - Hidden in View Only) */}
+      {!isReadOnly && (
+        <form
+          onSubmit={handleSubmitPoint}
+          className="bg-[#161b24] border border-slate-800 rounded-3xl p-5 shadow-xl space-y-4"
+        >
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-800">
           <div className="flex items-center space-x-2.5">
             <div className="w-8 h-8 rounded-xl bg-blue-600/20 border border-blue-500/30 text-blue-400 flex items-center justify-center">
@@ -1046,7 +1047,8 @@ export default function PointManagementTab({ adminAuth, isReadOnly = false, onPo
             </div>
           </div>
         </div>
-      </form>
+        </form>
+      )}
 
       {/* SECTION 2: Sub-tabs + Filters + Data Tables */}
       <div className="bg-[#161b24] border border-slate-800 rounded-3xl p-5 shadow-xl space-y-4">
@@ -1268,13 +1270,15 @@ export default function PointManagementTab({ adminAuth, isReadOnly = false, onPo
                         )}
                       </td>
                       <td className="py-3 px-4 text-right space-x-1.5 whitespace-nowrap">
-                        <button
-                          type="button"
-                          onClick={() => quickSelectStaff(row.staff_id)}
-                          className="px-2.5 py-1.5 rounded-xl bg-blue-600/20 hover:bg-blue-600 text-blue-300 hover:text-white border border-blue-500/30 text-[11px] font-bold transition cursor-pointer"
-                        >
-                          + Beri Poin
-                        </button>
+                        {!isReadOnly && (
+                          <button
+                            type="button"
+                            onClick={() => quickSelectStaff(row.staff_id)}
+                            className="px-2.5 py-1.5 rounded-xl bg-blue-600/20 hover:bg-blue-600 text-blue-300 hover:text-white border border-blue-500/30 text-[11px] font-bold transition cursor-pointer"
+                          >
+                            + Beri Poin
+                          </button>
+                        )}
                         {(row.violation_count > 0 || row.plus_count > 0 || row.pending_count > 0 || row.total_points !== 0) && (
                           <button
                             type="button"

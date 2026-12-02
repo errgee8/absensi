@@ -4,7 +4,7 @@ import { formatWitaDateTime, formatDuration } from '../../utils/time';
 import { reviewLateCheckin, authorizeEarlyCheckout } from '../../utils/api';
 import ZoomableImage from '../Common/ZoomableImage';
 
-export default function PhotoDetailModal({ shift, type = 'in', onClose, onShiftUpdated, adminAuth }) {
+export default function PhotoDetailModal({ shift, type = 'in', onClose, onShiftUpdated, adminAuth, isReadOnly = false }) {
   if (!shift) return null;
 
   const initialTab = type === 'break_start' || type === 'break_end' ? 'break' : (type || 'in');
@@ -560,7 +560,8 @@ export default function PhotoDetailModal({ shift, type = 'in', onClose, onShiftU
               </div>
 
               {/* Management Review Form */}
-              <div className="pt-2 border-t border-slate-800 space-y-2">
+              {!isReadOnly && (
+                <div className="pt-2 border-t border-slate-800 space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="text-[10px] font-black uppercase text-slate-400 block">
                     Aksi Review (Manager / Assistant Manager):
@@ -692,11 +693,12 @@ export default function PhotoDetailModal({ shift, type = 'in', onClose, onShiftU
                   </div>
                 </div>
               </div>
+              )}
             </div>
           )}
 
           {/* Manager Early Check-Out Override Card */}
-          {!shift.checkout_time && (
+          {!isReadOnly && !shift.checkout_time && (
             <div className={`rounded-2xl p-4 border transition ${
               isEarlyAuthorized
                 ? 'bg-emerald-950/30 border-emerald-500/40'

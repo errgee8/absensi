@@ -797,7 +797,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
               </>
             )}
 
-            {(!isReadOnly || isStrictViewOnly) && (
+            {!isReadOnly && (
               <button
                 onClick={() => setActiveTab('MONITORING')}
                 className={`flex items-center space-x-2 px-4 py-2.5 rounded-xl text-xs font-bold transition ${
@@ -1211,7 +1211,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
         )}
 
         {/* Tab 9: MONITORING (Preserved in DOM for instant 0ms switching) */}
-        {(!isReadOnly || isStrictViewOnly) && visitedTabs.has('MONITORING') && (
+        {!isReadOnly && visitedTabs.has('MONITORING') && (
           <div className={activeTab === 'MONITORING' ? 'block' : 'hidden'}>
             <MonitoringAuditTab adminAuth={adminAuth} isReadOnly={isStrictViewOnly || isReadOnly} />
           </div>
@@ -1241,6 +1241,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
             shift={inspectData.shift}
             type={inspectData.type}
             adminAuth={adminAuth}
+            isReadOnly={isReadOnly || isStrictViewOnly}
             onShiftUpdated={() => {
               loadData();
               loadPendingLeaveCount();
