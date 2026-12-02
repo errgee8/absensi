@@ -144,6 +144,7 @@ export async function submitRestroomInspection({
   location,
   staff,
   taskStatuses, // { [taskId]: 'pass' | 'fail' }
+  taskPhotos = {}, // { [taskId]: base64DataUrl }
   photoBase64,
   notes = ''
 }) {
@@ -158,14 +159,27 @@ export async function submitRestroomInspection({
     (t) => t.applicable_gender === 'all' || t.applicable_gender === location.gender
   );
 
-  const taskResults = applicableTasks.map((t) => ({
+  // Upload each checklist item's distinct photo proof in parallel
+  const uploadedTaskUrls = await Promise.all(
+    applicableTasks.map(async (t) => {
+      const b64 = taskPhotos?.[t.id];
+      if (!b64) return t.photo_url || null;
+      return await uploadToiletPhoto(b64, `${location.qr_token}/${t.id}`);
+    })
+  );
+
+  const taskResults = applicableTasks.map((t, idx) => ({
     taskId: t.id,
     taskTitle: t.title,
     status: taskStatuses[t.id] || 'pass',
     isAdhoc: false,
     priority: 'normal',
-    photo_url: t.photo_url || null
+    photo_url: uploadedTaskUrls[idx] || null
   }));
+
+  if (!uploadedPhotoUrl) {
+    uploadedPhotoUrl = taskResults.find((t) => t.photo_url)?.photo_url || null;
+  }
 
   const allPassed = taskResults.every((t) => t.status === 'pass');
   const overallStatus = allPassed ? 'pass' : 'fail';

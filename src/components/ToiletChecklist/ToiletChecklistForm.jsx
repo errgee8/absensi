@@ -1,5 +1,16 @@
 import React, { useState, useRef } from 'react';
-import { X, CheckCircle, AlertTriangle, Camera, RefreshCw, Send, Loader2, Sparkles, Building2, User, Circle } from 'lucide-react';
+import {
+  X,
+  CheckCircle,
+  AlertTriangle,
+  Camera,
+  RefreshCw,
+  Send,
+  Loader2,
+  Building2,
+  User,
+  Circle
+} from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { ROUTINE_TASKS, submitRestroomInspection } from '../../utils/toiletService';
 import { stampPhotoWithAppTime } from '../../utils/watermark';
@@ -14,11 +25,13 @@ export default function ToiletChecklistForm({ location, staff, onClose, onSucces
   const [taskStatuses, setTaskStatuses] = useState(
     applicableTasks.reduce((acc, t) => ({ ...acc, [t.id]: null }), {})
   );
+  // Per-task mandatory photo proof: { [taskId]: base64DataUrl }
+  const [taskPhotos, setTaskPhotos] = useState({});
 
-  // Photo capture state
+  // Camera capture state for a specific task
   const [cameraActive, setCameraActive] = useState(false);
-  const [photoBase64, setPhotoBase64] = useState(null);
-  const [facingMode, setFacingMode] = useState('environment'); // back camera default for toilet photo
+  const [activePhotoTaskId, setActivePhotoTaskId] = useState(null);
+  const [facingMode, setFacingMode] = useState('environment');
   const [notes, setNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState(null);
@@ -26,18 +39,22 @@ export default function ToiletChecklistForm({ location, staff, onClose, onSucces
   const videoRef = useRef(null);
   const streamRef = useRef(null);
 
-  const toggleTask = (taskId) => {
-    setTaskStatuses((prev) => {
-      const cur = prev[taskId];
-      const next = cur === null || cur === undefined ? 'pass' : cur === 'pass' ? 'fail' : 'pass';
-      return { ...prev, [taskId]: next };
-    });
+  const setTaskStatus = (taskId, status) => {
+    setTaskStatuses((prev) => ({ ...prev, [taskId]: status }));
   };
 
-  const checkedCount = applicableTasks.filter((t) => taskStatuses[t.id] === 'pass' || taskStatuses[t.id] === 'fail').length;
+  const checkedCount = applicableTasks.filter(
+    (t) => taskStatuses[t.id] === 'pass' || taskStatuses[t.id] === 'fail'
+  ).length;
   const uncheckedCount = applicableTasks.length - checkedCount;
 
-  const startCamera = async (mode = facingMode) => {
+  const photoCount = applicableTasks.filter((t) => Boolean(taskPhotos[t.id])).length;
+  const missingPhotoCount = applicableTasks.length - photoCount;
+
+  const activePhotoTask = applicableTasks.find((t) => t.id === activePhotoTaskId) || null;
+
+  const startCameraForTask = async (taskId, mode = facingMode) => {
+    setActivePhotoTaskId(taskId);
     setCameraActive(true);
     try {
       if (streamRef.current) {
@@ -54,6 +71,7 @@ export default function ToiletChecklistForm({ location, staff, onClose, onSucces
       console.warn('Camera error:', err);
       showToast('Tidak dapat mengakses kamera: ' + err.message, 'error');
       setCameraActive(false);
+      setActivePhotoTaskId(null);
     }
   };
 
@@ -63,36 +81,42 @@ export default function ToiletChecklistForm({ location, staff, onClose, onSucces
       streamRef.current = null;
     }
     setCameraActive(false);
+    setActivePhotoTaskId(null);
   };
 
   const switchCamera = () => {
     const nextMode = facingMode === 'environment' ? 'user' : 'environment';
     setFacingMode(nextMode);
-    startCamera(nextMode);
+    if (activePhotoTaskId) {
+      startCameraForTask(activePhotoTaskId, nextMode);
+    }
   };
 
   const takePhoto = async () => {
-    if (!videoRef.current) return;
+    if (!videoRef.current || !activePhotoTaskId) return;
+    const taskTitle = activePhotoTask?.title || 'Inspeksi Toilet';
     try {
       const watermarked = await stampPhotoWithAppTime({
         source: videoRef.current,
         staffName: staff?.name || 'Staff CS',
-        status: 'Inspeksi Kebersihan Toilet',
+        status: `Cek: ${taskTitle}`,
         locationName: location?.name || 'Toilet',
-        maxWidth: 1280,
-        quality: 0.8
+        maxWidth: 1024,
+        quality: 0.78
       });
-      setPhotoBase64(watermarked);
+      setTaskPhotos((prev) => ({ ...prev, [activePhotoTaskId]: watermarked }));
       stopCamera();
     } catch (err) {
       console.error('Failed to stamp toilet photo:', err);
-      // Fallback capture
       const canvas = document.createElement('canvas');
-      canvas.width = videoRef.current.videoWidth || 1280;
+      canvas.width = videoRef.current.videoWidth || 1024;
       canvas.height = videoRef.current.videoHeight || 720;
       const ctx = canvas.getContext('2d');
       ctx.drawImage(videoRef.current, 0, 0, canvas.width, canvas.height);
-      setPhotoBase64(canvas.toDataURL('image/jpeg', 0.75));
+      setTaskPhotos((prev) => ({
+        ...prev,
+        [activePhotoTaskId]: canvas.toDataURL('image/jpeg', 0.75)
+      }));
       stopCamera();
     }
   };
@@ -102,14 +126,15 @@ export default function ToiletChecklistForm({ location, staff, onClose, onSucces
     setErrorMsg(null);
 
     if (uncheckedCount > 0) {
-      const msg = `Harap periksa semua poin checklist terlebih dahulu (${uncheckedCount} poin masih belum dicek).`;
+      const msg = `Harap tentukan status (OK / Bermasalah) untuk semua poin checklist (${uncheckedCount} poin belum dicek).`;
       setErrorMsg(msg);
       showToast(msg, 'error');
       return;
     }
 
-    if (!photoBase64) {
-      const msg = 'Foto bukti kondisi toilet wajib diambil dari kamera sebelum mengirim laporan.';
+    if (missingPhotoCount > 0) {
+      const firstMissing = applicableTasks.find((t) => !taskPhotos[t.id]);
+      const msg = `Setiap poin checklist wajib melampirkan foto bukti (${missingPhotoCount} poin belum ada foto, mis. ${firstMissing?.title || ''}).`;
       setErrorMsg(msg);
       showToast(msg, 'error');
       return;
@@ -122,7 +147,7 @@ export default function ToiletChecklistForm({ location, staff, onClose, onSucces
         location,
         staff,
         taskStatuses,
-        photoBase64,
+        taskPhotos,
         notes
       });
 
@@ -141,8 +166,8 @@ export default function ToiletChecklistForm({ location, staff, onClose, onSucces
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fade-in text-slate-200">
-      <div className="bg-[#161b24] border border-slate-800 rounded-3xl max-w-lg w-full overflow-hidden shadow-2xl flex flex-col max-h-[90vh]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-sm animate-fade-in text-slate-200">
+      <div className="bg-[#161b24] border border-slate-800 rounded-3xl max-w-lg w-full overflow-hidden shadow-2xl flex flex-col max-h-[92vh]">
         {/* Header */}
         <div className="p-4 sm:p-5 bg-gradient-to-r from-blue-950 via-indigo-950 to-[#12161f] border-b border-slate-800 text-white flex items-center justify-between">
           <div>
@@ -167,161 +192,189 @@ export default function ToiletChecklistForm({ location, staff, onClose, onSucces
           </button>
         </div>
 
-        {/* Staff Identity Bar */}
-        <div className="p-3 bg-[#12161f] border-b border-slate-800 flex items-center justify-between text-xs px-5">
+        {/* Staff Identity & Progress Bar */}
+        <div className="p-3 bg-[#12161f] border-b border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs px-4 sm:px-5">
           <div className="flex items-center space-x-2 text-slate-300 font-extrabold">
             <User className="w-4 h-4 text-blue-400 stroke-[2.5]" />
-            <span>Petugas Inspeksi: <strong className="text-white font-black">{staff.name}</strong></span>
+            <span>Petugas: <strong className="text-white font-black">{staff.name}</strong></span>
           </div>
-          <span className="text-xs font-mono text-blue-300 font-black bg-[#1c2230] px-2.5 py-1 rounded-lg border border-slate-700">
-            {location.qr_token}
-          </span>
+          <div className="flex items-center space-x-2">
+            <span className={`px-2 py-0.5 rounded-lg text-[10px] font-black border ${
+              uncheckedCount === 0
+                ? 'bg-emerald-950/70 text-emerald-300 border-emerald-500/40'
+                : 'bg-slate-800 text-slate-300 border-slate-700'
+            }`}>
+              Status: {checkedCount}/{applicableTasks.length}
+            </span>
+            <span className={`px-2 py-0.5 rounded-lg text-[10px] font-black border ${
+              missingPhotoCount === 0
+                ? 'bg-emerald-950/70 text-emerald-300 border-emerald-500/40'
+                : 'bg-rose-950/70 text-rose-300 border-rose-500/40'
+            }`}>
+              Foto: {photoCount}/{applicableTasks.length}
+            </span>
+          </div>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-5 space-y-5 text-xs max-h-[75vh] overflow-y-auto">
+        {/* Live Camera Capture Overlay when taking photo for a task */}
+        {cameraActive && (
+          <div className="p-4 bg-[#0f131b] border-b border-blue-500/40 space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-black text-blue-300 uppercase tracking-wider">
+                📷 Foto Bukti: {activePhotoTask?.title || 'Checklist'}
+              </span>
+              <button
+                type="button"
+                onClick={stopCamera}
+                className="text-xs font-bold text-slate-400 hover:text-white"
+              >
+                Tutup Kamera
+              </button>
+            </div>
+            <div className="relative aspect-video bg-black rounded-2xl overflow-hidden shadow-md border border-slate-700">
+              <video
+                ref={videoRef}
+                autoPlay
+                playsInline
+                className="w-full h-full object-cover"
+              />
+              <button
+                type="button"
+                onClick={switchCamera}
+                className="absolute top-2 right-2 p-2 rounded-xl bg-black/70 text-white hover:bg-black/90 shadow"
+                title="Putar Kamera"
+              >
+                <RefreshCw className="w-4 h-4 stroke-[2.5]" />
+              </button>
+            </div>
+            <div className="flex space-x-2">
+              <button
+                type="button"
+                onClick={takePhoto}
+                className="flex-1 py-3 bg-blue-600 hover:bg-blue-500 text-white rounded-xl font-black text-xs shadow-md shadow-blue-600/30 flex items-center justify-center space-x-2 cursor-pointer"
+              >
+                <Camera className="w-4 h-4 stroke-[2.5]" />
+                <span>Jepret Foto ({activePhotoTask?.title})</span>
+              </button>
+              <button
+                type="button"
+                onClick={stopCamera}
+                className="px-4 py-3 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl font-black text-xs cursor-pointer"
+              >
+                Batal
+              </button>
+            </div>
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} className="p-4 sm:p-5 space-y-4 text-xs overflow-y-auto flex-1">
           {errorMsg && (
-            <div className="p-3.5 bg-rose-50 border-2 border-rose-300 text-rose-900 rounded-xl text-xs flex items-center space-x-2 font-bold">
-              <AlertTriangle className="w-4 h-4 shrink-0 text-rose-600 stroke-[2.5]" />
+            <div className="p-3.5 bg-rose-950/70 border border-rose-500/50 text-rose-200 rounded-xl text-xs flex items-center space-x-2 font-bold">
+              <AlertTriangle className="w-4 h-4 shrink-0 text-rose-400 stroke-[2.5]" />
               <span>{errorMsg}</span>
             </div>
           )}
 
-          {/* Checklist Tasks List */}
+          {/* Checklist Tasks List (Each item requires status + photo proof) */}
           <div>
             <div className="flex items-center justify-between mb-2">
               <label className="text-slate-100 font-black text-xs uppercase tracking-wider">
-                Daftar Pengecekan ({checkedCount}/{applicableTasks.length} Dicek)
+                Daftar Pengecekan ({applicableTasks.length} Poin • Wajib Foto Tiap Poin)
               </label>
-              <span className="text-[11px] text-slate-400 font-bold">Tap item untuk cek (OK / Bermasalah)</span>
             </div>
 
-            <div className="space-y-2">
-              {applicableTasks.map((task) => {
+            <div className="space-y-2.5">
+              {applicableTasks.map((task, idx) => {
                 const status = taskStatuses[task.id];
                 const isPass = status === 'pass';
                 const isFail = status === 'fail';
+                const taskPhoto = taskPhotos[task.id];
+
                 return (
                   <div
                     key={task.id}
-                    onClick={() => toggleTask(task.id)}
-                    className={`p-3.5 rounded-2xl border-2 transition-all cursor-pointer flex items-center justify-between select-none ${
+                    className={`p-3 rounded-2xl border-2 transition-all space-y-2.5 ${
                       isPass
-                        ? 'bg-emerald-50 border-emerald-300 hover:bg-emerald-100/70 shadow-sm'
+                        ? 'bg-emerald-950/30 border-emerald-500/50'
                         : isFail
-                        ? 'bg-amber-50 border-amber-400 hover:bg-amber-100/70 shadow-sm'
-                        : 'bg-[#12161f] border-slate-700 hover:border-slate-500 shadow-sm'
+                        ? 'bg-amber-950/30 border-amber-500/50'
+                        : 'bg-[#12161f] border-slate-700'
                     }`}
                   >
-                    <div className="flex items-center space-x-2.5">
-                      {isPass ? (
-                        <CheckCircle className="w-5 h-5 text-emerald-700 shrink-0 stroke-[2.5]" />
-                      ) : isFail ? (
-                        <AlertTriangle className="w-5 h-5 text-amber-700 shrink-0 stroke-[2.5]" />
-                      ) : (
-                        <Circle className="w-5 h-5 text-slate-400 shrink-0 stroke-[2.2]" />
-                      )}
-                      <span
-                        className={`text-sm font-black ${
-                          isPass ? 'text-slate-950' : isFail ? 'text-amber-950' : 'text-slate-200'
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center space-x-2 min-w-0">
+                        {isPass ? (
+                          <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0 stroke-[2.5]" />
+                        ) : isFail ? (
+                          <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 stroke-[2.5]" />
+                        ) : (
+                          <Circle className="w-4 h-4 text-slate-400 shrink-0 stroke-[2.2]" />
+                        )}
+                        <span className="text-xs sm:text-sm font-black text-white truncate">
+                          {idx + 1}. {task.title}
+                        </span>
+                      </div>
+
+                      {/* Photo Thumbnail or Capture Button */}
+                      <button
+                        type="button"
+                        onClick={() => startCameraForTask(task.id)}
+                        className={`shrink-0 px-2.5 py-1.5 rounded-xl text-[11px] font-black flex items-center space-x-1.5 border transition cursor-pointer ${
+                          taskPhoto
+                            ? 'bg-emerald-600/20 border-emerald-500/50 text-emerald-300 hover:bg-emerald-600/30'
+                            : 'bg-blue-600 hover:bg-blue-500 border-blue-500 text-white shadow-sm'
                         }`}
                       >
-                        {task.title}
-                      </span>
+                        {taskPhoto ? (
+                          <>
+                            <img
+                              src={taskPhoto}
+                              alt={task.title}
+                              className="w-5 h-5 rounded object-cover border border-emerald-400/60"
+                            />
+                            <span>✓ Ulangi Foto</span>
+                          </>
+                        ) : (
+                          <>
+                            <Camera className="w-3.5 h-3.5" />
+                            <span>Foto Wajib</span>
+                          </>
+                        )}
+                      </button>
                     </div>
 
-                    <span
-                      className={`px-3 py-1 rounded-xl text-xs font-black uppercase tracking-wider shadow-sm ${
-                        isPass
-                          ? 'bg-emerald-700 text-white'
-                          : isFail
-                          ? 'bg-amber-600 text-white'
-                          : 'bg-slate-700 text-slate-200'
-                      }`}
-                    >
-                      {isPass ? 'Bersih / OK' : isFail ? 'Perlu Perhatian' : 'Belum Dicek'}
-                    </span>
+                    {/* Status Choice Pills (Neutral by default) */}
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setTaskStatus(task.id, 'pass')}
+                        className={`py-2 px-3 rounded-xl text-[11px] font-black border transition cursor-pointer flex items-center justify-center space-x-1.5 ${
+                          isPass
+                            ? 'bg-emerald-600 border-emerald-400 text-white shadow-sm'
+                            : 'bg-[#161b24] border-slate-700 text-slate-300 hover:border-emerald-500/50'
+                        }`}
+                      >
+                        <CheckCircle className="w-3.5 h-3.5" />
+                        <span>Bersih / OK</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setTaskStatus(task.id, 'fail')}
+                        className={`py-2 px-3 rounded-xl text-[11px] font-black border transition cursor-pointer flex items-center justify-center space-x-1.5 ${
+                          isFail
+                            ? 'bg-amber-600 border-amber-400 text-white shadow-sm'
+                            : 'bg-[#161b24] border-slate-700 text-slate-300 hover:border-amber-500/50'
+                        }`}
+                      >
+                        <AlertTriangle className="w-3.5 h-3.5" />
+                        <span>Perlu Perhatian</span>
+                      </button>
+                    </div>
                   </div>
                 );
               })}
             </div>
-          </div>
-
-          {/* Photo Capture Section */}
-          <div>
-            <label className="text-slate-100 font-black text-xs uppercase tracking-wider block mb-2">
-              Foto Bukti Kondisi Toilet <span className="text-rose-400">*Wajib</span>
-            </label>
-
-            {cameraActive ? (
-              <div className="space-y-2">
-                <div className="relative aspect-video bg-black rounded-2xl overflow-hidden shadow-md">
-                  <video
-                    ref={videoRef}
-                    autoPlay
-                    playsInline
-                    className="w-full h-full object-cover"
-                  />
-                  <button
-                    type="button"
-                    onClick={switchCamera}
-                    className="absolute top-2 right-2 p-2 rounded-xl bg-black/70 text-white hover:bg-black/90 shadow"
-                    title="Putar Kamera"
-                  >
-                    <RefreshCw className="w-4 h-4 stroke-[2.5]" />
-                  </button>
-                </div>
-                <div className="flex space-x-2">
-                  <button
-                    type="button"
-                    onClick={takePhoto}
-                    className="flex-1 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-black text-xs shadow-md shadow-blue-600/30 flex items-center justify-center space-x-2"
-                  >
-                    <Camera className="w-4 h-4 stroke-[2.5]" />
-                    <span>Jepret Foto</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={stopCamera}
-                    className="px-4 py-3 bg-slate-200 hover:bg-slate-300 text-slate-800 rounded-xl font-black text-xs"
-                  >
-                    Batal
-                  </button>
-                </div>
-              </div>
-            ) : photoBase64 ? (
-              <div className="space-y-2">
-                <div className="relative aspect-video rounded-2xl overflow-hidden border-2 border-slate-300 shadow-sm">
-                  <img
-                    src={photoBase64}
-                    alt="Toilet Evidence"
-                    className="w-full h-full object-cover"
-                  />
-                  <span className="absolute bottom-2 left-2 px-2.5 py-1 rounded-lg bg-emerald-700 text-white text-xs font-black">
-                    ✓ Foto Siap Dikirim
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => startCamera('environment')}
-                  className="w-full py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-900 rounded-xl font-black text-xs border-2 border-slate-300 flex items-center justify-center space-x-1.5 transition"
-                >
-                  <Camera className="w-4 h-4 stroke-[2.5]" />
-                  <span>Ambil Ulang Foto</span>
-                </button>
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => startCamera('environment')}
-                className="w-full py-4 px-4 bg-white hover:bg-blue-50 border-2 border-dashed border-slate-400 hover:border-blue-600 rounded-2xl flex flex-col items-center justify-center space-y-1.5 text-slate-800 transition"
-              >
-                <div className="w-12 h-12 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center">
-                  <Camera className="w-6 h-6 stroke-[2.5]" />
-                </div>
-                <span className="font-black text-sm text-slate-950">Buka Kamera &amp; Ambil Foto Toilet</span>
-                <span className="text-xs text-slate-600 font-bold">Bukti kebersihan visual untuk laporan manajemen</span>
-              </button>
-            )}
           </div>
 
           {/* Notes */}
@@ -334,36 +387,36 @@ export default function ToiletChecklistForm({ location, staff, onClose, onSucces
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Contoh: Kran wastafel kiri agak longgar, sabun sisa 1/4 botol..."
-              className="w-full p-3 bg-slate-50 border-2 border-slate-300 rounded-xl text-slate-950 font-bold focus:outline-none focus:border-blue-600 text-xs"
+              className="w-full p-3 bg-[#12161f] border border-slate-700 rounded-xl text-white font-bold focus:outline-none focus:border-blue-500 text-xs"
             />
           </div>
 
           {/* Footer Submit Buttons */}
-          <div className="pt-2 border-t-2 border-slate-200 flex space-x-2">
+          <div className="pt-2 border-t border-slate-800 flex space-x-2">
             <button
               type="button"
               onClick={() => {
                 stopCamera();
                 onClose();
               }}
-              className="flex-1 py-3 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl font-black text-xs transition"
+              className="flex-1 py-3 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl font-black text-xs transition cursor-pointer"
             >
               Batal
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="flex-2 py-3 px-6 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-black text-xs shadow-lg shadow-blue-600/30 active:scale-[0.98] transition flex items-center justify-center space-x-2"
+              className="flex-2 py-3 px-6 bg-blue-600 hover:bg-blue-500 text-white rounded-xl font-black text-xs shadow-lg shadow-blue-600/30 active:scale-[0.98] transition flex items-center justify-center space-x-2 cursor-pointer disabled:opacity-50"
             >
               {submitting ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Mengirim Laporan...</span>
+                  <span>Mengunggah {photoCount} Foto &amp; Menyimpan...</span>
                 </>
               ) : (
                 <>
                   <Send className="w-4 h-4 stroke-[2.5]" />
-                  <span>Kirim Checklist Toilet</span>
+                  <span>Kirim Checklist ({photoCount}/{applicableTasks.length} Foto)</span>
                 </>
               )}
             </button>
