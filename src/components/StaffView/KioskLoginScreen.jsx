@@ -301,11 +301,45 @@ export default function KioskLoginScreen({
           </button>
         </div>
 
-        {/* Auto-verifying Loading Indicator */}
+        {/* Auto-verifying Loading Overlay (Pure CSS, zero login delay) */}
         {loading && (
-          <div className="py-3.5 px-4 rounded-2xl bg-blue-600 text-white font-bold text-xs flex items-center justify-center space-x-2 animate-pulse shadow-md shadow-blue-600/30">
-            <Loader2 className="w-4 h-4 animate-spin text-white" />
-            <span>Memverifikasi PIN Staf...</span>
+          <div className="fixed inset-0 z-50 bg-[#0e121a]/95 backdrop-blur-md flex flex-col items-center justify-center p-6 pointer-events-auto">
+            <style>{`
+              @keyframes sp-title-fade {
+                0% { opacity: 0; transform: translateY(6px) scale(0.97); }
+                15% { opacity: 1; transform: translateY(0) scale(1); }
+                42% { opacity: 1; transform: translateY(0) scale(1); }
+                52% { opacity: 0; transform: translateY(-6px) scale(0.98); }
+                100% { opacity: 0; }
+              }
+              @keyframes sp-author-fade {
+                0%, 48% { opacity: 0; transform: translateY(6px) scale(0.97); }
+                62% { opacity: 1; transform: translateY(0) scale(1); }
+                88% { opacity: 1; transform: translateY(0) scale(1); }
+                100% { opacity: 0; transform: translateY(-6px) scale(0.98); }
+              }
+              .anim-sp-title { animation: sp-title-fade 1.5s ease-in-out infinite; }
+              .anim-sp-author { animation: sp-author-fade 1.5s ease-in-out infinite; }
+            `}</style>
+
+            <div className="relative h-20 w-full flex items-center justify-center">
+              <div className="absolute inset-0 flex flex-col items-center justify-center anim-sp-title">
+                <span className="text-2xl sm:text-3xl font-black tracking-tight bg-gradient-to-r from-blue-300 via-white to-indigo-300 bg-clip-text text-transparent">
+                  Staff Portal
+                </span>
+              </div>
+
+              <div className="absolute inset-0 flex flex-col items-center justify-center anim-sp-author">
+                <span className="text-base sm:text-lg font-bold tracking-widest uppercase text-slate-300">
+                  by <span className="text-amber-300 font-black">Ryan Gerrit</span>
+                </span>
+              </div>
+            </div>
+
+            <div className="mt-4 flex items-center space-x-2 text-xs text-slate-400 font-bold">
+              <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-400" />
+              <span>Memverifikasi PIN...</span>
+            </div>
           </div>
         )}
 
