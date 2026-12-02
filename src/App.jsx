@@ -152,7 +152,12 @@ export default function App() {
               onOpenLeaderboard={() => setLeaderboardOpen(true)}
             />
           ) : (
-            <Suspense fallback={<div className="min-h-screen bg-[#0e121a] flex items-center justify-center text-slate-400 font-bold">Memuat Dashboard Manager...</div>}>
+            <Suspense fallback={
+              <div className="min-h-screen bg-[#0e121a] flex flex-col items-center justify-center gap-3 text-slate-400 font-bold">
+                <img src="/loading-head.png" alt="Loading" className="w-14 h-14 object-contain animate-spin" />
+                <span>Memuat Dashboard Manager...</span>
+              </div>
+            }>
               <ManagerDashboard
                 venueSettings={venueSettings}
                 refreshSettings={loadAppData}

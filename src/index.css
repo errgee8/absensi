@@ -116,3 +116,18 @@ body, button, input, select, textarea, span, p, h1, h2, h3, h4, h5, h6, label, d
     display: inline-block !important;
   }
 }
+
+/* Global Spinning Head Loader Replacement */
+svg.animate-spin,
+.animate-spin.rounded-full {
+  background-image: url('/loading-head.png') !important;
+  background-size: contain !important;
+  background-position: center !important;
+  background-repeat: no-repeat !important;
+  border-color: transparent !important;
+  background-color: transparent !important;
+}
+
+svg.animate-spin > * {
+  opacity: 0 !important;
+}

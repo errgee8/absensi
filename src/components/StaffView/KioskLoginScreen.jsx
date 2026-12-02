@@ -322,7 +322,15 @@ export default function KioskLoginScreen({
               .anim-sp-author { animation: sp-author-fade 1.5s ease-in-out infinite; }
             `}</style>
 
-            <div className="relative h-20 w-full flex items-center justify-center">
+            <div className="mb-3">
+              <img
+                src="/loading-head.png"
+                alt="Loading"
+                className="w-16 h-16 object-contain animate-spin mx-auto drop-shadow-lg"
+              />
+            </div>
+
+            <div className="relative h-16 w-full flex items-center justify-center">
               <div className="absolute inset-0 flex flex-col items-center justify-center anim-sp-title">
                 <span className="text-2xl sm:text-3xl font-black tracking-tight bg-gradient-to-r from-blue-300 via-white to-indigo-300 bg-clip-text text-transparent">
                   Staff Portal
@@ -336,8 +344,7 @@ export default function KioskLoginScreen({
               </div>
             </div>
 
-            <div className="mt-4 flex items-center space-x-2 text-xs text-slate-400 font-bold">
-              <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-400" />
+            <div className="mt-3 flex items-center space-x-2 text-xs text-slate-400 font-bold">
               <span>Memverifikasi PIN...</span>
             </div>
           </div>
