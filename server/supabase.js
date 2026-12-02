@@ -203,7 +203,7 @@ export async function autoPurgeOldAttendancePhotos(retentionDays = 60, force = f
   }
 
   try {
-    const todayYmd = new Date().toISOString().substring(0, 10);
+    const todayYmd = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Makassar' }).format(new Date());
     if (!force) {
       const lastPurge = await cloudDb.getSetting('last_photo_purge_date');
       if (lastPurge === todayYmd) {
@@ -821,7 +821,7 @@ export const cloudDb = {
       query = query.lte('shift_date', endDate);
     }
 
-    const currentMonthKey = new Date().toISOString().substring(0, 7);
+    const currentMonthKey = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Makassar' }).format(new Date()).slice(0, 7);
 
     const [
       { data, error },

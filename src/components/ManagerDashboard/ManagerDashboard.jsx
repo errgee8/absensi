@@ -36,7 +36,7 @@ import { LayoutDashboard, Users, Clock, Radio, Building2, Sparkles, Eye, ShieldA
 export default function ManagerDashboard({ venueSettings, refreshSettings, adminAuth, isReadOnly = false, onOpenLeaderboard }) {
   // Tabs: 'AUDIT' | 'SCHEDULES' | 'STAFF' | 'TOILET'
   const [activeTab, setActiveTab] = useState('AUDIT');
-  const [visitedTabs, setVisitedTabs] = useState(() => new Set(['AUDIT']));
+  const [visitedTabs, setVisitedTabs] = useState(() => new Set(['AUDIT', 'LATE_REVIEW']));
   const [kudosModalOpen, setKudosModalOpen] = useState(false);
 
   useEffect(() => {
@@ -276,7 +276,22 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
       }
 
       const currentMonthKey = currentOpToday.slice(0, 7);
-      const [shiftsData, statsData, staffListData, leaveData, otRes, ptData, adjData] = await Promise.all([
+      const adjMonthKeys = [];
+      if (startDate && endDate) {
+        let cur = new Date(`${startDate}T12:00:00Z`);
+        const endCur = new Date(`${endDate}T12:00:00Z`);
+        while (cur <= endCur) {
+          const ym = `${cur.getUTCFullYear()}-${String(cur.getUTCMonth() + 1).padStart(2, '0')}`;
+          if (!adjMonthKeys.includes(ym)) adjMonthKeys.push(ym);
+          cur.setUTCDate(cur.getUTCDate() + 15);
+        }
+        const endYm = endDate.slice(0, 7);
+        if (!adjMonthKeys.includes(endYm)) adjMonthKeys.push(endYm);
+      } else {
+        adjMonthKeys.push(currentMonthKey);
+      }
+
+      const [shiftsData, statsData, staffListData, leaveData, otRes, ptData, adjResults] = await Promise.all([
         getShifts({
           startDate,
           endDate,
@@ -290,7 +305,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
         getLeaveRequests({}).catch(() => []),
         getManagerOvertimeLogs().catch(() => ({ logs: [] })),
         getPoints({ cycleKey: 'ALL' }).catch(() => ({ staffTotals: [] })),
-        getStaffDayAdjustments(currentMonthKey).catch(() => ({ adjustments: [] }))
+        Promise.all(adjMonthKeys.map((ym) => getStaffDayAdjustments(ym).catch(() => ({ adjustments: [] }))))
       ]);
 
       const rawLeave = Array.isArray(leaveData) ? leaveData : [];
@@ -303,7 +318,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
         const d = String(ot.overtime_date || '').slice(0, 10);
         return !d || d >= CLEAN_RESET_DATE;
       });
-      const cleanAdj = Array.isArray(adjData) ? adjData : (adjData?.adjustments || []);
+      const cleanAdj = (adjResults || []).flatMap((r) => (Array.isArray(r) ? r : (r?.adjustments || [])));
 
       setShifts(shiftsData || []);
       setStats(statsData);

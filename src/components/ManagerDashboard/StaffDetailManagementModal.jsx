@@ -206,11 +206,13 @@ export default function StaffDetailManagementModal({
 
     try {
       const now = new Date();
-      let targetMonthKey = now.toISOString().substring(0, 7);
+      const witaYmd = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Makassar' }).format(now);
+      const [wYear, wMonth] = witaYmd.split('-').map(Number);
+      let targetMonthKey = `${wYear}-${String(wMonth).padStart(2, '0')}`;
       if (mChoice === 'PREVIOUS') {
-        const prevMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-        const y = prevMonth.getFullYear();
-        const m = String(prevMonth.getMonth() + 1).padStart(2, '0');
+        const prevMonth = new Date(Date.UTC(wYear, wMonth - 2, 15));
+        const y = prevMonth.getUTCFullYear();
+        const m = String(prevMonth.getUTCMonth() + 1).padStart(2, '0');
         targetMonthKey = `${y}-${m}`;
       }
 

@@ -137,8 +137,9 @@ export default function HodAuditSummaryTable({
           }
         });
 
-        const adjEntry = (dayAdjustments || []).find((a) => matches(a));
-        const adjustmentDays = Number(adjEntry?.adjustment_days || 0);
+        const adjustmentDays = (dayAdjustments || [])
+          .filter((a) => matches(a))
+          .reduce((sum, a) => sum + Number(a.adjustment_days || 0), 0);
         const totalWorkDays = Math.max(0, uniqueDates.size + adjustmentDays);
 
         // 2. Leave / Izin / Sakit / Cuti

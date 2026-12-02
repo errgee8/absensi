@@ -3616,7 +3616,7 @@ router.get('/shifts', async (req, res) => {
   const localProfiles = getSetting('staff_profiles') || {};
   const localMoods = getSetting('staff_moods') || {};
 
-  const curMonthKey = new Date().toISOString().substring(0, 7);
+  const curMonthKey = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Makassar' }).format(new Date()).slice(0, 7);
   let monthRows = [];
   try {
     monthRows = db.prepare(`SELECT staff_id, date, flags, notes FROM shifts WHERE date >= ?`).all(`${curMonthKey}-01`);
