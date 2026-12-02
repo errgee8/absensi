@@ -34,6 +34,7 @@ import { showToast } from '../Common/Toast';
 import { LayoutDashboard, Users, Clock, Radio, Building2, Sparkles, Eye, ShieldAlert, Trophy, FileText, Megaphone, Activity, Award, Unlock, AlertCircle, Star, RefreshCw, Mail, Timer, FileSpreadsheet, X, Calendar } from 'lucide-react';
 
 export default function ManagerDashboard({ venueSettings, refreshSettings, adminAuth, isReadOnly = false, onOpenLeaderboard }) {
+  const isStrictViewOnly = Boolean(adminAuth?.strictViewOnly);
   // Tabs: 'AUDIT' | 'SCHEDULES' | 'STAFF' | 'TOILET'
   const [activeTab, setActiveTab] = useState('AUDIT');
   const [visitedTabs, setVisitedTabs] = useState(() => new Set(['AUDIT', 'LATE_REVIEW']));
@@ -595,14 +596,17 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
               <div>
                 <div className="flex items-center space-x-2">
                   <span className="text-sm font-bold text-white">
-                    Mode Pengawas (View Only)
+                    {isStrictViewOnly ? 'Mode View Only (Divisi View Only)' : 'Mode Pengawas (View Only)'}
                   </span>
                   <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-blue-950 text-blue-300 border border-blue-500/40">
                     Read Only
                   </span>
                 </div>
                 <p className="text-xs text-slate-300 font-medium mt-0.5">
-                  Login: <span className="font-bold text-blue-300">{adminAuth?.staffName || 'Assistant Manager'}</span> • Khusus monitoring laporan absensi &amp; kebersihan toilet. Akses pendaftaran dan perubahan data dinonaktifkan.
+                  Login: <span className="font-bold text-blue-300">{adminAuth?.staffName || 'Assistant Manager'}</span> •{' '}
+                  {isStrictViewOnly
+                    ? 'Akses khusus melihat seluruh laporan & data dashboard Manager. Tidak dapat mengedit, menyetujui, menghapus, export Excel/PDF, atau masuk pengaturan divisi & staff.'
+                    : 'Khusus monitoring laporan absensi & kebersihan toilet. Akses pendaftaran dan perubahan data dinonaktifkan.'}
                 </p>
               </div>
             </div>
@@ -779,18 +783,6 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                 </button>
 
                 <button
-                  onClick={() => setActiveTab('MONITORING')}
-                  className={`flex items-center space-x-2 px-4 py-2.5 rounded-xl text-xs font-bold transition ${
-                    activeTab === 'MONITORING'
-                      ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
-                      : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
-                  }`}
-                >
-                  <Activity className="w-4 h-4 stroke-[2.2]" />
-                  <span>Monitoring &amp; Log Akses</span>
-                </button>
-
-                <button
                   onClick={() => setActiveTab('SEND_MESSAGE')}
                   className={`flex items-center space-x-2 px-4 py-2.5 rounded-xl text-xs font-bold transition cursor-pointer ${
                     activeTab === 'SEND_MESSAGE'
@@ -803,6 +795,20 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                   <span>Kirim Pesan</span>
                 </button>
               </>
+            )}
+
+            {(!isReadOnly || isStrictViewOnly) && (
+              <button
+                onClick={() => setActiveTab('MONITORING')}
+                className={`flex items-center space-x-2 px-4 py-2.5 rounded-xl text-xs font-bold transition ${
+                  activeTab === 'MONITORING'
+                    ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
+                    : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
+                }`}
+              >
+                <Activity className="w-4 h-4 stroke-[2.2]" />
+                <span>Monitoring &amp; Log Akses</span>
+              </button>
             )}
           </div>
 
@@ -849,6 +855,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
               onOpenResetLeaderboard={() => setWipeModalOpen(true)}
               onOpenRecovery={() => setRecoveryModalOpen(true)}
               isReadOnly={isReadOnly}
+              isStrictViewOnly={isStrictViewOnly}
               onRefresh={loadData}
               loading={loading}
               isCardsCollapsed={isCardsCollapsed}
@@ -892,19 +899,21 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                   </div>
                 )}
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    setAnnouncementInitialTab(activeAnnouncement ? 'LIST' : 'CREATE');
-                    setAnnouncementsModalOpen(true);
-                  }}
-                  className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-black shadow-md shadow-blue-600/30 transition flex items-center space-x-1.5"
-                >
-                  <Eye className="w-3.5 h-3.5" />
-                  <span>{activeAnnouncement ? 'Lihat Bukti Baca & Kelola' : '+ Buat Pengumuman (Manager)'}</span>
-                </button>
+                {(activeAnnouncement || !isStrictViewOnly) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAnnouncementInitialTab(activeAnnouncement ? 'LIST' : 'CREATE');
+                      setAnnouncementsModalOpen(true);
+                    }}
+                    className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-black shadow-md shadow-blue-600/30 transition flex items-center space-x-1.5"
+                  >
+                    <Eye className="w-3.5 h-3.5" />
+                    <span>{activeAnnouncement ? 'Lihat Bukti Baca' : '+ Buat Pengumuman (Manager)'}</span>
+                  </button>
+                )}
 
-                {activeAnnouncement && (
+                {activeAnnouncement && !isStrictViewOnly && !isReadOnly && (
                   <button
                     type="button"
                     onClick={() => {
@@ -1087,9 +1096,9 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                 hasActiveAnnouncement={Boolean(activeAnnouncement)}
                 density={density}
                 onInspectPhoto={(shift, type) => setInspectData({ shift, type })}
-                onReviewLate={(shift) => setLateReviewShift(shift)}
-                onAuthorizeEarlyCheckout={handleOpenEarlyCheckoutModal}
-                onGiveOvertime={handleOpenGiveOvertimeModal}
+                onReviewLate={isStrictViewOnly ? undefined : (shift) => setLateReviewShift(shift)}
+                onAuthorizeEarlyCheckout={isStrictViewOnly ? undefined : handleOpenEarlyCheckoutModal}
+                onGiveOvertime={isStrictViewOnly ? undefined : handleOpenGiveOvertimeModal}
                 onEditShift={!isReadOnly ? (shift) => setEditingShift(shift) : undefined}
                 overtimeSummaryByStaff={overtimeSummaryByStaff}
                 onVisitStaffProfile={(staffId) => setVisitedStaffId(staffId)}
@@ -1138,7 +1147,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
         {/* Tab 2: TOILET (Preserved in DOM for instant 0ms switching) */}
         {visitedTabs.has('TOILET') && (
           <div className={activeTab === 'TOILET' ? 'block' : 'hidden'}>
-            <ToiletInspectionTab />
+            <ToiletInspectionTab isReadOnly={isStrictViewOnly} />
           </div>
         )}
 
@@ -1147,6 +1156,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
           <div className={activeTab === 'LEAVE' ? 'block' : 'hidden'}>
             <LeaveManagementTab
               adminAuth={adminAuth}
+              isReadOnly={isStrictViewOnly}
               onRefreshData={() => {
                 loadData();
                 loadPendingLeaveCount();
@@ -1169,7 +1179,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
         {/* Tab 5: REPORTS (Preserved in DOM for instant 0ms switching) */}
         {visitedTabs.has('REPORTS') && (
           <div className={activeTab === 'REPORTS' ? 'block' : 'hidden'}>
-            <StaffReportsTab adminAuth={adminAuth} />
+            <StaffReportsTab adminAuth={adminAuth} isReadOnly={isStrictViewOnly} />
           </div>
         )}
 
@@ -1201,9 +1211,9 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
         )}
 
         {/* Tab 9: MONITORING (Preserved in DOM for instant 0ms switching) */}
-        {!isReadOnly && visitedTabs.has('MONITORING') && (
+        {(!isReadOnly || isStrictViewOnly) && visitedTabs.has('MONITORING') && (
           <div className={activeTab === 'MONITORING' ? 'block' : 'hidden'}>
-            <MonitoringAuditTab adminAuth={adminAuth} />
+            <MonitoringAuditTab adminAuth={adminAuth} isReadOnly={isStrictViewOnly || isReadOnly} />
           </div>
         )}
 
@@ -1219,6 +1229,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
           <div className={activeTab === 'OVERTIME' ? 'block' : 'hidden'}>
             <OvertimeManagementTab
               adminAuth={adminAuth}
+              isReadOnly={isStrictViewOnly}
               onOvertimeChanged={(pendingCount) => setPendingOvertimeCount(pendingCount)}
             />
           </div>

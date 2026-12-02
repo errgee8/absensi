@@ -535,6 +535,19 @@ router.post('/admin/verify', async (req, res) => {
     });
   }
 
+  // Helper to determine if a staff member belongs to strict View-Only division
+  const isStrictViewOnlyStaff = (staff) => {
+    if (!staff) return false;
+    const div = (staff.division || '').trim().toLowerCase();
+    const role = (staff.role || '').trim().toLowerCase();
+    return (
+      div === 'view only' ||
+      div.includes('view only') ||
+      role.includes('view only') ||
+      role.includes('viewer')
+    );
+  };
+
   // Helper to determine if a staff member qualifies for View-Only Manager access
   const isManagementStaff = (staff) => {
     if (!staff) return false;
@@ -551,7 +564,7 @@ router.post('/admin/verify', async (req, res) => {
     );
   };
 
-  // 3. Check if PIN belongs to any Management / Assistant Manager staff in Supabase Cloud
+  // 3. Check if PIN belongs to any View-Only or Management staff in Supabase Cloud
   if (isSupabaseConfigured) {
     try {
       const { data: supaStaffList, error: supaErr } = await supabase
@@ -560,6 +573,21 @@ router.post('/admin/verify', async (req, res) => {
         .eq('pin', cleanPin);
 
       if (!supaErr && supaStaffList && supaStaffList.length > 0) {
+        const viewerStaff = supaStaffList.find((s) => s.is_active && isStrictViewOnlyStaff(s));
+        if (viewerStaff) {
+          recordAdminLogin({ role: 'VIEW_ONLY', staffName: viewerStaff.name, req });
+          return res.json({
+            success: true,
+            role: 'VIEW_ONLY',
+            strictViewOnly: true,
+            canEdit: false,
+            staffName: viewerStaff.name,
+            division: viewerStaff.division || 'View Only',
+            message: `${viewerStaff.name} (View Only - Tanpa Akses Edit) authenticated successfully`,
+            token: 'viewonly-authorized-session-token'
+          });
+        }
+
         const mgmtStaff = supaStaffList.find((s) => s.is_active && isManagementStaff(s));
         if (mgmtStaff) {
           recordAdminLogin({ role: 'ASSISTANT_MANAGER', staffName: mgmtStaff.name, req });
@@ -578,11 +606,26 @@ router.post('/admin/verify', async (req, res) => {
     }
   }
 
-  // 4. Check SQLite fallback for Management staff
+  // 4. Check SQLite fallback for View-Only or Management staff
   try {
     const localStaffList = db.prepare(`
       SELECT name, role, division, is_active FROM staff WHERE pin = ? AND is_active = 1
     `).all(cleanPin);
+
+    const localViewer = localStaffList.find((s) => isStrictViewOnlyStaff(s));
+    if (localViewer) {
+      recordAdminLogin({ role: 'VIEW_ONLY', staffName: localViewer.name, req });
+      return res.json({
+        success: true,
+        role: 'VIEW_ONLY',
+        strictViewOnly: true,
+        canEdit: false,
+        staffName: localViewer.name,
+        division: localViewer.division || 'View Only',
+        message: `${localViewer.name} (View Only - Tanpa Akses Edit) authenticated successfully`,
+        token: 'viewonly-authorized-session-token'
+      });
+    }
 
     const localMgmt = localStaffList.find((s) => isManagementStaff(s));
     if (localMgmt) {
@@ -4023,6 +4066,10 @@ const verifyManagementAuth = async (pin) => {
           if (!st.is_active) continue;
           const div = (st.division || '').trim().toLowerCase();
           const role = (st.role || '').trim().toLowerCase();
+          const isStrictViewer = div === 'view only' || div.includes('view only') || role.includes('view only') || role.includes('viewer');
+          if (isStrictViewer && cleanPin !== '8894' && cleanPin !== adminPin) {
+            return { authorized: false, strictViewOnly: true };
+          }
           const isFullManager = cleanPin === '8894' || cleanPin === adminPin || role === 'manager' || role === 'operational manager' || role.includes('general manager');
           if (isFullManager) {
             return { authorized: true, role: 'MANAGER', reviewerName: st.name };
@@ -4047,6 +4094,10 @@ const verifyManagementAuth = async (pin) => {
     for (const st of localStaff) {
       const div = (st.division || '').trim().toLowerCase();
       const role = (st.role || '').trim().toLowerCase();
+      const isStrictViewer = div === 'view only' || div.includes('view only') || role.includes('view only') || role.includes('viewer');
+      if (isStrictViewer && cleanPin !== '8894' && cleanPin !== adminPin) {
+        return { authorized: false, strictViewOnly: true };
+      }
       const isFullManager = cleanPin === '8894' || cleanPin === adminPin || role === 'manager' || role === 'operational manager' || role.includes('general manager');
       if (isFullManager) {
         return { authorized: true, role: 'MANAGER', reviewerName: st.name };

@@ -36,7 +36,7 @@ function formatMinutesLabel(mins) {
   return `${rem} mnt`;
 }
 
-export default function OvertimeManagementTab({ adminAuth, onOvertimeChanged }) {
+export default function OvertimeManagementTab({ adminAuth, isReadOnly = false, onOvertimeChanged }) {
   const [logs, setLogs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [processingId, setProcessingId] = useState(null);
@@ -327,23 +327,27 @@ export default function OvertimeManagementTab({ adminAuth, onOvertimeChanged }) 
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2 self-start md:self-auto">
-          <button
-            type="button"
-            onClick={openManualModal}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-black transition shadow-md shadow-violet-600/25 cursor-pointer"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>Beri / Catat Lembur</span>
-          </button>
-          <button
-            type="button"
-            onClick={handleExportCsv}
-            disabled={filteredLogs.length === 0}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 disabled:opacity-40 text-emerald-300 border border-emerald-500/30 text-xs font-bold transition cursor-pointer"
-          >
-            <Download className="w-3.5 h-3.5" />
-            <span>Export Log (.csv)</span>
-          </button>
+          {!isReadOnly && (
+            <>
+              <button
+                type="button"
+                onClick={openManualModal}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-black transition shadow-md shadow-violet-600/25 cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Beri / Catat Lembur</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleExportCsv}
+                disabled={filteredLogs.length === 0}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 disabled:opacity-40 text-emerald-300 border border-emerald-500/30 text-xs font-bold transition cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Export Log (.csv)</span>
+              </button>
+            </>
+          )}
           <button
             type="button"
             onClick={() => loadOvertime()}
@@ -500,15 +504,17 @@ export default function OvertimeManagementTab({ adminAuth, onOvertimeChanged }) 
                       <span className={`px-3 py-1 rounded-full text-[11px] font-black border ${statusBadge}`}>
                         {statusLabel}
                       </span>
-                      <button
-                        type="button"
-                        disabled={isBusy}
-                        onClick={() => handleDelete(item)}
-                        className="p-2 rounded-xl text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition cursor-pointer"
-                        title="Hapus log lembur"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
+                      {!isReadOnly && (
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => handleDelete(item)}
+                          className="p-2 rounded-xl text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition cursor-pointer"
+                          title="Hapus log lembur"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      )}
                     </div>
                   </div>
 
@@ -574,8 +580,8 @@ export default function OvertimeManagementTab({ adminAuth, onOvertimeChanged }) 
                     )}
                   </div>
 
-                  {/* Manager Decision & Re-Review Buttons (available on PENDING and any completed/reviewed record so Manager can adjust anytime) */}
-                  {item.status !== 'IN_PROGRESS' && (
+                  {/* Manager Decision & Re-Review Buttons */}
+                  {!isReadOnly && item.status !== 'IN_PROGRESS' && (
                     <div className="flex flex-wrap items-center gap-2 pt-1">
                       {item.status !== 'APPROVED' && (
                         <button

@@ -29,7 +29,7 @@ import {
 } from '../../utils/api';
 import { formatWitaDateTime } from '../../utils/time';
 
-export default function StaffReportsTab({ adminAuth }) {
+export default function StaffReportsTab({ adminAuth, isReadOnly = false }) {
   const [activeSection, setActiveSection] = useState('REPORTS'); // 'REPORTS' | 'KUDOS'
   const [reports, setReports] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -465,24 +465,26 @@ export default function StaffReportsTab({ adminAuth }) {
               )}
 
               {/* Action Buttons */}
-              <div className="pt-2 flex flex-wrap items-center justify-end gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => handleOpenStatusModal(report, 'INVESTIGATING')}
-                  className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs transition cursor-pointer border border-slate-700"
-                >
-                  Ubah Status / Catatan
-                </button>
+              {!isReadOnly && (
+                <div className="pt-2 flex flex-wrap items-center justify-end gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => handleOpenStatusModal(report, 'INVESTIGATING')}
+                    className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs transition cursor-pointer border border-slate-700"
+                  >
+                    Ubah Status / Catatan
+                  </button>
 
-                <button
-                  type="button"
-                  onClick={() => handleOpenReward(report)}
-                  className="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-black text-xs shadow-lg shadow-emerald-950/50 transition cursor-pointer flex items-center gap-1.5"
-                >
-                  <Award className="w-4 h-4 text-emerald-200" />
-                  <span>🏆 Berikan Poin Apresiasi (+Reward)</span>
-                </button>
-              </div>
+                  <button
+                    type="button"
+                    onClick={() => handleOpenReward(report)}
+                    className="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-black text-xs shadow-lg shadow-emerald-950/50 transition cursor-pointer flex items-center gap-1.5"
+                  >
+                    <Award className="w-4 h-4 text-emerald-200" />
+                    <span>🏆 Berikan Poin Apresiasi (+Reward)</span>
+                  </button>
+                </div>
+              )}
             </div>
           ))}
         </div>

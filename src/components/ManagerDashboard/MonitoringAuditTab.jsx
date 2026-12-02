@@ -24,7 +24,7 @@ import { getAdminLoginLogs, getLivePresence, getSettings, updateSettings, getClo
 import { formatWitaDateTime } from '../../utils/time';
 import { showToast } from '../Common/Toast';
 
-export default function MonitoringAuditTab({ adminAuth }) {
+export default function MonitoringAuditTab({ adminAuth, isReadOnly = false }) {
   const [logs, setLogs] = useState([]);
   const [presenceList, setPresenceList] = useState([]);
   const [onlineCount, setOnlineCount] = useState(0);
@@ -578,26 +578,28 @@ export default function MonitoringAuditTab({ adminAuth }) {
           </div>
 
           {/* Save Button */}
-          <div className="pt-2 flex justify-end">
-            <button
-              type="button"
-              disabled={savingSettings}
-              onClick={handleSaveNotificationSettings}
-              className="px-5 py-2.5 rounded-2xl bg-blue-600 hover:bg-blue-500 active:scale-95 text-white font-black text-xs shadow-lg shadow-blue-600/30 transition flex items-center space-x-2 cursor-pointer"
-            >
-              {savingSettings ? (
-                <>
-                  <RefreshCw className="w-4 h-4 animate-spin" />
-                  <span>Menyimpan Pengaturan...</span>
-                </>
-              ) : (
-                <>
-                  <Save className="w-4 h-4 stroke-[2.5]" />
-                  <span>Simpan Pengaturan Notifikasi</span>
-                </>
-              )}
-            </button>
-          </div>
+          {!isReadOnly && (
+            <div className="pt-2 flex justify-end">
+              <button
+                type="button"
+                disabled={savingSettings}
+                onClick={handleSaveNotificationSettings}
+                className="px-5 py-2.5 rounded-2xl bg-blue-600 hover:bg-blue-500 active:scale-95 text-white font-black text-xs shadow-lg shadow-blue-600/30 transition flex items-center space-x-2 cursor-pointer"
+              >
+                {savingSettings ? (
+                  <>
+                    <RefreshCw className="w-4 h-4 animate-spin" />
+                    <span>Menyimpan Pengaturan...</span>
+                  </>
+                ) : (
+                  <>
+                    <Save className="w-4 h-4 stroke-[2.5]" />
+                    <span>Simpan Pengaturan Notifikasi</span>
+                  </>
+                )}
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </div>

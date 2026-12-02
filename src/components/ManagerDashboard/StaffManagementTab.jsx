@@ -160,6 +160,15 @@ export default function StaffManagementTab({ onStaffUpdated, adminAuth }) {
         start_time: '00:00',
         end_time: '23:59',
         standard_hours: 8
+      },
+      {
+        role: 'Viewer (View Only)',
+        division: 'View Only',
+        label: '👁️ Viewer (View Only - Akses Lihat Saja)',
+        description: 'Bisa melihat semua laporan & data dashboard Manager tanpa bisa edit, ACC/tolak, hapus, export Excel, atau masuk pengaturan staff/divisi.',
+        start_time: '00:00',
+        end_time: '23:59',
+        standard_hours: 8
       }
     ],
     'JP Karaoke': [
@@ -222,6 +231,15 @@ export default function StaffManagementTab({ onStaffUpdated, adminAuth }) {
         division: 'Management',
         label: 'Management (General)',
         description: 'Shift Fleksibel (Full Bebas & Tanpa Anomali Jam Masuk/Pulang)',
+        start_time: '00:00',
+        end_time: '23:59',
+        standard_hours: 8
+      },
+      {
+        role: 'Viewer (View Only)',
+        division: 'View Only',
+        label: '👁️ Viewer (View Only - Akses Lihat Saja)',
+        description: 'Bisa melihat semua laporan & data dashboard Manager tanpa bisa edit, ACC/tolak, hapus, export Excel, atau masuk pengaturan staff/divisi.',
         start_time: '00:00',
         end_time: '23:59',
         standard_hours: 8

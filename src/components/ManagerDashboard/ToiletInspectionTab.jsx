@@ -24,7 +24,7 @@ import QRCode from 'qrcode';
 import { getToiletLocations, getRecentToiletInspections } from '../../utils/toiletService';
 import ZoomableImage from '../Common/ZoomableImage';
 
-export default function ToiletInspectionTab() {
+export default function ToiletInspectionTab({ isReadOnly = false }) {
   const getUniqueInspectionPhotos = (ins) => {
     if (!ins) return [];
     const urls = new Set();
@@ -422,14 +422,16 @@ export default function ToiletInspectionTab() {
                     <span>{loc.qr_token}</span>
                   </div>
                 )}
-                <button
-                  type="button"
-                  onClick={() => handleGenerateQr(loc)}
-                  className="w-full mt-2 py-2 px-3 rounded-xl bg-slate-900 hover:bg-blue-700 text-white text-xs font-black flex items-center justify-center space-x-1.5 transition shadow-sm cursor-pointer"
-                >
-                  <QrCode className="w-3.5 h-3.5" />
-                  <span>Generate QR</span>
-                </button>
+                {!isReadOnly && (
+                  <button
+                    type="button"
+                    onClick={() => handleGenerateQr(loc)}
+                    className="w-full mt-2 py-2 px-3 rounded-xl bg-slate-900 hover:bg-blue-700 text-white text-xs font-black flex items-center justify-center space-x-1.5 transition shadow-sm cursor-pointer"
+                  >
+                    <QrCode className="w-3.5 h-3.5" />
+                    <span>Generate QR</span>
+                  </button>
+                )}
               </div>
             </div>
           );

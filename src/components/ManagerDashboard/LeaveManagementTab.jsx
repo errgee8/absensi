@@ -24,7 +24,7 @@ import { getLeaveRequests, reviewLeaveRequest, deleteLeaveRequest } from '../../
 import { formatWitaDateOnly, formatWitaDateTime } from '../../utils/time';
 import ZoomableImage from '../Common/ZoomableImage';
 
-export default function LeaveManagementTab({ adminAuth, onRefreshData }) {
+export default function LeaveManagementTab({ adminAuth, isReadOnly = false, onRefreshData }) {
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [filterType, setFilterType] = useState('ALL'); // 'ALL' | 'CUTI' | 'IZIN'
@@ -467,8 +467,9 @@ export default function LeaveManagementTab({ adminAuth, onRefreshData }) {
                     <span>Hapus</span>
                   </button>
 
-                  <div className="flex items-center gap-2">
-                    {isPending ? (
+                  {!isReadOnly && (
+                    <div className="flex items-center gap-2">
+                      {isPending ? (
                       <>
                         <button
                           type="button"
@@ -508,7 +509,8 @@ export default function LeaveManagementTab({ adminAuth, onRefreshData }) {
                         Ubah Keputusan Review
                       </button>
                     )}
-                  </div>
+                    </div>
+                  )}
                 </div>
 
               </div>
@@ -518,7 +520,7 @@ export default function LeaveManagementTab({ adminAuth, onRefreshData }) {
       )}
 
       {/* MODAL: REVIEW & AUTHORIZATION MODAL */}
-      {reviewModalOpen && targetRequest && (
+      {!isReadOnly && reviewModalOpen && targetRequest && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/80 backdrop-blur-md animate-fade-in text-slate-900">
           <div className="bg-white border-2 border-slate-300 rounded-3xl max-w-md w-full overflow-hidden shadow-2xl animate-scale-up">
             
