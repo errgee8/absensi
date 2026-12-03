@@ -25,6 +25,10 @@ function isCleaningServiceDiv(div) {
   return String(div || '').toLowerCase().includes('cleaning');
 }
 
+function getEffectiveRosterDivision(st) {
+  return String(st?.roster_division || st?.division || '').trim();
+}
+
 function addDaysYMD(ymd, days) {
   const d = new Date(`${ymd}T12:00:00Z`);
   d.setUTCDate(d.getUTCDate() + days);
@@ -87,12 +91,14 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
           getStaffList('ALL').catch(() => [])
         ]);
         setEntriesByStaff(weekRes.entriesByStaff || {});
-        const isCS = isCleaningServiceDiv(staff.division);
-        const sameDiv = (Array.isArray(allStaff) ? allStaff : []).filter((s) =>
-          isCS
-            ? isCleaningServiceDiv(s.division)
-            : (s.venue === staff.venue && s.division === staff.division)
-        );
+        const myRosterDiv = getEffectiveRosterDivision(staff);
+        const isCS = isCleaningServiceDiv(myRosterDiv);
+        const sameDiv = (Array.isArray(allStaff) ? allStaff : []).filter((s) => {
+          const targetDiv = getEffectiveRosterDivision(s);
+          return isCS
+            ? isCleaningServiceDiv(targetDiv)
+            : (s.venue === staff.venue && targetDiv === myRosterDiv);
+        });
         setDivisionStaff(sameDiv);
         setDirtyEntries({});
       }
@@ -293,7 +299,7 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
               <Calendar className="w-4 h-4 text-blue-400" />
               <span>{tab === 'CAPTAIN' ? 'Atur Roster Divisi (Captain)' : 'Jadwal Roster Saya'}</span>
             </h3>
-            <p className="text-[11px] text-slate-400 font-bold">{staff?.venue} • {staff?.division}</p>
+            <p className="text-[11px] text-slate-400 font-bold">{staff?.venue} • {getEffectiveRosterDivision(staff)}</p>
           </div>
           <button onClick={onClose} className="p-2 rounded-xl bg-slate-800 text-slate-300 hover:text-white cursor-pointer">
             <X className="w-4 h-4" />

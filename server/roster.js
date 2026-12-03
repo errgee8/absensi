@@ -110,6 +110,43 @@ export async function setRosterCaptains(staffIds) {
   return clean;
 }
 
+export async function getRosterDivisionsMap() {
+  const map = await readAppSetting(APP_SETTINGS_KEYS.ROSTER_DIVISIONS_MAP, {});
+  return map && typeof map === 'object' && !Array.isArray(map) ? map : {};
+}
+
+export async function setStaffRosterDivision(staffId, rosterDivision) {
+  if (!staffId) return {};
+  const map = await getRosterDivisionsMap();
+  const cleanDiv = String(rosterDivision || '').trim();
+  if (cleanDiv) {
+    map[String(staffId)] = cleanDiv;
+  } else {
+    delete map[String(staffId)];
+  }
+  await writeAppSetting(APP_SETTINGS_KEYS.ROSTER_DIVISIONS_MAP, map, 'Custom Roster Division assignment per staff');
+  return map;
+}
+
+export function resolveEffectiveRosterDivision(staff, divisionsMap = {}) {
+  if (!staff) return '';
+  const custom =
+    divisionsMap[String(staff.id)] ||
+    (staff.uuid ? divisionsMap[String(staff.uuid)] : null) ||
+    (staff.legacy_code ? divisionsMap[String(staff.legacy_code)] : null);
+  if (custom) return custom;
+
+  const divLower = String(staff.division || '').toLowerCase();
+  const roleLower = String(staff.role || '').toLowerCase();
+  // Smart split for combined divisions like "Server and Cashier" or "Bar, Cashier, and Server"
+  if (divLower.includes('cashier') || divLower.includes('server') || divLower.includes('bar')) {
+    if (roleLower.includes('cashier')) return 'Cashier';
+    if (roleLower.includes('bar')) return 'Bar';
+    if (roleLower.includes('server')) return 'Server';
+  }
+  return staff.division || '';
+}
+
 export async function getAllRosterWeeks() {
   const data = await readAppSetting(APP_SETTINGS_KEYS.ROSTER_WEEKLY_DATA, {});
   return data && typeof data === 'object' && !Array.isArray(data) ? data : {};

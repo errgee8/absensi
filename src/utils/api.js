@@ -1424,3 +1424,14 @@ export async function triggerShiftReminders() {
   if (!res.ok) throw new Error(data.error || 'Gagal menjalankan reminder shift');
   return data;
 }
+
+export async function setStaffRosterDivisionApi(staffId, rosterDivision) {
+  const res = await fetch(`${API_BASE}/roster/staff-division`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ staffId, rosterDivision })
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Gagal menyimpan divisi roster staff');
+  return data;
+}

@@ -17,6 +17,9 @@ import {
   setScheduleFloor,
   getRosterCaptains,
   setRosterCaptains,
+  getRosterDivisionsMap,
+  setStaffRosterDivision,
+  resolveEffectiveRosterDivision,
   getAllRosterWeeks,
   getRosterWeek,
   saveRosterEntriesBulk,
@@ -1247,6 +1250,7 @@ router.get('/staff', async (req, res) => {
         const biometricsMap = (isSupabaseConfigured ? await cloudDb.getStaffBiometricsMap() : null) || getSetting('staff_biometrics') || {};
         const biosMap = (isSupabaseConfigured ? await cloudDb.getSetting('staff_bios') : null) || getSetting('staff_bios') || {};
         const captainSet = new Set(await getRosterCaptains().catch(() => []));
+        const rosterDivMap = await getRosterDivisionsMap().catch(() => ({}));
 
         const mapped = data.map(s => {
           const sId = s.legacy_code || s.id;
@@ -1260,6 +1264,7 @@ router.get('/staff', async (req, res) => {
             profile_photo_url: prof?.photo_url || bioM?.photo_url || null,
             bio: biosMap[sUuid] || biosMap[sId] || s.bio || '',
             is_captain: captainSet.has(String(sId)) || captainSet.has(String(sUuid)),
+            roster_division: resolveEffectiveRosterDivision({ ...s, id: sId, uuid: sUuid }, rosterDivMap),
             is_active: 1
           };
         });
@@ -1286,6 +1291,7 @@ router.get('/staff', async (req, res) => {
   const biometricsMap = getSetting('staff_biometrics') || {};
   const biosMap = getSetting('staff_bios') || {};
   const captainSet = new Set(await getRosterCaptains().catch(() => []));
+  const rosterDivMap = await getRosterDivisionsMap().catch(() => ({}));
 
   const mapped = staff.map(s => {
     const prof = profilesMap[s.uuid] || profilesMap[s.id];
@@ -1294,7 +1300,8 @@ router.get('/staff', async (req, res) => {
       ...s,
       profile_photo_url: prof?.photo_url || bioM?.photo_url || null,
       bio: biosMap[s.uuid] || biosMap[s.id] || s.bio || '',
-      is_captain: captainSet.has(String(s.id)) || (s.uuid ? captainSet.has(String(s.uuid)) : false)
+      is_captain: captainSet.has(String(s.id)) || (s.uuid ? captainSet.has(String(s.uuid)) : false),
+      roster_division: resolveEffectiveRosterDivision(s, rosterDivMap)
     };
   });
   await resolveAttendancePhotoUrls(mapped, ['profile_photo_url']);
@@ -1341,6 +1348,7 @@ router.get('/staff/admin', async (req, res) => {
 
         // Return staff with last_shift_time
         const captainSet = new Set(await getRosterCaptains().catch(() => []));
+        const rosterDivMap = await getRosterDivisionsMap().catch(() => ({}));
         const formatted = data.map(s => {
           const staffId = s.legacy_code || s.id;
           let lastShiftTime = null;
@@ -1353,6 +1361,7 @@ router.get('/staff/admin', async (req, res) => {
             id: staffId,
             uuid: s.id,
             is_captain: captainSet.has(String(staffId)) || captainSet.has(String(s.id)),
+            roster_division: resolveEffectiveRosterDivision({ ...s, id: staffId, uuid: s.id }, rosterDivMap),
             is_active: s.is_active ? 1 : 0,
             last_shift_time: lastShiftTime
           };
@@ -1749,6 +1758,7 @@ router.post('/staff/verify-pin', async (req, res) => {
   }
 
   const captainsList = await getRosterCaptains().catch(() => []);
+  const rosterDivMap = await getRosterDivisionsMap().catch(() => ({}));
   const isStaffCaptain = captainsList.includes(String(staff.id)) ||
     (staff.uuid && captainsList.includes(String(staff.uuid))) ||
     (staff.legacy_code && captainsList.includes(String(staff.legacy_code)));
@@ -1760,6 +1770,7 @@ router.post('/staff/verify-pin', async (req, res) => {
     name: staff.name,
     venue: staff.venue,
     division: staff.division,
+    roster_division: resolveEffectiveRosterDivision(staff, rosterDivMap),
     role: staff.role,
     department: staff.department,
     pin: staff.pin,
@@ -8995,6 +9006,19 @@ router.post('/roster/captains', async (req, res) => {
     }
     broadcastEvent('STAFF_UPDATE', { action: 'CAPTAINS_UPDATED', captains: updated });
     res.json({ success: true, captains: updated });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.post('/roster/staff-division', async (req, res) => {
+  try {
+    const { staffId, rosterDivision } = req.body || {};
+    if (!staffId) return res.status(400).json({ error: 'staffId wajib diisi.' });
+    const divisionsMap = await setStaffRosterDivision(staffId, rosterDivision);
+    staffPinCache.clear();
+    broadcastEvent('STAFF_UPDATE', { action: 'ROSTER_DIVISION_UPDATED', staffId, rosterDivision });
+    res.json({ success: true, divisionsMap });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

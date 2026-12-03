@@ -55,6 +55,7 @@ export const APP_SETTINGS_KEYS = {
   // Roster, Captaincy, Floor Metadata & Shift Reminders
   ROSTER_WEEKLY_DATA: 'roster_weekly_data',
   ROSTER_CAPTAINS: 'roster_captains',
+  ROSTER_DIVISIONS_MAP: 'roster_divisions_map',
   SHIFT_SCHEDULE_FLOORS: 'shift_schedule_floors',
   SHIFT_SWAP_REQUESTS: 'shift_swap_requests',
   ROSTER_REMINDER_LOGS: 'roster_reminder_logs'

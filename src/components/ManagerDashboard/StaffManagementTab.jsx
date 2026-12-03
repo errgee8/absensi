@@ -46,7 +46,8 @@ import {
   reviewLateCheckin,
   getFlexible9hSettings,
   getRosterCaptains,
-  setRosterCaptainStatus
+  setRosterCaptainStatus,
+  setStaffRosterDivisionApi
 } from '../../utils/api';
 import { showToast } from '../Common/Toast';
 import { formatWitaDateTime, formatWitaDateOnly, formatWitaTimeOnly, formatDuration } from '../../utils/time';
@@ -57,6 +58,23 @@ export default function StaffManagementTab({ onStaffUpdated, adminAuth }) {
   const [staffSubTab, setStaffSubTab] = useState('LIST'); // 'LIST' | 'CAPTAINS'
   const [captainIds, setCaptainIds] = useState([]);
   const [savingCaptainId, setSavingCaptainId] = useState(null);
+  const [savingDivId, setSavingDivId] = useState(null);
+  const ROSTER_DIV_OPTIONS = ['Cashier', 'Server', 'Bar', 'Kitchen', 'Cleaning Service', 'Storage Staff', 'Sound / Operator', 'Management'];
+
+  const handleAssignRosterDivision = async (staff, nextDiv) => {
+    setSavingDivId(staff.id);
+    try {
+      await setStaffRosterDivisionApi(staff.id, nextDiv);
+      setStaffRoster((prev) =>
+        prev.map((s) => (s.id === staff.id ? { ...s, roster_division: nextDiv } : s))
+      );
+      showToast(`Divisi Roster ${staff.name} diubah ke "${nextDiv}".`, 'success');
+    } catch (err) {
+      showToast(err.message, 'error');
+    } finally {
+      setSavingDivId(null);
+    }
+  };
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [venueFilter, setVenueFilter] = useState('ALL');
@@ -637,8 +655,20 @@ export default function StaffManagementTab({ onStaffUpdated, adminAuth }) {
                   const isCap = captainIds.includes(String(staff.id)) || (staff.uuid && captainIds.includes(String(staff.uuid))) || Boolean(staff.is_captain);
                   return (
                     <tr key={staff.id} className="hover:bg-[#1b2230]/40">
-                      <td className="py-3 px-4 font-black text-white">{staff.name}</td>
-                      <td className="py-3 px-4 text-slate-300">{staff.venue} • {staff.division}</td>
+                    <td className="py-3 px-4 font-black text-white">{staff.name}</td>
+                    <td className="py-3 px-4 text-slate-300">
+                      <div className="font-bold text-slate-200">{staff.venue} • {staff.division}</div>
+                      <select
+                        disabled={savingDivId === staff.id}
+                        value={staff.roster_division || staff.division || ''}
+                        onChange={(e) => handleAssignRosterDivision(staff, e.target.value)}
+                        className="mt-1 bg-[#12161f] border border-slate-700 rounded-lg px-2 py-1 text-[11px] font-bold text-blue-300 cursor-pointer"
+                      >
+                        {Array.from(new Set([...ROSTER_DIV_OPTIONS, staff.division, staff.roster_division].filter(Boolean))).map((opt) => (
+                          <option key={opt} value={opt}>Divisi Roster: {opt}</option>
+                        ))}
+                      </select>
+                    </td>
                       <td className="py-3 px-4 text-slate-400">{staff.role}</td>
                       <td className="py-3 px-4 text-right">
                         <button
@@ -712,9 +742,20 @@ export default function StaffManagementTab({ onStaffUpdated, adminAuth }) {
                       <span className="font-black text-slate-100 block">
                         {staff.venue === 'JP Karaoke' ? '🎤 JP Karaoke' : '🐱 LuckyCat'}
                       </span>
-                      <div className="text-[11px] text-blue-400 font-bold">
+                      <div className="text-[11px] text-slate-400 font-bold">
                         {staff.division}
                       </div>
+                      <select
+                        disabled={savingDivId === staff.id}
+                        value={staff.roster_division || staff.division || ''}
+                        onChange={(e) => handleAssignRosterDivision(staff, e.target.value)}
+                        className="mt-1 bg-[#12161f] border border-slate-700 rounded-lg px-2 py-1 text-[11px] font-bold text-blue-300 cursor-pointer max-w-[165px]"
+                        title="Assign Divisi Roster untuk pembagian jadwal Captain"
+                      >
+                        {Array.from(new Set([...ROSTER_DIV_OPTIONS, staff.division, staff.roster_division].filter(Boolean))).map((opt) => (
+                          <option key={opt} value={opt}>Roster: {opt}</option>
+                        ))}
+                      </select>
                     </td>
 
                     <td className="py-3 px-3 font-black text-slate-100 text-sm">{staff.name}</td>
