@@ -124,25 +124,25 @@ export default function StaffManagementTab({ onStaffUpdated, adminAuth }) {
     'LuckyCat': [
       {
         role: 'Server',
-        division: 'Bar, Cashier, and Server',
-        label: 'Server (3 Shift: Shift 1, Middle, Shift 3)',
-        description: 'Shift 1: 10:00-19:00 | Middle: 14:00-23:00 | Shift 3: 18:30-03:30 (Istirahat 1 Jam)',
+        division: 'Server',
+        label: 'Server (2 Shift: 10:00-19:00 & 18:30-03:30)',
+        description: 'Shift 1: 10:00-19:00 | Shift 2: 18:30-03:30 (Istirahat 1 Jam)',
         start_time: '10:00',
         end_time: '19:00',
         standard_hours: 9
       },
       {
         role: 'Cashier',
-        division: 'Bar, Cashier, and Server',
-        label: 'Cashier (3 Shift: Shift 1, Middle, Shift 3)',
-        description: 'Shift 1: 10:00-19:00 | Middle: 14:00-23:00 | Shift 3: 18:30-03:30 (Istirahat 1 Jam)',
+        division: 'Cashier',
+        label: 'Cashier (2 Shift: 10:00-19:00 & 18:30-03:30)',
+        description: 'Shift 1: 10:00-19:00 | Shift 2: 18:30-03:30 (Istirahat 1 Jam)',
         start_time: '10:00',
         end_time: '19:00',
         standard_hours: 9
       },
       {
         role: 'Bar',
-        division: 'Bar, Cashier, and Server',
+        division: 'Bar',
         label: 'Bar (3 Shift: Shift 1, Middle, Shift 3)',
         description: 'Shift 1: 10:00-19:00 | Middle: 14:00-23:00 | Shift 3: 18:30-03:30 (Istirahat 1 Jam)',
         start_time: '10:00',

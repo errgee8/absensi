@@ -114,19 +114,21 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
   }, [isOpen, weekStart, staff?.id]);
 
   // Live schedules for this staff's venue & division (Cleaning Service exception: cross-outlet JP & LuckyCat)
-  const isCleaningCaptain = isCleaningServiceDiv(staff?.division);
+  const isCleaningCaptain = isCleaningServiceDiv(getEffectiveRosterDivision(staff));
   const divisionSchedules = useMemo(() => {
+    const myDiv = getEffectiveRosterDivision(staff);
     return (schedules || []).filter((sc) =>
       isCleaningCaptain
         ? isCleaningServiceDiv(sc.division)
-        : (sc.venue === staff?.venue && sc.division === staff?.division)
+        : (sc.venue === staff?.venue && (sc.division === myDiv || sc.division === staff?.division))
     );
-  }, [schedules, staff?.venue, staff?.division, isCleaningCaptain]);
+  }, [schedules, staff?.venue, staff?.division, staff?.roster_division, isCleaningCaptain]);
 
   const getSchedulesForTargetStaff = (targetStaff) => {
     if (!targetStaff) return divisionSchedules;
+    const tDiv = getEffectiveRosterDivision(targetStaff);
     const exact = divisionSchedules.filter(
-      (sc) => sc.venue === targetStaff.venue && sc.division === targetStaff.division
+      (sc) => sc.venue === targetStaff.venue && (sc.division === tDiv || sc.division === targetStaff.division)
     );
     return exact.length > 0 ? exact : divisionSchedules;
   };

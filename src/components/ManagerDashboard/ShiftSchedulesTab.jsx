@@ -48,8 +48,11 @@ export default function ShiftSchedulesTab() {
 
   const divisionPresets = {
     'LuckyCat': [
-      'Bar, Cashier, and Server',
+      'Bar',
+      'Server',
+      'Cashier',
       'Kitchen',
+      'Cleaning Service',
       'Management',
       'Lainnya (Ketik Manual)'
     ],
