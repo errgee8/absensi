@@ -36,19 +36,21 @@ function addDaysYMD(ymd, days) {
   return d.toISOString().slice(0, 10);
 }
 
-function getMondayWita(offsetDays = 0) {
+function getDefaultRosterStartWita() {
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Makassar' }).format(new Date());
+  if (today >= '2026-12-01' && today <= '2026-12-07') return '2026-12-01';
+  if (today >= '2026-12-08' && today <= '2026-12-14') return '2026-12-08';
   const base = new Date(`${today}T12:00:00Z`);
   const dow = base.getUTCDay();
   const diff = dow === 0 ? -6 : 1 - dow;
-  base.setUTCDate(base.getUTCDate() + diff + offsetDays);
+  base.setUTCDate(base.getUTCDate() + diff);
   return base.toISOString().slice(0, 10);
 }
 
 export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 'MY' }) {
   const isCaptain = Boolean(staff?.is_captain);
   const [tab, setTab] = useState(initialTab === 'CAPTAIN' && isCaptain ? 'CAPTAIN' : 'MY');
-  const [weekStart, setWeekStart] = useState(() => getMondayWita(0));
+  const [weekStart, setWeekStart] = useState(() => getDefaultRosterStartWita());
   const [dates, setDates] = useState([]);
   const [myDays, setMyDays] = useState({});
   const [mySwaps, setMySwaps] = useState([]);
@@ -134,8 +136,9 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
 
   const handleCaptainSetCell = (targetStaff, date, option) => {
     const sid = String(targetStaff.id);
+    const prevEntry = entriesByStaff[sid]?.[date] || {};
     const entry = option?.isOff
-      ? { staffId: sid, date, isOff: true, label: 'OFF', floor: '', scheduleId: null, startTime: null, endTime: null, shiftNumber: null }
+      ? { staffId: sid, date, isOff: true, label: 'OFF', floor: '', scheduleId: null, startTime: null, endTime: null, shiftNumber: null, note: prevEntry.note || '' }
       : {
           staffId: sid,
           date,
@@ -145,7 +148,8 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
           label: option.name,
           floor: option.floor || '',
           startTime: option.start_time,
-          endTime: option.end_time
+          endTime: option.end_time,
+          note: prevEntry.note || ''
         };
     setEntriesByStaff((prev) => ({
       ...prev,
@@ -154,6 +158,31 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
     setDirtyEntries((prev) => ({
       ...prev,
       [`${sid}:${date}`]: entry
+    }));
+  };
+
+  const handleCaptainSetNote = (targetStaff, date, noteText) => {
+    const sid = String(targetStaff.id);
+    const prevEntry = entriesByStaff[sid]?.[date] || {
+      staffId: sid,
+      date,
+      isOff: true,
+      label: 'OFF',
+      floor: '',
+      scheduleId: null,
+      startTime: null,
+      endTime: null,
+      shiftNumber: null
+    };
+    const nextNote = prevEntry.note === noteText ? '' : String(noteText || '').trim();
+    const updated = { ...prevEntry, staffId: sid, date, note: nextNote };
+    setEntriesByStaff((prev) => ({
+      ...prev,
+      [sid]: { ...(prev[sid] || {}), [date]: updated }
+    }));
+    setDirtyEntries((prev) => ({
+      ...prev,
+      [`${sid}:${date}`]: updated
     }));
   };
 
@@ -443,6 +472,11 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                         }`}>
                           {label} {!isOff && startT ? `(${startT}–${endT})` : ''}
                         </div>
+                        {entry?.note && (
+                          <div className="mt-1 inline-block px-2 py-0.5 rounded-md bg-teal-500/20 border border-teal-500/30 text-[10px] font-black text-teal-200">
+                            📝 {entry.note}
+                          </div>
+                        )}
                       </div>
                       <button
                         onClick={() => {
@@ -616,6 +650,37 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                               <div className="text-[9px] opacity-80">Libur</div>
                             </button>
                           </div>
+                          {/* Quick Note / Piket Toilet Chips */}
+                          <div className="flex flex-wrap items-center gap-1 pt-1 border-t border-slate-800/80">
+                            {['Piket Toilet Lt 1', 'Piket Toilet Lt 2'].map((preset) => {
+                              const activeNote = cell?.note === preset;
+                              return (
+                                <button
+                                  key={preset}
+                                  type="button"
+                                  onClick={() => activeDay && handleCaptainSetNote(st, activeDay.date, preset)}
+                                  className={`px-2 py-1 rounded-lg text-[10px] font-black border cursor-pointer ${
+                                    activeNote
+                                      ? 'bg-teal-500 text-slate-950 border-teal-300'
+                                      : 'bg-[#11151d] text-slate-400 border-slate-800 hover:text-teal-300'
+                                  }`}
+                                >
+                                  🚽 {preset}
+                                </button>
+                              );
+                            })}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (!activeDay) return;
+                                const custom = window.prompt(`Catatan untuk ${st.name} (${activeDay.date}):`, cell?.note || '');
+                                if (custom !== null) handleCaptainSetNote(st, activeDay.date, custom);
+                              }}
+                              className="px-2 py-1 rounded-lg text-[10px] font-bold bg-[#11151d] text-slate-300 border border-slate-800 hover:border-slate-600 cursor-pointer"
+                            >
+                              ✏️ {cell?.note && !['Piket Toilet Lt 1', 'Piket Toilet Lt 2'].includes(cell.note) ? cell.note : 'Note'}
+                            </button>
+                          </div>
                         </div>
                       );
                     })}
@@ -668,6 +733,35 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                               >
                                 <div className="text-[11px] font-black">OFF</div>
                                 <div className="text-[9px] opacity-80">Libur</div>
+                              </button>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-1 pt-1 border-t border-slate-800/80">
+                              {['Piket Toilet Lt 1', 'Piket Toilet Lt 2'].map((preset) => {
+                                const activeNote = cell?.note === preset;
+                                return (
+                                  <button
+                                    key={preset}
+                                    type="button"
+                                    onClick={() => handleCaptainSetNote(targetSt, d.date, preset)}
+                                    className={`px-2 py-1 rounded-lg text-[10px] font-black border cursor-pointer ${
+                                      activeNote
+                                        ? 'bg-teal-500 text-slate-950 border-teal-300'
+                                        : 'bg-[#11151d] text-slate-400 border-slate-800 hover:text-teal-300'
+                                    }`}
+                                  >
+                                    🚽 {preset}
+                                  </button>
+                                );
+                              })}
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const custom = window.prompt(`Catatan untuk ${targetSt.name} (${d.date}):`, cell?.note || '');
+                                  if (custom !== null) handleCaptainSetNote(targetSt, d.date, custom);
+                                }}
+                                className="px-2 py-1 rounded-lg text-[10px] font-bold bg-[#11151d] text-slate-300 border border-slate-800 cursor-pointer"
+                              >
+                                ✏️ {cell?.note && !['Piket Toilet Lt 1', 'Piket Toilet Lt 2'].includes(cell.note) ? cell.note : 'Note'}
                               </button>
                             </div>
                           </div>

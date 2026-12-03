@@ -31,7 +31,8 @@ import {
   resolveRosterEntryForStaffDate,
   computeRosterAudit,
   runShiftRemindersCycle,
-  getMondayOfWeekYMD
+  getMondayOfWeekYMD,
+  getDefaultRosterStartYMD
 } from './roster.js';
 
 const router = express.Router();
@@ -9032,7 +9033,7 @@ router.post('/roster/staff-division', async (req, res) => {
 // 19b. Get Weekly Roster + Connected Schedules + Swaps
 router.get('/roster', async (req, res) => {
   try {
-    const weekStart = req.query.weekStart || getMondayOfWeekYMD(getWitaDateYMD());
+    const weekStart = req.query.weekStart || getDefaultRosterStartYMD(getWitaDateYMD());
     const [weekData, schedules, captains, swaps] = await Promise.all([
       getRosterWeek(weekStart),
       loadLiveSchedulesWithFloors(),
@@ -9058,7 +9059,7 @@ router.post('/roster/bulk', async (req, res) => {
       return res.status(400).json({ error: 'entries harus berupa array.' });
     }
     const result = await saveRosterEntriesBulk({
-      weekStart: weekStart || getMondayOfWeekYMD(getWitaDateYMD()),
+      weekStart: weekStart || getDefaultRosterStartYMD(getWitaDateYMD()),
       entries,
       updatedBy: updatedBy || 'Captain'
     });
@@ -9074,7 +9075,7 @@ router.post('/roster/copy-prev', async (req, res) => {
   try {
     const { weekStart, staffIds, updatedBy } = req.body || {};
     const result = await copyPreviousWeekRoster({
-      weekStart: weekStart || getMondayOfWeekYMD(getWitaDateYMD()),
+      weekStart: weekStart || getDefaultRosterStartYMD(getWitaDateYMD()),
       staffIds: Array.isArray(staffIds) ? staffIds : [],
       updatedBy: updatedBy || 'Captain'
     });
@@ -9090,7 +9091,7 @@ router.get('/roster/my', async (req, res) => {
   try {
     const { staffId, weekStart } = req.query;
     if (!staffId) return res.status(400).json({ error: 'staffId wajib diisi.' });
-    const targetWeek = weekStart || getMondayOfWeekYMD(getWitaDateYMD());
+    const targetWeek = weekStart || getDefaultRosterStartYMD(getWitaDateYMD());
     const [weekData, schedules, allSwaps] = await Promise.all([
       getRosterWeek(targetWeek),
       loadLiveSchedulesWithFloors(),

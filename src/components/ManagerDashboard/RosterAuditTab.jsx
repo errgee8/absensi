@@ -32,20 +32,20 @@ function addDaysYMD(ymd, days) {
   return d.toISOString().slice(0, 10);
 }
 
-function getMondayWita(offsetDays = 0) {
-  const now = new Date();
-  const fmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Makassar' });
-  const today = fmt.format(now);
+function getDefaultRosterStartWita() {
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Makassar' }).format(new Date());
+  if (today >= '2026-12-01' && today <= '2026-12-07') return '2026-12-01';
+  if (today >= '2026-12-08' && today <= '2026-12-14') return '2026-12-08';
   const base = new Date(`${today}T12:00:00Z`);
   const dow = base.getUTCDay();
   const diff = dow === 0 ? -6 : 1 - dow;
-  base.setUTCDate(base.getUTCDate() + diff + offsetDays);
+  base.setUTCDate(base.getUTCDate() + diff);
   return base.toISOString().slice(0, 10);
 }
 
 export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, initialSubTab = 'ROSTER', hideSubNav = false }) {
   const [subTab, setSubTab] = useState(initialSubTab); // 'ROSTER' | 'AUDIT' | 'SWAPS'
-  const [weekStart, setWeekStart] = useState(() => getMondayWita(0));
+  const [weekStart, setWeekStart] = useState(() => getDefaultRosterStartWita());
   const [dates, setDates] = useState([]);
   const [entriesByStaff, setEntriesByStaff] = useState({});
   const [schedules, setSchedules] = useState([]);
@@ -60,7 +60,7 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, initia
   const [activeBrush, setActiveBrush] = useState(null); // schedule object or { isOff: true }
 
   // Auto-Audit state
-  const [auditStart, setAuditStart] = useState(() => getMondayWita(0));
+  const [auditStart, setAuditStart] = useState(() => getDefaultRosterStartWita());
   const [auditEnd, setAuditEnd] = useState(() => {
     return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Makassar' }).format(new Date());
   });
@@ -156,8 +156,9 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, initia
 
   const handleSetCell = (staff, date, option) => {
     const sid = String(staff.id);
+    const prevNote = entriesByStaff[sid]?.[date]?.note || '';
     const entry = option?.isOff
-      ? { staffId: sid, date, isOff: true, label: 'OFF', floor: '', scheduleId: null, startTime: null, endTime: null, shiftNumber: null }
+      ? { staffId: sid, date, isOff: true, label: 'OFF', floor: '', scheduleId: null, startTime: null, endTime: null, shiftNumber: null, note: prevNote }
       : {
           staffId: sid,
           date,
@@ -167,7 +168,8 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, initia
           label: option.name,
           floor: option.floor || '',
           startTime: option.start_time,
-          endTime: option.end_time
+          endTime: option.end_time,
+          note: prevNote
         };
 
     setEntriesByStaff((prev) => ({
@@ -180,6 +182,30 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, initia
     setDirtyEntries((prev) => ({
       ...prev,
       [`${sid}:${date}`]: entry
+    }));
+  };
+
+  const handleSetNote = (staff, date, noteText) => {
+    const sid = String(staff.id);
+    const prevEntry = entriesByStaff[sid]?.[date] || {
+      staffId: sid,
+      date,
+      isOff: true,
+      label: 'OFF',
+      floor: '',
+      scheduleId: null,
+      startTime: null,
+      endTime: null,
+      shiftNumber: null
+    };
+    const updated = { ...prevEntry, staffId: sid, date, note: String(noteText || '').trim() };
+    setEntriesByStaff((prev) => ({
+      ...prev,
+      [sid]: { ...(prev[sid] || {}), [date]: updated }
+    }));
+    setDirtyEntries((prev) => ({
+      ...prev,
+      [`${sid}:${date}`]: updated
     }));
   };
 
@@ -500,6 +526,20 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, initia
                                   {!isOff && cell.startTime && (
                                     <div className="text-[9px] opacity-80 font-mono">{cell.startTime}</div>
                                   )}
+                                  {cell?.note && (
+                                    <div className="mt-0.5 text-[9px] text-teal-300 font-black truncate">📝 {cell.note}</div>
+                                  )}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const txt = window.prompt(`Catatan / Piket untuk ${st.name} (${d.date}):`, cell?.note || '');
+                                    if (txt !== null) handleSetNote(st, d.date, txt);
+                                  }}
+                                  className="mt-0.5 text-[9px] text-slate-500 hover:text-teal-300 cursor-pointer"
+                                  title="Tambah / Edit Catatan (misal: Piket Toilet Lt 1)"
+                                >
+                                  ✏️ Note
                                 </button>
                               </td>
                             );

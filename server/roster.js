@@ -66,17 +66,25 @@ export function addDaysYMD(ymd, days) {
   return d.toISOString().slice(0, 10);
 }
 
+export function getDefaultRosterStartYMD(todayYMD) {
+  const t = todayYMD || getWitaNowParts().ymd;
+  if (t >= '2026-12-01' && t <= '2026-12-07') return '2026-12-01';
+  if (t >= '2026-12-08' && t <= '2026-12-14') return '2026-12-08';
+  return getMondayOfWeekYMD(t);
+}
+
 export function getWeekDates(weekStartYMD) {
-  const mon = getMondayOfWeekYMD(weekStartYMD);
-  const dayNames = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
-  const shortNames = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+  const start = weekStartYMD || getDefaultRosterStartYMD();
+  const dayNames = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+  const shortNames = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
   return Array.from({ length: 7 }, (_, i) => {
-    const date = addDaysYMD(mon, i);
+    const date = addDaysYMD(start, i);
+    const dow = new Date(`${date}T12:00:00Z`).getUTCDay();
     return {
       date,
       dayNum: date.slice(8, 10),
-      dayName: dayNames[i],
-      shortName: shortNames[i]
+      dayName: dayNames[dow],
+      shortName: shortNames[dow]
     };
   });
 }
@@ -153,28 +161,46 @@ export async function getAllRosterWeeks() {
 }
 
 export async function getRosterWeek(weekStartYMD) {
-  const mon = getMondayOfWeekYMD(weekStartYMD);
+  const start = weekStartYMD || getDefaultRosterStartYMD();
+  const dates = getWeekDates(start);
   const all = await getAllRosterWeeks();
+  const entriesByStaff = {};
+  const weekBuckets = Array.from(new Set(dates.map((d) => getMondayOfWeekYMD(d.date))));
+  const dateSet = new Set(dates.map((d) => d.date));
+
+  for (const bKey of weekBuckets) {
+    const bucket = all[bKey];
+    if (!bucket || typeof bucket !== 'object') continue;
+    for (const [sid, daysMap] of Object.entries(bucket)) {
+      if (!daysMap || typeof daysMap !== 'object') continue;
+      for (const [dKey, val] of Object.entries(daysMap)) {
+        if (dateSet.has(dKey)) {
+          if (!entriesByStaff[sid]) entriesByStaff[sid] = {};
+          entriesByStaff[sid][dKey] = val;
+        }
+      }
+    }
+  }
+
   return {
-    weekStart: mon,
-    dates: getWeekDates(mon),
-    entriesByStaff: all[mon] && typeof all[mon] === 'object' ? all[mon] : {}
+    weekStart: start,
+    dates,
+    entriesByStaff
   };
 }
 
 export async function saveRosterEntriesBulk({ weekStart, entries = [], updatedBy = 'Captain' }) {
-  const mon = getMondayOfWeekYMD(weekStart);
   const all = await getAllRosterWeeks();
-  const weekMap = all[mon] && typeof all[mon] === 'object' ? { ...all[mon] } : {};
   const nowIso = new Date().toISOString();
 
   for (const item of entries) {
     if (!item?.staffId || !item?.date) continue;
     const sid = String(item.staffId);
-    if (!weekMap[sid] || typeof weekMap[sid] !== 'object') {
-      weekMap[sid] = {};
-    }
-    weekMap[sid][String(item.date)] = {
+    const dStr = String(item.date);
+    const mon = getMondayOfWeekYMD(dStr);
+    if (!all[mon] || typeof all[mon] !== 'object') all[mon] = {};
+    if (!all[mon][sid] || typeof all[mon][sid] !== 'object') all[mon][sid] = {};
+    all[mon][sid][dStr] = {
       scheduleId: item.isOff ? null : (item.scheduleId != null ? String(item.scheduleId) : null),
       shiftNumber: item.isOff ? null : (item.shiftNumber != null ? Number(item.shiftNumber) : null),
       label: item.isOff ? 'OFF' : String(item.label || 'Shift'),
@@ -182,36 +208,38 @@ export async function saveRosterEntriesBulk({ weekStart, entries = [], updatedBy
       startTime: item.isOff ? null : (item.startTime || null),
       endTime: item.isOff ? null : (item.endTime || null),
       isOff: Boolean(item.isOff),
+      note: String(item.note || '').trim(),
       updatedBy,
       updatedAt: nowIso
     };
   }
 
-  all[mon] = weekMap;
   await writeAppSetting(APP_SETTINGS_KEYS.ROSTER_WEEKLY_DATA, all, 'Weekly staff roster schedules');
-  return { weekStart: mon, entriesByStaff: weekMap };
+  return getRosterWeek(weekStart);
 }
 
 export async function copyPreviousWeekRoster({ weekStart, staffIds = [], updatedBy = 'Captain' }) {
-  const targetMon = getMondayOfWeekYMD(weekStart);
-  const prevMon = addDaysYMD(targetMon, -7);
+  const start = weekStart || getDefaultRosterStartYMD();
+  const dates = getWeekDates(start);
   const all = await getAllRosterWeeks();
-  const prevMap = all[prevMon] || {};
-  const targetMap = all[targetMon] ? { ...all[targetMon] } : {};
   const nowIso = new Date().toISOString();
   let copiedCount = 0;
 
-  const targetStaffIds = staffIds.length > 0 ? staffIds.map(String) : Object.keys(prevMap);
+  const targetStaffIds = staffIds.length > 0
+    ? staffIds.map(String)
+    : Array.from(new Set(dates.flatMap((d) => Object.keys(all[getMondayOfWeekYMD(addDaysYMD(d.date, -7))] || {}))));
+
   for (const sid of targetStaffIds) {
-    const prevStaffDays = prevMap[sid];
-    if (!prevStaffDays || typeof prevStaffDays !== 'object') continue;
-    if (!targetMap[sid]) targetMap[sid] = {};
-    for (let i = 0; i < 7; i++) {
-      const prevDate = addDaysYMD(prevMon, i);
-      const nextDate = addDaysYMD(targetMon, i);
-      if (prevStaffDays[prevDate]) {
-        targetMap[sid][nextDate] = {
-          ...prevStaffDays[prevDate],
+    for (const d of dates) {
+      const prevDate = addDaysYMD(d.date, -7);
+      const prevBucket = all[getMondayOfWeekYMD(prevDate)] || {};
+      const prevEntry = prevBucket[sid]?.[prevDate];
+      if (prevEntry) {
+        const nextBucketKey = getMondayOfWeekYMD(d.date);
+        if (!all[nextBucketKey] || typeof all[nextBucketKey] !== 'object') all[nextBucketKey] = {};
+        if (!all[nextBucketKey][sid] || typeof all[nextBucketKey][sid] !== 'object') all[nextBucketKey][sid] = {};
+        all[nextBucketKey][sid][d.date] = {
+          ...prevEntry,
           copiedFrom: prevDate,
           updatedBy,
           updatedAt: nowIso
@@ -221,9 +249,9 @@ export async function copyPreviousWeekRoster({ weekStart, staffIds = [], updated
     }
   }
 
-  all[targetMon] = targetMap;
   await writeAppSetting(APP_SETTINGS_KEYS.ROSTER_WEEKLY_DATA, all, 'Weekly staff roster schedules');
-  return { weekStart: targetMon, copiedCount, entriesByStaff: targetMap };
+  const refreshed = await getRosterWeek(start);
+  return { ...refreshed, copiedCount };
 }
 
 export async function getSwapRequests() {
