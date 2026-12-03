@@ -24,7 +24,7 @@ import {
   getStaffList,
   subscribeRealtimeEvents
 } from '../../utils/api';
-import { formatWitaDateTime, formatWitaDateFull, getWitaDateYMD } from '../../utils/time';
+import { formatWitaDateTime, formatWitaDateFull, formatWitaTimeOnly, getWitaDateYMD } from '../../utils/time';
 import { showToast } from '../Common/Toast';
 
 function formatMinutesLabel(mins) {
