@@ -21,6 +21,10 @@ import {
 } from '../../utils/api';
 import { showToast } from '../Common/Toast';
 
+function isCleaningServiceDiv(div) {
+  return String(div || '').toLowerCase().includes('cleaning');
+}
+
 function addDaysYMD(ymd, days) {
   const d = new Date(`${ymd}T12:00:00Z`);
   d.setUTCDate(d.getUTCDate() + days);
@@ -83,8 +87,11 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
           getStaffList('ALL').catch(() => [])
         ]);
         setEntriesByStaff(weekRes.entriesByStaff || {});
-        const sameDiv = (Array.isArray(allStaff) ? allStaff : []).filter(
-          (s) => s.venue === staff.venue && s.division === staff.division
+        const isCS = isCleaningServiceDiv(staff.division);
+        const sameDiv = (Array.isArray(allStaff) ? allStaff : []).filter((s) =>
+          isCS
+            ? isCleaningServiceDiv(s.division)
+            : (s.venue === staff.venue && s.division === staff.division)
         );
         setDivisionStaff(sameDiv);
         setDirtyEntries({});
@@ -100,12 +107,23 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
     if (isOpen) loadData();
   }, [isOpen, weekStart, staff?.id]);
 
-  // Live schedules for this staff's venue & division
+  // Live schedules for this staff's venue & division (Cleaning Service exception: cross-outlet JP & LuckyCat)
+  const isCleaningCaptain = isCleaningServiceDiv(staff?.division);
   const divisionSchedules = useMemo(() => {
-    return (schedules || []).filter(
-      (sc) => sc.venue === staff?.venue && sc.division === staff?.division
+    return (schedules || []).filter((sc) =>
+      isCleaningCaptain
+        ? isCleaningServiceDiv(sc.division)
+        : (sc.venue === staff?.venue && sc.division === staff?.division)
     );
-  }, [schedules, staff?.venue, staff?.division]);
+  }, [schedules, staff?.venue, staff?.division, isCleaningCaptain]);
+
+  const getSchedulesForTargetStaff = (targetStaff) => {
+    if (!targetStaff) return divisionSchedules;
+    const exact = divisionSchedules.filter(
+      (sc) => sc.venue === targetStaff.venue && sc.division === targetStaff.division
+    );
+    return exact.length > 0 ? exact : divisionSchedules;
+  };
 
   const handleCaptainSetCell = (targetStaff, date, option) => {
     const sid = String(targetStaff.id);
@@ -177,7 +195,9 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
       return;
     }
     divisionStaff.forEach((st, idx) => {
-      const base = divisionSchedules[idx % divisionSchedules.length];
+      const pool = getSchedulesForTargetStaff(st);
+      if (pool.length === 0) return;
+      const base = pool[idx % pool.length];
       dates.forEach((d, dIdx) => {
         const isOff = (dIdx + idx) % 7 === 6;
         handleCaptainSetCell(st, d.date, isOff ? { isOff: true } : base);
@@ -472,14 +492,17 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                   <div className="space-y-2">
                     {divisionStaff.map((st) => {
                       const cell = activeDay ? entriesByStaff[String(st.id)]?.[activeDay.date] : null;
+                      const staffScheds = getSchedulesForTargetStaff(st);
                       return (
                         <div key={st.id} className="bg-[#161b24] border border-slate-800 rounded-2xl p-3 space-y-2">
                           <div className="flex items-center justify-between">
                             <span className="text-xs font-black text-white">{st.name}</span>
-                            <span className="text-[10px] text-slate-400">{st.role}</span>
+                            <span className="text-[10px] text-slate-400">
+                              {isCleaningCaptain ? `${st.venue} • ` : ''}{st.role}
+                            </span>
                           </div>
                           <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-                            {divisionSchedules.map((sc) => {
+                            {staffScheds.map((sc) => {
                               const active = cell && !cell.isOff && String(cell.scheduleId) === String(sc.id);
                               const isLt1 = String(sc.floor || '').toLowerCase().includes('1');
                               return (
@@ -525,7 +548,9 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                     className="w-full bg-[#161b24] border border-slate-700 rounded-xl px-3 py-2 text-xs font-black text-white"
                   >
                     {divisionStaff.map((s, idx) => (
-                      <option key={s.id} value={idx}>{s.name} ({s.role})</option>
+                      <option key={s.id} value={idx}>
+                        {s.name} ({isCleaningCaptain ? `${s.venue} • ` : ''}{s.role})
+                      </option>
                     ))}
                   </select>
                   {divisionStaff[selectedStaffIdx] && (
@@ -533,11 +558,12 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                       {dates.map((d) => {
                         const targetSt = divisionStaff[selectedStaffIdx];
                         const cell = entriesByStaff[String(targetSt.id)]?.[d.date];
+                        const staffScheds = getSchedulesForTargetStaff(targetSt);
                         return (
                           <div key={d.date} className="bg-[#161b24] border border-slate-800 rounded-2xl p-3 space-y-2">
                             <div className="text-xs font-black text-white">{d.dayName}, {d.date}</div>
                             <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-                              {divisionSchedules.map((sc) => {
+                              {staffScheds.map((sc) => {
                                 const active = cell && !cell.isOff && String(cell.scheduleId) === String(sc.id);
                                 return (
                                   <button
