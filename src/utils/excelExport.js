@@ -153,11 +153,20 @@ function buildVenuePayrollSheet({
     const totalHariKerja = Math.min(31, Math.max(0, actualWorkDays + manualAdjSum));
     const isMgmt = (staff.division || '').toLowerCase().includes('management');
 
-    // 2. Late check-in occurrences & total late minutes
+    // 2. Late check-in occurrences, total late minutes, and special anomaly flags
     const lateOccurrences = [];
     let totalLateMinutes = 0;
+    let specialAnomalyCount = 0;
 
     staffShifts.forEach((s) => {
+      const sFlags = Array.isArray(s.flags) ? s.flags : [];
+      if (
+        s.face_recog_status === 'MISMATCH' ||
+        sFlags.includes('FLAG_MISSING_CHECKOUT') ||
+        sFlags.includes('FLAG_OUTSIDE_GEOFENCE')
+      ) {
+        specialAnomalyCount += 1;
+      }
       const inWita = getWitaComponents(s.checkin_time);
       if (!inWita) return;
 
@@ -283,22 +292,33 @@ function buildVenuePayrollSheet({
     const ptEntry = (staffPointTotals || []).find((p) => matchesStaff(p));
     const totalPoints = Number(ptEntry?.total_points ?? 0);
 
-    // Status Payroll indicator
-    let statusLabel = '🟢 BERSIH';
+    // Notes / Attention Flag indicator (CLEAR if no heavy lateness, heavy leave, heavy minus points, or special anomalies)
+    const attentionFlags = [];
+    if (totalLateMinutes > 30 || lateOccurrences.length >= 3) {
+      attentionFlags.push(`Telat Banyak (${totalLateMinutes}m / ${lateOccurrences.length}x)`);
+    }
+    if (totalIzinDays >= 3) {
+      attentionFlags.push(`Izin Banyak (${totalIzinDays} hr)`);
+    }
+    if (totalPoints <= -20) {
+      attentionFlags.push(`Poin Minus (${totalPoints})`);
+    }
+    if (specialAnomalyCount > 0) {
+      attentionFlags.push(`Perhatian Khusus (${specialAnomalyCount} Anomali)`);
+    }
+
+    let statusLabel = 'CLEAR';
     let statusBg = 'FFDCFCE7';
     let statusText = 'FF166534';
-    if (totalPoints >= 50 || totalLateMinutes > 30) {
-      statusLabel = totalPoints >= 50 ? '🔴 PERLU CEK POIN' : '🔴 TELAT TINGGI';
-      statusBg = 'FFFEE2E2';
-      statusText = 'FF991B1B';
-    } else if (totalLateMinutes > 0 || totalPoints > 0) {
-      statusLabel = totalPoints > 0 && totalLateMinutes > 0
-        ? '🟡 TELAT & POIN'
-        : totalPoints > 0
-        ? '🟠 ADA POIN'
-        : '🟡 TELAT RINGAN';
-      statusBg = 'FFFEF3C7';
-      statusText = 'FF92400E';
+    if (attentionFlags.length > 0) {
+      statusLabel = `⚠️ BUTUH PERHATIAN: ${attentionFlags.join(' • ')}`;
+      const isSevere =
+        totalLateMinutes > 60 ||
+        totalIzinDays >= 4 ||
+        totalPoints <= -30 ||
+        attentionFlags.length >= 2;
+      statusBg = isSevere ? 'FFFEE2E2' : 'FFFEF3C7';
+      statusText = isSevere ? 'FF991B1B' : 'FF92400E';
     }
 
     return {
@@ -399,7 +419,7 @@ function buildVenuePayrollSheet({
     { key: 'ot_total', header: 'Total Lembur (ACC)', width: 19 },
     { key: 'ot_detail', header: 'Detail Lembur & Alasan Staff', width: 48 },
     { key: 'points', header: 'Total Poin', width: 13 },
-    { key: 'status', header: 'Status Payroll', width: 18 }
+    { key: 'status', header: 'Notes', width: 28 }
   ];
 
   const headerRow = worksheet.getRow(6);
