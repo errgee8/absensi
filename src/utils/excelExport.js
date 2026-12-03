@@ -206,7 +206,7 @@ function buildVenuePayrollSheet({
         if (diff > 720) diff -= 1440;
         if (diff > 10) {
           isLate = true;
-          lateMinutes = diff;
+          lateMinutes = diff - 10;
         }
       }
 
@@ -903,7 +903,7 @@ function buildLatenessDetailSheet({ workbook, shifts = [], allStaff = [], export
       if (diff > 720) diff -= 1440;
       if (diff > 10) {
         isLate = true;
-        lateMinutes = diff;
+        lateMinutes = diff - 10;
       }
     }
 

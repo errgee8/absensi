@@ -10,7 +10,7 @@ import {
   SearchCheck,
   CheckCircle2
 } from 'lucide-react';
-import { resolveShift, computeShiftLateMinutes } from '../../utils/shiftResolver';
+import { resolveShift, computeEffectiveLateMinutes } from '../../utils/shiftResolver';
 
 function formatHoursMinutes(totalMins) {
   const m = Math.max(0, Math.round(Number(totalMins) || 0));
@@ -106,7 +106,7 @@ export default function HodAuditSummaryTable({
           }
 
           const info = resolveShift(s, schedules);
-          let lateMins = computeShiftLateMinutes(s, schedules, info);
+          let lateMins = computeEffectiveLateMinutes(s, schedules, info);
           const isAcc =
             s.late_status === 'APPROVED' ||
             s.late_status === 'CLEARED_BY_MANAGER' ||

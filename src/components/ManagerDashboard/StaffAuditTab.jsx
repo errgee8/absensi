@@ -227,15 +227,16 @@ export default function StaffAuditTab({
         const isPartial =
           s.late_status === 'PARTIAL_APPROVED' || flags.includes('FLAG_LATE_PARTIAL');
         const rawLate = computeShiftLateMinutes(s, schedules, info);
+        const beyondGrace = rawLate > 10 ? rawLate - 10 : 0;
         let effectiveLate = 0;
         if (!isExcused) {
           if (isPartial) {
             effectiveLate =
               s.late_remaining_minutes != null
                 ? Number(s.late_remaining_minutes)
-                : Math.max(0, rawLate - Number(s.late_excused_minutes || 0));
+                : Math.max(0, beyondGrace - Number(s.late_excused_minutes || 0));
           } else if (rawLate > 10 || flags.some((f) => String(f).toLowerCase().includes('late'))) {
-            effectiveLate = rawLate > 0 ? rawLate : 15;
+            effectiveLate = beyondGrace > 0 ? beyondGrace : 5;
           }
         }
         return {

@@ -237,3 +237,12 @@ export function computeShiftLateMinutes(shift, schedules = [], preResolvedInfo =
     return 0;
   }
 }
+
+/**
+ * Returns late minutes strictly beyond the 10-minute grace period (e.g. 14:11 vs 14:00 => 1 minute).
+ * Check-ins within <= 10 minutes return 0 (not late).
+ */
+export function computeEffectiveLateMinutes(shift, schedules = [], preResolvedInfo = null, graceMinutes = 10) {
+  const raw = computeShiftLateMinutes(shift, schedules, preResolvedInfo);
+  return raw > graceMinutes ? raw - graceMinutes : 0;
+}
