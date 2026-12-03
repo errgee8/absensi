@@ -43,8 +43,8 @@ function getMondayWita(offsetDays = 0) {
   return base.toISOString().slice(0, 10);
 }
 
-export default function RosterAuditTab({ adminAuth, onPendingSwapsChange }) {
-  const [subTab, setSubTab] = useState('ROSTER'); // 'ROSTER' | 'AUDIT' | 'SWAPS'
+export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, initialSubTab = 'ROSTER', hideSubNav = false }) {
+  const [subTab, setSubTab] = useState(initialSubTab); // 'ROSTER' | 'AUDIT' | 'SWAPS'
   const [weekStart, setWeekStart] = useState(() => getMondayWita(0));
   const [dates, setDates] = useState([]);
   const [entriesByStaff, setEntriesByStaff] = useState({});
@@ -82,7 +82,9 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange }) {
       setStaffList(activeStaff);
       setDirtyEntries({});
       if (onPendingSwapsChange) {
-        const pending = (rosterRes.swaps || []).filter((sw) => sw.status === 'PENDING').length;
+        const pending = (rosterRes.swaps || []).filter(
+          (sw) => sw.status === 'PENDING_MANAGER' || sw.status === 'PENDING'
+        ).length;
         onPendingSwapsChange(pending);
       }
     } catch (err) {
@@ -262,12 +264,13 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange }) {
     }
   };
 
-  const pendingSwaps = swaps.filter((sw) => sw.status === 'PENDING');
+  const pendingSwaps = swaps.filter((sw) => sw.status === 'PENDING_MANAGER' || sw.status === 'PENDING');
   const dirtyCount = Object.keys(dirtyEntries).length;
 
   return (
     <div className="space-y-4">
       {/* Top Sub-Navigation */}
+      {!hideSubNav && (
       <div className="bg-[#161b24] border border-slate-800 rounded-3xl p-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <button
@@ -311,6 +314,7 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange }) {
           <span>Cek Push Reminder</span>
         </button>
       </div>
+      )}
 
       {/* Filters */}
       {subTab !== 'SWAPS' && (
@@ -608,38 +612,60 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange }) {
       {/* SUBTAB 3: SWAP REQUESTS (ACC MANAGER) */}
       {subTab === 'SWAPS' && (
         <div className="bg-[#161b24] border border-slate-800 rounded-3xl p-4 sm:p-5 space-y-3">
-          <h3 className="text-sm font-black text-white">🔄 Daftar Pengajuan Tukar Shift Mendadak</h3>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-sm font-black text-white">🔄 Daftar Pengajuan Tukar Shift Antar Teman</h3>
+            <button onClick={loadRoster} className="px-3 py-1.5 rounded-xl bg-slate-800 text-xs font-bold text-slate-300 hover:text-white cursor-pointer">
+              Refresh
+            </button>
+          </div>
           {swaps.length === 0 ? (
-            <div className="py-8 text-center text-xs text-slate-400">Belum ada pengajuan tukar shift mendadak.</div>
+            <div className="py-8 text-center text-xs text-slate-400">Belum ada pengajuan tukar shift.</div>
           ) : (
             <div className="space-y-2.5">
-              {swaps.map((sw) => (
+              {swaps.map((sw) => {
+                const isWaitingManager = sw.status === 'PENDING_MANAGER' || sw.status === 'PENDING';
+                const isWaitingPeer = sw.status === 'PENDING_PEER';
+                const badgeMap = {
+                  PENDING_PEER: { text: `Menunggu ACC ${sw.targetStaffName || 'Teman'}`, cls: 'bg-sky-500/20 text-sky-300' },
+                  PENDING_MANAGER: { text: 'Menunggu ACC Management', cls: 'bg-amber-500/20 text-amber-300' },
+                  PENDING: { text: 'Menunggu ACC Management', cls: 'bg-amber-500/20 text-amber-300' },
+                  APPROVED: { text: 'Disetujui (Roster Berubah)', cls: 'bg-emerald-500/20 text-emerald-300' },
+                  REJECTED_PEER: { text: `Ditolak ${sw.targetStaffName || 'Teman'}`, cls: 'bg-rose-500/20 text-rose-300' },
+                  REJECTED: { text: 'Ditolak Management', cls: 'bg-rose-500/20 text-rose-300' }
+                };
+                const badge = badgeMap[sw.status] || { text: sw.status, cls: 'bg-slate-700 text-slate-300' };
+                return (
                 <div key={sw.id} className="bg-[#11151d] border border-slate-800 rounded-2xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-black text-white">{sw.requesterName}</span>
+                      <span className="text-sm font-black text-white">
+                        {sw.requesterName} {sw.targetStaffName ? `⇄ ${sw.targetStaffName}` : ''}
+                      </span>
                       <span className="px-2 py-0.5 rounded bg-slate-800 text-[10px] font-bold text-slate-300">{sw.date}</span>
-                      <span className={`px-2 py-0.5 rounded text-[10px] font-black ${
-                        sw.status === 'PENDING' ? 'bg-amber-500/20 text-amber-300' : sw.status === 'APPROVED' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'
-                      }`}>
-                        {sw.status}
+                      <span className={`px-2 py-0.5 rounded text-[10px] font-black ${badge.cls}`}>
+                        {badge.text}
                       </span>
                     </div>
                     <div className="text-xs text-blue-300 font-bold">
-                      {sw.fromLabel || 'Jadwal Awal'} ➔ {sw.toLabel}
+                      {sw.requesterName}: {sw.fromLabel || 'Jadwal Awal'} ➔ {sw.toLabel}
+                      {sw.targetStaffName ? ` (${sw.targetStaffName} jadi ${sw.fromLabel || 'Jadwal Awal'})` : ''}
                     </div>
                     <div className="text-xs text-slate-400">
                       Alasan: <span className="text-slate-200 font-semibold">{sw.reason}</span>
                     </div>
                   </div>
-                  {sw.status === 'PENDING' && (
+                  {(isWaitingManager || isWaitingPeer) && (
                     <div className="flex items-center gap-2 shrink-0">
-                      <button
-                        onClick={() => handleReviewSwap(sw.id, 'APPROVED')}
-                        className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black cursor-pointer"
-                      >
-                        ✓ ACC Tukar Shift
-                      </button>
+                      {isWaitingManager ? (
+                        <button
+                          onClick={() => handleReviewSwap(sw.id, 'APPROVED')}
+                          className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black cursor-pointer"
+                        >
+                          ✓ ACC Tukar Shift
+                        </button>
+                      ) : (
+                        <span className="text-[11px] font-bold text-sky-300 px-2">⏳ Tunggu ACC Teman</span>
+                      )}
                       <button
                         onClick={() => handleReviewSwap(sw.id, 'REJECTED')}
                         className="px-3.5 py-2 rounded-xl bg-rose-600/20 hover:bg-rose-600/40 text-rose-300 border border-rose-500/30 text-xs font-black cursor-pointer"
@@ -649,7 +675,8 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange }) {
                     </div>
                   )}
                 </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>

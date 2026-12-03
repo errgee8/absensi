@@ -17,6 +17,7 @@ import {
   saveRosterBulk,
   copyPreviousWeekRoster,
   createRosterSwap,
+  respondPeerRosterSwap,
   getStaffList
 } from '../../utils/api';
 import { showToast } from '../Common/Toast';
@@ -65,7 +66,7 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
 
   // Swap Modal state
   const [swapTargetDate, setSwapTargetDate] = useState(null);
-  const [swapToOption, setSwapToOption] = useState('');
+  const [swapPeerId, setSwapPeerId] = useState('');
   const [swapReason, setSwapReason] = useState('');
   const [swapSubmitting, setSwapSubmitting] = useState(false);
 
@@ -79,29 +80,27 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
     if (!staff?.id) return;
     setLoading(true);
     try {
-      const myRes = await getMyRoster(staff.id, weekStart);
+      const [myRes, weekRes, allStaff] = await Promise.all([
+        getMyRoster(staff.id, weekStart),
+        getRosterWeek(weekStart).catch(() => ({ entriesByStaff: {} })),
+        getStaffList('ALL').catch(() => [])
+      ]);
       setDates(myRes.dates || []);
       setMyDays(myRes.myDays || {});
       setMySwaps(myRes.swaps || []);
       setSchedules(myRes.schedules || []);
+      setEntriesByStaff(weekRes.entriesByStaff || {});
 
-      if (isCaptain) {
-        const [weekRes, allStaff] = await Promise.all([
-          getRosterWeek(weekStart),
-          getStaffList('ALL').catch(() => [])
-        ]);
-        setEntriesByStaff(weekRes.entriesByStaff || {});
-        const myRosterDiv = getEffectiveRosterDivision(staff);
-        const isCS = isCleaningServiceDiv(myRosterDiv);
-        const sameDiv = (Array.isArray(allStaff) ? allStaff : []).filter((s) => {
-          const targetDiv = getEffectiveRosterDivision(s);
-          return isCS
-            ? isCleaningServiceDiv(targetDiv)
-            : (s.venue === staff.venue && targetDiv === myRosterDiv);
-        });
-        setDivisionStaff(sameDiv);
-        setDirtyEntries({});
-      }
+      const myRosterDiv = getEffectiveRosterDivision(staff);
+      const isCS = isCleaningServiceDiv(myRosterDiv);
+      const sameDiv = (Array.isArray(allStaff) ? allStaff : []).filter((s) => {
+        const targetDiv = getEffectiveRosterDivision(s);
+        return isCS
+          ? isCleaningServiceDiv(targetDiv)
+          : (s.venue === staff.venue && targetDiv === myRosterDiv);
+      });
+      setDivisionStaff(sameDiv);
+      setDirtyEntries({});
     } catch (err) {
       showToast(err.message, 'error');
     } finally {
@@ -214,48 +213,70 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
     showToast('Pola 6-1 diterapkan! Jangan lupa klik Simpan Roster.', 'info');
   };
 
+  const handlePeerRespond = async (swapId, decision) => {
+    try {
+      await respondPeerRosterSwap(swapId, { decision });
+      showToast(
+        decision === 'APPROVED'
+          ? 'Kamu menyetujui tukar shift! Sekarang menunggu ACC Management.'
+          : 'Permintaan tukar shift ditolak.',
+        decision === 'APPROVED' ? 'success' : 'info'
+      );
+      await loadData();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  };
+
   const handleSubmitSwap = async (e) => {
     e.preventDefault();
     if (!swapReason.trim()) {
       showToast('Alasan tukar shift wajib diisi!', 'warning');
       return;
     }
+    const peerStaff = divisionStaff.find((s) => String(s.id) === String(swapPeerId));
+    if (!peerStaff) {
+      showToast('Pilih teman yang akan diajak tukar shift!', 'warning');
+      return;
+    }
+
     const cur = myDays[swapTargetDate];
-    const fromLabel = cur && !cur.isOff
+    const fromIsOff = !cur || Boolean(cur.isOff);
+    const fromLabel = !fromIsOff
       ? `${cur.floor ? cur.floor + ' • ' : ''}${cur.label} (${cur.startTime || ''})`
       : 'OFF';
 
-    let payload = {
+    const peerEntry = entriesByStaff[String(peerStaff.id)]?.[swapTargetDate] || entriesByStaff[String(peerStaff.uuid)]?.[swapTargetDate];
+    const peerIsOff = !peerEntry || Boolean(peerEntry.isOff);
+    const toLabel = !peerIsOff
+      ? `${peerEntry.floor ? peerEntry.floor + ' • ' : ''}${peerEntry.label} (${peerEntry.startTime || ''})`
+      : 'OFF';
+
+    const payload = {
       requesterId: staff.id,
       requesterName: staff.name,
+      targetStaffId: peerStaff.id,
+      targetStaffName: peerStaff.name,
       venue: staff.venue,
-      division: staff.division,
+      division: getEffectiveRosterDivision(staff),
       date: swapTargetDate,
-      fromScheduleId: cur?.scheduleId || null,
+      fromScheduleId: fromIsOff ? null : (cur?.scheduleId || null),
       fromLabel,
+      fromStartTime: fromIsOff ? null : (cur?.startTime || null),
+      fromEndTime: fromIsOff ? null : (cur?.endTime || null),
+      fromFloor: fromIsOff ? '' : (cur?.floor || ''),
+      fromShiftNumber: fromIsOff ? null : (cur?.shiftNumber || null),
+      fromIsOff,
+      toScheduleId: peerIsOff ? null : (peerEntry?.scheduleId || null),
+      toLabel,
+      toStartTime: peerIsOff ? null : (peerEntry?.startTime || null),
+      toEndTime: peerIsOff ? null : (peerEntry?.endTime || null),
+      toFloor: peerIsOff ? '' : (peerEntry?.floor || ''),
+      toShiftNumber: peerIsOff ? null : (peerEntry?.shiftNumber || null),
+      toIsOff: peerIsOff,
       reason: swapReason.trim(),
       createdBy: staff.name
     };
-
-    if (swapToOption === 'OFF') {
-      payload = { ...payload, toIsOff: true, toLabel: 'OFF' };
-    } else {
-      const targetSched = divisionSchedules.find((s) => String(s.id) === String(swapToOption));
-      if (!targetSched) {
-        showToast('Pilih shift tujuan terlebih dahulu.', 'warning');
-        return;
-      }
-      payload = {
-        ...payload,
-        toIsOff: false,
-        toScheduleId: String(targetSched.id),
-        toShiftNumber: targetSched.shift_number,
-        toLabel: `${targetSched.floor ? targetSched.floor + ' • ' : ''}${targetSched.name} (${targetSched.start_time})`,
-        toStartTime: targetSched.start_time,
-        toEndTime: targetSched.end_time,
-        toFloor: targetSched.floor || ''
-      };
-    }
 
     setSwapSubmitting(true);
     try {
@@ -263,7 +284,7 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
       setSwapTargetDate(null);
       setSwapReason('');
       await loadData();
-      showToast('Pengajuan tukar shift dikirim untuk ACC Manager!', 'success');
+      showToast(`Permintaan tukar shift dikirim ke ${peerStaff.name} untuk ACC!`, 'success');
     } catch (err) {
       showToast(err.message, 'error');
     } finally {
@@ -272,6 +293,14 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
   };
 
   if (!isOpen) return null;
+
+  const peerCandidates = divisionStaff.filter(
+    (s) => String(s.id) !== String(staff?.id) && (!staff?.uuid || String(s.uuid) !== String(staff.uuid))
+  );
+  const myIds = [String(staff?.id || ''), String(staff?.uuid || '')].filter(Boolean);
+  const incomingPeerSwaps = mySwaps.filter(
+    (sw) => sw.status === 'PENDING_PEER' && myIds.includes(String(sw.targetStaffId || ''))
+  );
 
   const dirtyCount = Object.keys(dirtyEntries).length;
   const activeDay = dates[selectedDayIdx];
@@ -358,6 +387,40 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
             <div className="py-10 text-center text-xs text-slate-400">Memuat jadwal...</div>
           ) : tab === 'MY' ? (
             <>
+              {/* Incoming Peer Swap Requests (Need My ACC First) */}
+              {incomingPeerSwaps.length > 0 && (
+                <div className="bg-amber-950/30 border border-amber-500/40 rounded-2xl p-3 space-y-2.5">
+                  <div className="text-[11px] font-black text-amber-300 uppercase">
+                    🔔 Ajakan Tukar Shift Masuk ({incomingPeerSwaps.length})
+                  </div>
+                  {incomingPeerSwaps.map((sw) => (
+                    <div key={sw.id} className="bg-[#161b24] border border-slate-800 rounded-xl p-2.5 space-y-2">
+                      <div className="text-xs font-black text-white">
+                        {sw.requesterName} mengajak tukar shift tgl {sw.date}
+                      </div>
+                      <div className="text-[11px] text-blue-300 font-bold">
+                        Kamu dapat: {sw.fromLabel} • {sw.requesterName} dapat: {sw.toLabel}
+                      </div>
+                      <div className="text-[11px] text-slate-400">Alasan: {sw.reason}</div>
+                      <div className="flex gap-2">
+                        <button
+                          onClick={() => handlePeerRespond(sw.id, 'APPROVED')}
+                          className="flex-1 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-black cursor-pointer"
+                        >
+                          ✓ Setuju Tukar
+                        </button>
+                        <button
+                          onClick={() => handlePeerRespond(sw.id, 'REJECTED')}
+                          className="flex-1 py-1.5 rounded-lg bg-rose-600/20 border border-rose-500/30 text-rose-300 text-[11px] font-black cursor-pointer"
+                        >
+                          ✕ Tolak
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
               <div className="space-y-2">
                 {dates.map((d) => {
                   const entry = myDays[d.date];
@@ -384,7 +447,7 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                       <button
                         onClick={() => {
                           setSwapTargetDate(d.date);
-                          setSwapToOption(divisionSchedules[0]?.id ? String(divisionSchedules[0].id) : 'OFF');
+                          setSwapPeerId(peerCandidates[0]?.id ? String(peerCandidates[0].id) : '');
                         }}
                         className="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-[11px] font-bold text-amber-300 flex items-center gap-1 shrink-0 cursor-pointer"
                       >
@@ -398,20 +461,31 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
 
               {mySwaps.length > 0 && (
                 <div className="bg-[#161b24] border border-slate-800 rounded-2xl p-3 space-y-2">
-                  <div className="text-[11px] font-black text-slate-300 uppercase">Riwayat Pengajuan Tukar Shift</div>
-                  {mySwaps.slice(0, 5).map((sw) => (
+                  <div className="text-[11px] font-black text-slate-300 uppercase">Riwayat Tukar Shift</div>
+                  {mySwaps.slice(0, 6).map((sw) => {
+                    const stBadge = {
+                      PENDING_PEER: { text: `Tunggu ${sw.targetStaffName || 'Teman'}`, cls: 'bg-sky-500/20 text-sky-300' },
+                      PENDING_MANAGER: { text: 'Tunggu ACC Manager', cls: 'bg-amber-500/20 text-amber-300' },
+                      PENDING: { text: 'Tunggu ACC Manager', cls: 'bg-amber-500/20 text-amber-300' },
+                      APPROVED: { text: 'Disetujui ✓', cls: 'bg-emerald-500/20 text-emerald-300' },
+                      REJECTED_PEER: { text: `Ditolak ${sw.targetStaffName || 'Teman'}`, cls: 'bg-rose-500/20 text-rose-300' },
+                      REJECTED: { text: 'Ditolak Manager', cls: 'bg-rose-500/20 text-rose-300' }
+                    }[sw.status] || { text: sw.status, cls: 'bg-slate-700 text-slate-300' };
+                    return (
                     <div key={sw.id} className="text-xs border-t border-slate-800 pt-2 flex items-center justify-between gap-2">
                       <div>
-                        <div className="font-bold text-white">{sw.date}: {sw.toLabel}</div>
+                        <div className="font-bold text-white">
+                          {sw.date}: {sw.requesterName} ⇄ {sw.targetStaffName || sw.toLabel}
+                        </div>
+                        <div className="text-[10px] text-blue-300">{sw.fromLabel} ⇄ {sw.toLabel}</div>
                         <div className="text-[10px] text-slate-400">{sw.reason}</div>
                       </div>
-                      <span className={`px-2 py-0.5 rounded text-[10px] font-black ${
-                        sw.status === 'PENDING' ? 'bg-amber-500/20 text-amber-300' : sw.status === 'APPROVED' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'
-                      }`}>
-                        {sw.status}
+                      <span className={`px-2 py-0.5 rounded text-[10px] font-black shrink-0 ${stBadge.cls}`}>
+                        {stBadge.text}
                       </span>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </>
@@ -608,7 +682,13 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
         </div>
 
         {/* Swap Request Form Overlay */}
-        {swapTargetDate && (
+        {swapTargetDate && (() => {
+          const myEntry = myDays[swapTargetDate];
+          const myLbl = myEntry && !myEntry.isOff ? `${myEntry.floor ? myEntry.floor + ' • ' : ''}${myEntry.label} (${myEntry.startTime || ''})` : 'OFF';
+          const selectedPeer = peerCandidates.find((p) => String(p.id) === String(swapPeerId));
+          const peerEntry = selectedPeer ? (entriesByStaff[String(selectedPeer.id)]?.[swapTargetDate] || entriesByStaff[String(selectedPeer.uuid)]?.[swapTargetDate]) : null;
+          const peerLbl = peerEntry && !peerEntry.isOff ? `${peerEntry.floor ? peerEntry.floor + ' • ' : ''}${peerEntry.label} (${peerEntry.startTime || ''})` : 'OFF';
+          return (
           <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
             <form onSubmit={handleSubmitSwap} className="bg-[#161b24] border border-amber-500/40 rounded-3xl w-full max-w-sm p-5 space-y-3 shadow-2xl">
               <div className="flex items-center justify-between">
@@ -616,22 +696,27 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                 <button type="button" onClick={() => setSwapTargetDate(null)} className="text-slate-400 font-black">✕</button>
               </div>
               <div className="text-[11px] text-amber-300 font-bold">
-                Wajib mengisi alasan dan menunggu <strong>ACC Operational Manager</strong>.
+                Alur: <strong>1. ACC Teman</strong> ➔ <strong>2. ACC Management</strong>. Setelah disetujui semua pihak, Roster otomatis bertukar.
               </div>
               <div>
-                <label className="text-[10px] font-black text-slate-400 uppercase block mb-1">Pindah ke Shift</label>
+                <label className="text-[10px] font-black text-slate-400 uppercase block mb-1">Pilih Teman yang Diajak Tukar</label>
                 <select
-                  value={swapToOption}
-                  onChange={(e) => setSwapToOption(e.target.value)}
+                  required
+                  value={swapPeerId}
+                  onChange={(e) => setSwapPeerId(e.target.value)}
                   className="w-full bg-[#11151d] border border-slate-700 rounded-xl px-3 py-2 text-xs font-bold text-white"
                 >
-                  {divisionSchedules.map((sc) => (
-                    <option key={sc.id} value={sc.id}>
-                      {sc.floor ? `${sc.floor} • ` : ''}{sc.name} ({sc.start_time}–{sc.end_time})
+                  {peerCandidates.length === 0 && <option value="">Tidak ada rekan satu divisi</option>}
+                  {peerCandidates.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name} ({isCleaningCaptain ? `${p.venue} • ` : ''}{p.role})
                     </option>
                   ))}
-                  <option value="OFF">OFF (Libur)</option>
                 </select>
+              </div>
+              <div className="bg-[#11151d] border border-slate-800 rounded-xl p-2.5 text-[11px] space-y-1">
+                <div className="text-slate-300">Jadwal Kamu: <strong className="text-white">{myLbl}</strong></div>
+                <div className="text-blue-300">Jadwal {selectedPeer?.name || 'Teman'}: <strong className="text-white">{peerLbl}</strong></div>
               </div>
               <div>
                 <label className="text-[10px] font-black text-slate-400 uppercase block mb-1">Alasan Wajib Diisi</label>
@@ -640,19 +725,20 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                   required
                   value={swapReason}
                   onChange={(e) => setSwapReason(e.target.value)}
-                  placeholder="Contoh: Tukar shift dengan rekan karena keperluan keluarga mendadak"
+                  placeholder="Contoh: Tukar shift dengan Ica karena ada keperluan keluarga mendadak"
                   className="w-full bg-[#11151d] border border-slate-700 rounded-xl px-3 py-2 text-xs font-bold text-white"
                 />
               </div>
               <div className="flex justify-end gap-2 pt-1">
                 <button type="button" onClick={() => setSwapTargetDate(null)} className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold">Batal</button>
-                <button type="submit" disabled={swapSubmitting} className="px-4 py-2 rounded-xl bg-amber-500 text-slate-950 text-xs font-black">
-                  {swapSubmitting ? 'Mengirim...' : 'Kirim ke Manager'}
+                <button type="submit" disabled={swapSubmitting || !swapPeerId} className="px-4 py-2 rounded-xl bg-amber-500 text-slate-950 text-xs font-black disabled:opacity-50">
+                  {swapSubmitting ? 'Mengirim...' : 'Kirim ke Teman'}
                 </button>
               </div>
             </form>
           </div>
-        )}
+          );
+        })()}
       </div>
     </div>
   );

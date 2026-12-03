@@ -1435,3 +1435,14 @@ export async function setStaffRosterDivisionApi(staffId, rosterDivision) {
   if (!res.ok) throw new Error(data.error || 'Gagal menyimpan divisi roster staff');
   return data;
 }
+
+export async function respondPeerRosterSwap(id, { decision, note = '' }) {
+  const res = await fetch(`${API_BASE}/roster/swaps/${encodeURIComponent(id)}/peer-respond`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ decision, note })
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Gagal memproses persetujuan tukar shift');
+  return data;
+}

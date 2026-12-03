@@ -26,6 +26,7 @@ import {
   copyPreviousWeekRoster,
   getSwapRequests,
   createSwapRequest,
+  respondPeerSwapRequest,
   reviewSwapRequest,
   resolveRosterEntryForStaffDate,
   computeRosterAudit,
@@ -9136,10 +9137,44 @@ router.post('/roster/swaps', async (req, res) => {
       return res.status(400).json({ error: 'Staff, tanggal, dan alasan tukar shift wajib diisi.' });
     }
     const created = await createSwapRequest(body);
+    if (created.targetStaffId) {
+      await sendPushNotification({
+        staffIds: [created.targetStaffId],
+        title: `🔄 Ajakan Tukar Shift dari ${created.requesterName}`,
+        body: `${created.requesterName} mengajak tukar shift tgl ${created.date} (${created.fromLabel} ⇄ ${created.toLabel}). Buka Jadwal Saya untuk Setuju/Tolak.`,
+        url: '/',
+        tag: `swap-peer-${created.id}`
+      }).catch(() => {});
+    }
     broadcastEvent('ROSTER_SWAP_UPDATE', { action: 'CREATED', swap: created });
     res.json({ success: true, swap: created });
   } catch (err) {
     res.status(500).json({ error: err.message });
+  }
+});
+
+router.put('/roster/swaps/:id/peer-respond', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { decision, note } = req.body || {};
+    if (!['APPROVED', 'REJECTED'].includes(String(decision))) {
+      return res.status(400).json({ error: 'Decision harus APPROVED atau REJECTED.' });
+    }
+    const updated = await respondPeerSwapRequest({ id, decision, note });
+    await sendPushNotification({
+      staffIds: [updated.requesterId],
+      title: updated.status === 'PENDING_MANAGER' ? '👍 Teman Setuju Tukar Shift' : '❌ Ajakan Tukar Shift Ditolak',
+      body: updated.status === 'PENDING_MANAGER'
+        ? `${updated.targetStaffName || 'Rekan'} setuju tukar shift tgl ${updated.date}. Sekarang menunggu ACC Management.`
+        : `${updated.targetStaffName || 'Rekan'} menolak ajakan tukar shift tgl ${updated.date}.`,
+      url: '/',
+      tag: `swap-peer-res-${updated.id}`
+    }).catch(() => {});
+
+    broadcastEvent('ROSTER_SWAP_UPDATE', { action: 'PEER_RESPONDED', swap: updated });
+    res.json({ success: true, swap: updated });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
   }
 });
 
@@ -9152,18 +9187,21 @@ router.put('/roster/swaps/:id/review', async (req, res) => {
     }
     const updated = await reviewSwapRequest({ id, decision, reviewedBy, reviewNote });
 
-    // Notify requester via Web Push
+    const notifyIds = [updated.requesterId, updated.targetStaffId].filter(Boolean);
     await sendPushNotification({
-      staffIds: [updated.requesterId],
-      title: updated.status === 'APPROVED' ? '✅ Tukar Shift Disetujui' : '❌ Tukar Shift Ditolak',
+      staffIds: notifyIds,
+      title: updated.status === 'APPROVED' ? '✅ Tukar Shift Disetujui Management' : '❌ Tukar Shift Ditolak Management',
       body: updated.status === 'APPROVED'
-        ? `Pengajuan tukar shift tgl ${updated.date} (${updated.toLabel}) telah di-ACC oleh ${updated.reviewedBy}.`
-        : `Pengajuan tukar shift tgl ${updated.date} ditolak${updated.reviewNote ? ': ' + updated.reviewNote : '.'}`,
+        ? `Tukar shift tgl ${updated.date} (${updated.requesterName} ⇄ ${updated.targetStaffName || 'Baru'}) disetujui ${updated.reviewedBy}. Roster otomatis diperbarui.`
+        : `Pengajuan tukar shift tgl ${updated.date} ditolak Management${updated.reviewNote ? ': ' + updated.reviewNote : '.'}`,
       url: '/',
       tag: `swap-review-${updated.id}`
     }).catch(() => {});
 
     broadcastEvent('ROSTER_SWAP_UPDATE', { action: 'REVIEWED', swap: updated });
+    if (updated.status === 'APPROVED') {
+      broadcastEvent('ROSTER_UPDATE', { date: updated.date });
+    }
     res.json({ success: true, swap: updated });
   } catch (err) {
     res.status(400).json({ error: err.message });

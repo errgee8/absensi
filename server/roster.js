@@ -233,6 +233,7 @@ export async function getSwapRequests() {
 
 export async function createSwapRequest(payload) {
   const list = await getSwapRequests();
+  const hasPeer = Boolean(payload.targetStaffId);
   const item = {
     id: `swap_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
     requesterId: String(payload.requesterId),
@@ -243,16 +244,24 @@ export async function createSwapRequest(payload) {
     division: String(payload.division || ''),
     date: String(payload.date),
     fromScheduleId: payload.fromScheduleId ? String(payload.fromScheduleId) : null,
-    fromLabel: String(payload.fromLabel || ''),
+    fromLabel: String(payload.fromLabel || 'OFF'),
+    fromStartTime: payload.fromStartTime || null,
+    fromEndTime: payload.fromEndTime || null,
+    fromFloor: payload.fromFloor || '',
+    fromShiftNumber: payload.fromShiftNumber || null,
+    fromIsOff: Boolean(payload.fromIsOff),
     toScheduleId: payload.toScheduleId ? String(payload.toScheduleId) : null,
-    toLabel: String(payload.toLabel || ''),
+    toLabel: String(payload.toLabel || 'OFF'),
     toStartTime: payload.toStartTime || null,
     toEndTime: payload.toEndTime || null,
     toFloor: payload.toFloor || '',
     toShiftNumber: payload.toShiftNumber || null,
     toIsOff: Boolean(payload.toIsOff),
     reason: String(payload.reason || '').trim(),
-    status: 'PENDING',
+    status: hasPeer ? 'PENDING_PEER' : 'PENDING_MANAGER',
+    peerDecision: null,
+    peerRespondedAt: null,
+    peerNote: null,
     createdBy: String(payload.createdBy || payload.requesterName || 'Staff'),
     createdAt: new Date().toISOString(),
     reviewedBy: null,
@@ -262,6 +271,26 @@ export async function createSwapRequest(payload) {
   list.unshift(item);
   await writeAppSetting(APP_SETTINGS_KEYS.SHIFT_SWAP_REQUESTS, list.slice(0, 300), 'Sudden shift swap requests');
   return item;
+}
+
+export async function respondPeerSwapRequest({ id, decision, note = '' }) {
+  const list = await getSwapRequests();
+  const idx = list.findIndex((r) => r.id === id);
+  if (idx === -1) throw new Error('Pengajuan tukar shift tidak ditemukan.');
+  const reqItem = list[idx];
+  if (reqItem.status !== 'PENDING_PEER') {
+    throw new Error('Permintaan tukar shift ini sudah diproses.');
+  }
+  const approved = decision === 'APPROVED';
+  list[idx] = {
+    ...reqItem,
+    status: approved ? 'PENDING_MANAGER' : 'REJECTED_PEER',
+    peerDecision: approved ? 'APPROVED' : 'REJECTED',
+    peerRespondedAt: new Date().toISOString(),
+    peerNote: String(note || '').trim() || null
+  };
+  await writeAppSetting(APP_SETTINGS_KEYS.SHIFT_SWAP_REQUESTS, list, 'Sudden shift swap requests');
+  return list[idx];
 }
 
 export async function reviewSwapRequest({ id, decision, reviewedBy = 'Manager', reviewNote = '' }) {
@@ -280,25 +309,39 @@ export async function reviewSwapRequest({ id, decision, reviewedBy = 'Manager', 
   };
   await writeAppSetting(APP_SETTINGS_KEYS.SHIFT_SWAP_REQUESTS, list, 'Sudden shift swap requests');
 
-  // If approved, immediately apply the new shift to roster_weekly_data
+  // If approved by Management, immediately swap BOTH staff's roster entries for that date
   if (nextStatus === 'APPROVED') {
     const mon = getMondayOfWeekYMD(reqItem.date);
+    const bulkEntries = [
+      {
+        staffId: reqItem.requesterId,
+        date: reqItem.date,
+        scheduleId: reqItem.toScheduleId,
+        shiftNumber: reqItem.toShiftNumber,
+        label: reqItem.toLabel,
+        floor: reqItem.toFloor,
+        startTime: reqItem.toStartTime,
+        endTime: reqItem.toEndTime,
+        isOff: reqItem.toIsOff
+      }
+    ];
+    if (reqItem.targetStaffId) {
+      bulkEntries.push({
+        staffId: reqItem.targetStaffId,
+        date: reqItem.date,
+        scheduleId: reqItem.fromScheduleId,
+        shiftNumber: reqItem.fromShiftNumber,
+        label: reqItem.fromLabel,
+        floor: reqItem.fromFloor,
+        startTime: reqItem.fromStartTime,
+        endTime: reqItem.fromEndTime,
+        isOff: reqItem.fromIsOff
+      });
+    }
     await saveRosterEntriesBulk({
       weekStart: mon,
-      updatedBy: `ACC ${reviewedBy}`,
-      entries: [
-        {
-          staffId: reqItem.requesterId,
-          date: reqItem.date,
-          scheduleId: reqItem.toScheduleId,
-          shiftNumber: reqItem.toShiftNumber,
-          label: reqItem.toLabel,
-          floor: reqItem.toFloor,
-          startTime: reqItem.toStartTime,
-          endTime: reqItem.toEndTime,
-          isOff: reqItem.toIsOff
-        }
-      ]
+      updatedBy: `Tukar Shift ACC ${reviewedBy}`,
+      entries: bulkEntries
     });
   }
 

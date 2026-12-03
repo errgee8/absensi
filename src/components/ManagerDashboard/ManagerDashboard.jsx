@@ -29,11 +29,11 @@ import LatenessReviewTab from './LatenessReviewTab';
 import StaffAuditTab from './StaffAuditTab';
 import RosterAuditTab from './RosterAuditTab';
 import { exportMonthlyPayrollReport, exportTimesheetToExcel } from '../../utils/excelExport';
-import { getShifts, getStats, getShiftSchedules, getStaffList, getLeaveRequests, getAnnouncements, getAnnouncementReaders, getPoints, getStaffDayAdjustments, subscribeRealtimeEvents, sendPresenceHeartbeat, authorizeEarlyCheckout, getManagerOvertimeLogs, createManagerOvertimeLog } from '../../utils/api';
+import { getShifts, getStats, getShiftSchedules, getStaffList, getLeaveRequests, getAnnouncements, getAnnouncementReaders, getPoints, getStaffDayAdjustments, subscribeRealtimeEvents, sendPresenceHeartbeat, authorizeEarlyCheckout, getManagerOvertimeLogs, createManagerOvertimeLog, getRosterSwaps } from '../../utils/api';
 import { getOperationalDateYMD, getOperationalYesterdayYMD, getWitaDateYMD, getAppNow, formatWitaDateTime, formatWitaTimeOnly, formatDuration } from '../../utils/time';
 import { resolveShift, computeShiftLateMinutes } from '../../utils/shiftResolver';
 import { showToast } from '../Common/Toast';
-import { LayoutDashboard, Users, Clock, Radio, Building2, Sparkles, Eye, ShieldAlert, Trophy, FileText, Megaphone, Activity, Award, Unlock, AlertCircle, Star, RefreshCw, Mail, Timer, FileSpreadsheet, X, Calendar } from 'lucide-react';
+import { LayoutDashboard, Users, Clock, Radio, Building2, Sparkles, Eye, ShieldAlert, Trophy, FileText, Megaphone, Activity, Award, Unlock, AlertCircle, Star, RefreshCw, Mail, Timer, FileSpreadsheet, X, Calendar, ArrowLeftRight } from 'lucide-react';
 
 export default function ManagerDashboard({ venueSettings, refreshSettings, adminAuth, isReadOnly = false, onOpenLeaderboard }) {
   const isStrictViewOnly = Boolean(adminAuth?.strictViewOnly);
@@ -241,6 +241,14 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
     loadPendingLeaveCount();
     loadPendingPointsCount();
     loadActiveAnnouncement();
+    getRosterSwaps()
+      .then((list) => {
+        const pending = (Array.isArray(list) ? list : []).filter(
+          (sw) => sw.status === 'PENDING_MANAGER' || sw.status === 'PENDING'
+        ).length;
+        setPendingSwapsCount(pending);
+      })
+      .catch(() => {});
   }, []);
 
   const loadData = async () => {
@@ -624,7 +632,8 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
           <div className="flex flex-wrap bg-[#161b24] p-1.5 rounded-2xl border border-slate-800 shadow-md gap-1">
             {[
               { id: 'AUDIT', icon: LayoutDashboard, label: 'Riwayat & Audit Shift' },
-              { id: 'ROSTER', icon: Calendar, label: 'Roster & Auto-Audit', badge: pendingSwapsCount, badgeCls: 'bg-amber-400 text-slate-950' },
+              { id: 'ROSTER', icon: Calendar, label: 'Roster & Auto-Audit' },
+              { id: 'SWAPS', icon: ArrowLeftRight, label: 'Tukar Shift', badge: pendingSwapsCount, badgeCls: 'bg-amber-400 text-slate-950 animate-pulse' },
               { id: 'STAFF_AUDIT', icon: Users, label: 'Audit Staff' },
               { id: 'LATE_REVIEW', icon: AlertCircle, label: 'Review Telat', badge: pendingLateCount, badgeCls: 'bg-amber-500 text-slate-950 animate-pulse' },
               { id: 'TOILET', icon: Sparkles, label: 'Kebersihan Toilet (QR)' },
@@ -1237,6 +1246,18 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
           <div className={activeTab === 'ROSTER' ? 'block' : 'hidden'}>
             <RosterAuditTab
               adminAuth={adminAuth}
+              onPendingSwapsChange={setPendingSwapsCount}
+            />
+          </div>
+        )}
+
+        {/* Tab 1c: TUKAR SHIFT (DEDICATED MANAGER ACC TAB) */}
+        {visitedTabs.has('SWAPS') && (
+          <div className={activeTab === 'SWAPS' ? 'block' : 'hidden'}>
+            <RosterAuditTab
+              adminAuth={adminAuth}
+              initialSubTab="SWAPS"
+              hideSubNav
               onPendingSwapsChange={setPendingSwapsCount}
             />
           </div>
