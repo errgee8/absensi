@@ -137,21 +137,19 @@ export default function DashboardHeader({
             </button>
           )}
 
-          {/* Export Excel (.xlsx) - Hidden for strict View Only */}
-          {!isStrictViewOnly && (
-            <button
-              type="button"
-              onClick={onExportCsv}
-              disabled={isExporting}
-              className={`px-3 py-1.5 ${
-                isExporting ? 'bg-emerald-800 opacity-80 cursor-wait' : 'bg-emerald-600 hover:bg-emerald-500'
-              } text-white rounded-xl text-xs font-bold flex items-center space-x-1.5 transition shadow-md shadow-emerald-600/20 active:scale-95 cursor-pointer`}
-              title="Export Rekap Gaji Bulanan Excel (.xlsx) seluruh staff"
-            >
-              <FileSpreadsheet className={`w-3.5 h-3.5 stroke-[2] ${isExporting ? 'animate-pulse' : ''}`} />
-              <span>{isExporting ? 'Menyiapkan...' : 'Export Excel'}</span>
-            </button>
-          )}
+          {/* Export Excel (.xlsx) - Available for Manager & View Only */}
+          <button
+            type="button"
+            onClick={onExportCsv}
+            disabled={isExporting}
+            className={`px-3 py-1.5 ${
+              isExporting ? 'bg-emerald-800 opacity-80 cursor-wait' : 'bg-emerald-600 hover:bg-emerald-500'
+            } text-white rounded-xl text-xs font-bold flex items-center space-x-1.5 transition shadow-md shadow-emerald-600/20 active:scale-95 cursor-pointer`}
+            title="Export Rekap Gaji Bulanan Excel (.xlsx) seluruh staff"
+          >
+            <FileSpreadsheet className={`w-3.5 h-3.5 stroke-[2] ${isExporting ? 'animate-pulse' : ''}`} />
+            <span>{isExporting ? 'Menyiapkan...' : 'Export Excel'}</span>
+          </button>
 
           {/* Print / Export PDF - Hidden for strict View Only */}
           {!isStrictViewOnly && (

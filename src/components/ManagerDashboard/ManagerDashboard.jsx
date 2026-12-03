@@ -605,7 +605,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                 <p className="text-xs text-slate-300 font-medium mt-0.5">
                   Login: <span className="font-bold text-blue-300">{adminAuth?.staffName || 'Assistant Manager'}</span> •{' '}
                   {isStrictViewOnly
-                    ? 'Akses khusus melihat seluruh laporan & data dashboard Manager. Tidak dapat mengedit, menyetujui, menghapus, export Excel/PDF, atau masuk pengaturan divisi & staff.'
+                    ? 'Akses khusus melihat seluruh laporan, data dashboard Manager, dan Export Excel. Tidak dapat mengedit, menyetujui, menghapus, atau masuk pengaturan divisi & staff.'
                     : 'Khusus monitoring laporan absensi & kebersihan toilet. Akses pendaftaran dan perubahan data dinonaktifkan.'}
                 </p>
               </div>
