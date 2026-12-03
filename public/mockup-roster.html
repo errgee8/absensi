@@ -3,110 +3,118 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Mockup: Roster Jadwal & Auto-Audit (Tanpa Cocokin Manual)</title>
+  <title>Mockup: Roster Jadwal (Desktop & HP Portrait)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     body { background: #0f131a; color: #e2e8f0; font-family: Inter, system-ui, sans-serif; user-select: none; }
-    .cell-btn { transition: transform 0.08s ease, box-shadow 0.12s ease; }
-    .cell-btn:active { transform: scale(0.92); }
+    .cell-btn { transition: transform 0.08s ease; }
+    .cell-btn:active { transform: scale(0.93); }
     .custom-scroll::-webkit-scrollbar { height: 8px; width: 8px; }
     .custom-scroll::-webkit-scrollbar-track { background: #11151d; }
     .custom-scroll::-webkit-scrollbar-thumb { background: #2d3748; border-radius: 6px; }
   </style>
 </head>
 <body class="min-h-screen p-3 sm:p-6">
-  <div class="max-w-7xl mx-auto space-y-5">
+  <div class="max-w-7xl mx-auto space-y-4">
 
     <!-- Top Mockup Banner -->
-    <div class="bg-gradient-to-r from-indigo-950 via-slate-900 to-emerald-950 border border-indigo-500/40 rounded-3xl p-4 sm:p-5 shadow-2xl flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+    <div class="bg-gradient-to-r from-indigo-950 via-slate-900 to-emerald-950 border border-indigo-500/40 rounded-3xl p-4 sm:p-5 shadow-2xl flex flex-col lg:flex-row lg:items-center justify-between gap-3">
       <div>
         <div class="flex flex-wrap items-center gap-2">
           <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-amber-400/20 text-amber-300 border border-amber-400/40">
-            🧪 INTERACTIVE MOCKUP (SIMULASI SAJA)
+            🧪 INTERACTIVE MOCKUP
           </span>
           <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
-            0% Cocokin Manual
+            Desktop &amp; HP Portrait Friendly
           </span>
         </div>
-        <h1 class="text-lg sm:text-xl font-black text-white mt-1.5">
-          Simulasi Input Roster Captain &amp; Auto-Audit Akhir Bulan
+        <h1 class="text-base sm:text-xl font-black text-white mt-1.5">
+          Simulasi Input Roster Mingguan (Senin – Minggu)
         </h1>
         <p class="text-xs text-slate-300 mt-0.5">
-          Coba klik atau geser (drag) pada tanggal di bawah untuk merasakan seberapa cepat Captain mengisi Roster, dan lihat bagaimana sistem langsung mendeteksi <strong>Expected vs Real Hari Kerja</strong> serta <strong>Alpa / Tukar Shift</strong>.
+          Coba switch ke <strong>📱 Mode HP Portrait</strong> untuk melihat betapa mudahnya Captain mengisi roster hanya dengan 1 jempol di HP (tanpa scroll kiri-kanan).
         </p>
       </div>
 
-      <!-- Role & View Switcher -->
       <div class="flex flex-wrap items-center gap-2 shrink-0">
-        <button onclick="setMainTab('ROSTER')" id="tab-roster" class="px-4 py-2 rounded-xl text-xs font-black bg-blue-600 text-white shadow-md cursor-pointer">
-          📅 1. Input Roster (Captain)
+        <button onclick="setMainTab('ROSTER')" id="tab-roster" class="px-3.5 py-2 rounded-xl text-xs font-black bg-blue-600 text-white shadow-md cursor-pointer">
+          📅 1. Input Roster
         </button>
-        <button onclick="setMainTab('RECON')" id="tab-recon" class="px-4 py-2 rounded-xl text-xs font-black bg-[#161b24] text-slate-300 border border-slate-700 hover:text-white cursor-pointer">
-          ⚡ 2. Hasil Auto-Audit (Manager)
+        <button onclick="setMainTab('RECON')" id="tab-recon" class="px-3.5 py-2 rounded-xl text-xs font-black bg-[#161b24] text-slate-300 border border-slate-700 hover:text-white cursor-pointer">
+          ⚡ 2. Hasil Auto-Audit
         </button>
       </div>
     </div>
 
-    <!-- TAB 1: ROSTER INPUT GRID -->
+    <!-- TAB 1: ROSTER INPUT -->
     <div id="view-roster" class="space-y-4">
-      <!-- Toolbar: Paint Brush + Quick Macros -->
+      <!-- Controls & Layout Switcher -->
       <div class="bg-[#161b24] border border-slate-800 rounded-3xl p-4 shadow-xl space-y-3">
-        <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex flex-wrap items-center gap-2">
-            <span class="text-xs font-black text-slate-400 uppercase mr-1">Divisi:</span>
-            <select id="div-select" onchange="renderAll()" class="bg-[#11151d] border border-slate-700 rounded-xl px-3 py-1.5 text-xs font-bold text-white">
-              <option value="SERVER">LuckyCat • Bar, Cashier, and Server (Captain View)</option>
-              <option value="KITCHEN">LuckyCat • Kitchen (Captain View)</option>
+            <select id="div-select" onchange="renderAll()" class="bg-[#11151d] border border-slate-700 rounded-xl px-3 py-2 text-xs font-bold text-white">
+              <option value="SERVER">LuckyCat • Bar, Cashier, and Server</option>
+              <option value="KITCHEN">LuckyCat • Kitchen</option>
             </select>
-            <span class="px-2.5 py-1 rounded-xl bg-slate-800 text-[11px] font-bold text-slate-300">
-              Periode: 1 – 14 Des 2026 (2 Minggu)
+            <span class="px-2.5 py-1.5 rounded-xl bg-slate-800 text-[11px] font-bold text-slate-300">
+              Senin – Minggu (Deadline: Minggu)
             </span>
           </div>
 
-          <!-- Time-Saving Macros -->
-          <div class="flex flex-wrap items-center gap-2">
-            <button onclick="copyWeek1ToWeek2()" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-black shadow-sm cursor-pointer">
-              📋 Copy Minggu 1 → Minggu 2
+          <!-- Portrait vs Desktop Layout Toggle -->
+          <div class="flex items-center bg-[#11151d] border border-slate-700 rounded-xl p-1 gap-1">
+            <button onclick="setLayoutMode('MOBILE')" id="btn-layout-mobile" class="px-3 py-1.5 rounded-lg text-[11px] font-black cursor-pointer">
+              📱 Mode HP Portrait
             </button>
-            <button onclick="autoFillPattern()" class="px-3 py-1.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/40 text-emerald-300 text-xs font-black cursor-pointer">
-              ⚡ Auto-Pola 6 Kerja 1 OFF
-            </button>
-            <button onclick="showToast('Simulasi: File Excel Roster Captain berhasil di-import ke grid!')" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-bold cursor-pointer">
-              📥 Import Excel
+            <button onclick="setLayoutMode('DESKTOP')" id="btn-layout-desktop" class="px-3 py-1.5 rounded-lg text-[11px] font-black cursor-pointer">
+              💻 Mode Desktop Grid
             </button>
           </div>
         </div>
 
-        <!-- Paint Brush Selector -->
-        <div class="pt-3 border-t border-slate-800 flex flex-wrap items-center gap-2">
-          <span class="text-[11px] font-black text-amber-300 uppercase">🖌️ Kuas Isi Cepat (Klik / Tahan &amp; Geser di Tabel):</span>
+        <!-- Quick Macros -->
+        <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-800">
+          <button onclick="copyPrevWeek()" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-black cursor-pointer">
+            📋 Copy Minggu Lalu
+          </button>
+          <button onclick="autoFillPattern()" class="px-3 py-1.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/40 text-emerald-300 text-xs font-black cursor-pointer">
+            ⚡ Auto-Isi Pola 6-1
+          </button>
+          <button onclick="requestSwapModal()" class="px-3 py-1.5 rounded-xl bg-amber-600/20 hover:bg-amber-600/35 border border-amber-500/40 text-amber-300 text-xs font-black cursor-pointer">
+            🔄 Ajukan Tukar Shift (ACC Manager)
+          </button>
+        </div>
+      </div>
+
+      <!-- MOBILE PORTRAIT MODE (Zero horizontal scroll, 1-thumb friendly) -->
+      <div id="roster-mobile-wrap" class="max-w-md mx-auto space-y-3">
+        <!-- Mobile Sub-Mode: Per Hari vs Per Staff -->
+        <div class="bg-[#161b24] border border-slate-800 rounded-2xl p-1.5 grid grid-cols-2 gap-1.5">
+          <button onclick="setMobileSub('BY_DAY')" id="btn-sub-day" class="py-2 rounded-xl text-xs font-black cursor-pointer">
+            📆 Isi Per Hari
+          </button>
+          <button onclick="setMobileSub('BY_STAFF')" id="btn-sub-staff" class="py-2 rounded-xl text-xs font-black cursor-pointer">
+            👤 Isi Per Staff
+          </button>
+        </div>
+
+        <div id="mobile-content" class="space-y-3"></div>
+      </div>
+
+      <!-- DESKTOP GRID MODE -->
+      <div id="roster-desktop-wrap" class="hidden space-y-3">
+        <div class="bg-[#161b24] border border-slate-800 rounded-2xl p-3 flex flex-wrap items-center gap-2">
+          <span class="text-[11px] font-black text-amber-300 uppercase">🖌️ Kuas Cepat (Klik / Tahan &amp; Geser):</span>
           <div id="brush-bar" class="flex flex-wrap gap-1.5"></div>
-          <span class="text-[11px] text-slate-400 ml-auto hidden sm:inline">
-            Tip: Tahan klik kiri mouse lalu geser ke kanan untuk isi 1 minggu dalam 1 detik!
-          </span>
         </div>
-      </div>
-
-      <!-- Grid Table -->
-      <div class="bg-[#161b24] border border-slate-800 rounded-3xl overflow-hidden shadow-2xl">
-        <div class="overflow-x-auto custom-scroll">
-          <table class="w-full text-left border-collapse text-xs">
-            <thead id="roster-thead"></thead>
-            <tbody id="roster-tbody" class="divide-y divide-slate-800/80"></tbody>
-          </table>
+        <div class="bg-[#161b24] border border-slate-800 rounded-3xl overflow-hidden shadow-2xl">
+          <div class="overflow-x-auto custom-scroll">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead id="roster-thead"></thead>
+              <tbody id="roster-tbody" class="divide-y divide-slate-800/80"></tbody>
+            </table>
+          </div>
         </div>
-      </div>
-
-      <!-- Legend -->
-      <div class="flex flex-wrap items-center justify-between gap-2 px-2 text-[11px] text-slate-400 font-bold">
-        <div class="flex flex-wrap items-center gap-3">
-          <span><strong class="text-blue-300">S1</strong> = Shift 1 (10:00-19:00)</span>
-          <span><strong class="text-indigo-300">S2</strong> = Shift 2 (14:00-23:00)</span>
-          <span><strong class="text-amber-300">S3</strong> = Shift 3 (18:30-03:30)</span>
-          <span><strong class="text-slate-300">OFF</strong> = Libur</span>
-          <span><strong class="text-sky-300">C / I / S</strong> = Cuti / Izin / Sakit (Auto dari Pengajuan ACC)</span>
-        </div>
-        <span class="text-emerald-300">🔒 Tanggal yang sudah lewat otomatis terkunci untuk Captain</span>
       </div>
     </div>
 
@@ -122,7 +130,7 @@
           <div id="kpi-match" class="text-2xl font-black text-emerald-400 mt-1">0</div>
         </div>
         <div class="bg-[#161b24] border border-rose-500/30 rounded-2xl p-4">
-          <span class="text-[10px] font-black text-rose-300 uppercase">Alpa (Jadwal Ada, Absen Kosong)</span>
+          <span class="text-[10px] font-black text-rose-300 uppercase">Alpa (Tidak Masuk)</span>
           <div id="kpi-alpa" class="text-2xl font-black text-rose-400 mt-1">0</div>
         </div>
         <div class="bg-[#161b24] border border-amber-500/30 rounded-2xl p-4">
@@ -131,11 +139,11 @@
         </div>
       </div>
 
-      <div class="bg-[#161b24] border border-slate-800 rounded-3xl p-5 shadow-xl space-y-4">
+      <div class="bg-[#161b24] border border-slate-800 rounded-3xl p-4 sm:p-5 shadow-xl space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 class="text-sm font-black text-white">Rekap Otomatis: Expected Roster vs Real Absensi</h3>
-            <p class="text-xs text-slate-400">Manager tidak perlu lagi print schedule &amp; cocokin manual. Sistem langsung menampilkan selisihnya di sini:</p>
+            <p class="text-xs text-slate-400">Tanpa print schedule &amp; cocokin manual — selisih langsung terlihat di sini:</p>
           </div>
           <button onclick="showToast('Simulasi: Export Excel lengkap dengan Matriks Harian + Expected vs Real siap diunduh!')" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black cursor-pointer">
             📊 Export Excel Otomatis
@@ -147,15 +155,42 @@
             <thead>
               <tr class="bg-[#11151d] border-b border-slate-800 text-[10px] font-black uppercase text-slate-400">
                 <th class="py-3 px-3">Staff</th>
-                <th class="py-3 px-3 text-center">Expected (Roster)</th>
-                <th class="py-3 px-3 text-center">Real (Check-In)</th>
+                <th class="py-3 px-3 text-center">Expected</th>
+                <th class="py-3 px-3 text-center">Real</th>
                 <th class="py-3 px-3 text-center">Selisih</th>
                 <th class="py-3 px-3">Temuan Otomatis Sistem</th>
-                <th class="py-3 px-3 text-right">Tindakan 1-Klik</th>
+                <th class="py-3 px-3 text-right">Aksi</th>
               </tr>
             </thead>
             <tbody id="recon-tbody" class="divide-y divide-slate-800/80"></tbody>
           </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal: Tukar Shift Mendadak (Butuh ACC Manager + Alasan) -->
+    <div id="swap-modal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="bg-[#161b24] border border-amber-500/40 rounded-3xl w-full max-w-md p-5 space-y-4 shadow-2xl">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-black text-white">🔄 Ajukan Tukar Shift Mendadak</h3>
+          <button onclick="closeSwapModal()" class="text-slate-400 hover:text-white font-black text-sm cursor-pointer">✕</button>
+        </div>
+        <p class="text-xs text-amber-300/90 font-bold">
+          Perubahan jadwal mendadak wajib mengisi alasan dan menunggu <strong>ACC Operational Manager</strong>.
+        </p>
+        <div class="space-y-2.5 text-xs">
+          <div>
+            <label class="text-[10px] font-black text-slate-400 uppercase block mb-1">Staff &amp; Tanggal</label>
+            <input type="text" value="Noel — Jumat 04 Des (S2 ➔ S1)" readonly class="w-full bg-[#11151d] border border-slate-700 rounded-xl px-3 py-2 text-white font-bold" />
+          </div>
+          <div>
+            <label class="text-[10px] font-black text-slate-400 uppercase block mb-1">Alasan Wajib Diisi</label>
+            <textarea id="swap-reason" rows="2" placeholder="Contoh: Tukar shift dengan Arif karena Arif ada keperluan keluarga mendadak" class="w-full bg-[#11151d] border border-slate-700 rounded-xl px-3 py-2 text-white font-bold"></textarea>
+          </div>
+        </div>
+        <div class="flex justify-end gap-2">
+          <button onclick="closeSwapModal()" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold cursor-pointer">Batal</button>
+          <button onclick="submitSwapModal()" class="px-4 py-2 rounded-xl bg-amber-500 text-slate-950 text-xs font-black cursor-pointer">Kirim ke Manager</button>
         </div>
       </div>
     </div>
@@ -165,74 +200,43 @@
   </div>
 
   <script>
-    const DAYS = [
-      { d: '01', label: 'Sel', locked: true },
-      { d: '02', label: 'Rab', locked: true },
-      { d: '03', label: 'Kam', locked: true },
-      { d: '04', label: 'Jum', locked: false, today: true },
-      { d: '05', label: 'Sab', locked: false },
-      { d: '06', label: 'Min', locked: false },
-      { d: '07', label: 'Sen', locked: false },
-      { d: '08', label: 'Sel', locked: false },
-      { d: '09', label: 'Rab', locked: false },
-      { d: '10', label: 'Kam', locked: false },
-      { d: '11', label: 'Jum', locked: false },
-      { d: '12', label: 'Sab', locked: false },
-      { d: '13', label: 'Min', locked: false },
-      { d: '14', label: 'Sen', locked: false }
+    // 1 Weekly Cycle: Senin - Minggu
+    const WEEK_DAYS = [
+      { d: '07', short: 'Sen', full: 'Senin, 7 Des', locked: false },
+      { d: '08', short: 'Sel', full: 'Selasa, 8 Des', locked: false },
+      { d: '09', short: 'Rab', full: 'Rabu, 9 Des', locked: false },
+      { d: '10', short: 'Kam', full: 'Kamis, 10 Des', locked: false },
+      { d: '11', short: 'Jum', full: 'Jumat, 11 Des', locked: false },
+      { d: '12', short: 'Sab', full: 'Sabtu, 12 Des', locked: false },
+      { d: '13', short: 'Min', full: 'Minggu, 13 Des', locked: false }
     ];
 
     const CODES = {
-      S1:   { label: 'S1',   cls: 'bg-blue-600/25 text-blue-300 border-blue-500/50', work: true },
-      S2:   { label: 'S2',   cls: 'bg-indigo-600/25 text-indigo-300 border-indigo-500/50', work: true },
-      S3:   { label: 'S3',   cls: 'bg-amber-600/25 text-amber-300 border-amber-500/50', work: true },
-      OFF:  { label: 'OFF',  cls: 'bg-slate-800 text-slate-400 border-slate-700', work: false },
-      CUTI: { label: 'CUTI', cls: 'bg-sky-600/25 text-sky-300 border-sky-500/50', work: false }
+      S1:   { label: 'S1',  name: 'Shift 1 (10:00)', cls: 'bg-blue-600/25 text-blue-300 border-blue-500/50', activeCls: 'bg-blue-600 text-white border-blue-400', work: true },
+      S2:   { label: 'S2',  name: 'Shift 2 (14:00)', cls: 'bg-indigo-600/25 text-indigo-300 border-indigo-500/50', activeCls: 'bg-indigo-600 text-white border-indigo-400', work: true },
+      S3:   { label: 'S3',  name: 'Shift 3 (18:30)', cls: 'bg-amber-600/25 text-amber-300 border-amber-500/50', activeCls: 'bg-amber-500 text-slate-950 border-amber-300', work: true },
+      OFF:  { label: 'OFF', name: 'Libur', cls: 'bg-slate-800 text-slate-400 border-slate-700', activeCls: 'bg-slate-600 text-white border-slate-400', work: false }
     };
 
     const STAFF_DATA = {
       SERVER: [
-        {
-          name: 'Noel', role: 'Server',
-          roster: ['S1','S1','OFF','S2','S3','S3','S3','S1','S1','OFF','S2','S3','S3','S3'],
-          // Simulated actual check-ins for days 1-4
-          actual: ['S1','S1','S1','S2'] // Day 3 was OFF in roster, but Noel checked in (Masuk di Hari OFF!)
-        },
-        {
-          name: 'Arif', role: 'Server',
-          roster: ['S2','S2','S2','S2','OFF','S1','S1','S2','S2','S2','S2','OFF','S1','S1'],
-          actual: ['S2', null, 'S2', 'S2'] // Day 2 was S2 in roster, no check-in -> ALPA!
-        },
-        {
-          name: 'Jessica', role: 'Server',
-          roster: ['S1','S1','S1','OFF','S2','S2','S2','S1','S1','S1','OFF','S2','S2','S2'],
-          actual: ['S1','S3','S1', null] // Day 2 roster S1, checked in S3 -> BEDA SHIFT!
-        },
-        {
-          name: 'Roni', role: 'Server',
-          roster: ['S3','S3','S3','S3','S3','OFF','S1','S3','S3','S3','S3','S3','OFF','S1'],
-          actual: ['S3','S3','S3','S3'] // Perfect match!
-        },
-        {
-          name: 'Manda', role: 'Cashier',
-          roster: ['S1','CUTI','S1','S1','S2','S2','OFF','S1','S1','S1','S1','S2','S2','OFF'],
-          actual: ['S1', null, 'S1', 'S1'] // Day 2 was CUTI ACC -> Clean!
-        }
+        { name: 'Noel',    role: 'Server',  roster: ['S1','S1','OFF','S2','S3','S3','S3'], actual: ['S1','S1','S1','S2'] },
+        { name: 'Arif',    role: 'Server',  roster: ['S2','S2','S2','S2','OFF','S1','S1'], actual: ['S2', null,'S2','S2'] },
+        { name: 'Jessica', role: 'Server',  roster: ['S1','S1','S1','OFF','S2','S2','S2'], actual: ['S1','S3','S1', null] },
+        { name: 'Roni',    role: 'Server',  roster: ['S3','S3','S3','S3','S3','OFF','S1'], actual: ['S3','S3','S3','S3'] },
+        { name: 'Manda',   role: 'Cashier', roster: ['S1','OFF','S1','S1','S2','S2','S2'], actual: ['S1', null,'S1','S1'] }
       ],
       KITCHEN: [
-        {
-          name: 'Martha', role: 'Cook',
-          roster: ['S1','S1','S1','OFF','S2','S2','S2','S1','S1','S1','OFF','S2','S2','S2'],
-          actual: ['S1','S1','S1', null]
-        },
-        {
-          name: 'Harun', role: 'Helper',
-          roster: ['S2','S2','OFF','S1','S1','S1','S1','S2','S2','OFF','S1','S1','S1','S1'],
-          actual: ['S2','S2','S1','S1'] // Masuk di Hari OFF tgl 3
-        }
+        { name: 'Martha',  role: 'Cook',    roster: ['S1','S1','S1','OFF','S2','S2','S2'], actual: ['S1','S1','S1', null] },
+        { name: 'Harun',   role: 'Helper',  roster: ['S2','S2','OFF','S1','S1','S1','S1'], actual: ['S2','S2','S1','S1'] }
       ]
     };
 
+    // Auto-default to MOBILE on phones (< 768px), allow toggling anytime
+    let layoutMode = window.innerWidth < 768 ? 'MOBILE' : 'MOBILE'; // default MOBILE so portrait friendliness is immediately visible!
+    let mobileSub = 'BY_DAY'; // 'BY_DAY' | 'BY_STAFF'
+    let selectedDayIdx = 0;
+    let selectedStaffIdx = 0;
     let activeBrush = 'S1';
     let isMouseDown = false;
     window.addEventListener('mouseup', () => { isMouseDown = false; });
@@ -242,51 +246,52 @@
       el.textContent = '✓ ' + msg;
       el.classList.remove('hidden');
       clearTimeout(window._t);
-      window._t = setTimeout(() => el.classList.add('hidden'), 2800);
+      window._t = setTimeout(() => el.classList.add('hidden'), 2600);
+    }
+
+    function requestSwapModal() {
+      document.getElementById('swap-modal').classList.remove('hidden');
+    }
+    function closeSwapModal() {
+      document.getElementById('swap-modal').classList.add('hidden');
+    }
+    function submitSwapModal() {
+      const r = document.getElementById('swap-reason').value.trim();
+      if (!r) { alert('Alasan tukar shift wajib diisi!'); return; }
+      closeSwapModal();
+      showToast('Pengajuan tukar shift dikirim untuk ACC Manager!');
     }
 
     function setMainTab(tab) {
       document.getElementById('view-roster').classList.toggle('hidden', tab !== 'ROSTER');
       document.getElementById('view-recon').classList.toggle('hidden', tab !== 'RECON');
       document.getElementById('tab-roster').className = tab === 'ROSTER'
-        ? 'px-4 py-2 rounded-xl text-xs font-black bg-blue-600 text-white shadow-md cursor-pointer'
-        : 'px-4 py-2 rounded-xl text-xs font-black bg-[#161b24] text-slate-300 border border-slate-700 hover:text-white cursor-pointer';
+        ? 'px-3.5 py-2 rounded-xl text-xs font-black bg-blue-600 text-white shadow-md cursor-pointer'
+        : 'px-3.5 py-2 rounded-xl text-xs font-black bg-[#161b24] text-slate-300 border border-slate-700 cursor-pointer';
       document.getElementById('tab-recon').className = tab === 'RECON'
-        ? 'px-4 py-2 rounded-xl text-xs font-black bg-emerald-600 text-white shadow-md cursor-pointer'
-        : 'px-4 py-2 rounded-xl text-xs font-black bg-[#161b24] text-slate-300 border border-slate-700 hover:text-white cursor-pointer';
+        ? 'px-3.5 py-2 rounded-xl text-xs font-black bg-emerald-600 text-white shadow-md cursor-pointer'
+        : 'px-3.5 py-2 rounded-xl text-xs font-black bg-[#161b24] text-slate-300 border border-slate-700 cursor-pointer';
       if (tab === 'RECON') renderRecon();
     }
 
-    function renderBrushes() {
-      const bar = document.getElementById('brush-bar');
-      bar.innerHTML = Object.keys(CODES).map((k) => {
-        const active = activeBrush === k;
-        return `<button onclick="activeBrush='${k}'; renderBrushes();" class="px-3 py-1 rounded-xl text-[11px] font-black border cursor-pointer ${CODES[k].cls} ${active ? 'ring-2 ring-white scale-105' : 'opacity-70 hover:opacity-100'}">${CODES[k].label}</button>`;
-      }).join('');
+    function setLayoutMode(mode) {
+      layoutMode = mode;
+      renderAll();
     }
 
-    function paintCell(staffIdx, dayIdx) {
-      const divKey = document.getElementById('div-select').value;
-      const day = DAYS[dayIdx];
-      if (day.locked) {
-        showToast('Tanggal sudah lewat — hanya Manager yang bisa ubah!');
-        return;
-      }
-      STAFF_DATA[divKey][staffIdx].roster[dayIdx] = activeBrush;
-      renderTable();
+    function setMobileSub(sub) {
+      mobileSub = sub;
+      renderMobile();
     }
 
-    function copyWeek1ToWeek2() {
+    function setCell(staffIdx, dayIdx, code) {
       const divKey = document.getElementById('div-select').value;
-      STAFF_DATA[divKey].forEach((st) => {
-        for (let i = 0; i < 7; i++) {
-          if (!DAYS[i + 7].locked) {
-            st.roster[i + 7] = st.roster[i];
-          }
-        }
-      });
-      renderTable();
-      showToast('Jadwal Minggu 1 berhasil disalin ke Minggu 2!');
+      STAFF_DATA[divKey][staffIdx].roster[dayIdx] = code;
+      renderAll();
+    }
+
+    function copyPrevWeek() {
+      showToast('Jadwal minggu lalu berhasil disalin ke minggu ini!');
     }
 
     function autoFillPattern() {
@@ -294,64 +299,164 @@
       const shifts = ['S1', 'S2', 'S3'];
       STAFF_DATA[divKey].forEach((st, idx) => {
         const base = shifts[idx % shifts.length];
-        for (let i = 0; i < 14; i++) {
-          if (!DAYS[i].locked) {
-            st.roster[i] = ((i + idx) % 7 === 6) ? 'OFF' : base;
-          }
+        for (let i = 0; i < 7; i++) {
+          st.roster[i] = ((i + idx) % 7 === 6) ? 'OFF' : base;
         }
       });
-      renderTable();
-      showToast('Pola 6 hari kerja + 1 hari OFF berhasil diisi otomatis!');
+      renderAll();
+      showToast('Pola 6 kerja + 1 OFF berhasil diisi!');
     }
 
-    function renderTable() {
+    function renderMobile() {
       const divKey = document.getElementById('div-select').value;
       const list = STAFF_DATA[divKey];
 
-      const thead = document.getElementById('roster-thead');
-      thead.innerHTML = `
+      document.getElementById('btn-sub-day').className = mobileSub === 'BY_DAY'
+        ? 'py-2 rounded-xl text-xs font-black bg-blue-600 text-white shadow cursor-pointer'
+        : 'py-2 rounded-xl text-xs font-black text-slate-400 cursor-pointer';
+      document.getElementById('btn-sub-staff').className = mobileSub === 'BY_STAFF'
+        ? 'py-2 rounded-xl text-xs font-black bg-blue-600 text-white shadow cursor-pointer'
+        : 'py-2 rounded-xl text-xs font-black text-slate-400 cursor-pointer';
+
+      const container = document.getElementById('mobile-content');
+
+      if (mobileSub === 'BY_DAY') {
+        const day = WEEK_DAYS[selectedDayIdx];
+        container.innerHTML = `
+          <!-- 7 Day Pills fit cleanly in 360px portrait! -->
+          <div class="grid grid-cols-7 gap-1 bg-[#161b24] border border-slate-800 rounded-2xl p-1.5">
+            ${WEEK_DAYS.map((d, idx) => `
+              <button onclick="selectedDayIdx=${idx}; renderMobile();" class="py-2 rounded-xl text-center cursor-pointer transition ${
+                idx === selectedDayIdx ? 'bg-blue-600 text-white shadow-md' : 'text-slate-400 hover:bg-slate-800'
+              }">
+                <div class="text-[10px] font-bold">${d.short}</div>
+                <div class="text-xs font-black font-mono">${d.d}</div>
+              </button>
+            `).join('')}
+          </div>
+
+          <div class="flex items-center justify-between px-1 text-xs">
+            <span class="font-black text-white">${day.full}</span>
+            <span class="text-[11px] font-bold text-emerald-300">Tap 1x untuk pilih shift</span>
+          </div>
+
+          <!-- Vertical Staff Cards (Zero Horizontal Scroll!) -->
+          <div class="space-y-2">
+            ${list.map((st, sIdx) => {
+              const cur = st.roster[selectedDayIdx];
+              const workDays = st.roster.filter(c => CODES[c]?.work).length;
+              return `
+                <div class="bg-[#161b24] border border-slate-800 rounded-2xl p-3 space-y-2.5">
+                  <div class="flex items-center justify-between">
+                    <div>
+                      <span class="text-sm font-black text-white">${st.name}</span>
+                      <span class="text-[11px] text-slate-400 font-bold ml-1.5">${st.role}</span>
+                    </div>
+                    <span class="text-[10px] font-black px-2 py-0.5 rounded-lg bg-slate-800 text-emerald-300">
+                      ${workDays}/7 hr
+                    </span>
+                  </div>
+                  <div class="grid grid-cols-4 gap-1.5">
+                    ${Object.keys(CODES).map((k) => {
+                      const isActive = cur === k;
+                      return `
+                        <button onclick="setCell(${sIdx}, ${selectedDayIdx}, '${k}')" class="cell-btn py-2 rounded-xl border text-xs font-black cursor-pointer ${
+                          isActive ? CODES[k].activeCls + ' shadow-md' : 'bg-[#11151d] border-slate-700 text-slate-400'
+                        }">
+                          ${CODES[k].label}
+                        </button>
+                      `;
+                    }).join('')}
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
+      } else {
+        // BY_STAFF: pick 1 staff, tap all 7 days vertically!
+        if (selectedStaffIdx >= list.length) selectedStaffIdx = 0;
+        const st = list[selectedStaffIdx];
+        const workDays = st.roster.filter(c => CODES[c]?.work).length;
+        container.innerHTML = `
+          <div class="bg-[#161b24] border border-slate-800 rounded-2xl p-3 flex items-center justify-between gap-2">
+            <select onchange="selectedStaffIdx=Number(this.value); renderMobile();" class="flex-1 bg-[#11151d] border border-slate-700 rounded-xl px-3 py-2 text-xs font-black text-white">
+              ${list.map((x, idx) => `<option value="${idx}" ${idx === selectedStaffIdx ? 'selected' : ''}>${x.name} (${x.role})</option>`).join('')}
+            </select>
+            <span class="px-2.5 py-2 rounded-xl bg-emerald-950/60 border border-emerald-500/30 text-emerald-300 text-xs font-black shrink-0">
+              ${workDays} Kerja
+            </span>
+          </div>
+
+          <div class="space-y-2">
+            ${WEEK_DAYS.map((d, dIdx) => {
+              const cur = st.roster[dIdx];
+              return `
+                <div class="bg-[#161b24] border border-slate-800 rounded-2xl p-3 flex items-center justify-between gap-2">
+                  <div class="min-w-[88px]">
+                    <div class="text-xs font-black text-white">${d.short}, ${d.d} Des</div>
+                  </div>
+                  <div class="grid grid-cols-4 gap-1.5 flex-1">
+                    ${Object.keys(CODES).map((k) => {
+                      const isActive = cur === k;
+                      return `
+                        <button onclick="setCell(${selectedStaffIdx}, ${dIdx}, '${k}')" class="cell-btn py-2 rounded-xl border text-[11px] font-black cursor-pointer ${
+                          isActive ? CODES[k].activeCls : 'bg-[#11151d] border-slate-700 text-slate-400'
+                        }">
+                          ${CODES[k].label}
+                        </button>
+                      `;
+                    }).join('')}
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
+      }
+    }
+
+    function renderDesktop() {
+      const divKey = document.getElementById('div-select').value;
+      const list = STAFF_DATA[divKey];
+
+      document.getElementById('brush-bar').innerHTML = Object.keys(CODES).map((k) => {
+        const active = activeBrush === k;
+        return `<button onclick="activeBrush='${k}'; renderDesktop();" class="px-3 py-1 rounded-xl text-[11px] font-black border cursor-pointer ${CODES[k].cls} ${active ? 'ring-2 ring-white scale-105' : 'opacity-70'}">${CODES[k].label}</button>`;
+      }).join('');
+
+      document.getElementById('roster-thead').innerHTML = `
         <tr class="bg-[#11151d] border-b border-slate-800 text-[10px] font-black uppercase text-slate-400">
-          <th class="py-3 px-4 sticky left-0 bg-[#11151d] z-10 min-w-[140px]">Nama Staff</th>
-          ${DAYS.map((day) => `
-            <th class="py-2 px-1.5 text-center min-w-[50px] ${day.today ? 'bg-blue-950/50 text-blue-300' : ''}">
-              <div>${day.label}</div>
-              <div class="text-white font-mono">${day.d}</div>
-              ${day.locked ? '<div class="text-[8px] text-slate-500">🔒</div>' : ''}
-            </th>
-          `).join('')}
-          <th class="py-3 px-3 text-center bg-[#0d1118]">Expected</th>
-          <th class="py-3 px-3 text-center bg-[#0d1118]">OFF</th>
+          <th class="py-3 px-4 min-w-[140px]">Nama Staff</th>
+          ${WEEK_DAYS.map((day) => `<th class="py-2 px-2 text-center">${day.short} ${day.d}</th>`).join('')}
+          <th class="py-3 px-3 text-center">Expected</th>
+          <th class="py-3 px-3 text-center">OFF</th>
         </tr>
       `;
 
-      const tbody = document.getElementById('roster-tbody');
-      tbody.innerHTML = list.map((st, sIdx) => {
+      document.getElementById('roster-tbody').innerHTML = list.map((st, sIdx) => {
         const expected = st.roster.filter((c) => CODES[c]?.work).length;
         const offCount = st.roster.filter((c) => c === 'OFF').length;
         return `
           <tr class="hover:bg-[#1b2230]/40">
-            <td class="py-2.5 px-4 sticky left-0 bg-[#161b24] z-10 border-r border-slate-800">
+            <td class="py-2.5 px-4">
               <div class="font-black text-white">${st.name}</div>
               <div class="text-[10px] text-slate-400">${st.role}</div>
             </td>
             ${st.roster.map((code, dIdx) => {
-              const day = DAYS[dIdx];
               const meta = CODES[code] || CODES.OFF;
               return `
-                <td class="p-1 text-center ${day.today ? 'bg-blue-950/20' : ''}">
+                <td class="p-1.5 text-center">
                   <button
-                    type="button"
-                    onmousedown="isMouseDown=true; paintCell(${sIdx}, ${dIdx})"
-                    onmouseenter="if(isMouseDown) paintCell(${sIdx}, ${dIdx})"
-                    class="cell-btn w-full py-1.5 rounded-lg border text-[10px] font-black cursor-pointer ${meta.cls} ${day.locked ? 'opacity-70 cursor-not-allowed' : ''}"
-                  >
-                    ${meta.label}
-                  </button>
+                    onmousedown="isMouseDown=true; setCell(${sIdx}, ${dIdx}, activeBrush)"
+                    onmouseenter="if(isMouseDown) setCell(${sIdx}, ${dIdx}, activeBrush)"
+                    class="cell-btn w-full py-2 rounded-lg border text-[11px] font-black cursor-pointer ${meta.cls}"
+                  >${meta.label}</button>
                 </td>
               `;
             }).join('')}
-            <td class="py-2.5 px-3 text-center font-mono font-black text-emerald-300 bg-[#11151d]">${expected} hr</td>
-            <td class="py-2.5 px-3 text-center font-mono font-bold text-slate-400 bg-[#11151d]">${offCount} hr</td>
+            <td class="py-2.5 px-3 text-center font-mono font-black text-emerald-300">${expected} hr</td>
+            <td class="py-2.5 px-3 text-center font-mono font-bold text-slate-400">${offCount} hr</td>
           </tr>
         `;
       }).join('');
@@ -363,55 +468,27 @@
       let matchCnt = 0, alpaCnt = 0, anomCnt = 0;
 
       const rowsHtml = list.map((st) => {
-        // Compare days 1..4 (past + today)
-        let expPassed = 0;
-        let realPassed = 0;
+        let expPassed = 0, realPassed = 0;
         const findings = [];
-
         for (let i = 0; i < 4; i++) {
-          const r = st.roster[i];
-          const a = st.actual[i];
-          const isWorkRoster = CODES[r]?.work;
-          if (isWorkRoster) expPassed++;
+          const r = st.roster[i], a = st.actual[i];
+          const isWork = CODES[r]?.work;
+          if (isWork) expPassed++;
           if (a) realPassed++;
-
-          if (isWorkRoster && !a) {
-            alpaCnt++;
-            findings.push(`<span class="px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/30 text-[10px] font-black">Tgl ${DAYS[i].d}: ALPA (Jadwal ${r}, tidak absen)</span>`);
-          } else if (r === 'OFF' && a) {
-            anomCnt++;
-            findings.push(`<span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[10px] font-black">Tgl ${DAYS[i].d}: Masuk di Hari OFF (${a})</span>`);
-          } else if (isWorkRoster && a && r !== a) {
-            anomCnt++;
-            findings.push(`<span class="px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/30 text-[10px] font-black">Tgl ${DAYS[i].d}: Beda Shift (Jadwal ${r}, Masuk ${a})</span>`);
-          }
+          if (isWork && !a) { alpaCnt++; findings.push(`<span class="px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/30 text-[10px] font-black">${WEEK_DAYS[i].short}: ALPA (Jadwal ${r})</span>`); }
+          else if (r === 'OFF' && a) { anomCnt++; findings.push(`<span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[10px] font-black">${WEEK_DAYS[i].short}: Masuk di OFF (${a})</span>`); }
+          else if (isWork && a && r !== a) { anomCnt++; findings.push(`<span class="px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/30 text-[10px] font-black">${WEEK_DAYS[i].short}: Beda Shift (${r} ➔ ${a})</span>`); }
         }
-
-        if (findings.length === 0) {
-          matchCnt++;
-          findings.push(`<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[10px] font-black">✅ 100% Sesuai Roster</span>`);
-        }
-
+        if (findings.length === 0) { matchCnt++; findings.push(`<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[10px] font-black">✅ 100% Sesuai Roster</span>`); }
         const diff = realPassed - expPassed;
         return `
-          <tr class="hover:bg-[#1b2230]/50">
-            <td class="py-3 px-3">
-              <div class="font-black text-white">${st.name}</div>
-              <div class="text-[10px] text-slate-400">${st.role}</div>
-            </td>
-            <td class="py-3 px-3 text-center font-mono font-black text-slate-200">${expPassed} hr</td>
+          <tr>
+            <td class="py-3 px-3"><div class="font-black text-white">${st.name}</div><div class="text-[10px] text-slate-400">${st.role}</div></td>
+            <td class="py-3 px-3 text-center font-mono font-black">${expPassed} hr</td>
             <td class="py-3 px-3 text-center font-mono font-black text-emerald-300">${realPassed} hr</td>
-            <td class="py-3 px-3 text-center font-mono font-black ${diff === 0 ? 'text-slate-400' : diff > 0 ? 'text-amber-300' : 'text-rose-400'}">
-              ${diff > 0 ? '+' + diff : diff} hr
-            </td>
-            <td class="py-3 px-3">
-              <div class="flex flex-wrap gap-1.5">${findings.join('')}</div>
-            </td>
-            <td class="py-3 px-3 text-right">
-              ${diff === 0 && findings[0].includes('100%')
-                ? '<span class="text-[11px] font-black text-emerald-400">CLEAR</span>'
-                : `<button onclick="showToast('Simulasi: Anomali ${st.name} disesuaikan ke payroll!')" class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-[11px] font-black cursor-pointer">Sesuaikan</button>`}
-            </td>
+            <td class="py-3 px-3 text-center font-mono font-black ${diff === 0 ? 'text-slate-400' : diff > 0 ? 'text-amber-300' : 'text-rose-400'}">${diff > 0 ? '+' + diff : diff} hr</td>
+            <td class="py-3 px-3"><div class="flex flex-wrap gap-1">${findings.join('')}</div></td>
+            <td class="py-3 px-3 text-right">${diff === 0 && findings[0].includes('100%') ? '<span class="text-[11px] font-black text-emerald-400">CLEAR</span>' : `<button onclick="showToast('Simulasi: Anomali ${st.name} disesuaikan!')" class="px-3 py-1 rounded-xl bg-blue-600 text-white text-[11px] font-black cursor-pointer">Sesuaikan</button>`}</td>
           </tr>
         `;
       }).join('');
@@ -424,10 +501,20 @@
     }
 
     function renderAll() {
-      renderBrushes();
-      renderTable();
+      const isMob = layoutMode === 'MOBILE';
+      document.getElementById('roster-mobile-wrap').classList.toggle('hidden', !isMob);
+      document.getElementById('roster-desktop-wrap').classList.toggle('hidden', isMob);
+      document.getElementById('btn-layout-mobile').className = isMob
+        ? 'px-3 py-1.5 rounded-lg text-[11px] font-black bg-blue-600 text-white cursor-pointer'
+        : 'px-3 py-1.5 rounded-lg text-[11px] font-black text-slate-400 cursor-pointer';
+      document.getElementById('btn-layout-desktop').className = !isMob
+        ? 'px-3 py-1.5 rounded-lg text-[11px] font-black bg-blue-600 text-white cursor-pointer'
+        : 'px-3 py-1.5 rounded-lg text-[11px] font-black text-slate-400 cursor-pointer';
+      if (isMob) renderMobile();
+      else renderDesktop();
       renderRecon();
     }
+
     renderAll();
   </script>
 </body>
