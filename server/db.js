@@ -386,12 +386,12 @@ export const initShiftSchedules = (force = false) => {
     { venue: 'LuckyCat', division: 'Bar', shift_number: 3, name: 'Shift 3', start_time: '18:30', end_time: '03:30', is_flexible_checkout: 1, allows_break: 1, max_break_end: '01:00', break_start_time: '21:30' },
 
     // 1b. Server (2 shifts: 10:00-19:00 & 18:30-03:30)
-    { venue: 'LuckyCat', division: 'Server', shift_number: 1, name: 'Shift 1', start_time: '10:00', end_time: '19:00', is_flexible_checkout: 0, allows_break: 1, max_break_end: '16:00', break_start_time: '13:00' },
-    { venue: 'LuckyCat', division: 'Server', shift_number: 2, name: 'Shift 2', start_time: '18:30', end_time: '03:30', is_flexible_checkout: 1, allows_break: 1, max_break_end: '01:00', break_start_time: '21:30' },
+    { venue: 'LuckyCat', division: 'Server', shift_number: 1, name: 'Shift 1', start_time: '10:00', end_time: '19:00', is_flexible_checkout: 0, allows_break: 1, max_break_end: '17:30', break_start_time: '12:00' },
+    { venue: 'LuckyCat', division: 'Server', shift_number: 2, name: 'Shift 2', start_time: '18:30', end_time: '03:30', is_flexible_checkout: 1, allows_break: 1, max_break_end: '01:30', break_start_time: '20:00' },
 
     // 1c. Cashier (2 shifts: 10:00-19:00 & 18:30-03:30)
-    { venue: 'LuckyCat', division: 'Cashier', shift_number: 1, name: 'Shift 1', start_time: '10:00', end_time: '19:00', is_flexible_checkout: 0, allows_break: 1, max_break_end: '16:00', break_start_time: '13:00' },
-    { venue: 'LuckyCat', division: 'Cashier', shift_number: 2, name: 'Shift 2', start_time: '18:30', end_time: '03:30', is_flexible_checkout: 1, allows_break: 1, max_break_end: '01:00', break_start_time: '21:30' },
+    { venue: 'LuckyCat', division: 'Cashier', shift_number: 1, name: 'Shift 1', start_time: '10:00', end_time: '19:00', is_flexible_checkout: 0, allows_break: 1, max_break_end: '17:30', break_start_time: '12:00' },
+    { venue: 'LuckyCat', division: 'Cashier', shift_number: 2, name: 'Shift 2', start_time: '18:30', end_time: '03:30', is_flexible_checkout: 1, allows_break: 1, max_break_end: '01:30', break_start_time: '20:00' },
 
     // 2. Kitchen (LuckyCat Kitchen Shifts per prompt)
     // Shift 1: 09:00 - 19:00
