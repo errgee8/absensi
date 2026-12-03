@@ -29,10 +29,10 @@
           </span>
         </div>
         <h1 class="text-base sm:text-xl font-black text-white mt-1.5">
-          Simulasi Input Roster Mingguan (Senin – Minggu)
+          Simulasi Input Roster Mingguan (Lantai 1 &amp; Lantai 2)
         </h1>
         <p class="text-xs text-slate-300 mt-0.5">
-          Coba switch ke <strong>📱 Mode HP Portrait</strong> untuk melihat betapa mudahnya Captain mengisi roster hanya dengan 1 jempol di HP (tanpa scroll kiri-kanan).
+          Langsung pilih <strong>Lantai + Shift dalam 1 tap</strong> (Lt 2 ada S1 10:00 &amp; S2 18:30 • Lt 1 khusus S2 18:30). Tetap muat rapi di HP Portrait tanpa pilih 2x.
         </p>
       </div>
 
@@ -212,23 +212,24 @@
     ];
 
     const CODES = {
-      S1:   { label: 'S1',  name: 'Shift 1 (10:00)', cls: 'bg-blue-600/25 text-blue-300 border-blue-500/50', activeCls: 'bg-blue-600 text-white border-blue-400', work: true },
-      S2:   { label: 'S2',  name: 'Shift 2 (14:00)', cls: 'bg-indigo-600/25 text-indigo-300 border-indigo-500/50', activeCls: 'bg-indigo-600 text-white border-indigo-400', work: true },
-      S3:   { label: 'S3',  name: 'Shift 3 (18:30)', cls: 'bg-amber-600/25 text-amber-300 border-amber-500/50', activeCls: 'bg-amber-500 text-slate-950 border-amber-300', work: true },
-      OFF:  { label: 'OFF', name: 'Libur', cls: 'bg-slate-800 text-slate-400 border-slate-700', activeCls: 'bg-slate-600 text-white border-slate-400', work: false }
+      L2_S1: { label: 'Lt 2 • S1', sub: '10:00', shift: 'S1', floor: 'Lt 2', cls: 'bg-blue-600/25 text-blue-300 border-blue-500/50', activeCls: 'bg-blue-600 text-white border-blue-400', work: true },
+      L2_S2: { label: 'Lt 2 • S2', sub: '18:30', shift: 'S2', floor: 'Lt 2', cls: 'bg-indigo-600/25 text-indigo-300 border-indigo-500/50', activeCls: 'bg-indigo-600 text-white border-indigo-400', work: true },
+      L1_S2: { label: 'Lt 1 • S2', sub: '18:30', shift: 'S2', floor: 'Lt 1', cls: 'bg-amber-600/25 text-amber-300 border-amber-500/50', activeCls: 'bg-amber-500 text-slate-950 border-amber-300', work: true },
+      OFF:   { label: 'OFF',       sub: 'Libur', shift: null, floor: null,   cls: 'bg-slate-800 text-slate-400 border-slate-700', activeCls: 'bg-slate-600 text-white border-slate-400', work: false }
     };
 
     const STAFF_DATA = {
       SERVER: [
-        { name: 'Noel',    role: 'Server',  roster: ['S1','S1','OFF','S2','S3','S3','S3'], actual: ['S1','S1','S1','S2'] },
-        { name: 'Arif',    role: 'Server',  roster: ['S2','S2','S2','S2','OFF','S1','S1'], actual: ['S2', null,'S2','S2'] },
-        { name: 'Jessica', role: 'Server',  roster: ['S1','S1','S1','OFF','S2','S2','S2'], actual: ['S1','S3','S1', null] },
-        { name: 'Roni',    role: 'Server',  roster: ['S3','S3','S3','S3','S3','OFF','S1'], actual: ['S3','S3','S3','S3'] },
-        { name: 'Manda',   role: 'Cashier', roster: ['S1','OFF','S1','S1','S2','S2','S2'], actual: ['S1', null,'S1','S1'] }
+        { name: 'Arif',    role: 'Server',  roster: ['L2_S2','L2_S2','L2_S2','L2_S2','OFF','L2_S1','L2_S1'], actual: ['S2', null,'S2','S2'] },
+        { name: 'Jessica', role: 'Server',  roster: ['L2_S1','L2_S1','L2_S1','OFF','L2_S2','L2_S2','L2_S2'], actual: ['S1','S2','S1', null] },
+        { name: 'Mahya',   role: 'Server',  roster: ['L1_S2','L1_S2','L1_S2','L1_S2','L1_S2','OFF','L1_S2'], actual: ['S2','S2','S2','S2'] },
+        { name: 'Noel',    role: 'Server',  roster: ['L2_S1','L2_S1','OFF','L2_S2','L1_S2','L1_S2','L1_S2'], actual: ['S1','S1','S1','S2'] },
+        { name: 'Roni',    role: 'Server',  roster: ['L1_S2','L1_S2','L1_S2','L2_S2','L2_S2','OFF','L2_S1'], actual: ['S2','S2','S2','S2'] },
+        { name: 'Manda',   role: 'Cashier', roster: ['L2_S1','OFF','L2_S1','L2_S1','L2_S2','L2_S2','L2_S2'], actual: ['S1', null,'S1','S1'] }
       ],
       KITCHEN: [
-        { name: 'Martha',  role: 'Cook',    roster: ['S1','S1','S1','OFF','S2','S2','S2'], actual: ['S1','S1','S1', null] },
-        { name: 'Harun',   role: 'Helper',  roster: ['S2','S2','OFF','S1','S1','S1','S1'], actual: ['S2','S2','S1','S1'] }
+        { name: 'Martha',  role: 'Cook',    roster: ['L2_S1','L2_S1','L2_S1','OFF','L2_S2','L2_S2','L2_S2'], actual: ['S1','S1','S1', null] },
+        { name: 'Harun',   role: 'Helper',  roster: ['L1_S2','L1_S2','OFF','L2_S1','L2_S1','L2_S1','L2_S1'], actual: ['S2','S2','S1','S1'] }
       ]
     };
 
@@ -237,7 +238,7 @@
     let mobileSub = 'BY_DAY'; // 'BY_DAY' | 'BY_STAFF'
     let selectedDayIdx = 0;
     let selectedStaffIdx = 0;
-    let activeBrush = 'S1';
+    let activeBrush = 'L2_S1';
     let isMouseDown = false;
     window.addEventListener('mouseup', () => { isMouseDown = false; });
 
@@ -296,7 +297,7 @@
 
     function autoFillPattern() {
       const divKey = document.getElementById('div-select').value;
-      const shifts = ['S1', 'S2', 'S3'];
+      const shifts = ['L2_S1', 'L2_S2', 'L1_S2'];
       STAFF_DATA[divKey].forEach((st, idx) => {
         const base = shifts[idx % shifts.length];
         for (let i = 0; i < 7; i++) {
@@ -322,6 +323,11 @@
 
       if (mobileSub === 'BY_DAY') {
         const day = WEEK_DAYS[selectedDayIdx];
+        const l2s1 = list.filter(s => s.roster[selectedDayIdx] === 'L2_S1').length;
+        const l2s2 = list.filter(s => s.roster[selectedDayIdx] === 'L2_S2').length;
+        const l1s2 = list.filter(s => s.roster[selectedDayIdx] === 'L1_S2').length;
+        const offC = list.filter(s => s.roster[selectedDayIdx] === 'OFF').length;
+
         container.innerHTML = `
           <!-- 7 Day Pills fit cleanly in 360px portrait! -->
           <div class="grid grid-cols-7 gap-1 bg-[#161b24] border border-slate-800 rounded-2xl p-1.5">
@@ -337,7 +343,20 @@
 
           <div class="flex items-center justify-between px-1 text-xs">
             <span class="font-black text-white">${day.full}</span>
-            <span class="text-[11px] font-bold text-emerald-300">Tap 1x untuk pilih shift</span>
+            <span class="text-[11px] font-bold text-emerald-300">Tap 1x pilih Lantai &amp; Shift</span>
+          </div>
+
+          <!-- Live Floor Headcount Summary -->
+          <div class="grid grid-cols-3 gap-1.5 text-center text-[10px] font-black">
+            <div class="bg-blue-950/40 border border-blue-500/30 rounded-xl py-1.5 px-2 text-blue-200">
+              🏢 Lt 2: <span class="text-white">${l2s1} S1</span> • <span class="text-indigo-300">${l2s2} S2</span>
+            </div>
+            <div class="bg-amber-950/40 border border-amber-500/30 rounded-xl py-1.5 px-2 text-amber-200">
+              🏢 Lt 1: <span class="text-white">${l1s2} S2</span>
+            </div>
+            <div class="bg-slate-800/80 border border-slate-700 rounded-xl py-1.5 px-2 text-slate-300">
+              💤 OFF: <span class="text-white">${offC}</span>
+            </div>
           </div>
 
           <!-- Vertical Staff Cards (Zero Horizontal Scroll!) -->
@@ -360,10 +379,11 @@
                     ${Object.keys(CODES).map((k) => {
                       const isActive = cur === k;
                       return `
-                        <button onclick="setCell(${sIdx}, ${selectedDayIdx}, '${k}')" class="cell-btn py-2 rounded-xl border text-xs font-black cursor-pointer ${
+                        <button onclick="setCell(${sIdx}, ${selectedDayIdx}, '${k}')" class="cell-btn py-1.5 px-1 rounded-xl border leading-tight cursor-pointer ${
                           isActive ? CODES[k].activeCls + ' shadow-md' : 'bg-[#11151d] border-slate-700 text-slate-400'
                         }">
-                          ${CODES[k].label}
+                          <div class="text-[11px] font-black">${CODES[k].label}</div>
+                          <div class="text-[9px] opacity-80 font-bold">${CODES[k].sub}</div>
                         </button>
                       `;
                     }).join('')}
@@ -392,18 +412,20 @@
             ${WEEK_DAYS.map((d, dIdx) => {
               const cur = st.roster[dIdx];
               return `
-                <div class="bg-[#161b24] border border-slate-800 rounded-2xl p-3 flex items-center justify-between gap-2">
-                  <div class="min-w-[88px]">
-                    <div class="text-xs font-black text-white">${d.short}, ${d.d} Des</div>
+                <div class="bg-[#161b24] border border-slate-800 rounded-2xl p-3 space-y-2">
+                  <div class="flex items-center justify-between">
+                    <div class="text-xs font-black text-white">${d.full}</div>
+                    <div class="text-[10px] font-bold text-slate-400">${CODES[cur]?.label || 'OFF'} (${CODES[cur]?.sub || ''})</div>
                   </div>
-                  <div class="grid grid-cols-4 gap-1.5 flex-1">
+                  <div class="grid grid-cols-4 gap-1.5">
                     ${Object.keys(CODES).map((k) => {
                       const isActive = cur === k;
                       return `
-                        <button onclick="setCell(${selectedStaffIdx}, ${dIdx}, '${k}')" class="cell-btn py-2 rounded-xl border text-[11px] font-black cursor-pointer ${
+                        <button onclick="setCell(${selectedStaffIdx}, ${dIdx}, '${k}')" class="cell-btn py-1.5 px-1 rounded-xl border leading-tight cursor-pointer ${
                           isActive ? CODES[k].activeCls : 'bg-[#11151d] border-slate-700 text-slate-400'
                         }">
-                          ${CODES[k].label}
+                          <div class="text-[11px] font-black">${CODES[k].label}</div>
+                          <div class="text-[9px] opacity-80 font-bold">${CODES[k].sub}</div>
                         </button>
                       `;
                     }).join('')}
@@ -422,7 +444,7 @@
 
       document.getElementById('brush-bar').innerHTML = Object.keys(CODES).map((k) => {
         const active = activeBrush === k;
-        return `<button onclick="activeBrush='${k}'; renderDesktop();" class="px-3 py-1 rounded-xl text-[11px] font-black border cursor-pointer ${CODES[k].cls} ${active ? 'ring-2 ring-white scale-105' : 'opacity-70'}">${CODES[k].label}</button>`;
+        return `<button onclick="activeBrush='${k}'; renderDesktop();" class="px-3 py-1 rounded-xl text-[11px] font-black border cursor-pointer ${CODES[k].cls} ${active ? 'ring-2 ring-white scale-105' : 'opacity-70'}">${CODES[k].label} (${CODES[k].sub})</button>`;
       }).join('');
 
       document.getElementById('roster-thead').innerHTML = `
@@ -472,12 +494,13 @@
         const findings = [];
         for (let i = 0; i < 4; i++) {
           const r = st.roster[i], a = st.actual[i];
-          const isWork = CODES[r]?.work;
+          const rMeta = CODES[r];
+          const isWork = rMeta?.work;
           if (isWork) expPassed++;
           if (a) realPassed++;
-          if (isWork && !a) { alpaCnt++; findings.push(`<span class="px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/30 text-[10px] font-black">${WEEK_DAYS[i].short}: ALPA (Jadwal ${r})</span>`); }
+          if (isWork && !a) { alpaCnt++; findings.push(`<span class="px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/30 text-[10px] font-black">${WEEK_DAYS[i].short}: ALPA (Jadwal ${rMeta.label})</span>`); }
           else if (r === 'OFF' && a) { anomCnt++; findings.push(`<span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[10px] font-black">${WEEK_DAYS[i].short}: Masuk di OFF (${a})</span>`); }
-          else if (isWork && a && r !== a) { anomCnt++; findings.push(`<span class="px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/30 text-[10px] font-black">${WEEK_DAYS[i].short}: Beda Shift (${r} ➔ ${a})</span>`); }
+          else if (isWork && a && rMeta.shift !== a) { anomCnt++; findings.push(`<span class="px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/30 text-[10px] font-black">${WEEK_DAYS[i].short}: Beda Shift (${rMeta.label} ➔ ${a})</span>`); }
         }
         if (findings.length === 0) { matchCnt++; findings.push(`<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[10px] font-black">✅ 100% Sesuai Roster</span>`); }
         const diff = realPassed - expPassed;
