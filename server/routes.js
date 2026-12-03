@@ -1900,6 +1900,10 @@ router.post('/staff', async (req, res) => {
       activeStatus
     );
 
+    if (req.body.roster_division) {
+      await setStaffRosterDivision(assignedId, req.body.roster_division).catch(() => {});
+    }
+
     broadcastEvent('STAFF_UPDATE', { action: 'CREATED', staffId: assignedId });
     staffPinCache.clear();
     cloudDb.syncStaffToToiletDb(db).catch(() => {});

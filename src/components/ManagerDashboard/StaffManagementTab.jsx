@@ -85,6 +85,7 @@ export default function StaffManagementTab({ onStaffUpdated, adminAuth }) {
   const [selectedRoleOption, setSelectedRoleOption] = useState('Server');
   const [newName, setNewName] = useState('');
   const [newPin, setNewPin] = useState('');
+  const [newRosterDivision, setNewRosterDivision] = useState('Server');
   const [newStatus, setNewStatus] = useState(true);
   const [submitting, setSubmitting] = useState(false);
 
@@ -337,7 +338,8 @@ export default function StaffManagementTab({ onStaffUpdated, adminAuth }) {
         is_active: newStatus ? 1 : 0,
         shift_start: activeTemplate.start_time,
         shift_end: activeTemplate.end_time,
-        standard_hours: activeTemplate.standard_hours
+        standard_hours: activeTemplate.standard_hours,
+        roster_division: newRosterDivision || activeTemplate.role || activeTemplate.division
       });
 
       setModalOpen(false);
@@ -908,7 +910,19 @@ export default function StaffManagementTab({ onStaffUpdated, adminAuth }) {
                   <label className="text-slate-300 font-black block mb-1">Divisi &amp; Posisi Kerja</label>
                   <select
                     value={selectedRoleOption}
-                    onChange={(e) => setSelectedRoleOption(e.target.value)}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setSelectedRoleOption(val);
+                      const lower = val.toLowerCase();
+                      if (lower.includes('cashier')) setNewRosterDivision('Cashier');
+                      else if (lower.includes('bar')) setNewRosterDivision('Bar');
+                      else if (lower.includes('server')) setNewRosterDivision('Server');
+                      else if (lower.includes('cook') || lower.includes('kitchen') || lower.includes('helper')) setNewRosterDivision('Kitchen');
+                      else if (lower.includes('clean')) setNewRosterDivision('Cleaning Service');
+                      else if (lower.includes('storage')) setNewRosterDivision('Storage Staff');
+                      else if (lower.includes('sound') || lower.includes('operator')) setNewRosterDivision('Sound / Operator');
+                      else setNewRosterDivision('Management');
+                    }}
                     className="w-full bg-[#12161f] border border-slate-700 rounded-xl px-3 py-2 text-slate-100 font-bold focus:outline-none focus:border-blue-500 cursor-pointer"
                   >
                     {currentTemplateOptions.map((opt) => (
@@ -947,6 +961,23 @@ export default function StaffManagementTab({ onStaffUpdated, adminAuth }) {
                     </div>
                   </div>
                 )}
+
+                {/* Divisi Roster (Untuk Captain Roster) */}
+                <div>
+                  <label className="text-slate-300 font-black block mb-1">Divisi Roster (Pembagian Captain)</label>
+                  <select
+                    value={newRosterDivision}
+                    onChange={(e) => setNewRosterDivision(e.target.value)}
+                    className="w-full bg-[#12161f] border border-slate-700 rounded-xl px-3 py-2 text-blue-300 font-bold focus:outline-none focus:border-blue-500 cursor-pointer"
+                  >
+                    {ROSTER_DIV_OPTIONS.map((opt) => (
+                      <option key={opt} value={opt}>{opt}</option>
+                    ))}
+                  </select>
+                  <p className="text-[10px] text-slate-400 mt-1">
+                    Otomatis masuk ke daftar jadwal Captain divisi ini (misal: Cashier → Captain Cashier).
+                  </p>
+                </div>
 
                 {/* PIN */}
                 <div>
