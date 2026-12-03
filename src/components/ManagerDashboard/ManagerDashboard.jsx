@@ -26,6 +26,7 @@ import KudosAuditLogsModal from './KudosAuditLogsModal';
 import HodAuditSummaryTable from './HodAuditSummaryTable';
 import { EditShiftModal, ManualShiftModal } from './ShiftEditModals';
 import LatenessReviewTab from './LatenessReviewTab';
+import StaffAuditTab from './StaffAuditTab';
 import { exportMonthlyPayrollReport, exportTimesheetToExcel } from '../../utils/excelExport';
 import { getShifts, getStats, getShiftSchedules, getStaffList, getLeaveRequests, getAnnouncements, getAnnouncementReaders, getPoints, getStaffDayAdjustments, subscribeRealtimeEvents, sendPresenceHeartbeat, authorizeEarlyCheckout, getManagerOvertimeLogs, createManagerOvertimeLog } from '../../utils/api';
 import { getOperationalDateYMD, getOperationalYesterdayYMD, getWitaDateYMD, getAppNow, formatWitaDateTime, formatWitaTimeOnly, formatDuration } from '../../utils/time';
@@ -632,6 +633,19 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
             </button>
 
             <button
+              onClick={() => setActiveTab('STAFF_AUDIT')}
+              className={`flex items-center space-x-2 px-4 py-2.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+                activeTab === 'STAFF_AUDIT'
+                  ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/30'
+                  : 'text-emerald-300 hover:text-white hover:bg-emerald-950/40 border border-emerald-500/20'
+              }`}
+              title="Cari 1 staff & tentukan rentang tanggal untuk melihat serta memperbaiki semua datanya"
+            >
+              <Users className="w-4 h-4 stroke-[2.2]" />
+              <span>Audit Staff</span>
+            </button>
+
+            <button
               onClick={() => setActiveTab('LATE_REVIEW')}
               className={`flex items-center space-x-2 px-4 py-2.5 rounded-xl text-xs font-bold transition relative cursor-pointer ${
                 activeTab === 'LATE_REVIEW'
@@ -1233,6 +1247,20 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
               />
             )}
         </div>
+
+        {/* Tab 1a: STAFF_AUDIT (360-degree single-staff audit with custom date range) */}
+        {visitedTabs.has('STAFF_AUDIT') && (
+          <div className={activeTab === 'STAFF_AUDIT' ? 'block' : 'hidden'}>
+            <StaffAuditTab
+              schedules={schedules}
+              adminAuth={adminAuth}
+              isReadOnly={isReadOnly || isStrictViewOnly}
+              onReviewLateModal={(shift) => setLateReviewShift(shift)}
+              onGiveOvertime={(staffPayload) => handleOpenGiveOvertimeModal(staffPayload)}
+              onDataChanged={() => loadData()}
+            />
+          </div>
+        )}
 
         {/* Tab 1b: LATE_REVIEW (Preserved in DOM for instant 0ms switching) */}
         {visitedTabs.has('LATE_REVIEW') && (

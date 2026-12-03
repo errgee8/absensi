@@ -1,0 +1,798 @@
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import {
+  Search,
+  Calendar,
+  RefreshCw,
+  Clock,
+  AlertTriangle,
+  CheckCircle2,
+  Timer,
+  FileText,
+  Award,
+  Edit3,
+  Plus,
+  Trash2,
+  Check,
+  UserCheck
+} from 'lucide-react';
+import {
+  getStaffList,
+  getShifts,
+  getLeaveRequests,
+  getManagerOvertimeLogs,
+  getPoints,
+  getStaffDayAdjustments,
+  clearShiftLateness,
+  reviewLateCheckin
+} from '../../utils/api';
+import {
+  getOperationalDateYMD,
+  formatWitaTimeOnly,
+  formatDuration
+} from '../../utils/time';
+import { resolveShift, computeShiftLateMinutes } from '../../utils/shiftResolver';
+import { EditShiftModal, ManualShiftModal } from './ShiftEditModals';
+import { showToast } from '../Common/Toast';
+
+const CLEAN_RESET_DATE = '2026-11-23';
+
+function getMonthKeysBetween(startDate, endDate) {
+  if (!startDate || !endDate) return [];
+  const keys = [];
+  let cur = new Date(`${startDate}T12:00:00Z`);
+  const endCur = new Date(`${endDate}T12:00:00Z`);
+  while (cur <= endCur) {
+    const ym = `${cur.getUTCFullYear()}-${String(cur.getUTCMonth() + 1).padStart(2, '0')}`;
+    if (!keys.includes(ym)) keys.push(ym);
+    cur.setUTCDate(cur.getUTCDate() + 15);
+  }
+  const endYm = endDate.slice(0, 7);
+  if (!keys.includes(endYm)) keys.push(endYm);
+  return keys;
+}
+
+function getWitaYmd(isoStr) {
+  if (!isoStr) return '';
+  const d = new Date(isoStr);
+  if (Number.isNaN(d.getTime())) return '';
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Makassar' }).format(d);
+}
+
+export default function StaffAuditTab({
+  schedules = [],
+  adminAuth,
+  isReadOnly = false,
+  onReviewLateModal,
+  onGiveOvertime,
+  onDataChanged
+}) {
+  const todayYmd = useMemo(() => getOperationalDateYMD(new Date()), []);
+  const [startDate, setStartDate] = useState(CLEAN_RESET_DATE);
+  const [endDate, setEndDate] = useState(todayYmd);
+
+  const [staffList, setStaffList] = useState([]);
+  const [staffSearch, setStaffSearch] = useState('');
+  const [selectedStaffId, setSelectedStaffId] = useState('');
+
+  const [shifts, setShifts] = useState([]);
+  const [leaveRequests, setLeaveRequests] = useState([]);
+  const [overtimeLogs, setOvertimeLogs] = useState([]);
+  const [pointsData, setPointsData] = useState([]);
+  const [dayAdjustments, setDayAdjustments] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [busyId, setBusyId] = useState(null);
+
+  const [editingShift, setEditingShift] = useState(null);
+  const [manualShiftOpen, setManualShiftOpen] = useState(false);
+
+  // Load staff directory once
+  useEffect(() => {
+    getStaffList('ALL')
+      .then((res) => {
+        const list = Array.isArray(res) ? res : (res?.staff || []);
+        const active = list
+          .filter((s) => s.is_active !== 0 && s.status !== 'INACTIVE')
+          .sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
+        setStaffList(active);
+      })
+      .catch(() => setStaffList([]));
+  }, []);
+
+  const filteredStaffOptions = useMemo(() => {
+    const q = staffSearch.trim().toLowerCase();
+    if (!q) return staffList;
+    return staffList.filter((s) => {
+      const hay = `${s.name || ''} ${s.legacy_code || ''} ${s.id || ''} ${s.venue || ''} ${s.division || ''}`.toLowerCase();
+      return hay.includes(q);
+    });
+  }, [staffList, staffSearch]);
+
+  // Auto-select first matching staff if search narrows to 1 result or none selected
+  useEffect(() => {
+    if (filteredStaffOptions.length === 1) {
+      const only = filteredStaffOptions[0];
+      const key = String(only.id || only.legacy_code || '');
+      if (key && selectedStaffId !== key) {
+        setSelectedStaffId(key);
+      }
+    }
+  }, [filteredStaffOptions, selectedStaffId]);
+
+  const selectedStaff = useMemo(() => {
+    return (
+      staffList.find(
+        (s) =>
+          String(s.id) === String(selectedStaffId) ||
+          String(s.legacy_code) === String(selectedStaffId)
+      ) || null
+    );
+  }, [staffList, selectedStaffId]);
+
+  const loadRangeData = useCallback(async () => {
+    if (!startDate || !endDate) return;
+    setLoading(true);
+    try {
+      const monthKeys = getMonthKeysBetween(startDate, endDate);
+      const [shiftsRes, leaveRes, otRes, ptRes, adjResults] = await Promise.all([
+        getShifts({ startDate, endDate }).catch(() => []),
+        getLeaveRequests({}).catch(() => []),
+        getManagerOvertimeLogs().catch(() => ({ logs: [] })),
+        getPoints({ cycleKey: 'ALL' }).catch(() => ({ points: [] })),
+        Promise.all(monthKeys.map((ym) => getStaffDayAdjustments(ym).catch(() => ({ adjustments: [] }))))
+      ]);
+
+      setShifts(Array.isArray(shiftsRes) ? shiftsRes : []);
+      setLeaveRequests(Array.isArray(leaveRes) ? leaveRes : []);
+      setOvertimeLogs(otRes?.logs || []);
+      setPointsData(ptRes?.points || []);
+      setDayAdjustments(
+        (adjResults || []).flatMap((r) => (Array.isArray(r) ? r : (r?.adjustments || [])))
+      );
+    } catch (err) {
+      console.error('StaffAuditTab load error:', err);
+      showToast('Gagal memuat data audit staff.', 'error');
+    } finally {
+      setLoading(false);
+    }
+  }, [startDate, endDate]);
+
+  useEffect(() => {
+    loadRangeData();
+  }, [loadRangeData]);
+
+  const applyPreset = (preset) => {
+    const [y, m, d] = todayYmd.split('-').map(Number);
+    if (preset === 'SINCE_RESET') {
+      setStartDate(CLEAN_RESET_DATE);
+      setEndDate(todayYmd);
+    } else if (preset === 'THIS_MONTH') {
+      const mStart = `${y}-${String(m).padStart(2, '0')}-01`;
+      setStartDate(mStart < CLEAN_RESET_DATE ? CLEAN_RESET_DATE : mStart);
+      setEndDate(todayYmd);
+    } else if (preset === 'PREV_MONTH') {
+      const prev = new Date(Date.UTC(y, m - 2, 15));
+      const py = prev.getUTCFullYear();
+      const pm = prev.getUTCMonth() + 1;
+      const lastDay = new Date(Date.UTC(py, pm, 0)).getUTCDate();
+      const pStart = `${py}-${String(pm).padStart(2, '0')}-01`;
+      const pEnd = `${py}-${String(pm).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
+      setStartDate(pStart < CLEAN_RESET_DATE ? CLEAN_RESET_DATE : pStart);
+      setEndDate(pEnd);
+    } else if (preset === 'LAST_7') {
+      const dt = new Date(Date.UTC(y, m - 1, d - 7, 12, 0, 0));
+      const s = dt.toISOString().slice(0, 10);
+      setStartDate(s < CLEAN_RESET_DATE ? CLEAN_RESET_DATE : s);
+      setEndDate(todayYmd);
+    }
+  };
+
+  // Staff-scoped records
+  const staffData = useMemo(() => {
+    if (!selectedStaff) return null;
+    const sid = String(selectedStaff.id || '').toUpperCase();
+    const suuid = String(selectedStaff.uuid || '').toUpperCase();
+    const sleg = String(selectedStaff.legacy_code || '').toUpperCase();
+    const sname = String(selectedStaff.name || '').trim().toLowerCase();
+
+    const matches = (rec) => {
+      if (!rec) return false;
+      const rid = String(rec.staff_id || '').toUpperCase();
+      const ruuid = String(rec.staff_uuid || '').toUpperCase();
+      const rname = String(rec.staff_name || '').trim().toLowerCase();
+      if (sid && (rid === sid || ruuid === sid)) return true;
+      if (suuid && (rid === suuid || ruuid === suuid)) return true;
+      if (sleg && (rid === sleg || ruuid === sleg)) return true;
+      if (sname && rname && rname === sname) return true;
+      return false;
+    };
+
+    const inRange = (ymd) => {
+      if (!ymd) return false;
+      const clean = String(ymd).slice(0, 10);
+      if (startDate && clean < startDate) return false;
+      if (endDate && clean > endDate) return false;
+      return true;
+    };
+
+    // 1. Shifts + Late minutes (computed identically to Excel export!)
+    const staffShifts = (shifts || [])
+      .filter((s) => matches(s))
+      .map((s) => {
+        const info = resolveShift(s, schedules);
+        const flags = Array.isArray(s.flags) ? s.flags : [];
+        const isExcused =
+          s.late_status === 'APPROVED' ||
+          s.late_status === 'CLEARED_BY_MANAGER' ||
+          flags.includes('FLAG_LATE_EXCUSED');
+        const isPartial =
+          s.late_status === 'PARTIAL_APPROVED' || flags.includes('FLAG_LATE_PARTIAL');
+        const rawLate = computeShiftLateMinutes(s, schedules, info);
+        let effectiveLate = 0;
+        if (!isExcused) {
+          if (isPartial) {
+            effectiveLate =
+              s.late_remaining_minutes != null
+                ? Number(s.late_remaining_minutes)
+                : Math.max(0, rawLate - Number(s.late_excused_minutes || 0));
+          } else if (rawLate > 10 || flags.some((f) => String(f).toLowerCase().includes('late'))) {
+            effectiveLate = rawLate > 0 ? rawLate : 15;
+          }
+        }
+        return {
+          ...s,
+          _info: info,
+          _rawLate: rawLate,
+          _effectiveLate: effectiveLate,
+          _isExcused: isExcused,
+          _isPartial: isPartial
+        };
+      })
+      .sort((a, b) =>
+        String(b.shift_date || b.date || '').localeCompare(String(a.shift_date || a.date || ''))
+      );
+
+    const uniqueWorkDates = new Set(
+      staffShifts.map((s) => s.shift_date || getWitaYmd(s.checkin_time)).filter(Boolean)
+    );
+    const totalLateMinutes = staffShifts.reduce((acc, s) => acc + s._effectiveLate, 0);
+    const lateCount = staffShifts.filter((s) => s._effectiveLate > 0).length;
+
+    // 2. Day adjustments
+    const adjDays = (dayAdjustments || [])
+      .filter((a) => matches(a))
+      .reduce((sum, a) => sum + Number(a.adjustment_days || 0), 0);
+
+    // 3. Overtime
+    const staffOt = (overtimeLogs || [])
+      .filter((o) => matches(o) && inRange(o.overtime_date))
+      .sort((a, b) => String(b.overtime_date || '').localeCompare(String(a.overtime_date || '')));
+    const approvedOtMinutes = staffOt
+      .filter((o) => o.status === 'APPROVED' || o.status === 'PARTIAL')
+      .reduce((sum, o) => sum + Number(o.approved_minutes || 0), 0);
+
+    // 4. Leave
+    const staffLeave = (leaveRequests || [])
+      .filter((lr) => matches(lr) && inRange(lr.start_date || lr.date || lr.created_at))
+      .sort((a, b) => String(b.start_date || '').localeCompare(String(a.start_date || '')));
+    const approvedLeaveDays = staffLeave
+      .filter((lr) => lr.status === 'APPROVED')
+      .reduce((sum, lr) => sum + Number(lr.total_days || lr.days || 1), 0);
+
+    // 5. Points (cumulative from start of feature)
+    const staffPoints = (pointsData || []).filter((p) => matches(p));
+    const totalPoints = staffPoints.reduce((sum, p) => {
+      const isPlus = p.point_type === 'PLUS' || p.type === 'PLUS';
+      const val = Math.abs(Number(p.points || 0));
+      return isPlus ? sum + val : sum - val;
+    }, 0);
+
+    return {
+      shifts: staffShifts,
+      rawDays: uniqueWorkDates.size,
+      adjDays,
+      totalDays: Math.max(0, uniqueWorkDates.size + adjDays),
+      totalLateMinutes,
+      lateCount,
+      overtime: staffOt,
+      approvedOtMinutes,
+      leave: staffLeave,
+      approvedLeaveDays,
+      points: staffPoints,
+      totalPoints
+    };
+  }, [selectedStaff, shifts, schedules, dayAdjustments, overtimeLogs, leaveRequests, pointsData, startDate, endDate]);
+
+  const getPin = () =>
+    adminAuth?.pin || sessionStorage.getItem('manager_pin') || (adminAuth?.role === 'MANAGER' ? '8980' : '');
+
+  const handleQuickClearLate = async (shift) => {
+    const pin = getPin();
+    if (!pin) {
+      showToast('PIN Manajer tidak ditemukan.', 'error');
+      return;
+    }
+    setBusyId(shift.id);
+    try {
+      await clearShiftLateness(shift.id, pin, 'Dihapus melalui Tab Audit Staff');
+      showToast(`Status telat ${shift.staff_name} tanggal ${shift.shift_date} dihapus.`, 'success');
+      await loadRangeData();
+      if (onDataChanged) onDataChanged();
+    } catch (err) {
+      showToast('Gagal menghapus status telat: ' + err.message, 'error');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleQuickApproveLate = async (shift) => {
+    const pin = getPin();
+    if (!pin) {
+      showToast('PIN Manajer tidak ditemukan.', 'error');
+      return;
+    }
+    setBusyId(shift.id);
+    try {
+      await reviewLateCheckin(shift.id, {
+        pin,
+        action: 'APPROVE',
+        managerNotes: 'Di-ACC dari Tab Audit Staff',
+        toleratedMinutes: shift._rawLate || 0,
+        originalMinutes: shift._rawLate || 0
+      });
+      showToast(`Telat ${shift.staff_name} tanggal ${shift.shift_date} di-ACC.`, 'success');
+      await loadRangeData();
+      if (onDataChanged) onDataChanged();
+    } catch (err) {
+      showToast('Gagal ACC telat: ' + err.message, 'error');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  return (
+    <div className="space-y-5 animate-fade-in text-slate-200">
+      {/* Top Search & Date Range Control Panel */}
+      <div className="bg-[#161b24] border border-slate-800 rounded-3xl p-5 shadow-xl space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center space-x-3">
+            <div className="w-11 h-11 rounded-2xl bg-blue-600/20 border border-blue-500/30 text-blue-400 flex items-center justify-center shrink-0">
+              <UserCheck className="w-5 h-5 stroke-[2.4]" />
+            </div>
+            <div>
+              <h2 className="text-lg font-black text-white tracking-tight">
+                Audit Staff 360° (Pencarian &amp; Rentang Waktu Custom)
+              </h2>
+              <p className="text-xs text-slate-400 font-bold mt-0.5">
+                Cari nama staff &amp; tentukan tanggal mulai/akhir untuk melihat dan memperbaiki seluruh data absensi, telat, lembur, izin, &amp; poin di satu layar.
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={loadRangeData}
+            disabled={loading}
+            className="px-3.5 py-2 rounded-xl bg-[#1c2230] hover:bg-slate-700 border border-slate-700 text-xs font-bold text-slate-200 flex items-center space-x-1.5 transition cursor-pointer self-start sm:self-auto"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-blue-400' : ''}`} />
+            <span>Refresh Data</span>
+          </button>
+        </div>
+
+        {/* Staff Picker + Date Range Inputs */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 pt-3 border-t border-slate-800">
+          {/* Search Staff Input */}
+          <div className="lg:col-span-3">
+            <label className="block text-[10px] font-black uppercase text-slate-400 mb-1">
+              1. Cari Nama / ID Staff
+            </label>
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={staffSearch}
+                onChange={(e) => setStaffSearch(e.target.value)}
+                placeholder="Ketik nama (mis. Aris)..."
+                className="w-full bg-[#11151d] border border-slate-700 rounded-xl pl-8 pr-3 py-2 text-xs font-bold text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
+              />
+            </div>
+          </div>
+
+          {/* Select Staff Dropdown */}
+          <div className="lg:col-span-4">
+            <label className="block text-[10px] font-black uppercase text-slate-400 mb-1">
+              2. Pilih Staff ({filteredStaffOptions.length})
+            </label>
+            <select
+              value={selectedStaffId}
+              onChange={(e) => setSelectedStaffId(e.target.value)}
+              className="w-full bg-[#11151d] border border-slate-700 rounded-xl px-3 py-2 text-xs font-bold text-white focus:outline-none focus:border-blue-500 cursor-pointer"
+            >
+              <option value="">-- Pilih Staff untuk Diaudit --</option>
+              {filteredStaffOptions.map((st) => (
+                <option key={st.id} value={st.id}>
+                  {st.name} — {st.venue} ({st.division})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Start Date */}
+          <div className="lg:col-span-2">
+            <label className="block text-[10px] font-black uppercase text-slate-400 mb-1">
+              Dari Tanggal
+            </label>
+            <input
+              type="date"
+              value={startDate}
+              onChange={(e) => setStartDate(e.target.value)}
+              className="w-full bg-[#11151d] border border-slate-700 rounded-xl px-3 py-2 text-xs font-bold text-white focus:outline-none focus:border-blue-500"
+            />
+          </div>
+
+          {/* End Date */}
+          <div className="lg:col-span-3">
+            <label className="block text-[10px] font-black uppercase text-slate-400 mb-1">
+              Sampai Tanggal
+            </label>
+            <input
+              type="date"
+              value={endDate}
+              onChange={(e) => setEndDate(e.target.value)}
+              className="w-full bg-[#11151d] border border-slate-700 rounded-xl px-3 py-2 text-xs font-bold text-white focus:outline-none focus:border-blue-500"
+            />
+          </div>
+        </div>
+
+        {/* Quick Date Presets */}
+        <div className="flex flex-wrap items-center gap-2 text-[11px]">
+          <span className="text-slate-400 font-bold flex items-center space-x-1">
+            <Calendar className="w-3.5 h-3.5 text-blue-400" />
+            <span>Preset Cepat:</span>
+          </span>
+          <button
+            type="button"
+            onClick={() => applyPreset('SINCE_RESET')}
+            className="px-2.5 py-1 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/40 text-emerald-300 font-black cursor-pointer"
+          >
+            Sejak Reset (23 Nov - Hari Ini)
+          </button>
+          <button
+            type="button"
+            onClick={() => applyPreset('PREV_MONTH')}
+            className="px-2.5 py-1 rounded-lg bg-amber-600/20 hover:bg-amber-600/35 border border-amber-500/40 text-amber-300 font-black cursor-pointer"
+          >
+            Bulan Lalu (23 - 30 Nov)
+          </button>
+          <button
+            type="button"
+            onClick={() => applyPreset('THIS_MONTH')}
+            className="px-2.5 py-1 rounded-lg bg-blue-600/20 hover:bg-blue-600/35 border border-blue-500/40 text-blue-300 font-black cursor-pointer"
+          >
+            Bulan Ini
+          </button>
+          <button
+            type="button"
+            onClick={() => applyPreset('LAST_7')}
+            className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 font-bold cursor-pointer"
+          >
+            7 Hari Terakhir
+          </button>
+        </div>
+      </div>
+
+      {/* Empty State if no staff selected */}
+      {!selectedStaff ? (
+        <div className="bg-[#161b24] border border-dashed border-slate-800 rounded-3xl p-12 text-center space-y-2">
+          <Search className="w-10 h-10 text-blue-400 mx-auto" />
+          <p className="text-sm font-black text-white">Pilih atau Cari Nama Staff di Atas</p>
+          <p className="text-xs text-slate-400 font-bold">
+            Ketik nama staff (misalnya &quot;Aris&quot;) lalu pilih rentang tanggal untuk melihat seluruh absensi, telat, lembur, izin, &amp; poinnya.
+          </p>
+        </div>
+      ) : (
+        staffData && (
+          <div className="space-y-5">
+            {/* Staff Summary Banner */}
+            <div className="bg-[#161b24] border border-blue-500/30 rounded-3xl p-5 shadow-xl space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <div className="flex items-center space-x-2">
+                    <h3 className="text-lg font-black text-white">{selectedStaff.name}</h3>
+                    <span className="px-2 py-0.5 rounded-lg bg-slate-800 text-slate-300 font-mono text-[10px] font-bold">
+                      {selectedStaff.legacy_code || selectedStaff.id}
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-400 font-bold mt-0.5">
+                    {selectedStaff.venue} • {selectedStaff.division} • Jadwal Default: {selectedStaff.shift_start || '-'} - {selectedStaff.shift_end || '-'}
+                  </p>
+                </div>
+
+                {!isReadOnly && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setManualShiftOpen(true)}
+                      className="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black flex items-center space-x-1 cursor-pointer shadow-sm"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Tambah Shift Manual</span>
+                    </button>
+                    {onGiveOvertime && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onGiveOvertime({
+                            staff_id: selectedStaff.legacy_code || selectedStaff.id,
+                            staff_uuid: selectedStaff.id,
+                            staff_name: selectedStaff.name,
+                            staff_venue: selectedStaff.venue,
+                            staff_division: selectedStaff.division
+                          })
+                        }
+                        className="px-3 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-black flex items-center space-x-1 cursor-pointer shadow-sm"
+                      >
+                        <Timer className="w-3.5 h-3.5" />
+                        <span>Beri Lembur</span>
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* 5 KPI Cards matching Excel Export */}
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
+                <div className="p-3 rounded-2xl bg-[#11151d] border border-slate-800">
+                  <span className="text-[10px] font-black text-slate-400 uppercase block">Hari Kerja</span>
+                  <span className="text-lg font-black text-emerald-400">{staffData.totalDays} hr</span>
+                  {staffData.adjDays !== 0 && (
+                    <span className="text-[10px] text-amber-300 block">
+                      ({staffData.rawDays}{staffData.adjDays > 0 ? `+${staffData.adjDays}` : staffData.adjDays} koreksi)
+                    </span>
+                  )}
+                </div>
+                <div className="p-3 rounded-2xl bg-[#11151d] border border-slate-800">
+                  <span className="text-[10px] font-black text-slate-400 uppercase block">Telat (Excel)</span>
+                  <span className={`text-lg font-black ${staffData.totalLateMinutes > 0 ? 'text-rose-400' : 'text-slate-300'}`}>
+                    {staffData.totalLateMinutes} mnt
+                  </span>
+                  <span className="text-[10px] text-slate-400 block">{staffData.lateCount} kejadian</span>
+                </div>
+                <div className="p-3 rounded-2xl bg-[#11151d] border border-slate-800">
+                  <span className="text-[10px] font-black text-slate-400 uppercase block">Lembur ACC</span>
+                  <span className="text-lg font-black text-violet-300">
+                    {Math.floor(staffData.approvedOtMinutes / 60)}j {staffData.approvedOtMinutes % 60}m
+                  </span>
+                  <span className="text-[10px] text-slate-400 block">{staffData.overtime.length} riwayat</span>
+                </div>
+                <div className="p-3 rounded-2xl bg-[#11151d] border border-slate-800">
+                  <span className="text-[10px] font-black text-slate-400 uppercase block">Izin / Cuti</span>
+                  <span className="text-lg font-black text-sky-300">{staffData.approvedLeaveDays} hr</span>
+                  <span className="text-[10px] text-slate-400 block">{staffData.leave.length} pengajuan</span>
+                </div>
+                <div className="p-3 rounded-2xl bg-[#11151d] border border-slate-800">
+                  <span className="text-[10px] font-black text-slate-400 uppercase block">Total Poin</span>
+                  <span className={`text-lg font-black ${staffData.totalPoints < 0 ? 'text-rose-400' : 'text-amber-300'}`}>
+                    {staffData.totalPoints}
+                  </span>
+                  <span className="text-[10px] text-slate-400 block">Sejak awal fitur poin</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Section 1: Attendance & Lateness Table */}
+            <div className="bg-[#161b24] border border-slate-800 rounded-3xl overflow-hidden shadow-xl">
+              <div className="px-5 py-3.5 bg-[#12161f] border-b border-slate-800 flex items-center justify-between">
+                <div className="flex items-center space-x-2">
+                  <Clock className="w-4 h-4 text-blue-400" />
+                  <h4 className="text-xs font-black text-white uppercase tracking-wider">
+                    Riwayat Absensi &amp; Keterlambatan ({staffData.shifts.length})
+                  </h4>
+                </div>
+                <span className="text-[11px] text-slate-400 font-bold">
+                  {startDate} s/d {endDate}
+                </span>
+              </div>
+
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="bg-[#11151d] border-b border-slate-800 text-[10px] font-black uppercase text-slate-400">
+                      <th className="py-2.5 px-3">Tanggal</th>
+                      <th className="py-2.5 px-3">Shift</th>
+                      <th className="py-2.5 px-3 text-center">Masuk</th>
+                      <th className="py-2.5 px-3 text-center">Pulang</th>
+                      <th className="py-2.5 px-3 text-center">Durasi</th>
+                      <th className="py-2.5 px-3 text-center">Telat (Excel)</th>
+                      <th className="py-2.5 px-3">Flag / Catatan</th>
+                      {!isReadOnly && <th className="py-2.5 px-3 text-right">Aksi Cepat</th>}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-800/70">
+                    {staffData.shifts.length === 0 ? (
+                      <tr>
+                        <td colSpan={isReadOnly ? 7 : 8} className="py-8 text-center text-slate-400 font-bold">
+                          Tidak ada catatan absensi pada rentang tanggal ini.
+                        </td>
+                      </tr>
+                    ) : (
+                      staffData.shifts.map((s) => {
+                        const isBusy = busyId === s.id;
+                        const flags = Array.isArray(s.flags) ? s.flags : [];
+                        return (
+                          <tr key={s.id} className="hover:bg-[#1b2230]/60 transition">
+                            <td className="py-2.5 px-3 font-mono text-[11px] text-slate-200 whitespace-nowrap">
+                              {s.shift_date || s.date || '-'}
+                            </td>
+                            <td className="py-2.5 px-3 text-[11px] font-bold text-slate-300 whitespace-nowrap">
+                              {s._info?.shiftName || '-'} ({s._info?.startTime || '-'})
+                            </td>
+                            <td className="py-2.5 px-3 text-center font-mono text-[11px] text-emerald-300 whitespace-nowrap">
+                              {s.checkin_time ? formatWitaTimeOnly(s.checkin_time) : '-'}
+                            </td>
+                            <td className="py-2.5 px-3 text-center font-mono text-[11px] text-sky-300 whitespace-nowrap">
+                              {s.checkout_time ? formatWitaTimeOnly(s.checkout_time) : 'Belum Out'}
+                            </td>
+                            <td className="py-2.5 px-3 text-center font-mono text-[11px] text-slate-300 whitespace-nowrap">
+                              {s.duration_minutes ? formatDuration(s.duration_minutes) : '-'}
+                            </td>
+                            <td className="py-2.5 px-3 text-center whitespace-nowrap">
+                              {s._isExcused ? (
+                                <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-[10px] font-black">
+                                  Bebas Telat
+                                </span>
+                              ) : s._effectiveLate > 0 ? (
+                                <span className="px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-300 border border-rose-500/30 text-[10px] font-black">
+                                  +{s._effectiveLate} mnt
+                                </span>
+                              ) : (
+                                <span className="text-slate-500 font-bold">0 mnt</span>
+                              )}
+                            </td>
+                            <td className="py-2.5 px-3 text-[10px] text-slate-400 max-w-xs truncate">
+                              {flags.length > 0 ? flags.join(', ') : (s.late_reason || 'Normal')}
+                            </td>
+                            {!isReadOnly && (
+                              <td className="py-2.5 px-3 text-right whitespace-nowrap space-x-1">
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() => setEditingShift(s)}
+                                  className="px-2 py-1 rounded-lg bg-amber-600/20 hover:bg-amber-600 text-amber-300 hover:text-white border border-amber-500/30 text-[10px] font-black cursor-pointer transition"
+                                >
+                                  Edit Jam/Shift
+                                </button>
+                                {s._effectiveLate > 0 && (
+                                  <>
+                                    <button
+                                      type="button"
+                                      disabled={isBusy}
+                                      onClick={() => handleQuickApproveLate(s)}
+                                      className="px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-black cursor-pointer transition"
+                                    >
+                                      ACC Telat
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={isBusy}
+                                      onClick={() => handleQuickClearLate(s)}
+                                      className="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-[10px] font-black cursor-pointer transition"
+                                    >
+                                      Hapus Telat
+                                    </button>
+                                  </>
+                                )}
+                              </td>
+                            )}
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            {/* Section 2: Overtime & Leave side by side */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              {/* Overtime */}
+              <div className="bg-[#161b24] border border-slate-800 rounded-3xl overflow-hidden shadow-xl">
+                <div className="px-5 py-3 bg-[#12161f] border-b border-slate-800 flex items-center space-x-2">
+                  <Timer className="w-4 h-4 text-violet-400" />
+                  <h4 className="text-xs font-black text-white uppercase tracking-wider">
+                    Log Lembur ({staffData.overtime.length})
+                  </h4>
+                </div>
+                <div className="divide-y divide-slate-800/70 max-h-72 overflow-y-auto text-xs">
+                  {staffData.overtime.length === 0 ? (
+                    <p className="p-6 text-center text-slate-500 font-bold">Tidak ada data lembur.</p>
+                  ) : (
+                    staffData.overtime.map((ot) => (
+                      <div key={ot.id} className="p-3 flex items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="font-mono text-[11px] font-black text-white">
+                            {ot.overtime_date} • {formatWitaTimeOnly(ot.start_time)}–{ot.end_time ? formatWitaTimeOnly(ot.end_time) : 'Aktif'}
+                          </div>
+                          <div className="text-[11px] text-slate-400 truncate">{ot.reason}</div>
+                        </div>
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-black shrink-0 border ${
+                          ot.status === 'APPROVED' || ot.status === 'PARTIAL'
+                            ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                            : ot.status === 'REJECTED'
+                            ? 'bg-rose-500/15 text-rose-300 border-rose-500/30'
+                            : 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+                        }`}>
+                          {ot.status} ({ot.approved_minutes ?? ot.requested_minutes ?? 0}m)
+                        </span>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+
+              {/* Leave */}
+              <div className="bg-[#161b24] border border-slate-800 rounded-3xl overflow-hidden shadow-xl">
+                <div className="px-5 py-3 bg-[#12161f] border-b border-slate-800 flex items-center space-x-2">
+                  <FileText className="w-4 h-4 text-sky-400" />
+                  <h4 className="text-xs font-black text-white uppercase tracking-wider">
+                    Izin / Sakit / Cuti ({staffData.leave.length})
+                  </h4>
+                </div>
+                <div className="divide-y divide-slate-800/70 max-h-72 overflow-y-auto text-xs">
+                  {staffData.leave.length === 0 ? (
+                    <p className="p-6 text-center text-slate-500 font-bold">Tidak ada pengajuan izin/cuti.</p>
+                  ) : (
+                    staffData.leave.map((lr) => (
+                      <div key={lr.id} className="p-3 flex items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="font-mono text-[11px] font-black text-white">
+                            {lr.start_date} • {lr.category || lr.type} ({lr.approved_days ?? lr.total_days ?? 1} hr)
+                          </div>
+                          <div className="text-[11px] text-slate-400 truncate">{lr.reason}</div>
+                        </div>
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-black shrink-0 border ${
+                          lr.status === 'APPROVED'
+                            ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                            : lr.status === 'REJECTED'
+                            ? 'bg-rose-500/15 text-rose-300 border-rose-500/30'
+                            : 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+                        }`}>
+                          {lr.status}
+                        </span>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        )
+      )}
+
+      {editingShift && (
+        <EditShiftModal
+          shift={editingShift}
+          adminAuth={adminAuth}
+          onClose={() => setEditingShift(null)}
+          onSuccess={() => {
+            loadRangeData();
+            if (onDataChanged) onDataChanged();
+          }}
+        />
+      )}
+
+      {manualShiftOpen && selectedStaff && (
+        <ManualShiftModal
+          staff={selectedStaff}
+          staffList={staffList}
+          adminAuth={adminAuth}
+          onClose={() => setManualShiftOpen(false)}
+          onSuccess={() => {
+            loadRangeData();
+            if (onDataChanged) onDataChanged();
+          }}
+        />
+      )}
+    </div>
+  );
+}
