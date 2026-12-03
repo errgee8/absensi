@@ -25,6 +25,7 @@ export default function ShiftSchedulesTab() {
   const [editBreakStartTime, setEditBreakStartTime] = useState('');
   const [editMaxBreakEnd, setEditMaxBreakEnd] = useState('');
   const [editName, setEditName] = useState('');
+  const [editFloor, setEditFloor] = useState('');
   const [saving, setSaving] = useState(false);
 
   // Add shift modal state
@@ -33,6 +34,7 @@ export default function ShiftSchedulesTab() {
   const [newDivision, setNewDivision] = useState('Bar, Cashier, and Server');
   const [customDivision, setCustomDivision] = useState('');
   const [newShiftName, setNewShiftName] = useState('Shift 1');
+  const [newFloor, setNewFloor] = useState('');
   const [newShiftNumber, setNewShiftNumber] = useState(1);
   const [newStartTime, setNewStartTime] = useState('10:00');
   const [newEndTime, setNewEndTime] = useState('19:00');
@@ -140,6 +142,7 @@ export default function ShiftSchedulesTab() {
   const handleStartEdit = (sched) => {
     setEditingId(sched.id);
     setEditName(sched.name || 'Shift');
+    setEditFloor(sched.floor || '');
     setEditStartTime(sched.start_time || '10:00');
     setEditEndTime(sched.end_time || '19:00');
     setEditIsFlexible(Boolean(sched.is_flexible_checkout));
@@ -153,6 +156,7 @@ export default function ShiftSchedulesTab() {
     try {
       await updateShiftSchedule(id, {
         name: editName,
+        floor: editFloor,
         start_time: editStartTime,
         end_time: editEndTime,
         is_flexible_checkout: editIsFlexible ? 1 : 0,
@@ -217,6 +221,7 @@ export default function ShiftSchedulesTab() {
         venue: newVenue,
         division: targetDivision,
         name: newShiftName.trim(),
+        floor: newFloor,
         shift_number: parseInt(newShiftNumber, 10) || 1,
         start_time: newStartTime,
         end_time: newEndTime,
@@ -443,16 +448,34 @@ export default function ShiftSchedulesTab() {
                       <td className="py-3 px-3 font-black text-slate-100 text-sm">{sched.division}</td>
                       <td className="py-3 px-3">
                         {isEditing ? (
-                          <input
-                            type="text"
-                            value={editName}
-                            onChange={(e) => setEditName(e.target.value)}
-                            className="bg-slate-50 border-2 border-slate-300 rounded-lg px-2 py-1 text-slate-950 font-black text-xs w-28 focus:outline-none focus:border-blue-600 focus:bg-white"
-                          />
+                          <div className="space-y-1">
+                            <input
+                              type="text"
+                              value={editName}
+                              onChange={(e) => setEditName(e.target.value)}
+                              className="bg-slate-50 border-2 border-slate-300 rounded-lg px-2 py-1 text-slate-950 font-black text-xs w-28 focus:outline-none focus:border-blue-600 focus:bg-white"
+                            />
+                            <select
+                              value={editFloor}
+                              onChange={(e) => setEditFloor(e.target.value)}
+                              className="bg-slate-50 border border-slate-300 rounded-lg px-1.5 py-0.5 text-slate-950 font-bold text-[10px] w-28"
+                            >
+                              <option value="">Semua Lantai</option>
+                              <option value="Lt 1">Lt 1</option>
+                              <option value="Lt 2">Lt 2</option>
+                            </select>
+                          </div>
                         ) : (
-                          <span className="px-2.5 py-0.5 rounded-lg text-xs font-mono bg-blue-100 text-blue-900 border border-blue-300 font-black">
-                            {sched.name}
-                          </span>
+                          <div className="flex flex-wrap items-center gap-1">
+                            <span className="px-2.5 py-0.5 rounded-lg text-xs font-mono bg-blue-100 text-blue-900 border border-blue-300 font-black">
+                              {sched.name}
+                            </span>
+                            {sched.floor && (
+                              <span className="px-2 py-0.5 rounded-lg text-[10px] font-black bg-amber-100 text-amber-900 border border-amber-300">
+                                {sched.floor}
+                              </span>
+                            )}
+                          </div>
                         )}
                       </td>
 
@@ -646,16 +669,34 @@ export default function ShiftSchedulesTab() {
                     <td className="py-3 px-3 font-black text-slate-950 text-sm">{sched.division}</td>
                     <td className="py-3 px-3">
                       {isEditing ? (
-                        <input
-                          type="text"
-                          value={editName}
-                          onChange={(e) => setEditName(e.target.value)}
-                          className="bg-slate-50 border-2 border-slate-300 rounded-lg px-2 py-1 text-slate-950 font-black text-xs w-28 focus:outline-none focus:border-blue-600 focus:bg-white"
-                        />
+                        <div className="space-y-1">
+                          <input
+                            type="text"
+                            value={editName}
+                            onChange={(e) => setEditName(e.target.value)}
+                            className="bg-slate-50 border-2 border-slate-300 rounded-lg px-2 py-1 text-slate-950 font-black text-xs w-28 focus:outline-none focus:border-blue-600 focus:bg-white"
+                          />
+                          <select
+                            value={editFloor}
+                            onChange={(e) => setEditFloor(e.target.value)}
+                            className="bg-slate-50 border border-slate-300 rounded-lg px-1.5 py-0.5 text-slate-950 font-bold text-[10px] w-28"
+                          >
+                            <option value="">Semua Lantai</option>
+                            <option value="Lt 1">Lt 1</option>
+                            <option value="Lt 2">Lt 2</option>
+                          </select>
+                        </div>
                       ) : (
-                        <span className="px-2.5 py-0.5 rounded-lg text-xs font-mono bg-blue-100 text-blue-900 border border-blue-300 font-black">
-                          {sched.name}
-                        </span>
+                        <div className="flex flex-wrap items-center gap-1">
+                          <span className="px-2.5 py-0.5 rounded-lg text-xs font-mono bg-blue-100 text-blue-900 border border-blue-300 font-black">
+                            {sched.name}
+                          </span>
+                          {sched.floor && (
+                            <span className="px-2 py-0.5 rounded-lg text-[10px] font-black bg-amber-100 text-amber-900 border border-amber-300">
+                              {sched.floor}
+                            </span>
+                          )}
+                        </div>
                       )}
                     </td>
 
@@ -876,8 +917,8 @@ export default function ShiftSchedulesTab() {
                   </div>
                 )}
 
-                {/* Shift Name & Shift Number */}
-                <div className="grid grid-cols-2 gap-3">
+                {/* Shift Name, Floor & Shift Number */}
+                <div className="grid grid-cols-3 gap-2">
                   <div>
                     <label className="text-slate-300 font-black block mb-1">Nama Shift</label>
                     <input
@@ -885,9 +926,22 @@ export default function ShiftSchedulesTab() {
                       required
                       value={newShiftName}
                       onChange={(e) => setNewShiftName(e.target.value)}
-                      placeholder="Contoh: Shift 1, Middle 1, Shift Malam"
+                      placeholder="Contoh: Shift 1"
                       className="w-full bg-[#12161f] border border-slate-700 rounded-xl px-3 py-2 text-slate-100 placeholder:text-slate-500 font-black focus:outline-none focus:border-blue-500"
                     />
+                  </div>
+
+                  <div>
+                    <label className="text-slate-300 font-black block mb-1">Lantai / Area</label>
+                    <select
+                      value={newFloor}
+                      onChange={(e) => setNewFloor(e.target.value)}
+                      className="w-full bg-[#12161f] border border-slate-700 rounded-xl px-3 py-2 text-slate-100 font-black focus:outline-none focus:border-blue-500"
+                    >
+                      <option value="">Semua Lantai</option>
+                      <option value="Lt 1">Lt 1</option>
+                      <option value="Lt 2">Lt 2</option>
+                    </select>
                   </div>
 
                   <div>

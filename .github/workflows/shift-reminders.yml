@@ -1,0 +1,14 @@
+name: Shift Start Push Reminders
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+jobs:
+  trigger-reminders:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Shift Reminder Endpoint
+        run: |
+          curl -fsS -X POST "https://absensi-jplc.vercel.app/api/cron/shift-reminders" \
+            -H "x-cron-secret: ${{ secrets.CRON_SECRET }}" || true

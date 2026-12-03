@@ -1,0 +1,625 @@
+import { db, getSetting, setSetting } from './db.js';
+import { cloudDb, isSupabaseConfigured, supabase } from './supabase.js';
+import { APP_SETTINGS_KEYS } from './settingsKeys.js';
+import { sendPushNotification } from './push.js';
+
+export async function readAppSetting(key, fallback = null) {
+  if (isSupabaseConfigured) {
+    try {
+      const val = await cloudDb.getSetting(key);
+      if (val !== null && val !== undefined) return val;
+    } catch (e) {
+      console.warn(`readAppSetting(${key}) cloud fallback:`, e.message);
+    }
+  }
+  const localVal = getSetting(key);
+  return localVal !== null && localVal !== undefined ? localVal : fallback;
+}
+
+export async function writeAppSetting(key, value, description = '') {
+  setSetting(key, value);
+  if (isSupabaseConfigured) {
+    await cloudDb.saveSetting(key, value, description);
+  }
+}
+
+export function getWitaNowParts(now = new Date()) {
+  const fmt = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Makassar',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    weekday: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false
+  });
+  const parts = fmt.formatToParts(now);
+  const get = (t) => parts.find((p) => p.type === t)?.value || '';
+  const year = get('year');
+  const month = get('month');
+  const day = get('day');
+  const hour = parseInt(get('hour'), 10) || 0;
+  const minute = parseInt(get('minute'), 10) || 0;
+  const weekday = get('weekday'); // Mon, Tue, ..., Sun
+  return {
+    ymd: `${year}-${month}-${day}`,
+    hour,
+    minute,
+    totalMinutes: hour * 60 + minute,
+    weekday
+  };
+}
+
+export function getMondayOfWeekYMD(dateYMD) {
+  const base = dateYMD ? new Date(`${dateYMD}T12:00:00Z`) : new Date(`${getWitaNowParts().ymd}T12:00:00Z`);
+  if (isNaN(base.getTime())) return getWitaNowParts().ymd;
+  const dow = base.getUTCDay(); // 0=Sun, 1=Mon, ...
+  const diffToMon = dow === 0 ? -6 : 1 - dow;
+  base.setUTCDate(base.getUTCDate() + diffToMon);
+  return base.toISOString().slice(0, 10);
+}
+
+export function addDaysYMD(ymd, days) {
+  const d = new Date(`${ymd}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+export function getWeekDates(weekStartYMD) {
+  const mon = getMondayOfWeekYMD(weekStartYMD);
+  const dayNames = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
+  const shortNames = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+  return Array.from({ length: 7 }, (_, i) => {
+    const date = addDaysYMD(mon, i);
+    return {
+      date,
+      dayNum: date.slice(8, 10),
+      dayName: dayNames[i],
+      shortName: shortNames[i]
+    };
+  });
+}
+
+export async function getScheduleFloorsMap() {
+  const map = await readAppSetting(APP_SETTINGS_KEYS.SHIFT_SCHEDULE_FLOORS, {});
+  return map && typeof map === 'object' ? map : {};
+}
+
+export async function setScheduleFloor(scheduleId, floor) {
+  if (!scheduleId) return;
+  const map = await getScheduleFloorsMap();
+  const cleanFloor = String(floor || '').trim();
+  if (cleanFloor) {
+    map[String(scheduleId)] = cleanFloor;
+  } else {
+    delete map[String(scheduleId)];
+  }
+  await writeAppSetting(APP_SETTINGS_KEYS.SHIFT_SCHEDULE_FLOORS, map, 'Floor/Area metadata per shift schedule');
+  return map;
+}
+
+export async function getRosterCaptains() {
+  const list = await readAppSetting(APP_SETTINGS_KEYS.ROSTER_CAPTAINS, []);
+  return Array.isArray(list) ? list.map(String) : [];
+}
+
+export async function setRosterCaptains(staffIds) {
+  const clean = Array.from(new Set((Array.isArray(staffIds) ? staffIds : []).map(String).filter(Boolean)));
+  await writeAppSetting(APP_SETTINGS_KEYS.ROSTER_CAPTAINS, clean, 'Staff IDs granted Captain Roster permission');
+  return clean;
+}
+
+export async function getAllRosterWeeks() {
+  const data = await readAppSetting(APP_SETTINGS_KEYS.ROSTER_WEEKLY_DATA, {});
+  return data && typeof data === 'object' && !Array.isArray(data) ? data : {};
+}
+
+export async function getRosterWeek(weekStartYMD) {
+  const mon = getMondayOfWeekYMD(weekStartYMD);
+  const all = await getAllRosterWeeks();
+  return {
+    weekStart: mon,
+    dates: getWeekDates(mon),
+    entriesByStaff: all[mon] && typeof all[mon] === 'object' ? all[mon] : {}
+  };
+}
+
+export async function saveRosterEntriesBulk({ weekStart, entries = [], updatedBy = 'Captain' }) {
+  const mon = getMondayOfWeekYMD(weekStart);
+  const all = await getAllRosterWeeks();
+  const weekMap = all[mon] && typeof all[mon] === 'object' ? { ...all[mon] } : {};
+  const nowIso = new Date().toISOString();
+
+  for (const item of entries) {
+    if (!item?.staffId || !item?.date) continue;
+    const sid = String(item.staffId);
+    if (!weekMap[sid] || typeof weekMap[sid] !== 'object') {
+      weekMap[sid] = {};
+    }
+    weekMap[sid][String(item.date)] = {
+      scheduleId: item.isOff ? null : (item.scheduleId != null ? String(item.scheduleId) : null),
+      shiftNumber: item.isOff ? null : (item.shiftNumber != null ? Number(item.shiftNumber) : null),
+      label: item.isOff ? 'OFF' : String(item.label || 'Shift'),
+      floor: item.isOff ? '' : String(item.floor || ''),
+      startTime: item.isOff ? null : (item.startTime || null),
+      endTime: item.isOff ? null : (item.endTime || null),
+      isOff: Boolean(item.isOff),
+      updatedBy,
+      updatedAt: nowIso
+    };
+  }
+
+  all[mon] = weekMap;
+  await writeAppSetting(APP_SETTINGS_KEYS.ROSTER_WEEKLY_DATA, all, 'Weekly staff roster schedules');
+  return { weekStart: mon, entriesByStaff: weekMap };
+}
+
+export async function copyPreviousWeekRoster({ weekStart, staffIds = [], updatedBy = 'Captain' }) {
+  const targetMon = getMondayOfWeekYMD(weekStart);
+  const prevMon = addDaysYMD(targetMon, -7);
+  const all = await getAllRosterWeeks();
+  const prevMap = all[prevMon] || {};
+  const targetMap = all[targetMon] ? { ...all[targetMon] } : {};
+  const nowIso = new Date().toISOString();
+  let copiedCount = 0;
+
+  const targetStaffIds = staffIds.length > 0 ? staffIds.map(String) : Object.keys(prevMap);
+  for (const sid of targetStaffIds) {
+    const prevStaffDays = prevMap[sid];
+    if (!prevStaffDays || typeof prevStaffDays !== 'object') continue;
+    if (!targetMap[sid]) targetMap[sid] = {};
+    for (let i = 0; i < 7; i++) {
+      const prevDate = addDaysYMD(prevMon, i);
+      const nextDate = addDaysYMD(targetMon, i);
+      if (prevStaffDays[prevDate]) {
+        targetMap[sid][nextDate] = {
+          ...prevStaffDays[prevDate],
+          copiedFrom: prevDate,
+          updatedBy,
+          updatedAt: nowIso
+        };
+        copiedCount++;
+      }
+    }
+  }
+
+  all[targetMon] = targetMap;
+  await writeAppSetting(APP_SETTINGS_KEYS.ROSTER_WEEKLY_DATA, all, 'Weekly staff roster schedules');
+  return { weekStart: targetMon, copiedCount, entriesByStaff: targetMap };
+}
+
+export async function getSwapRequests() {
+  const list = await readAppSetting(APP_SETTINGS_KEYS.SHIFT_SWAP_REQUESTS, []);
+  return Array.isArray(list) ? list : [];
+}
+
+export async function createSwapRequest(payload) {
+  const list = await getSwapRequests();
+  const item = {
+    id: `swap_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    requesterId: String(payload.requesterId),
+    requesterName: String(payload.requesterName || ''),
+    targetStaffId: payload.targetStaffId ? String(payload.targetStaffId) : null,
+    targetStaffName: payload.targetStaffName ? String(payload.targetStaffName) : null,
+    venue: String(payload.venue || ''),
+    division: String(payload.division || ''),
+    date: String(payload.date),
+    fromScheduleId: payload.fromScheduleId ? String(payload.fromScheduleId) : null,
+    fromLabel: String(payload.fromLabel || ''),
+    toScheduleId: payload.toScheduleId ? String(payload.toScheduleId) : null,
+    toLabel: String(payload.toLabel || ''),
+    toStartTime: payload.toStartTime || null,
+    toEndTime: payload.toEndTime || null,
+    toFloor: payload.toFloor || '',
+    toShiftNumber: payload.toShiftNumber || null,
+    toIsOff: Boolean(payload.toIsOff),
+    reason: String(payload.reason || '').trim(),
+    status: 'PENDING',
+    createdBy: String(payload.createdBy || payload.requesterName || 'Staff'),
+    createdAt: new Date().toISOString(),
+    reviewedBy: null,
+    reviewedAt: null,
+    reviewNote: null
+  };
+  list.unshift(item);
+  await writeAppSetting(APP_SETTINGS_KEYS.SHIFT_SWAP_REQUESTS, list.slice(0, 300), 'Sudden shift swap requests');
+  return item;
+}
+
+export async function reviewSwapRequest({ id, decision, reviewedBy = 'Manager', reviewNote = '' }) {
+  const list = await getSwapRequests();
+  const idx = list.findIndex((r) => r.id === id);
+  if (idx === -1) throw new Error('Pengajuan tukar shift tidak ditemukan.');
+  const reqItem = list[idx];
+  const nextStatus = decision === 'APPROVED' ? 'APPROVED' : 'REJECTED';
+
+  list[idx] = {
+    ...reqItem,
+    status: nextStatus,
+    reviewedBy,
+    reviewedAt: new Date().toISOString(),
+    reviewNote: String(reviewNote || '').trim() || null
+  };
+  await writeAppSetting(APP_SETTINGS_KEYS.SHIFT_SWAP_REQUESTS, list, 'Sudden shift swap requests');
+
+  // If approved, immediately apply the new shift to roster_weekly_data
+  if (nextStatus === 'APPROVED') {
+    const mon = getMondayOfWeekYMD(reqItem.date);
+    await saveRosterEntriesBulk({
+      weekStart: mon,
+      updatedBy: `ACC ${reviewedBy}`,
+      entries: [
+        {
+          staffId: reqItem.requesterId,
+          date: reqItem.date,
+          scheduleId: reqItem.toScheduleId,
+          shiftNumber: reqItem.toShiftNumber,
+          label: reqItem.toLabel,
+          floor: reqItem.toFloor,
+          startTime: reqItem.toStartTime,
+          endTime: reqItem.toEndTime,
+          isOff: reqItem.toIsOff
+        }
+      ]
+    });
+  }
+
+  return list[idx];
+}
+
+export async function resolveRosterEntryForStaffDate(staff, dateYMD, liveSchedules = []) {
+  if (!staff || !dateYMD) return null;
+  const mon = getMondayOfWeekYMD(dateYMD);
+  const all = await getAllRosterWeeks();
+  const weekMap = all[mon] || {};
+  const candidates = [String(staff.id), staff.uuid ? String(staff.uuid) : null, staff.legacy_code ? String(staff.legacy_code) : null].filter(Boolean);
+
+  let entry = null;
+  for (const cid of candidates) {
+    if (weekMap[cid]?.[dateYMD]) {
+      entry = weekMap[cid][dateYMD];
+      break;
+    }
+  }
+  if (!entry || entry.isOff) return entry;
+
+  // Connect live schedule timing so Manager edits to shift_schedules propagate automatically
+  if (entry.scheduleId && Array.isArray(liveSchedules) && liveSchedules.length > 0) {
+    const matched = liveSchedules.find((s) => String(s.id) === String(entry.scheduleId));
+    if (matched) {
+      return {
+        ...entry,
+        startTime: matched.start_time,
+        endTime: matched.end_time,
+        shiftNumber: matched.shift_number,
+        label: matched.name || entry.label,
+        floor: matched.floor !== undefined ? matched.floor : entry.floor
+      };
+    }
+  }
+  return entry;
+}
+
+export function computeRosterAudit({
+  startDate,
+  endDate,
+  staffList = [],
+  shifts = [],
+  leaves = [],
+  allWeeks = {},
+  schedules = []
+}) {
+  const schedById = new Map((schedules || []).map((s) => [String(s.id), s]));
+  const approvedLeavesByStaffDate = new Map();
+  for (const lv of leaves || []) {
+    if (String(lv.status || '').toUpperCase() !== 'APPROVED') continue;
+    const sDate = String(lv.start_date || lv.date || '').slice(0, 10);
+    const eDate = String(lv.end_date || sDate).slice(0, 10);
+    if (!sDate) continue;
+    let cur = sDate;
+    for (let guard = 0; guard < 45 && cur <= eDate; guard++) {
+      approvedLeavesByStaffDate.set(`${lv.staff_id}:${cur}`, lv.type || 'IZIN');
+      cur = addDaysYMD(cur, 1);
+    }
+  }
+
+  const shiftsByStaffDate = new Map();
+  for (const sh of shifts || []) {
+    const d = String(sh.date || '').slice(0, 10);
+    if (!d || d < startDate || d > endDate) continue;
+    const keys = [sh.staff_id, sh.legacy_code].filter(Boolean).map(String);
+    for (const k of keys) {
+      shiftsByStaffDate.set(`${k}:${d}`, sh);
+    }
+  }
+
+  // Enumerate dates in range
+  const dates = [];
+  let cur = startDate;
+  for (let i = 0; i < 45 && cur <= endDate; i++) {
+    dates.push(cur);
+    cur = addDaysYMD(cur, 1);
+  }
+
+  let totalMatched = 0;
+  let totalAlpa = 0;
+  let totalAnomalies = 0;
+
+  const rows = (staffList || []).map((st) => {
+    const ids = [st.id, st.uuid, st.legacy_code].filter(Boolean).map(String);
+    let expectedDays = 0;
+    let realDays = 0;
+    let offDays = 0;
+    let alpaDays = 0;
+    let leaveDays = 0;
+    let backupDays = 0;
+    let diffShiftDays = 0;
+    const findings = [];
+
+    for (const d of dates) {
+      const mon = getMondayOfWeekYMD(d);
+      const weekMap = allWeeks[mon] || {};
+      let entry = null;
+      for (const id of ids) {
+        if (weekMap[id]?.[d]) {
+          entry = weekMap[id][d];
+          break;
+        }
+      }
+
+      let actualShift = null;
+      for (const id of ids) {
+        if (shiftsByStaffDate.has(`${id}:${d}`)) {
+          actualShift = shiftsByStaffDate.get(`${id}:${d}`);
+          break;
+        }
+      }
+
+      let leaveType = null;
+      for (const id of ids) {
+        if (approvedLeavesByStaffDate.has(`${id}:${d}`)) {
+          leaveType = approvedLeavesByStaffDate.get(`${id}:${d}`);
+          break;
+        }
+      }
+
+      if (actualShift) realDays++;
+
+      if (!entry) continue;
+
+      if (entry.isOff) {
+        offDays++;
+        if (actualShift) {
+          backupDays++;
+          totalAnomalies++;
+          findings.push({
+            date: d,
+            type: 'BACKUP_OFF',
+            rosterLabel: 'OFF',
+            actualLabel: actualShift.scheduled_start || 'Hadir'
+          });
+        }
+      } else {
+        const liveSched = entry.scheduleId ? schedById.get(String(entry.scheduleId)) : null;
+        const expStart = liveSched?.start_time || entry.startTime || '';
+        const expFloor = liveSched?.floor ?? entry.floor ?? '';
+        const expLabel = `${expFloor ? expFloor + ' • ' : ''}${liveSched?.name || entry.label || 'Shift'}`;
+
+        if (leaveType) {
+          leaveDays++;
+          findings.push({
+            date: d,
+            type: 'IZIN',
+            rosterLabel: expLabel,
+            actualLabel: leaveType
+          });
+        } else {
+          expectedDays++;
+          if (!actualShift) {
+            alpaDays++;
+            totalAlpa++;
+            findings.push({
+              date: d,
+              type: 'ALPA',
+              rosterLabel: expLabel,
+              actualLabel: 'Tidak Hadir'
+            });
+          } else if (expStart && actualShift.scheduled_start && expStart !== actualShift.scheduled_start) {
+            diffShiftDays++;
+            totalAnomalies++;
+            findings.push({
+              date: d,
+              type: 'BEDA_SHIFT',
+              rosterLabel: `${expLabel} (${expStart})`,
+              actualLabel: actualShift.scheduled_start
+            });
+          }
+        }
+      }
+    }
+
+    if (expectedDays > 0 && alpaDays === 0 && backupDays === 0 && diffShiftDays === 0) {
+      totalMatched++;
+    }
+
+    return {
+      staffId: st.id,
+      name: st.name,
+      venue: st.venue,
+      division: st.division,
+      role: st.role,
+      expectedDays,
+      realDays,
+      offDays,
+      alpaDays,
+      leaveDays,
+      backupDays,
+      diffShiftDays,
+      diffDays: realDays - expectedDays,
+      findings
+    };
+  });
+
+  return {
+    startDate,
+    endDate,
+    summary: {
+      totalStaff: rows.length,
+      matched: totalMatched,
+      alpa: totalAlpa,
+      anomalies: totalAnomalies
+    },
+    rows
+  };
+}
+
+function hhmmToMinutes(hhmm) {
+  if (!hhmm || typeof hhmm !== 'string' || !hhmm.includes(':')) return null;
+  const [h, m] = hhmm.split(':').map((n) => parseInt(n, 10));
+  if (Number.isNaN(h) || Number.isNaN(m)) return null;
+  return h * 60 + m;
+}
+
+export async function runShiftRemindersCycle({ allStaff = [], schedules = [], shiftsToday = [], leaves = [] } = {}) {
+  const nowParts = getWitaNowParts();
+  const todayYMD = nowParts.ymd;
+  const nowMin = nowParts.totalMinutes;
+  const mon = getMondayOfWeekYMD(todayYMD);
+  const allWeeks = await getAllRosterWeeks();
+  const weekMap = allWeeks[mon] || {};
+  const captains = await getRosterCaptains();
+  const schedById = new Map((schedules || []).map((s) => [String(s.id), s]));
+
+  // Deduplication logs (prune entries older than 7 days)
+  const rawLogs = await readAppSetting(APP_SETTINGS_KEYS.ROSTER_REMINDER_LOGS, {});
+  const cutoffYMD = addDaysYMD(todayYMD, -7);
+  const logs = {};
+  for (const [k, v] of Object.entries(rawLogs || {})) {
+    const datePrefix = k.slice(0, 10);
+    if (datePrefix >= cutoffYMD) logs[k] = v;
+  }
+
+  const checkedInStaffIds = new Set(
+    (shiftsToday || []).flatMap((s) => [String(s.staff_id || ''), String(s.legacy_code || '')]).filter(Boolean)
+  );
+  const activeShiftStaffIds = new Set(
+    (shiftsToday || [])
+      .filter((s) => s.status !== 'COMPLETED')
+      .flatMap((s) => [String(s.staff_id || ''), String(s.legacy_code || '')])
+      .filter(Boolean)
+  );
+  const onLeaveTodayIds = new Set(
+    (leaves || [])
+      .filter((l) => String(l.status || '').toUpperCase() === 'APPROVED' && String(l.start_date) <= todayYMD && String(l.end_date || l.start_date) >= todayYMD)
+      .map((l) => String(l.staff_id))
+  );
+
+  let sentCount = 0;
+
+  for (const st of allStaff || []) {
+    if (!st.is_active) continue;
+    const ids = [st.id, st.uuid, st.legacy_code].filter(Boolean).map(String);
+    let entry = null;
+    for (const id of ids) {
+      if (weekMap[id]?.[todayYMD]) {
+        entry = weekMap[id][todayYMD];
+        break;
+      }
+    }
+    if (!entry || entry.isOff) continue;
+    if (ids.some((id) => onLeaveTodayIds.has(id))) continue;
+
+    const liveSched = entry.scheduleId ? schedById.get(String(entry.scheduleId)) : null;
+    const startTime = liveSched?.start_time || entry.startTime;
+    const endTime = liveSched?.end_time || entry.endTime;
+    const floor = liveSched?.floor ?? entry.floor ?? '';
+    const shiftLabel = `${floor ? floor + ' • ' : ''}${liveSched?.name || entry.label || 'Shift'}`;
+    const startMin = hhmmToMinutes(startTime);
+    const endMin = hhmmToMinutes(endTime);
+    const hasCheckedIn = ids.some((id) => checkedInStaffIds.has(id));
+    const isStillActive = ids.some((id) => activeShiftStaffIds.has(id));
+
+    // 1. T-30 min pre-shift reminder (20..40 mins before start)
+    if (startMin !== null && !hasCheckedIn) {
+      const minsUntilStart = startMin - nowMin;
+      const preKey = `${todayYMD}:PRE30:${st.id}`;
+      if (minsUntilStart >= 15 && minsUntilStart <= 45 && !logs[preKey]) {
+        await sendPushNotification({
+          staffIds: ids,
+          title: `⏰ Pengingat Shift (${startTime})`,
+          body: `Sebentar lagi masuk ${shiftLabel} jam ${startTime} WITA. Jangan lupa absen tepat waktu!`,
+          url: '/',
+          tag: `pre-shift-${todayYMD}`
+        }).catch(() => {});
+        logs[preKey] = new Date().toISOString();
+        sentCount++;
+      }
+
+      // 2. T+15 min Anti-Alpa Alert (10..35 mins after start without check-in)
+      const minsLate = nowMin - startMin;
+      const alpaKey = `${todayYMD}:LATE15:${st.id}`;
+      if (minsLate >= 12 && minsLate <= 40 && !logs[alpaKey]) {
+        await sendPushNotification({
+          staffIds: ids,
+          title: `🚨 Belum Check-In (${shiftLabel})`,
+          body: `Jadwal masuk kamu jam ${startTime} WITA dan belum ada absen masuk. Segera check-in atau hubungi Captain/Manager!`,
+          url: '/',
+          tag: `anti-alpa-${todayYMD}`
+        }).catch(() => {});
+        if (captains.length > 0) {
+          await sendPushNotification({
+            staffIds: captains,
+            title: `⚠️ Alert Captain: ${st.name} Belum Absen`,
+            body: `${st.name} terjadwal ${shiftLabel} (${startTime}) namun belum check-in.`,
+            url: '/',
+            tag: `captain-alpa-${todayYMD}-${st.id}`
+          }).catch(() => {});
+        }
+        logs[alpaKey] = new Date().toISOString();
+        sentCount++;
+      }
+    }
+
+    // 3. Checkout reminder (20..50 mins past end_time while still IN_PROGRESS)
+    if (endMin !== null && isStillActive) {
+      const adjustedEnd = startMin !== null && endMin < startMin ? endMin + 1440 : endMin;
+      const adjustedNow = startMin !== null && nowMin < startMin ? nowMin + 1440 : nowMin;
+      const minsPastEnd = adjustedNow - adjustedEnd;
+      const coKey = `${todayYMD}:CHECKOUT:${st.id}`;
+      if (minsPastEnd >= 20 && minsPastEnd <= 55 && !logs[coKey]) {
+        await sendPushNotification({
+          staffIds: ids,
+          title: `🏁 Waktunya Check-Out (${endTime})`,
+          body: `Shift ${shiftLabel} sudah selesai jam ${endTime}. Jangan lupa Check-Out sebelum pulang!`,
+          url: '/',
+          tag: `checkout-${todayYMD}`
+        }).catch(() => {});
+        logs[coKey] = new Date().toISOString();
+        sentCount++;
+      }
+    }
+  }
+
+  // 4. Sunday Deadline Reminder to Captains (Sunday 14:00 - 21:00 WITA)
+  if (nowParts.weekday === 'Sun' && nowParts.hour >= 14 && nowParts.hour <= 21 && captains.length > 0) {
+    const nextMon = addDaysYMD(mon, 7);
+    const nextWeekMap = allWeeks[nextMon] || {};
+    const nextWeekHasEntries = Object.keys(nextWeekMap).length > 0;
+    const sunKey = `${todayYMD}:CAPTAIN_SUNDAY_DEADLINE`;
+    if (!nextWeekHasEntries && !logs[sunKey]) {
+      await sendPushNotification({
+        staffIds: captains,
+        title: `📅 Deadline Roster Mingguan (Hari Ini)`,
+        body: `Jadwal Roster minggu depan (${nextMon}) belum diisi. Mohon lengkapi sebelum malam ini!`,
+        url: '/',
+        tag: `captain-deadline-${nextMon}`
+      }).catch(() => {});
+      logs[sunKey] = new Date().toISOString();
+      sentCount++;
+    }
+  }
+
+  await writeAppSetting(APP_SETTINGS_KEYS.ROSTER_REMINDER_LOGS, logs, 'Deduplicated roster push reminder logs');
+  return { ok: true, todayYMD, nowWita: `${String(nowParts.hour).padStart(2, '0')}:${String(nowParts.minute).padStart(2, '0')}`, sentCount };
+}

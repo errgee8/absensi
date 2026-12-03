@@ -16,6 +16,7 @@ import StaffReportModal from './StaffReportModal';
 import StaffQuizModal from './StaffQuizModal';
 import StaffDirectMessageModal from './StaffDirectMessageModal';
 import StaffOvertimeModal from './StaffOvertimeModal';
+import StaffRosterModal from './StaffRosterModal';
 import ShiftClearedModal from './ShiftClearedModal';
 import { getNotificationPermission } from '../../utils/pushNotifications';
 import { verifyStaffPin, getAnnouncements, acknowledgeAnnouncement, getLeaveRequests, getPoints, acknowledgeStaffPoint, subscribeRealtimeEvents, sendPresenceHeartbeat, getWeeklyQuiz, getStaffDirectMessages, markStaffDirectMessagesRead, getStaffOvertimeLogs } from '../../utils/api';
@@ -31,6 +32,8 @@ export default function StaffView({
 }) {
   // Navigation step in Shared Kiosk: 'LOGIN' | 'PORTAL' | 'ATTENDANCE'
   const [step, setStep] = useState('LOGIN');
+  const [rosterModalOpen, setRosterModalOpen] = useState(false);
+  const [rosterModalInitialTab, setRosterModalInitialTab] = useState('MY');
 
   // Staff & PIN state
   const [pin, setPin] = useState('');
@@ -485,6 +488,10 @@ export default function StaffView({
             setLeaveModalInitialCategory(null);
             setLeaveModalOpen(true);
           }}
+          onOpenRosterModal={(initTab = 'MY') => {
+            setRosterModalInitialTab(initTab);
+            setRosterModalOpen(true);
+          }}
           onOpenMonitoring={() => {
             if (onOpenViewOnly) {
               onOpenViewOnly({ ...loggedInStaff, pin });
@@ -621,6 +628,16 @@ export default function StaffView({
           initialCategory={leaveModalInitialCategory}
           onRefreshShifts={() => handleLogin(pin)}
           onMarkViewed={() => setLeaveUpdateCount(0)}
+        />
+      )}
+
+      {/* Staff Roster & Captain Mobile Roster Modal */}
+      {rosterModalOpen && loggedInStaff && (
+        <StaffRosterModal
+          isOpen={rosterModalOpen}
+          onClose={() => setRosterModalOpen(false)}
+          staff={loggedInStaff}
+          initialTab={rosterModalInitialTab}
         />
       )}
 

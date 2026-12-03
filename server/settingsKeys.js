@@ -50,7 +50,14 @@ export const APP_SETTINGS_KEYS = {
   PUSH_SUBSCRIPTIONS: 'push_subscriptions',
   VAPID_KEYS: 'vapid_keys',
   SYSTEM_BACKUPS: 'system_backups',
-  LAST_PHOTO_PURGE_DATE: 'last_photo_purge_date'
+  LAST_PHOTO_PURGE_DATE: 'last_photo_purge_date',
+
+  // Roster, Captaincy, Floor Metadata & Shift Reminders
+  ROSTER_WEEKLY_DATA: 'roster_weekly_data',
+  ROSTER_CAPTAINS: 'roster_captains',
+  SHIFT_SCHEDULE_FLOORS: 'shift_schedule_floors',
+  SHIFT_SWAP_REQUESTS: 'shift_swap_requests',
+  ROSTER_REMINDER_LOGS: 'roster_reminder_logs'
 };
 
 export function getCanonicalSettingKey(key) {

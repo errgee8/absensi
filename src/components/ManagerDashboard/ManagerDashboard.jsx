@@ -27,6 +27,7 @@ import HodAuditSummaryTable from './HodAuditSummaryTable';
 import { EditShiftModal, ManualShiftModal } from './ShiftEditModals';
 import LatenessReviewTab from './LatenessReviewTab';
 import StaffAuditTab from './StaffAuditTab';
+import RosterAuditTab from './RosterAuditTab';
 import { exportMonthlyPayrollReport, exportTimesheetToExcel } from '../../utils/excelExport';
 import { getShifts, getStats, getShiftSchedules, getStaffList, getLeaveRequests, getAnnouncements, getAnnouncementReaders, getPoints, getStaffDayAdjustments, subscribeRealtimeEvents, sendPresenceHeartbeat, authorizeEarlyCheckout, getManagerOvertimeLogs, createManagerOvertimeLog } from '../../utils/api';
 import { getOperationalDateYMD, getOperationalYesterdayYMD, getWitaDateYMD, getAppNow, formatWitaDateTime, formatWitaTimeOnly, formatDuration } from '../../utils/time';
@@ -39,6 +40,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
   // Tabs: 'AUDIT' | 'SCHEDULES' | 'STAFF' | 'TOILET'
   const [activeTab, setActiveTab] = useState('AUDIT');
   const [visitedTabs, setVisitedTabs] = useState(() => new Set(['AUDIT', 'LATE_REVIEW']));
+  const [pendingSwapsCount, setPendingSwapsCount] = useState(0);
   const [kudosModalOpen, setKudosModalOpen] = useState(false);
 
   useEffect(() => {
@@ -617,156 +619,55 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
           </div>
         )}
 
-        {/* Navigation Tabs Bar - Refined Dark Theme */}
+        {/* Navigation Tabs Bar - Unified Polished Dark Theme */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-4">
-          <div className="flex flex-wrap bg-[#161b24] p-1.5 rounded-2xl border border-slate-800 shadow-md gap-1.5">
-            <button
-              onClick={() => setActiveTab('AUDIT')}
-              className={`flex items-center space-x-2 px-4 py-2.5 rounded-xl text-xs font-bold transition ${
-                activeTab === 'AUDIT'
-                  ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
-                  : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
-              }`}
-            >
-              <LayoutDashboard className="w-4 h-4 stroke-[2.2]" />
-              <span>Riwayat &amp; Audit Shift</span>
-            </button>
-
-            <button
-              onClick={() => setActiveTab('STAFF_AUDIT')}
-              className={`flex items-center space-x-2 px-4 py-2.5 rounded-xl text-xs font-bold transition cursor-pointer ${
-                activeTab === 'STAFF_AUDIT'
-                  ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/30'
-                  : 'text-emerald-300 hover:text-white hover:bg-emerald-950/40 border border-emerald-500/20'
-              }`}
-              title="Cari 1 staff & tentukan rentang tanggal untuk melihat serta memperbaiki semua datanya"
-            >
-              <Users className="w-4 h-4 stroke-[2.2]" />
-              <span>Audit Staff</span>
-            </button>
-
-            <button
-              onClick={() => setActiveTab('LATE_REVIEW')}
-              className={`flex items-center space-x-2 px-4 py-2.5 rounded-xl text-xs font-bold transition relative cursor-pointer ${
-                activeTab === 'LATE_REVIEW'
-                  ? 'bg-amber-500 text-slate-950 shadow-md shadow-amber-500/30'
-                  : 'text-amber-300 hover:text-white hover:bg-amber-950/40 border border-amber-500/20'
-              }`}
-              title="Daftar ringkas flag keterlambatan yang belum di-ACC / terlewat / butuh tindakan"
-            >
-              <AlertCircle className="w-4 h-4 stroke-[2.2]" />
-              <span>Review Telat</span>
-              {pendingLateCount > 0 && (
-                <span className={`ml-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                  activeTab === 'LATE_REVIEW' ? 'bg-slate-950 text-amber-300' : 'bg-amber-500 text-slate-950 animate-pulse'
-                }`}>
-                  {pendingLateCount}
-                </span>
-              )}
-            </button>
-
-            <button
-              onClick={() => setActiveTab('TOILET')}
-              className={`flex items-center space-x-2 px-4 py-2.5 rounded-xl text-xs font-bold transition ${
-                activeTab === 'TOILET'
-                  ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
-                  : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
-              }`}
-            >
-              <Sparkles className="w-4 h-4 stroke-[2.2]" />
-              <span>Kebersihan Toilet (QR Live)</span>
-            </button>
-
-            <button
-              onClick={() => setActiveTab('LEAVE')}
-              className={`flex items-center space-x-2 px-4 py-2.5 rounded-xl text-xs font-bold transition relative ${
-                activeTab === 'LEAVE'
-                  ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
-                  : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
-              }`}
-            >
-              <FileText className="w-4 h-4 stroke-[2.2]" />
-              <span>Perizinan &amp; Cuti</span>
-              {pendingLeaveCount > 0 && (
-                <span className="ml-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-600 text-white animate-pulse">
-                  {pendingLeaveCount}
-                </span>
-              )}
-            </button>
-
-            <button
-              onClick={() => setActiveTab('OVERTIME')}
-              className={`flex items-center space-x-2 px-4 py-2.5 rounded-xl text-xs font-bold transition relative cursor-pointer ${
-                activeTab === 'OVERTIME'
-                  ? 'bg-violet-600 text-white shadow-md shadow-violet-600/30'
-                  : 'text-violet-300 hover:text-white hover:bg-violet-950/40 border border-violet-500/20'
-              }`}
-              title="Persetujuan Pengajuan Lembur (ACC Penuh / Partial) & Log Khusus Lembur"
-            >
-              <Timer className="w-4 h-4 stroke-[2.2]" />
-              <span>Lembur</span>
-              {pendingOvertimeCount > 0 && (
-                <span className="ml-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-400 text-slate-950 animate-pulse">
-                  {pendingOvertimeCount}
-                </span>
-              )}
-            </button>
-
-            <button
-              onClick={() => setActiveTab('POINT')}
-              className={`flex items-center space-x-2 px-4 py-2.5 rounded-xl text-xs font-bold transition relative cursor-pointer ${
-                activeTab === 'POINT'
-                  ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
-                  : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
-              }`}
-            >
-              <Award className="w-4 h-4 stroke-[2.2]" />
-              <span>Point</span>
-              {pendingPointsCount > 0 && (
-                <span className="ml-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500 text-slate-950">
-                  {pendingPointsCount}
-                </span>
-              )}
-            </button>
-
-            <button
-              onClick={() => setActiveTab('REPORTS')}
-              className={`flex items-center space-x-2 px-4 py-2.5 rounded-xl text-xs font-bold transition relative cursor-pointer ${
-                activeTab === 'REPORTS'
-                  ? 'bg-rose-600 text-white shadow-md shadow-rose-600/30'
-                  : 'text-rose-300 hover:text-white hover:bg-rose-950/40 border border-rose-500/20'
-              }`}
-              title="Pusat Aduan & Integritas Staf (Whistleblower)"
-            >
-              <ShieldAlert className="w-4 h-4 text-rose-400 stroke-[2.2]" />
-              <span>🚨 Laporan Aduan</span>
-            </button>
-
-            <button
-              onClick={() => setActiveTab('QUIZ')}
-              className={`flex items-center space-x-2 px-4 py-2.5 rounded-xl text-xs font-bold transition relative cursor-pointer ${
-                activeTab === 'QUIZ'
-                  ? 'bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950 shadow-lg shadow-amber-600/30 font-black'
-                  : 'text-amber-300 hover:text-white hover:bg-amber-950/40 border border-amber-500/30 bg-amber-950/20'
-              }`}
-              title="History & Evaluasi Kuis Pengetahuan Produk Mingguan (LuckyCat)"
-            >
-              <Trophy className="w-4 h-4 text-amber-300 stroke-[2.2]" />
-              <span>📝 History Kuis</span>
-              <span className="px-1.5 py-0.2 rounded-md bg-amber-400/20 text-amber-200 text-[10px] font-black border border-amber-400/30">
-                LC
-              </span>
-            </button>
+          <div className="flex flex-wrap bg-[#161b24] p-1.5 rounded-2xl border border-slate-800 shadow-md gap-1">
+            {[
+              { id: 'AUDIT', icon: LayoutDashboard, label: 'Riwayat & Audit Shift' },
+              { id: 'ROSTER', icon: Calendar, label: 'Roster & Auto-Audit', badge: pendingSwapsCount, badgeCls: 'bg-amber-400 text-slate-950' },
+              { id: 'STAFF_AUDIT', icon: Users, label: 'Audit Staff' },
+              { id: 'LATE_REVIEW', icon: AlertCircle, label: 'Review Telat', badge: pendingLateCount, badgeCls: 'bg-amber-500 text-slate-950 animate-pulse' },
+              { id: 'TOILET', icon: Sparkles, label: 'Kebersihan Toilet (QR)' },
+              { id: 'LEAVE', icon: FileText, label: 'Perizinan & Cuti', badge: pendingLeaveCount, badgeCls: 'bg-rose-600 text-white animate-pulse' },
+              { id: 'OVERTIME', icon: Timer, label: 'Lembur', badge: pendingOvertimeCount, badgeCls: 'bg-amber-400 text-slate-950 animate-pulse' },
+              { id: 'POINT', icon: Award, label: 'Point', badge: pendingPointsCount, badgeCls: 'bg-amber-500 text-slate-950' },
+              { id: 'REPORTS', icon: ShieldAlert, label: 'Laporan Aduan' },
+              { id: 'QUIZ', icon: Trophy, label: 'History Kuis (LC)' }
+            ].map((tab) => {
+              const Icon = tab.icon;
+              const isActive = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`flex items-center space-x-2 px-3.5 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
+                    isActive
+                      ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
+                      : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
+                  }`}
+                >
+                  <Icon className="w-4 h-4 stroke-[2.2]" />
+                  <span>{tab.label}</span>
+                  {tab.badge > 0 && (
+                    <span className={`ml-1 px-2 py-0.5 rounded-full text-[10px] font-black ${
+                      isActive ? 'bg-white text-blue-700' : tab.badgeCls
+                    }`}>
+                      {tab.badge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
 
             {onOpenLeaderboard && (
               <button
                 type="button"
                 onClick={onOpenLeaderboard}
-                className="flex items-center space-x-2 px-4 py-2.5 rounded-xl text-xs font-bold bg-gradient-to-r from-amber-500/20 via-yellow-500/15 to-amber-500/20 hover:from-amber-500/30 hover:to-yellow-500/25 text-amber-200 border border-amber-400/30 transition active:scale-95 shadow-xs"
+                className="flex items-center space-x-2 px-3.5 py-2 rounded-xl text-xs font-bold text-slate-300 hover:text-white hover:bg-slate-800/80 transition cursor-pointer"
                 title="Buka Peringkat Kinerja Staf Terajin & Bonus Bulanan"
               >
-                <Trophy className="w-4 h-4 text-amber-300 stroke-[2.2]" />
-                <span>🏆 Leaderboard Bonus</span>
+                <Trophy className="w-4 h-4 text-amber-400 stroke-[2.2]" />
+                <span>Leaderboard Bonus</span>
               </button>
             )}
 
@@ -774,55 +675,52 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
               <>
                 <button
                   onClick={() => setActiveTab('SCHEDULES')}
-                  className={`flex items-center space-x-2 px-4 py-2.5 rounded-xl text-xs font-bold transition ${
+                  className={`flex items-center space-x-2 px-3.5 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
                     activeTab === 'SCHEDULES'
                       ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
                       : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
                   }`}
                 >
                   <Clock className="w-4 h-4 stroke-[2.2]" />
-                  <span>Pengaturan Divisi &amp; Jam Kerja</span>
+                  <span>Divisi &amp; Jam Kerja</span>
                 </button>
 
                 <button
                   onClick={() => setActiveTab('STAFF')}
-                  className={`flex items-center space-x-2 px-4 py-2.5 rounded-xl text-xs font-bold transition ${
+                  className={`flex items-center space-x-2 px-3.5 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
                     activeTab === 'STAFF'
                       ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
                       : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
                   }`}
                 >
                   <Users className="w-4 h-4 stroke-[2.2]" />
-                  <span>Pengaturan Staff &amp; PIN</span>
+                  <span>Pengaturan Staff &amp; Captain</span>
                 </button>
 
                 <button
                   onClick={() => setActiveTab('SEND_MESSAGE')}
-                  className={`flex items-center space-x-2 px-4 py-2.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+                  className={`flex items-center space-x-2 px-3.5 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
                     activeTab === 'SEND_MESSAGE'
-                      ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/30'
-                      : 'text-indigo-300 hover:text-white hover:bg-indigo-950/40 border border-indigo-500/20'
+                      ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
+                      : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
                   }`}
-                  title="Kirim pesan langsung ke satu atau beberapa karyawan (muncul saat staff login)"
                 >
                   <Mail className="w-4 h-4 stroke-[2.2]" />
                   <span>Kirim Pesan</span>
                 </button>
-              </>
-            )}
 
-            {!isReadOnly && (
-              <button
-                onClick={() => setActiveTab('MONITORING')}
-                className={`flex items-center space-x-2 px-4 py-2.5 rounded-xl text-xs font-bold transition ${
-                  activeTab === 'MONITORING'
-                    ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
-                    : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
-                }`}
-              >
-                <Activity className="w-4 h-4 stroke-[2.2]" />
-                <span>Monitoring &amp; Log Akses</span>
-              </button>
+                <button
+                  onClick={() => setActiveTab('MONITORING')}
+                  className={`flex items-center space-x-2 px-3.5 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
+                    activeTab === 'MONITORING'
+                      ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
+                      : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
+                  }`}
+                >
+                  <Activity className="w-4 h-4 stroke-[2.2]" />
+                  <span>Monitoring</span>
+                </button>
+              </>
             )}
           </div>
 
@@ -1331,6 +1229,16 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
         {visitedTabs.has('QUIZ') && (
           <div className={activeTab === 'QUIZ' ? 'block' : 'hidden'}>
             <QuizLeaderboardTab adminAuth={adminAuth} />
+          </div>
+        )}
+
+        {/* Tab 1b: ROSTER & AUTO-AUDIT */}
+        {visitedTabs.has('ROSTER') && (
+          <div className={activeTab === 'ROSTER' ? 'block' : 'hidden'}>
+            <RosterAuditTab
+              adminAuth={adminAuth}
+              onPendingSwapsChange={setPendingSwapsCount}
+            />
           </div>
         )}
 

@@ -1,0 +1,659 @@
+import React, { useState, useEffect, useMemo } from 'react';
+import {
+  Calendar,
+  CheckCircle2,
+  XCircle,
+  AlertTriangle,
+  Copy,
+  Zap,
+  Save,
+  RefreshCw,
+  Bell,
+  ArrowLeftRight,
+  ChevronLeft,
+  ChevronRight,
+  Building2,
+  Sparkles
+} from 'lucide-react';
+import {
+  getRosterWeek,
+  saveRosterBulk,
+  copyPreviousWeekRoster,
+  reviewRosterSwap,
+  getRosterAudit,
+  triggerShiftReminders,
+  getAdminStaffList
+} from '../../utils/api';
+import { showToast } from '../Common/Toast';
+
+function addDaysYMD(ymd, days) {
+  const d = new Date(`${ymd}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+function getMondayWita(offsetDays = 0) {
+  const now = new Date();
+  const fmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Makassar' });
+  const today = fmt.format(now);
+  const base = new Date(`${today}T12:00:00Z`);
+  const dow = base.getUTCDay();
+  const diff = dow === 0 ? -6 : 1 - dow;
+  base.setUTCDate(base.getUTCDate() + diff + offsetDays);
+  return base.toISOString().slice(0, 10);
+}
+
+export default function RosterAuditTab({ adminAuth, onPendingSwapsChange }) {
+  const [subTab, setSubTab] = useState('ROSTER'); // 'ROSTER' | 'AUDIT' | 'SWAPS'
+  const [weekStart, setWeekStart] = useState(() => getMondayWita(0));
+  const [dates, setDates] = useState([]);
+  const [entriesByStaff, setEntriesByStaff] = useState({});
+  const [schedules, setSchedules] = useState([]);
+  const [swaps, setSwaps] = useState([]);
+  const [staffList, setStaffList] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [dirtyEntries, setDirtyEntries] = useState({});
+
+  const [venueFilter, setVenueFilter] = useState('LuckyCat');
+  const [divisionFilter, setDivisionFilter] = useState('ALL');
+  const [activeBrush, setActiveBrush] = useState(null); // schedule object or { isOff: true }
+
+  // Auto-Audit state
+  const [auditStart, setAuditStart] = useState(() => getMondayWita(0));
+  const [auditEnd, setAuditEnd] = useState(() => {
+    return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Makassar' }).format(new Date());
+  });
+  const [auditData, setAuditData] = useState(null);
+  const [auditLoading, setAuditLoading] = useState(false);
+
+  const loadRoster = async () => {
+    setLoading(true);
+    try {
+      const [rosterRes, allStaff] = await Promise.all([
+        getRosterWeek(weekStart),
+        getAdminStaffList().catch(() => [])
+      ]);
+      setDates(rosterRes.dates || []);
+      setEntriesByStaff(rosterRes.entriesByStaff || {});
+      setSchedules(rosterRes.schedules || []);
+      setSwaps(rosterRes.swaps || []);
+      const activeStaff = (Array.isArray(allStaff) ? allStaff : []).filter((s) => s.is_active);
+      setStaffList(activeStaff);
+      setDirtyEntries({});
+      if (onPendingSwapsChange) {
+        const pending = (rosterRes.swaps || []).filter((sw) => sw.status === 'PENDING').length;
+        onPendingSwapsChange(pending);
+      }
+    } catch (err) {
+      showToast(err.message, 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const loadAudit = async () => {
+    setAuditLoading(true);
+    try {
+      const res = await getRosterAudit({
+        startDate: auditStart,
+        endDate: auditEnd,
+        venue: venueFilter,
+        division: divisionFilter
+      });
+      setAuditData(res);
+    } catch (err) {
+      showToast(err.message, 'error');
+    } finally {
+      setAuditLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadRoster();
+  }, [weekStart]);
+
+  useEffect(() => {
+    if (subTab === 'AUDIT') {
+      loadAudit();
+    }
+  }, [subTab, auditStart, auditEnd, venueFilter, divisionFilter]);
+
+  const divisionsForVenue = useMemo(() => {
+    const set = new Set(
+      staffList
+        .filter((s) => venueFilter === 'ALL' || s.venue === venueFilter)
+        .map((s) => s.division)
+        .filter(Boolean)
+    );
+    return Array.from(set);
+  }, [staffList, venueFilter]);
+
+  const filteredStaff = useMemo(() => {
+    return staffList.filter((s) => {
+      if (venueFilter !== 'ALL' && s.venue !== venueFilter) return false;
+      if (divisionFilter !== 'ALL' && s.division !== divisionFilter) return false;
+      return true;
+    });
+  }, [staffList, venueFilter, divisionFilter]);
+
+  // Connected live schedules for the selected venue/division
+  const availableShifts = useMemo(() => {
+    return schedules.filter((sc) => {
+      if (venueFilter !== 'ALL' && sc.venue !== venueFilter) return false;
+      if (divisionFilter !== 'ALL' && sc.division !== divisionFilter) return false;
+      return true;
+    });
+  }, [schedules, venueFilter, divisionFilter]);
+
+  useEffect(() => {
+    if (!activeBrush && availableShifts.length > 0) {
+      setActiveBrush(availableShifts[0]);
+    }
+  }, [availableShifts]);
+
+  const handleSetCell = (staff, date, option) => {
+    const sid = String(staff.id);
+    const entry = option?.isOff
+      ? { staffId: sid, date, isOff: true, label: 'OFF', floor: '', scheduleId: null, startTime: null, endTime: null, shiftNumber: null }
+      : {
+          staffId: sid,
+          date,
+          isOff: false,
+          scheduleId: String(option.id),
+          shiftNumber: option.shift_number,
+          label: option.name,
+          floor: option.floor || '',
+          startTime: option.start_time,
+          endTime: option.end_time
+        };
+
+    setEntriesByStaff((prev) => ({
+      ...prev,
+      [sid]: {
+        ...(prev[sid] || {}),
+        [date]: entry
+      }
+    }));
+    setDirtyEntries((prev) => ({
+      ...prev,
+      [`${sid}:${date}`]: entry
+    }));
+  };
+
+  const handleSaveRoster = async () => {
+    const list = Object.values(dirtyEntries);
+    if (list.length === 0) {
+      showToast('Tidak ada perubahan roster untuk disimpan.', 'info');
+      return;
+    }
+    setSaving(true);
+    try {
+      await saveRosterBulk({
+        weekStart,
+        entries: list,
+        updatedBy: adminAuth?.label || 'Manager'
+      });
+      setDirtyEntries({});
+      showToast(`Berhasil menyimpan ${list.length} jadwal roster!`, 'success');
+    } catch (err) {
+      showToast(err.message, 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleCopyPrevWeek = async () => {
+    setSaving(true);
+    try {
+      const res = await copyPreviousWeekRoster({
+        weekStart,
+        staffIds: filteredStaff.map((s) => String(s.id)),
+        updatedBy: adminAuth?.label || 'Manager'
+      });
+      await loadRoster();
+      showToast(`Berhasil menyalin ${res.copiedCount || 0} jadwal dari minggu lalu!`, 'success');
+    } catch (err) {
+      showToast(err.message, 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleAutoFill61 = () => {
+    if (availableShifts.length === 0) {
+      showToast('Belum ada jadwal shift untuk divisi ini.', 'error');
+      return;
+    }
+    filteredStaff.forEach((st, idx) => {
+      const staffShifts = availableShifts.filter((sc) => sc.division === st.division);
+      const pool = staffShifts.length > 0 ? staffShifts : availableShifts;
+      const baseShift = pool[idx % pool.length];
+      dates.forEach((d, dIdx) => {
+        const isOff = (dIdx + idx) % 7 === 6;
+        handleSetCell(st, d.date, isOff ? { isOff: true } : baseShift);
+      });
+    });
+    showToast('Pola 6 hari kerja + 1 OFF diterapkan. Klik Simpan Roster untuk menyimpan.', 'info');
+  };
+
+  const handleReviewSwap = async (swapId, decision) => {
+    try {
+      await reviewRosterSwap(swapId, {
+        decision,
+        reviewedBy: adminAuth?.label || 'Operational Manager'
+      });
+      showToast(
+        decision === 'APPROVED' ? 'Tukar shift disetujui & roster otomatis diperbarui!' : 'Pengajuan tukar shift ditolak.',
+        decision === 'APPROVED' ? 'success' : 'info'
+      );
+      loadRoster();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  };
+
+  const handleTestReminders = async () => {
+    try {
+      const res = await triggerShiftReminders();
+      showToast(`Pengecekan reminder selesai (${res.nowWita} WITA). Terkirim: ${res.sentCount} notif.`, 'success');
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  };
+
+  const pendingSwaps = swaps.filter((sw) => sw.status === 'PENDING');
+  const dirtyCount = Object.keys(dirtyEntries).length;
+
+  return (
+    <div className="space-y-4">
+      {/* Top Sub-Navigation */}
+      <div className="bg-[#161b24] border border-slate-800 rounded-3xl p-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            onClick={() => setSubTab('ROSTER')}
+            className={`px-4 py-2 rounded-xl text-xs font-black transition cursor-pointer ${
+              subTab === 'ROSTER' ? 'bg-blue-600 text-white shadow-md' : 'bg-[#11151d] text-slate-400 hover:text-white border border-slate-800'
+            }`}
+          >
+            📅 Matriks Roster Mingguan
+          </button>
+          <button
+            onClick={() => setSubTab('AUDIT')}
+            className={`px-4 py-2 rounded-xl text-xs font-black transition cursor-pointer ${
+              subTab === 'AUDIT' ? 'bg-blue-600 text-white shadow-md' : 'bg-[#11151d] text-slate-400 hover:text-white border border-slate-800'
+            }`}
+          >
+            ⚡ Auto-Audit (Expected vs Real)
+          </button>
+          <button
+            onClick={() => setSubTab('SWAPS')}
+            className={`px-4 py-2 rounded-xl text-xs font-black transition cursor-pointer flex items-center gap-1.5 ${
+              subTab === 'SWAPS' ? 'bg-blue-600 text-white shadow-md' : 'bg-[#11151d] text-slate-400 hover:text-white border border-slate-800'
+            }`}
+          >
+            <ArrowLeftRight className="w-3.5 h-3.5" />
+            <span>Tukar Shift Mendadak</span>
+            {pendingSwaps.length > 0 && (
+              <span className="px-1.5 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-black">
+                {pendingSwaps.length}
+              </span>
+            )}
+          </button>
+        </div>
+
+        <button
+          onClick={handleTestReminders}
+          className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+          title="Jalankan pengecekan push notification shift start sekarang"
+        >
+          <Bell className="w-3.5 h-3.5 text-amber-400" />
+          <span>Cek Push Reminder</span>
+        </button>
+      </div>
+
+      {/* Filters */}
+      {subTab !== 'SWAPS' && (
+        <div className="bg-[#161b24] border border-slate-800 rounded-2xl p-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={venueFilter}
+              onChange={(e) => { setVenueFilter(e.target.value); setDivisionFilter('ALL'); setActiveBrush(null); }}
+              className="bg-[#11151d] border border-slate-700 rounded-xl px-3 py-2 text-xs font-bold text-white"
+            >
+              <option value="ALL">Semua Outlet</option>
+              <option value="LuckyCat">LuckyCat</option>
+              <option value="JP Karaoke">JP Karaoke</option>
+            </select>
+            <select
+              value={divisionFilter}
+              onChange={(e) => { setDivisionFilter(e.target.value); setActiveBrush(null); }}
+              className="bg-[#11151d] border border-slate-700 rounded-xl px-3 py-2 text-xs font-bold text-white"
+            >
+              <option value="ALL">Semua Divisi</option>
+              {divisionsForVenue.map((div) => (
+                <option key={div} value={div}>{div}</option>
+              ))}
+            </select>
+          </div>
+
+          {subTab === 'ROSTER' ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                onClick={() => setWeekStart(addDaysYMD(weekStart, -7))}
+                className="p-2 rounded-xl bg-[#11151d] border border-slate-700 text-slate-300 hover:text-white cursor-pointer"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+              <span className="px-3 py-1.5 rounded-xl bg-[#11151d] border border-slate-700 text-xs font-black text-white">
+                Minggu: {weekStart} s/d {addDaysYMD(weekStart, 6)}
+              </span>
+              <button
+                onClick={() => setWeekStart(addDaysYMD(weekStart, 7))}
+                className="p-2 rounded-xl bg-[#11151d] border border-slate-700 text-slate-300 hover:text-white cursor-pointer"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <input
+                type="date"
+                value={auditStart}
+                onChange={(e) => setAuditStart(e.target.value)}
+                className="bg-[#11151d] border border-slate-700 rounded-xl px-3 py-1.5 text-white font-bold"
+              />
+              <span className="text-slate-400 font-bold">s/d</span>
+              <input
+                type="date"
+                value={auditEnd}
+                onChange={(e) => setAuditEnd(e.target.value)}
+                className="bg-[#11151d] border border-slate-700 rounded-xl px-3 py-1.5 text-white font-bold"
+              />
+              <button
+                onClick={loadAudit}
+                className="px-3 py-1.5 rounded-xl bg-blue-600 text-white font-black cursor-pointer"
+              >
+                Refresh Audit
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* SUBTAB 1: ROSTER MATRIX */}
+      {subTab === 'ROSTER' && (
+        <div className="space-y-3">
+          <div className="bg-[#161b24] border border-slate-800 rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] font-black text-slate-400 uppercase mr-1">🖌️ Kuas Shift (Klik Sel):</span>
+              {availableShifts.map((sc) => {
+                const isSelected = activeBrush && !activeBrush.isOff && String(activeBrush.id) === String(sc.id);
+                return (
+                  <button
+                    key={sc.id}
+                    onClick={() => setActiveBrush(sc)}
+                    className={`px-3 py-1.5 rounded-xl text-[11px] font-black border cursor-pointer transition ${
+                      isSelected
+                        ? 'bg-blue-600 text-white border-blue-400 ring-2 ring-blue-400/40'
+                        : 'bg-[#11151d] text-slate-300 border-slate-700 hover:border-slate-500'
+                    }`}
+                  >
+                    {sc.floor ? `${sc.floor} • ` : ''}{sc.name} ({sc.start_time})
+                  </button>
+                );
+              })}
+              <button
+                onClick={() => setActiveBrush({ isOff: true })}
+                className={`px-3 py-1.5 rounded-xl text-[11px] font-black border cursor-pointer transition ${
+                  activeBrush?.isOff
+                    ? 'bg-slate-600 text-white border-slate-400 ring-2 ring-slate-400/40'
+                    : 'bg-[#11151d] text-slate-400 border-slate-700'
+                }`}
+              >
+                OFF (Libur)
+              </button>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                onClick={handleCopyPrevWeek}
+                disabled={saving}
+                className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+              >
+                <Copy className="w-3.5 h-3.5" />
+                <span>Copy Minggu Lalu</span>
+              </button>
+              <button
+                onClick={handleAutoFill61}
+                className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-emerald-300 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+              >
+                <Zap className="w-3.5 h-3.5" />
+                <span>Auto 6-1</span>
+              </button>
+              <button
+                onClick={handleSaveRoster}
+                disabled={saving}
+                className={`px-4 py-1.5 rounded-xl text-xs font-black flex items-center gap-1.5 cursor-pointer transition ${
+                  dirtyCount > 0 ? 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-600/30' : 'bg-blue-600 text-white'
+                }`}
+              >
+                <Save className="w-3.5 h-3.5" />
+                <span>Simpan Roster {dirtyCount > 0 ? `(${dirtyCount})` : ''}</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="bg-[#161b24] border border-slate-800 rounded-3xl overflow-hidden shadow-xl">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="bg-[#11151d] border-b border-slate-800 text-[10px] font-black uppercase text-slate-400">
+                    <th className="py-3 px-4 min-w-[160px]">Nama Staff</th>
+                    {dates.map((d) => (
+                      <th key={d.date} className="py-3 px-2 text-center min-w-[100px]">
+                        <div>{d.shortName}</div>
+                        <div className="text-slate-300 font-mono">{d.dayNum}</div>
+                      </th>
+                    ))}
+                    <th className="py-3 px-3 text-center">Kerja</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-800/80">
+                  {loading ? (
+                    <tr><td colSpan={9} className="py-8 text-center text-slate-400">Memuat data roster...</td></tr>
+                  ) : filteredStaff.length === 0 ? (
+                    <tr><td colSpan={9} className="py-8 text-center text-slate-400">Tidak ada staff aktif pada filter ini.</td></tr>
+                  ) : (
+                    filteredStaff.map((st) => {
+                      const sid = String(st.id);
+                      const staffDays = entriesByStaff[sid] || {};
+                      const workCount = dates.filter((d) => staffDays[d.date] && !staffDays[d.date].isOff).length;
+                      return (
+                        <tr key={sid} className="hover:bg-[#1b2230]/40">
+                          <td className="py-2.5 px-4">
+                            <div className="font-black text-white">{st.name}</div>
+                            <div className="text-[10px] text-slate-400">{st.division}</div>
+                          </td>
+                          {dates.map((d) => {
+                            const cell = staffDays[d.date];
+                            const isOff = !cell || cell.isOff;
+                            const label = isOff ? 'OFF' : `${cell.floor ? cell.floor + ' • ' : ''}${cell.label}`;
+                            const isLt1 = !isOff && String(cell.floor || '').toLowerCase().includes('1');
+                            return (
+                              <td key={d.date} className="p-1.5 text-center">
+                                <button
+                                  onClick={() => activeBrush && handleSetCell(st, d.date, activeBrush)}
+                                  className={`w-full py-2 px-1.5 rounded-xl border text-[10px] font-black cursor-pointer transition ${
+                                    isOff
+                                      ? 'bg-slate-800/70 text-slate-500 border-slate-700'
+                                      : isLt1
+                                        ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
+                                        : 'bg-blue-600/20 text-blue-300 border-blue-500/40'
+                                  }`}
+                                >
+                                  <div>{label}</div>
+                                  {!isOff && cell.startTime && (
+                                    <div className="text-[9px] opacity-80 font-mono">{cell.startTime}</div>
+                                  )}
+                                </button>
+                              </td>
+                            );
+                          })}
+                          <td className="py-2.5 px-3 text-center font-mono font-black text-emerald-300">
+                            {workCount} hr
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* SUBTAB 2: AUTO-AUDIT */}
+      {subTab === 'AUDIT' && (
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="bg-[#161b24] border border-slate-800 rounded-2xl p-4">
+              <span className="text-[10px] font-black text-slate-400 uppercase">Total Staff</span>
+              <div className="text-2xl font-black text-white mt-1">{auditData?.summary?.totalStaff ?? 0}</div>
+            </div>
+            <div className="bg-[#161b24] border border-emerald-500/30 rounded-2xl p-4">
+              <span className="text-[10px] font-black text-emerald-300 uppercase">Cocok Sempurna</span>
+              <div className="text-2xl font-black text-emerald-400 mt-1">{auditData?.summary?.matched ?? 0}</div>
+            </div>
+            <div className="bg-[#161b24] border border-rose-500/30 rounded-2xl p-4">
+              <span className="text-[10px] font-black text-rose-300 uppercase">Alpa (Tidak Masuk)</span>
+              <div className="text-2xl font-black text-rose-400 mt-1">{auditData?.summary?.alpa ?? 0}</div>
+            </div>
+            <div className="bg-[#161b24] border border-amber-500/30 rounded-2xl p-4">
+              <span className="text-[10px] font-black text-amber-300 uppercase">Backup OFF / Beda Shift</span>
+              <div className="text-2xl font-black text-amber-400 mt-1">{auditData?.summary?.anomalies ?? 0}</div>
+            </div>
+          </div>
+
+          <div className="bg-[#161b24] border border-slate-800 rounded-3xl overflow-hidden shadow-xl">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="bg-[#11151d] border-b border-slate-800 text-[10px] font-black uppercase text-slate-400">
+                    <th className="py-3 px-4">Staff</th>
+                    <th className="py-3 px-3 text-center">Expected</th>
+                    <th className="py-3 px-3 text-center">Real</th>
+                    <th className="py-3 px-3 text-center">Izin</th>
+                    <th className="py-3 px-3 text-center">Selisih</th>
+                    <th className="py-3 px-4">Temuan Otomatis Sistem</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-800/80">
+                  {auditLoading ? (
+                    <tr><td colSpan={6} className="py-8 text-center text-slate-400">Menghitung Auto-Audit...</td></tr>
+                  ) : !auditData?.rows?.length ? (
+                    <tr><td colSpan={6} className="py-8 text-center text-slate-400">Belum ada data audit pada rentang tanggal ini.</td></tr>
+                  ) : (
+                    auditData.rows.map((r) => (
+                      <tr key={r.staffId} className="hover:bg-[#1b2230]/40">
+                        <td className="py-3 px-4">
+                          <div className="font-black text-white">{r.name}</div>
+                          <div className="text-[10px] text-slate-400">{r.division}</div>
+                        </td>
+                        <td className="py-3 px-3 text-center font-mono font-black text-slate-200">{r.expectedDays} hr</td>
+                        <td className="py-3 px-3 text-center font-mono font-black text-emerald-300">{r.realDays} hr</td>
+                        <td className="py-3 px-3 text-center font-mono font-bold text-sky-300">{r.leaveDays} hr</td>
+                        <td className={`py-3 px-3 text-center font-mono font-black ${
+                          r.diffDays === 0 ? 'text-slate-400' : r.diffDays > 0 ? 'text-amber-300' : 'text-rose-400'
+                        }`}>
+                          {r.diffDays > 0 ? `+${r.diffDays}` : r.diffDays} hr
+                        </td>
+                        <td className="py-3 px-4">
+                          {r.findings.length === 0 ? (
+                            <span className="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-black">
+                              {r.expectedDays > 0 ? '✅ CLEAR' : 'Belum ada roster'}
+                            </span>
+                          ) : (
+                            <div className="flex flex-wrap gap-1">
+                              {r.findings.map((f, idx) => (
+                                <span
+                                  key={idx}
+                                  className={`px-2 py-0.5 rounded text-[10px] font-black border ${
+                                    f.type === 'ALPA'
+                                      ? 'bg-rose-500/20 text-rose-300 border-rose-500/30'
+                                      : f.type === 'BACKUP_OFF'
+                                        ? 'bg-amber-500/20 text-amber-300 border-amber-500/30'
+                                        : f.type === 'IZIN'
+                                          ? 'bg-sky-500/20 text-sky-300 border-sky-500/30'
+                                          : 'bg-indigo-500/20 text-indigo-300 border-indigo-500/30'
+                                  }`}
+                                >
+                                  {f.date.slice(5)}: {f.type === 'ALPA' ? `ALPA (${f.rosterLabel})` : f.type === 'BACKUP_OFF' ? `Masuk di OFF (${f.actualLabel})` : f.type === 'IZIN' ? `IZIN (${f.actualLabel})` : `Beda Shift (${f.rosterLabel} ➔ ${f.actualLabel})`}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* SUBTAB 3: SWAP REQUESTS (ACC MANAGER) */}
+      {subTab === 'SWAPS' && (
+        <div className="bg-[#161b24] border border-slate-800 rounded-3xl p-4 sm:p-5 space-y-3">
+          <h3 className="text-sm font-black text-white">🔄 Daftar Pengajuan Tukar Shift Mendadak</h3>
+          {swaps.length === 0 ? (
+            <div className="py-8 text-center text-xs text-slate-400">Belum ada pengajuan tukar shift mendadak.</div>
+          ) : (
+            <div className="space-y-2.5">
+              {swaps.map((sw) => (
+                <div key={sw.id} className="bg-[#11151d] border border-slate-800 rounded-2xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-black text-white">{sw.requesterName}</span>
+                      <span className="px-2 py-0.5 rounded bg-slate-800 text-[10px] font-bold text-slate-300">{sw.date}</span>
+                      <span className={`px-2 py-0.5 rounded text-[10px] font-black ${
+                        sw.status === 'PENDING' ? 'bg-amber-500/20 text-amber-300' : sw.status === 'APPROVED' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'
+                      }`}>
+                        {sw.status}
+                      </span>
+                    </div>
+                    <div className="text-xs text-blue-300 font-bold">
+                      {sw.fromLabel || 'Jadwal Awal'} ➔ {sw.toLabel}
+                    </div>
+                    <div className="text-xs text-slate-400">
+                      Alasan: <span className="text-slate-200 font-semibold">{sw.reason}</span>
+                    </div>
+                  </div>
+                  {sw.status === 'PENDING' && (
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        onClick={() => handleReviewSwap(sw.id, 'APPROVED')}
+                        className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black cursor-pointer"
+                      >
+                        ✓ ACC Tukar Shift
+                      </button>
+                      <button
+                        onClick={() => handleReviewSwap(sw.id, 'REJECTED')}
+                        className="px-3.5 py-2 rounded-xl bg-rose-600/20 hover:bg-rose-600/40 text-rose-300 border border-rose-500/30 text-xs font-black cursor-pointer"
+                      >
+                        ✕ Tolak
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

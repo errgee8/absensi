@@ -44,7 +44,9 @@ import {
   deleteShift,
   clearShiftLateness,
   reviewLateCheckin,
-  getFlexible9hSettings
+  getFlexible9hSettings,
+  getRosterCaptains,
+  setRosterCaptainStatus
 } from '../../utils/api';
 import { showToast } from '../Common/Toast';
 import { formatWitaDateTime, formatWitaDateOnly, formatWitaTimeOnly, formatDuration } from '../../utils/time';
@@ -52,6 +54,9 @@ import StaffDetailManagementModal from './StaffDetailManagementModal';
 
 export default function StaffManagementTab({ onStaffUpdated, adminAuth }) {
   const [staffRoster, setStaffRoster] = useState([]);
+  const [staffSubTab, setStaffSubTab] = useState('LIST'); // 'LIST' | 'CAPTAINS'
+  const [captainIds, setCaptainIds] = useState([]);
+  const [savingCaptainId, setSavingCaptainId] = useState(null);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [venueFilter, setVenueFilter] = useState('ALL');
@@ -253,11 +258,13 @@ export default function StaffManagementTab({ onStaffUpdated, adminAuth }) {
   const loadRoster = async () => {
     setLoading(true);
     try {
-      const [data, flex] = await Promise.all([
+      const [data, flex, caps] = await Promise.all([
         getAdminStaffList(),
-        getFlexible9hSettings().catch(() => null)
+        getFlexible9hSettings().catch(() => null),
+        getRosterCaptains().catch(() => [])
       ]);
       setStaffRoster(data);
+      setCaptainIds(Array.isArray(caps) ? caps : []);
       if (flex?.eligibleStaffIds) {
         setFlexibleStaffIds(flex.eligibleStaffIds);
       }
@@ -533,6 +540,35 @@ export default function StaffManagementTab({ onStaffUpdated, adminAuth }) {
         </button>
       </div>
 
+      {/* Sub-Tab Switcher: Daftar Staff vs Hak Captain Roster */}
+      <div className="flex flex-wrap items-center gap-2 bg-[#161b24] p-1.5 rounded-2xl border border-slate-800 w-fit">
+        <button
+          onClick={() => setStaffSubTab('LIST')}
+          className={`px-4 py-2 rounded-xl text-xs font-black transition cursor-pointer ${
+            staffSubTab === 'LIST'
+              ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
+              : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
+          }`}
+        >
+          👥 Daftar Staff &amp; PIN
+        </button>
+        <button
+          onClick={() => setStaffSubTab('CAPTAINS')}
+          className={`px-4 py-2 rounded-xl text-xs font-black transition cursor-pointer flex items-center gap-2 ${
+            staffSubTab === 'CAPTAINS'
+              ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
+              : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
+          }`}
+        >
+          <span>⭐ Hak Captain Roster</span>
+          <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
+            staffSubTab === 'CAPTAINS' ? 'bg-white text-blue-700' : 'bg-amber-500/20 text-amber-300'
+          }`}>
+            {captainIds.length}
+          </span>
+        </button>
+      </div>
+
       {/* Filter and Search */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex flex-1 items-center space-x-2 max-w-md">
@@ -575,7 +611,74 @@ export default function StaffManagementTab({ onStaffUpdated, adminAuth }) {
         </div>
       </div>
 
-      {/* Roster Table */}
+      {/* CAPTAIN PERMISSIONS TAB */}
+      {staffSubTab === 'CAPTAINS' ? (
+        <div className="bg-[#161b24] border border-slate-800 rounded-2xl overflow-hidden shadow-md">
+          <div className="p-4 border-b border-slate-800 bg-[#12161f] flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h4 className="text-sm font-black text-white">⭐ Pengaturan Hak Akses Captain Roster</h4>
+              <p className="text-xs text-slate-400 mt-0.5">
+                Staff yang diberi hak <strong>Captain</strong> akan memiliki menu <strong>Atur Roster Divisi</strong> di Staff Portal HP mereka.
+              </p>
+            </div>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs text-slate-300">
+              <thead className="bg-[#12161f] text-slate-300 uppercase text-[10px] tracking-wider font-black border-b border-slate-800">
+                <tr>
+                  <th className="py-3 px-4">Nama Staff</th>
+                  <th className="py-3 px-4">Outlet &amp; Divisi</th>
+                  <th className="py-3 px-4">Role</th>
+                  <th className="py-3 px-4 text-right">Hak Akses Captain Roster</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-800">
+                {filteredStaff.filter((s) => s.is_active === 1).map((staff) => {
+                  const isCap = captainIds.includes(String(staff.id)) || (staff.uuid && captainIds.includes(String(staff.uuid))) || Boolean(staff.is_captain);
+                  return (
+                    <tr key={staff.id} className="hover:bg-[#1b2230]/40">
+                      <td className="py-3 px-4 font-black text-white">{staff.name}</td>
+                      <td className="py-3 px-4 text-slate-300">{staff.venue} • {staff.division}</td>
+                      <td className="py-3 px-4 text-slate-400">{staff.role}</td>
+                      <td className="py-3 px-4 text-right">
+                        <button
+                          disabled={savingCaptainId === staff.id}
+                          onClick={async () => {
+                            setSavingCaptainId(staff.id);
+                            try {
+                              const nextState = !isCap;
+                              const res = await setRosterCaptainStatus({ staffId: staff.id, isCaptain: nextState });
+                              setCaptainIds(res.captains || []);
+                              showToast(
+                                nextState
+                                  ? `${staff.name} sekarang aktif sebagai Captain Roster!`
+                                  : `Hak Captain Roster ${staff.name} dicabut.`,
+                                'success'
+                              );
+                            } catch (err) {
+                              showToast(err.message, 'error');
+                            } finally {
+                              setSavingCaptainId(null);
+                            }
+                          }}
+                          className={`px-3.5 py-1.5 rounded-xl text-xs font-black transition cursor-pointer ${
+                            isCap
+                              ? 'bg-emerald-600 hover:bg-emerald-500 text-white shadow'
+                              : 'bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700'
+                          }`}
+                        >
+                          {isCap ? '⭐ Captain Aktif (Klik Cabut)' : '+ Jadikan Captain Roster'}
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ) : (
+      /* Roster Table */
       <div className="bg-[#161b24] border border-slate-800 rounded-2xl overflow-hidden shadow-md">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs text-slate-300">
@@ -722,6 +825,7 @@ export default function StaffManagementTab({ onStaffUpdated, adminAuth }) {
           </table>
         </div>
       </div>
+      )}
 
       {/* Modal: Add New Staff (Simplified Template-based) */}
       {modalOpen && (

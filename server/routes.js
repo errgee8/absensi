@@ -12,6 +12,23 @@ import { getVapidPublicKey, savePushSubscription, sendPushNotification } from '.
 import { createSystemSnapshot, listSystemBackups, restoreSystemSnapshot } from './backup.js';
 import { verifyFaceMatch } from './faceBiometrics.js';
 import { LUCKYCAT_QUESTION_BANK, generateRandomWeeklyQuiz } from './quizBank.js';
+import {
+  getScheduleFloorsMap,
+  setScheduleFloor,
+  getRosterCaptains,
+  setRosterCaptains,
+  getAllRosterWeeks,
+  getRosterWeek,
+  saveRosterEntriesBulk,
+  copyPreviousWeekRoster,
+  getSwapRequests,
+  createSwapRequest,
+  reviewSwapRequest,
+  resolveRosterEntryForStaffDate,
+  computeRosterAudit,
+  runShiftRemindersCycle,
+  getMondayOfWeekYMD
+} from './roster.js';
 
 const router = express.Router();
 
@@ -929,11 +946,13 @@ router.get('/schedules', async (req, res) => {
     await syncShiftSchedulesFromCloud();
   }
 
+  const floorsMap = await getScheduleFloorsMap().catch(() => ({}));
   let schedules = db.prepare('SELECT * FROM shift_schedules ORDER BY venue ASC, division ASC, shift_number ASC').all();
-  // Ensure normalized venue
+  // Ensure normalized venue + floor metadata
   schedules = schedules.map((s) => ({
     ...s,
-    venue: s.venue && s.venue.replace(/\s+/g, '').toLowerCase() === 'luckycat' ? 'LuckyCat' : s.venue
+    venue: s.venue && s.venue.replace(/\s+/g, '').toLowerCase() === 'luckycat' ? 'LuckyCat' : s.venue,
+    floor: floorsMap[String(s.id)] || ''
   }));
 
   schedulesCache = { data: schedules, ts: Date.now() };
@@ -942,7 +961,7 @@ router.get('/schedules', async (req, res) => {
 
 router.post('/schedules', async (req, res) => {
   schedulesCache = { data: null, ts: 0 };
-  const { venue, division, shift_number, name, start_time, end_time, is_flexible_checkout, allows_break, max_break_end, break_start_time } = req.body;
+  const { venue, division, shift_number, name, start_time, end_time, is_flexible_checkout, allows_break, max_break_end, break_start_time, floor } = req.body;
 
   if (!division || !start_time || !end_time) {
     return res.status(400).json({ error: 'Division, start time, and end time are required' });
@@ -996,6 +1015,10 @@ router.post('/schedules', async (req, res) => {
 
     const assignedId = cloudId || info.lastInsertRowid;
 
+    if (floor !== undefined) {
+      await setScheduleFloor(assignedId, floor).catch(() => {});
+    }
+
     if (isSupabaseConfigured) {
       try {
         const { data: bwRow } = await supabase.from('app_settings').select('value').eq('key', 'shift_break_windows').maybeSingle();
@@ -1023,7 +1046,7 @@ router.post('/schedules', async (req, res) => {
 router.put('/schedules/:id', async (req, res) => {
   schedulesCache = { data: null, ts: 0 };
   const { id } = req.params;
-  const { venue, division, name, start_time, end_time, is_flexible_checkout, allows_break, max_break_end, break_start_time } = req.body;
+  const { venue, division, name, start_time, end_time, is_flexible_checkout, allows_break, max_break_end, break_start_time, floor } = req.body;
 
   try {
     const oldSchedule = db.prepare('SELECT * FROM shift_schedules WHERE id = ?').get(id);
@@ -1099,6 +1122,10 @@ router.put('/schedules/:id', async (req, res) => {
       } catch (e) {
         console.warn('Supabase schedule update error:', e.message);
       }
+    }
+
+    if (floor !== undefined) {
+      await setScheduleFloor(id, floor).catch(() => {});
     }
 
     broadcastEvent('SCHEDULES_UPDATE', { id });
@@ -1219,6 +1246,7 @@ router.get('/staff', async (req, res) => {
         const profilesMap = (isSupabaseConfigured ? await cloudDb.getStaffProfilesMap() : null) || getSetting('staff_profiles') || {};
         const biometricsMap = (isSupabaseConfigured ? await cloudDb.getStaffBiometricsMap() : null) || getSetting('staff_biometrics') || {};
         const biosMap = (isSupabaseConfigured ? await cloudDb.getSetting('staff_bios') : null) || getSetting('staff_bios') || {};
+        const captainSet = new Set(await getRosterCaptains().catch(() => []));
 
         const mapped = data.map(s => {
           const sId = s.legacy_code || s.id;
@@ -1231,6 +1259,7 @@ router.get('/staff', async (req, res) => {
             uuid: sUuid,
             profile_photo_url: prof?.photo_url || bioM?.photo_url || null,
             bio: biosMap[sUuid] || biosMap[sId] || s.bio || '',
+            is_captain: captainSet.has(String(sId)) || captainSet.has(String(sUuid)),
             is_active: 1
           };
         });
@@ -1256,6 +1285,7 @@ router.get('/staff', async (req, res) => {
   const profilesMap = getSetting('staff_profiles') || {};
   const biometricsMap = getSetting('staff_biometrics') || {};
   const biosMap = getSetting('staff_bios') || {};
+  const captainSet = new Set(await getRosterCaptains().catch(() => []));
 
   const mapped = staff.map(s => {
     const prof = profilesMap[s.uuid] || profilesMap[s.id];
@@ -1263,7 +1293,8 @@ router.get('/staff', async (req, res) => {
     return {
       ...s,
       profile_photo_url: prof?.photo_url || bioM?.photo_url || null,
-      bio: biosMap[s.uuid] || biosMap[s.id] || s.bio || ''
+      bio: biosMap[s.uuid] || biosMap[s.id] || s.bio || '',
+      is_captain: captainSet.has(String(s.id)) || (s.uuid ? captainSet.has(String(s.uuid)) : false)
     };
   });
   await resolveAttendancePhotoUrls(mapped, ['profile_photo_url']);
@@ -1309,6 +1340,7 @@ router.get('/staff/admin', async (req, res) => {
         }
 
         // Return staff with last_shift_time
+        const captainSet = new Set(await getRosterCaptains().catch(() => []));
         const formatted = data.map(s => {
           const staffId = s.legacy_code || s.id;
           let lastShiftTime = null;
@@ -1320,6 +1352,7 @@ router.get('/staff/admin', async (req, res) => {
             ...s,
             id: staffId,
             uuid: s.id,
+            is_captain: captainSet.has(String(staffId)) || captainSet.has(String(s.id)),
             is_active: s.is_active ? 1 : 0,
             last_shift_time: lastShiftTime
           };
@@ -1715,6 +1748,11 @@ router.post('/staff/verify-pin', async (req, res) => {
     console.warn('Direct messages login fetch note:', e.message);
   }
 
+  const captainsList = await getRosterCaptains().catch(() => []);
+  const isStaffCaptain = captainsList.includes(String(staff.id)) ||
+    (staff.uuid && captainsList.includes(String(staff.uuid))) ||
+    (staff.legacy_code && captainsList.includes(String(staff.legacy_code)));
+
   const staffPayload = {
     id: staff.id,
     uuid: staff.uuid || null,
@@ -1725,6 +1763,7 @@ router.post('/staff/verify-pin', async (req, res) => {
     role: staff.role,
     department: staff.department,
     pin: staff.pin,
+    is_captain: Boolean(isStaffCaptain),
     shift_start: detectedShift?.start_time || staff.shift_start || '13:00',
     shift_end: detectedShift?.end_time || staff.shift_end || '22:00',
     standard_hours: staff.standard_hours,
@@ -2721,11 +2760,19 @@ router.post('/checkin', async (req, res) => {
       ORDER BY shift_number ASC
     `).all(staff.venue, staff.division);
 
-    const matchedSchedule = detectShiftSchedule(schedules, checkinTime);
-    scheduledStart = matchedSchedule ? matchedSchedule.start_time : (staff.shift_start || '13:00');
-    scheduledEnd = matchedSchedule ? matchedSchedule.end_time : (staff.shift_end || '22:00');
-    shiftNumber = matchedSchedule?.shift_number || 1;
-    shiftName = matchedSchedule?.name || `Shift ${shiftNumber}`;
+    const rosterEntry = await resolveRosterEntryForStaffDate(staff, dateStr, schedules).catch(() => null);
+    if (rosterEntry && !rosterEntry.isOff && rosterEntry.startTime) {
+      scheduledStart = rosterEntry.startTime;
+      scheduledEnd = rosterEntry.endTime || staff.shift_end || '22:00';
+      shiftNumber = rosterEntry.shiftNumber || 1;
+      shiftName = `${rosterEntry.floor ? rosterEntry.floor + ' • ' : ''}${rosterEntry.label || `Shift ${shiftNumber}`}`;
+    } else {
+      const matchedSchedule = detectShiftSchedule(schedules, checkinTime);
+      scheduledStart = matchedSchedule ? matchedSchedule.start_time : (staff.shift_start || '13:00');
+      scheduledEnd = matchedSchedule ? matchedSchedule.end_time : (staff.shift_end || '22:00');
+      shiftNumber = matchedSchedule?.shift_number || 1;
+      shiftName = matchedSchedule?.name || `Shift ${shiftNumber}`;
+    }
   } else if (!shiftNumber) {
     try {
       const matched = db.prepare('SELECT shift_number, name FROM shift_schedules WHERE venue = ? AND division = ? AND start_time = ? LIMIT 1').get(staff.venue, staff.division, scheduledStart);
@@ -8887,5 +8934,323 @@ router.delete('/manager/overtime/:id', async (req, res) => {
     return res.status(500).json({ error: 'Gagal menghapus log lembur: ' + err.message });
   }
 });
+
+// ============================================================================
+// 19. ROSTER MINGGUAN, HAK CAPTAIN, TUKAR SHIFT, AUTO-AUDIT & PUSH REMINDERS
+// ============================================================================
+
+async function loadLiveSchedulesWithFloors() {
+  if (isSupabaseConfigured) {
+    await syncShiftSchedulesFromCloud().catch(() => {});
+  }
+  const floorsMap = await getScheduleFloorsMap().catch(() => ({}));
+  const rows = db.prepare('SELECT * FROM shift_schedules ORDER BY venue ASC, division ASC, shift_number ASC').all();
+  return rows.map((s) => ({
+    ...s,
+    venue: s.venue && s.venue.replace(/\s+/g, '').toLowerCase() === 'luckycat' ? 'LuckyCat' : s.venue,
+    floor: floorsMap[String(s.id)] || ''
+  }));
+}
+
+async function loadAllActiveStaffBasic() {
+  if (isSupabaseConfigured) {
+    try {
+      const { data, error } = await supabase
+        .from('staff')
+        .select('id, legacy_code, name, venue, division, role, department, shift_start, shift_end, is_active')
+        .eq('is_active', true)
+        .order('venue', { ascending: true })
+        .order('name', { ascending: true });
+      if (!error && Array.isArray(data) && data.length > 0) {
+        return data.map((s) => ({ ...s, id: s.legacy_code || s.id, uuid: s.id }));
+      }
+    } catch {}
+  }
+  return db.prepare('SELECT id, name, venue, division, role, department, shift_start, shift_end, is_active FROM staff WHERE is_active = 1 ORDER BY venue ASC, division ASC, name ASC').all();
+}
+
+// 19a. Captain Roster Permission Management
+router.get('/roster/captains', async (req, res) => {
+  try {
+    const captains = await getRosterCaptains();
+    res.json({ captains });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.post('/roster/captains', async (req, res) => {
+  try {
+    const { staffIds, staffId, isCaptain } = req.body || {};
+    let updated;
+    if (Array.isArray(staffIds)) {
+      updated = await setRosterCaptains(staffIds);
+    } else if (staffId) {
+      const current = new Set(await getRosterCaptains());
+      if (isCaptain) current.add(String(staffId));
+      else current.delete(String(staffId));
+      updated = await setRosterCaptains(Array.from(current));
+    } else {
+      return res.status(400).json({ error: 'staffIds atau staffId wajib diisi.' });
+    }
+    broadcastEvent('STAFF_UPDATE', { action: 'CAPTAINS_UPDATED', captains: updated });
+    res.json({ success: true, captains: updated });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// 19b. Get Weekly Roster + Connected Schedules + Swaps
+router.get('/roster', async (req, res) => {
+  try {
+    const weekStart = req.query.weekStart || getMondayOfWeekYMD(getWitaDateYMD());
+    const [weekData, schedules, captains, swaps] = await Promise.all([
+      getRosterWeek(weekStart),
+      loadLiveSchedulesWithFloors(),
+      getRosterCaptains(),
+      getSwapRequests()
+    ]);
+    res.json({
+      ...weekData,
+      schedules,
+      captains,
+      swaps
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// 19c. Bulk Save Weekly Roster (Captain / Manager)
+router.post('/roster/bulk', async (req, res) => {
+  try {
+    const { weekStart, entries, updatedBy } = req.body || {};
+    if (!Array.isArray(entries)) {
+      return res.status(400).json({ error: 'entries harus berupa array.' });
+    }
+    const result = await saveRosterEntriesBulk({
+      weekStart: weekStart || getMondayOfWeekYMD(getWitaDateYMD()),
+      entries,
+      updatedBy: updatedBy || 'Captain'
+    });
+    broadcastEvent('ROSTER_UPDATE', { weekStart: result.weekStart });
+    res.json({ success: true, ...result });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// 19d. Copy Previous Week Roster
+router.post('/roster/copy-prev', async (req, res) => {
+  try {
+    const { weekStart, staffIds, updatedBy } = req.body || {};
+    const result = await copyPreviousWeekRoster({
+      weekStart: weekStart || getMondayOfWeekYMD(getWitaDateYMD()),
+      staffIds: Array.isArray(staffIds) ? staffIds : [],
+      updatedBy: updatedBy || 'Captain'
+    });
+    broadcastEvent('ROSTER_UPDATE', { weekStart: result.weekStart });
+    res.json({ success: true, ...result });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// 19e. Staff Portal: My Weekly Roster + My Swap Requests
+router.get('/roster/my', async (req, res) => {
+  try {
+    const { staffId, weekStart } = req.query;
+    if (!staffId) return res.status(400).json({ error: 'staffId wajib diisi.' });
+    const targetWeek = weekStart || getMondayOfWeekYMD(getWitaDateYMD());
+    const [weekData, schedules, allSwaps] = await Promise.all([
+      getRosterWeek(targetWeek),
+      loadLiveSchedulesWithFloors(),
+      getSwapRequests()
+    ]);
+
+    const staffRow = db.prepare('SELECT id, uuid FROM staff WHERE id = ? OR uuid = ? LIMIT 1').get(staffId, staffId);
+    const ids = [String(staffId), staffRow?.id, staffRow?.uuid].filter(Boolean).map(String);
+    let myDays = {};
+    for (const id of ids) {
+      if (weekData.entriesByStaff[id]) {
+        myDays = weekData.entriesByStaff[id];
+        break;
+      }
+    }
+
+    const mySwaps = allSwaps.filter((sw) => ids.includes(String(sw.requesterId)) || ids.includes(String(sw.targetStaffId)));
+    res.json({
+      weekStart: weekData.weekStart,
+      dates: weekData.dates,
+      myDays,
+      schedules,
+      swaps: mySwaps
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// 19f. Sudden Shift Swap Requests (Mandatory Reason + Manager ACC)
+router.get('/roster/swaps', async (req, res) => {
+  try {
+    const swaps = await getSwapRequests();
+    res.json({ swaps });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.post('/roster/swaps', async (req, res) => {
+  try {
+    const body = req.body || {};
+    if (!body.requesterId || !body.date || !String(body.reason || '').trim()) {
+      return res.status(400).json({ error: 'Staff, tanggal, dan alasan tukar shift wajib diisi.' });
+    }
+    const created = await createSwapRequest(body);
+    broadcastEvent('ROSTER_SWAP_UPDATE', { action: 'CREATED', swap: created });
+    res.json({ success: true, swap: created });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.put('/roster/swaps/:id/review', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { decision, reviewedBy, reviewNote } = req.body || {};
+    if (!['APPROVED', 'REJECTED'].includes(String(decision))) {
+      return res.status(400).json({ error: 'Decision harus APPROVED atau REJECTED.' });
+    }
+    const updated = await reviewSwapRequest({ id, decision, reviewedBy, reviewNote });
+
+    // Notify requester via Web Push
+    await sendPushNotification({
+      staffIds: [updated.requesterId],
+      title: updated.status === 'APPROVED' ? '✅ Tukar Shift Disetujui' : '❌ Tukar Shift Ditolak',
+      body: updated.status === 'APPROVED'
+        ? `Pengajuan tukar shift tgl ${updated.date} (${updated.toLabel}) telah di-ACC oleh ${updated.reviewedBy}.`
+        : `Pengajuan tukar shift tgl ${updated.date} ditolak${updated.reviewNote ? ': ' + updated.reviewNote : '.'}`,
+      url: '/',
+      tag: `swap-review-${updated.id}`
+    }).catch(() => {});
+
+    broadcastEvent('ROSTER_SWAP_UPDATE', { action: 'REVIEWED', swap: updated });
+    res.json({ success: true, swap: updated });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+// 19g. Auto-Audit: Roster Expected vs Real Attendance
+router.get('/roster/audit', async (req, res) => {
+  try {
+    const todayYMD = getWitaDateYMD();
+    const startDate = req.query.startDate || getMondayOfWeekYMD(todayYMD);
+    const endDate = req.query.endDate || todayYMD;
+    const venueFilter = req.query.venue || 'ALL';
+    const divisionFilter = req.query.division || 'ALL';
+
+    const [allStaff, schedules, allWeeks] = await Promise.all([
+      loadAllActiveStaffBasic(),
+      loadLiveSchedulesWithFloors(),
+      getAllRosterWeeks()
+    ]);
+
+    const staffList = allStaff.filter((s) => {
+      if (venueFilter !== 'ALL' && s.venue !== venueFilter) return false;
+      if (divisionFilter !== 'ALL' && s.division !== divisionFilter) return false;
+      return true;
+    });
+
+    let shifts = [];
+    if (isSupabaseConfigured) {
+      try {
+        const { data } = await supabase
+          .from('attendance_logs')
+          .select('id, staff_id, shift_date, scheduled_start, status')
+          .gte('shift_date', startDate)
+          .lte('shift_date', endDate);
+        if (Array.isArray(data)) {
+          shifts = data.map((r) => ({ ...r, date: r.shift_date }));
+        }
+      } catch {}
+    } else {
+      shifts = db.prepare('SELECT id, staff_id, date, scheduled_start, status FROM shifts WHERE date >= ? AND date <= ?').all(startDate, endDate);
+    }
+
+    let leaves = [];
+    if (isSupabaseConfigured) {
+      try {
+        leaves = (await cloudDb.getSetting('leave_requests')) || [];
+      } catch {}
+    }
+    if (!Array.isArray(leaves) || leaves.length === 0) {
+      leaves = getSetting('leave_requests') || [];
+    }
+
+    const audit = computeRosterAudit({
+      startDate,
+      endDate,
+      staffList,
+      shifts,
+      leaves,
+      allWeeks,
+      schedules
+    });
+
+    res.json(audit);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// 19h. Push Notification Shift Reminders (Vercel Free Plan Safe Endpoint)
+async function handleShiftRemindersTrigger(req, res) {
+  try {
+    const cronSecret = process.env.CRON_SECRET;
+    if (cronSecret) {
+      const provided = req.headers['x-cron-secret'] || req.query.secret || req.headers.authorization?.replace('Bearer ', '');
+      if (provided !== cronSecret) {
+        return res.status(401).json({ error: 'Unauthorized cron trigger' });
+      }
+    }
+
+    const todayYMD = getWitaDateYMD();
+    const [allStaff, schedules] = await Promise.all([
+      loadAllActiveStaffBasic(),
+      loadLiveSchedulesWithFloors()
+    ]);
+
+    let shiftsToday = [];
+    if (isSupabaseConfigured) {
+      try {
+        const { data } = await supabase
+          .from('attendance_logs')
+          .select('id, staff_id, shift_date, status')
+          .eq('shift_date', todayYMD);
+        if (Array.isArray(data)) shiftsToday = data;
+      } catch {}
+    } else {
+      shiftsToday = db.prepare('SELECT id, staff_id, date, status FROM shifts WHERE date = ?').all(todayYMD);
+    }
+
+    let leaves = [];
+    if (isSupabaseConfigured) {
+      try { leaves = (await cloudDb.getSetting('leave_requests')) || []; } catch {}
+    }
+    if (!Array.isArray(leaves) || leaves.length === 0) {
+      leaves = getSetting('leave_requests') || [];
+    }
+
+    const result = await runShiftRemindersCycle({ allStaff, schedules, shiftsToday, leaves });
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+}
+
+router.get('/cron/shift-reminders', handleShiftRemindersTrigger);
+router.post('/cron/shift-reminders', handleShiftRemindersTrigger);
 
 export default router;

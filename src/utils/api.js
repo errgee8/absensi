@@ -1315,3 +1315,112 @@ export async function createManagerOvertimeLog({ staffId, overtimeDate, startTim
   return data;
 }
 
+
+// ============================================================================
+// ROSTER, CAPTAINS, SWAP REQUESTS, AUTO-AUDIT & REMINDERS
+// ============================================================================
+
+export async function getRosterCaptains() {
+  const res = await fetch(`${API_BASE}/roster/captains`);
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Gagal memuat daftar Captain');
+  return data.captains || [];
+}
+
+export async function setRosterCaptainStatus({ staffIds, staffId, isCaptain }) {
+  const res = await fetch(`${API_BASE}/roster/captains`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ staffIds, staffId, isCaptain })
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Gagal menyimpan hak akses Captain');
+  return data;
+}
+
+export async function getRosterWeek(weekStart) {
+  const q = weekStart ? `?weekStart=${encodeURIComponent(weekStart)}` : '';
+  const res = await fetch(`${API_BASE}/roster${q}`);
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Gagal memuat data Roster');
+  return data;
+}
+
+export async function saveRosterBulk({ weekStart, entries, updatedBy }) {
+  const res = await fetch(`${API_BASE}/roster/bulk`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ weekStart, entries, updatedBy })
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Gagal menyimpan jadwal Roster');
+  return data;
+}
+
+export async function copyPreviousWeekRoster({ weekStart, staffIds, updatedBy }) {
+  const res = await fetch(`${API_BASE}/roster/copy-prev`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ weekStart, staffIds, updatedBy })
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Gagal menyalin jadwal minggu lalu');
+  return data;
+}
+
+export async function getMyRoster(staffId, weekStart) {
+  const params = new URLSearchParams({ staffId });
+  if (weekStart) params.set('weekStart', weekStart);
+  const res = await fetch(`${API_BASE}/roster/my?${params.toString()}`);
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Gagal memuat jadwal saya');
+  return data;
+}
+
+export async function getRosterSwaps() {
+  const res = await fetch(`${API_BASE}/roster/swaps`);
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Gagal memuat pengajuan tukar shift');
+  return data.swaps || [];
+}
+
+export async function createRosterSwap(payload) {
+  const res = await fetch(`${API_BASE}/roster/swaps`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Gagal mengajukan tukar shift');
+  return data;
+}
+
+export async function reviewRosterSwap(id, { decision, reviewedBy, reviewNote }) {
+  const res = await fetch(`${API_BASE}/roster/swaps/${encodeURIComponent(id)}/review`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ decision, reviewedBy, reviewNote })
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Gagal memproses persetujuan tukar shift');
+  return data;
+}
+
+export async function getRosterAudit({ startDate, endDate, venue = 'ALL', division = 'ALL' }) {
+  const params = new URLSearchParams();
+  if (startDate) params.set('startDate', startDate);
+  if (endDate) params.set('endDate', endDate);
+  if (venue) params.set('venue', venue);
+  if (division) params.set('division', division);
+  const res = await fetch(`${API_BASE}/roster/audit?${params.toString()}`);
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Gagal memuat Auto-Audit Roster');
+  return data;
+}
+
+export async function triggerShiftReminders() {
+  const res = await fetch(`${API_BASE}/cron/shift-reminders`, { method: 'POST' });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Gagal menjalankan reminder shift');
+  return data;
+}
