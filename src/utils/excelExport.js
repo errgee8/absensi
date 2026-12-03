@@ -217,7 +217,10 @@ function buildVenuePayrollSheet({
         flagsArr = [];
       }
 
-      const isAcc = s.late_status === 'APPROVED' || flagsArr.includes('FLAG_LATE_EXCUSED');
+      const isAcc =
+        s.late_status === 'APPROVED' ||
+        s.late_status === 'CLEARED_BY_MANAGER' ||
+        flagsArr.includes('FLAG_LATE_EXCUSED');
       const isPartial = s.late_status === 'PARTIAL_APPROVED' || flagsArr.includes('FLAG_LATE_PARTIAL');
 
       if (!isAcc && (flagsArr.some((f) => String(f).toLowerCase().includes('late') && !String(f).includes('EXCUSED')) || isPartial || isLate)) {
