@@ -1,7 +1,5 @@
-const CACHE_NAME = 'jp-checkin-v2';
+const CACHE_NAME = 'jp-checkin-v3';
 const STATIC_ASSETS = [
-  '/',
-  '/index.html',
   '/manifest.json',
   '/favicon.svg',
   'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'
