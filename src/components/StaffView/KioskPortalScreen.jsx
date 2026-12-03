@@ -1171,14 +1171,14 @@ export default function KioskPortalScreen({
           {onOpenRosterModal && (
             <button
               type="button"
-              onClick={() => onOpenRosterModal(loggedInStaff?.is_captain ? 'CAPTAIN' : 'MY')}
+              onClick={() => onOpenRosterModal(staff?.is_captain ? 'CAPTAIN' : 'MY')}
               className={`${staffTheme?.bentoCard || 'bg-[#181d26] hover:bg-[#202734] border border-emerald-400/30'} rounded-2xl p-3 flex flex-col justify-between text-left shadow-lg transition active:scale-[0.98] cursor-pointer min-h-[110px]`}
             >
               <div className="flex items-center justify-between w-full">
                 <div className={`w-8 h-8 rounded-xl flex items-center justify-center ${staffTheme?.bentoIconBg || 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/30'}`}>
                   <Calendar className="w-4 h-4" />
                 </div>
-                {loggedInStaff?.is_captain ? (
+                {staff?.is_captain ? (
                   <span className="px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 font-black text-[9.5px]">
                     ⭐ Captain
                   </span>
@@ -1188,10 +1188,10 @@ export default function KioskPortalScreen({
               </div>
               <div className="mt-2.5">
                 <div className="text-xs font-black text-white">
-                  {loggedInStaff?.is_captain ? 'Roster Divisi' : 'Jadwal Saya'}
+                  {staff?.is_captain ? 'Roster Divisi' : 'Jadwal Saya'}
                 </div>
                 <div className="text-[10.5px] text-slate-400 mt-0.5 line-clamp-1">
-                  {loggedInStaff?.is_captain ? 'Atur jadwal & tukar shift' : 'Cek jadwal & tukar shift'}
+                  {staff?.is_captain ? 'Atur jadwal & tukar shift' : 'Cek jadwal & tukar shift'}
                 </div>
               </div>
             </button>
