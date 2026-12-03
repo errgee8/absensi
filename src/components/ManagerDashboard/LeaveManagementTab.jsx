@@ -31,6 +31,7 @@ export default function LeaveManagementTab({ adminAuth, isReadOnly = false, onRe
   const [filterStatus, setFilterStatus] = useState('PENDING'); // 'PENDING' | 'APPROVED' | 'ADJUSTED' | 'REJECTED' | 'ALL'
   const [search, setSearch] = useState('');
   const [selectedPhoto, setSelectedPhoto] = useState(null);
+  const [viewMode, setViewMode] = useState('CARDS'); // 'CARDS' | 'TABLE'
 
   // Review Action Modal State
   const [reviewModalOpen, setReviewModalOpen] = useState(false);
@@ -252,6 +253,27 @@ export default function LeaveManagementTab({ adminAuth, isReadOnly = false, onRe
               <option value="ALL">Semua Status</option>
             </select>
 
+            <div className="flex items-center bg-[#12161f] border border-slate-700 rounded-xl p-1 gap-1">
+              <button
+                type="button"
+                onClick={() => setViewMode('TABLE')}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-black transition cursor-pointer ${
+                  viewMode === 'TABLE' ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                📋 Log Minimalis
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('CARDS')}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-black transition cursor-pointer ${
+                  viewMode === 'CARDS' ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                🃏 Kartu
+              </button>
+            </div>
+
             <button
               type="button"
               onClick={loadRequests}
@@ -265,7 +287,7 @@ export default function LeaveManagementTab({ adminAuth, isReadOnly = false, onRe
         </div>
       </div>
 
-      {/* Requests Card Grid */}
+      {/* Requests Card Grid or Minimalist Table */}
       {loading && requests.length === 0 ? (
         <div className="py-20 text-center text-slate-500 font-bold space-y-2">
           <RefreshCw className="w-8 h-8 animate-spin mx-auto text-blue-500" />
@@ -276,6 +298,102 @@ export default function LeaveManagementTab({ adminAuth, isReadOnly = false, onRe
           <CheckCircle className="w-8 h-8 mx-auto text-emerald-400 mb-2" />
           <p className="font-black text-slate-100 text-sm">Tidak ada pengajuan yang cocok dengan filter.</p>
           <p className="text-xs">Semua permohonan staf sudah di-review atau belum ada pengajuan baru.</p>
+        </div>
+      ) : viewMode === 'TABLE' ? (
+        <div className="bg-[#161b24] border border-slate-800 rounded-2xl overflow-hidden shadow-xl">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="bg-[#11151d] border-b border-slate-800 text-[10px] font-black uppercase tracking-wider text-slate-400">
+                  <th className="py-3 px-3">Tanggal</th>
+                  <th className="py-3 px-3">Staff</th>
+                  <th className="py-3 px-3">Jenis</th>
+                  <th className="py-3 px-3 text-center">Durasi</th>
+                  <th className="py-3 px-3">Alasan</th>
+                  <th className="py-3 px-3 text-center">Status</th>
+                  {!isReadOnly && <th className="py-3 px-3 text-right">Aksi</th>}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-800/70">
+                {filteredRequests.map((req) => {
+                  const isPending = req.status === 'PENDING';
+                  const kindLabel =
+                    req.type === 'CUTI'
+                      ? 'Cuti'
+                      : req.category === 'SAKIT'
+                      ? 'Sakit'
+                      : req.category === 'IZIN_PULANG_AWAL'
+                      ? 'Pulang Awal'
+                      : 'Izin';
+                  const statusCls =
+                    req.status === 'APPROVED'
+                      ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                      : req.status === 'ADJUSTED'
+                      ? 'bg-blue-500/15 text-blue-300 border-blue-500/30'
+                      : req.status === 'REJECTED'
+                      ? 'bg-rose-500/15 text-rose-300 border-rose-500/30'
+                      : 'bg-amber-500/15 text-amber-300 border-amber-500/30';
+                  return (
+                    <tr key={req.id} className="hover:bg-[#1b2230]/60 transition">
+                      <td className="py-2.5 px-3 font-mono text-[11px] text-slate-300 whitespace-nowrap">
+                        {req.start_date}{req.end_date && req.end_date !== req.start_date ? ` – ${req.end_date}` : ''}
+                      </td>
+                      <td className="py-2.5 px-3 whitespace-nowrap">
+                        <div className="font-black text-white">{req.staff_name}</div>
+                        <div className="text-[10px] text-slate-400">
+                          {req.staff_venue} • {req.staff_division}
+                        </div>
+                      </td>
+                      <td className="py-2.5 px-3 font-bold text-slate-200 whitespace-nowrap">
+                        {kindLabel}
+                      </td>
+                      <td className="py-2.5 px-3 text-center font-mono font-bold text-slate-200 whitespace-nowrap">
+                        {req.category === 'IZIN_PULANG_AWAL' ? (req.departure_time || '-') : `${req.approved_days ?? req.total_days ?? 1} hr`}
+                      </td>
+                      <td className="py-2.5 px-3 max-w-xs truncate text-slate-300" title={req.reason}>
+                        {req.reason || '-'}
+                      </td>
+                      <td className="py-2.5 px-3 text-center whitespace-nowrap">
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-black border ${statusCls}`}>
+                          {req.status}
+                        </span>
+                      </td>
+                      {!isReadOnly && (
+                        <td className="py-2.5 px-3 text-right whitespace-nowrap space-x-1">
+                          {isPending ? (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => openReviewModal(req, 'APPROVE')}
+                                className="px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-black cursor-pointer"
+                              >
+                                ACC
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => openReviewModal(req, 'REJECT')}
+                                className="px-2 py-1 rounded-lg bg-rose-600/20 hover:bg-rose-600/40 text-rose-300 border border-rose-500/30 text-[10px] font-black cursor-pointer"
+                              >
+                                Tolak
+                              </button>
+                            </>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => openReviewModal(req, req.status === 'APPROVED' ? 'REJECT' : 'APPROVE')}
+                              className="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-[10px] font-bold cursor-pointer"
+                            >
+                              Ubah
+                            </button>
+                          )}
+                        </td>
+                      )}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

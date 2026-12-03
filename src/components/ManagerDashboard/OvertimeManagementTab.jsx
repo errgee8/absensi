@@ -46,6 +46,7 @@ export default function OvertimeManagementTab({ adminAuth, isReadOnly = false, o
   const [venueFilter, setVenueFilter] = useState('ALL');
   const [monthFilter, setMonthFilter] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
+  const [viewMode, setViewMode] = useState('CARDS'); // 'CARDS' | 'TABLE'
 
   // Partial / Reject Review Modal
   const [reviewTarget, setReviewTarget] = useState(null);
@@ -420,6 +421,30 @@ export default function OvertimeManagementTab({ adminAuth, isReadOnly = false, o
           className="px-3 py-2 bg-[#12161f] border border-slate-700 rounded-xl text-xs text-slate-200 focus:outline-none focus:border-violet-500"
           title="Filter per bulan"
         />
+        <div className="flex items-center bg-[#12161f] border border-slate-700 rounded-xl p-1 gap-1 ml-auto">
+          <button
+            type="button"
+            onClick={() => setViewMode('TABLE')}
+            className={`px-3 py-1.5 rounded-lg text-[11px] font-black transition cursor-pointer ${
+              viewMode === 'TABLE'
+                ? 'bg-violet-600 text-white shadow-sm'
+                : 'text-slate-400 hover:text-white'
+            }`}
+          >
+            📋 Log Minimalis
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode('CARDS')}
+            className={`px-3 py-1.5 rounded-lg text-[11px] font-black transition cursor-pointer ${
+              viewMode === 'CARDS'
+                ? 'bg-violet-600 text-white shadow-sm'
+                : 'text-slate-400 hover:text-white'
+            }`}
+          >
+            🃏 Kartu Detail
+          </button>
+        </div>
       </div>
 
       {/* Dedicated Overtime Log Table / Cards */}
@@ -429,6 +454,114 @@ export default function OvertimeManagementTab({ adminAuth, isReadOnly = false, o
         ) : filteredLogs.length === 0 ? (
           <div className="py-14 text-center text-xs text-slate-500">
             Belum ada data log lembur yang sesuai filter.
+          </div>
+        ) : viewMode === 'TABLE' ? (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="bg-[#11151d] border-b border-slate-800 text-[10px] font-black uppercase tracking-wider text-slate-400">
+                  <th className="py-3 px-3">Tanggal</th>
+                  <th className="py-3 px-3">Staff</th>
+                  <th className="py-3 px-3">Jam</th>
+                  <th className="py-3 px-3 text-center">Ajuan</th>
+                  <th className="py-3 px-3 text-center">ACC</th>
+                  <th className="py-3 px-3">Alasan &amp; Catatan</th>
+                  <th className="py-3 px-3 text-center">Status</th>
+                  {!isReadOnly && <th className="py-3 px-3 text-right">Aksi</th>}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-800/70">
+                {filteredLogs.map((item) => {
+                  const isBusy = processingId === item.id;
+                  const statusColor =
+                    item.status === 'APPROVED'
+                      ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                      : item.status === 'PARTIAL'
+                      ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+                      : item.status === 'CANCELLED_SILENT'
+                      ? 'bg-slate-700/60 text-slate-300 border-slate-500/40'
+                      : item.status === 'REJECTED'
+                      ? 'bg-rose-500/15 text-rose-300 border-rose-500/30'
+                      : item.status === 'IN_PROGRESS'
+                      ? 'bg-violet-500/20 text-violet-200 border-violet-400/40'
+                      : 'bg-sky-500/15 text-sky-300 border-sky-500/30';
+
+                  return (
+                    <tr key={item.id} className="hover:bg-[#1b2230]/60 transition">
+                      <td className="py-2.5 px-3 font-mono text-[11px] text-slate-300 whitespace-nowrap">
+                        {item.overtime_date || '-'}
+                      </td>
+                      <td className="py-2.5 px-3 whitespace-nowrap">
+                        <div className="font-black text-white">{item.staff_name}</div>
+                        <div className="text-[10px] text-slate-400">
+                          {item.staff_venue} • {item.staff_division}
+                        </div>
+                      </td>
+                      <td className="py-2.5 px-3 font-mono text-[11px] text-slate-300 whitespace-nowrap">
+                        {formatWitaTimeOnly(item.start_time)}–{item.end_time ? formatWitaTimeOnly(item.end_time) : 'Aktif'}
+                      </td>
+                      <td className="py-2.5 px-3 text-center font-mono text-slate-300 whitespace-nowrap">
+                        {formatMinutesLabel(item.requested_minutes)}
+                      </td>
+                      <td className="py-2.5 px-3 text-center font-mono font-black text-emerald-300 whitespace-nowrap">
+                        {item.status === 'APPROVED' || item.status === 'PARTIAL'
+                          ? formatMinutesLabel(item.approved_minutes)
+                          : '-'}
+                      </td>
+                      <td className="py-2.5 px-3 max-w-xs">
+                        <div className="text-slate-200 truncate" title={item.reason}>
+                          {item.reason || '-'}
+                        </div>
+                        {item.manager_note && (
+                          <div className="text-[10px] text-amber-300/90 truncate" title={item.manager_note}>
+                            {item.manager_note}
+                          </div>
+                        )}
+                      </td>
+                      <td className="py-2.5 px-3 text-center whitespace-nowrap">
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-black border ${statusColor}`}>
+                          {item.status}
+                        </span>
+                      </td>
+                      {!isReadOnly && (
+                        <td className="py-2.5 px-3 text-right whitespace-nowrap space-x-1">
+                          {item.status !== 'IN_PROGRESS' && item.status !== 'APPROVED' && (
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => handleFullApprove(item)}
+                              className="px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-black cursor-pointer disabled:opacity-50"
+                            >
+                              ACC
+                            </button>
+                          )}
+                          {item.status !== 'IN_PROGRESS' && (
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => openPartialModal(item, 'PARTIAL')}
+                              className="px-2 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-[10px] font-black cursor-pointer disabled:opacity-50"
+                            >
+                              Ubah
+                            </button>
+                          )}
+                          {item.status !== 'IN_PROGRESS' && item.status !== 'REJECTED' && (
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => openPartialModal(item, 'REJECT')}
+                              className="px-2 py-1 rounded-lg bg-rose-600/20 hover:bg-rose-600/40 text-rose-300 border border-rose-500/30 text-[10px] font-black cursor-pointer disabled:opacity-50"
+                            >
+                              Tolak
+                            </button>
+                          )}
+                        </td>
+                      )}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
         ) : (
           <div className="divide-y divide-slate-800/80">
