@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mockup: Roster Jadwal & Auto-Audit (Tanpa Cocokin Manual)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { background: #0f131a; color: #e2e8f0; font-family: Inter, system-ui, sans-serif; user-select: none; }
+    .cell-btn { transition: transform 0.08s ease, box-shadow 0.12s ease; }
+    .cell-btn:active { transform: scale(0.92); }
+    .custom-scroll::-webkit-scrollbar { height: 8px; width: 8px; }
+    .custom-scroll::-webkit-scrollbar-track { background: #11151d; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: #2d3748; border-radius: 6px; }
+  </style>
+</head>
+<body class="min-h-screen p-3 sm:p-6">
+  <div class="max-w-7xl mx-auto space-y-5">
+
+    <!-- Top Mockup Banner -->
+    <div class="bg-gradient-to-r from-indigo-950 via-slate-900 to-emerald-950 border border-indigo-500/40 rounded-3xl p-4 sm:p-5 shadow-2xl flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div>
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-amber-400/20 text-amber-300 border border-amber-400/40">
+            🧪 INTERACTIVE MOCKUP (SIMULASI SAJA)
+          </span>
+          <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+            0% Cocokin Manual
+          </span>
+        </div>
+        <h1 class="text-lg sm:text-xl font-black text-white mt-1.5">
+          Simulasi Input Roster Captain &amp; Auto-Audit Akhir Bulan
+        </h1>
+        <p class="text-xs text-slate-300 mt-0.5">
+          Coba klik atau geser (drag) pada tanggal di bawah untuk merasakan seberapa cepat Captain mengisi Roster, dan lihat bagaimana sistem langsung mendeteksi <strong>Expected vs Real Hari Kerja</strong> serta <strong>Alpa / Tukar Shift</strong>.
+        </p>
+      </div>
+
+      <!-- Role & View Switcher -->
+      <div class="flex flex-wrap items-center gap-2 shrink-0">
+        <button onclick="setMainTab('ROSTER')" id="tab-roster" class="px-4 py-2 rounded-xl text-xs font-black bg-blue-600 text-white shadow-md cursor-pointer">
+          📅 1. Input Roster (Captain)
+        </button>
+        <button onclick="setMainTab('RECON')" id="tab-recon" class="px-4 py-2 rounded-xl text-xs font-black bg-[#161b24] text-slate-300 border border-slate-700 hover:text-white cursor-pointer">
+          ⚡ 2. Hasil Auto-Audit (Manager)
+        </button>
+      </div>
+    </div>
+
+    <!-- TAB 1: ROSTER INPUT GRID -->
+    <div id="view-roster" class="space-y-4">
+      <!-- Toolbar: Paint Brush + Quick Macros -->
+      <div class="bg-[#161b24] border border-slate-800 rounded-3xl p-4 shadow-xl space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-xs font-black text-slate-400 uppercase mr-1">Divisi:</span>
+            <select id="div-select" onchange="renderAll()" class="bg-[#11151d] border border-slate-700 rounded-xl px-3 py-1.5 text-xs font-bold text-white">
+              <option value="SERVER">LuckyCat • Bar, Cashier, and Server (Captain View)</option>
+              <option value="KITCHEN">LuckyCat • Kitchen (Captain View)</option>
+            </select>
+            <span class="px-2.5 py-1 rounded-xl bg-slate-800 text-[11px] font-bold text-slate-300">
+              Periode: 1 – 14 Des 2026 (2 Minggu)
+            </span>
+          </div>
+
+          <!-- Time-Saving Macros -->
+          <div class="flex flex-wrap items-center gap-2">
+            <button onclick="copyWeek1ToWeek2()" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-black shadow-sm cursor-pointer">
+              📋 Copy Minggu 1 → Minggu 2
+            </button>
+            <button onclick="autoFillPattern()" class="px-3 py-1.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/40 text-emerald-300 text-xs font-black cursor-pointer">
+              ⚡ Auto-Pola 6 Kerja 1 OFF
+            </button>
+            <button onclick="showToast('Simulasi: File Excel Roster Captain berhasil di-import ke grid!')" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-bold cursor-pointer">
+              📥 Import Excel
+            </button>
+          </div>
+        </div>
+
+        <!-- Paint Brush Selector -->
+        <div class="pt-3 border-t border-slate-800 flex flex-wrap items-center gap-2">
+          <span class="text-[11px] font-black text-amber-300 uppercase">🖌️ Kuas Isi Cepat (Klik / Tahan &amp; Geser di Tabel):</span>
+          <div id="brush-bar" class="flex flex-wrap gap-1.5"></div>
+          <span class="text-[11px] text-slate-400 ml-auto hidden sm:inline">
+            Tip: Tahan klik kiri mouse lalu geser ke kanan untuk isi 1 minggu dalam 1 detik!
+          </span>
+        </div>
+      </div>
+
+      <!-- Grid Table -->
+      <div class="bg-[#161b24] border border-slate-800 rounded-3xl overflow-hidden shadow-2xl">
+        <div class="overflow-x-auto custom-scroll">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead id="roster-thead"></thead>
+            <tbody id="roster-tbody" class="divide-y divide-slate-800/80"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Legend -->
+      <div class="flex flex-wrap items-center justify-between gap-2 px-2 text-[11px] text-slate-400 font-bold">
+        <div class="flex flex-wrap items-center gap-3">
+          <span><strong class="text-blue-300">S1</strong> = Shift 1 (10:00-19:00)</span>
+          <span><strong class="text-indigo-300">S2</strong> = Shift 2 (14:00-23:00)</span>
+          <span><strong class="text-amber-300">S3</strong> = Shift 3 (18:30-03:30)</span>
+          <span><strong class="text-slate-300">OFF</strong> = Libur</span>
+          <span><strong class="text-sky-300">C / I / S</strong> = Cuti / Izin / Sakit (Auto dari Pengajuan ACC)</span>
+        </div>
+        <span class="text-emerald-300">🔒 Tanggal yang sudah lewat otomatis terkunci untuk Captain</span>
+      </div>
+    </div>
+
+    <!-- TAB 2: AUTO-RECONCILIATION (MANAGER VIEW) -->
+    <div id="view-recon" class="hidden space-y-4">
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div class="bg-[#161b24] border border-slate-800 rounded-2xl p-4">
+          <span class="text-[10px] font-black text-slate-400 uppercase">Total Staff</span>
+          <div id="kpi-staff" class="text-2xl font-black text-white mt-1">0</div>
+        </div>
+        <div class="bg-[#161b24] border border-emerald-500/30 rounded-2xl p-4">
+          <span class="text-[10px] font-black text-emerald-300 uppercase">Cocok Sempurna</span>
+          <div id="kpi-match" class="text-2xl font-black text-emerald-400 mt-1">0</div>
+        </div>
+        <div class="bg-[#161b24] border border-rose-500/30 rounded-2xl p-4">
+          <span class="text-[10px] font-black text-rose-300 uppercase">Alpa (Jadwal Ada, Absen Kosong)</span>
+          <div id="kpi-alpa" class="text-2xl font-black text-rose-400 mt-1">0</div>
+        </div>
+        <div class="bg-[#161b24] border border-amber-500/30 rounded-2xl p-4">
+          <span class="text-[10px] font-black text-amber-300 uppercase">Masuk di Hari OFF / Beda Shift</span>
+          <div id="kpi-anom" class="text-2xl font-black text-amber-400 mt-1">0</div>
+        </div>
+      </div>
+
+      <div class="bg-[#161b24] border border-slate-800 rounded-3xl p-5 shadow-xl space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-black text-white">Rekap Otomatis: Expected Roster vs Real Absensi</h3>
+            <p class="text-xs text-slate-400">Manager tidak perlu lagi print schedule &amp; cocokin manual. Sistem langsung menampilkan selisihnya di sini:</p>
+          </div>
+          <button onclick="showToast('Simulasi: Export Excel lengkap dengan Matriks Harian + Expected vs Real siap diunduh!')" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black cursor-pointer">
+            📊 Export Excel Otomatis
+          </button>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-[#11151d] border-b border-slate-800 text-[10px] font-black uppercase text-slate-400">
+                <th class="py-3 px-3">Staff</th>
+                <th class="py-3 px-3 text-center">Expected (Roster)</th>
+                <th class="py-3 px-3 text-center">Real (Check-In)</th>
+                <th class="py-3 px-3 text-center">Selisih</th>
+                <th class="py-3 px-3">Temuan Otomatis Sistem</th>
+                <th class="py-3 px-3 text-right">Tindakan 1-Klik</th>
+              </tr>
+            </thead>
+            <tbody id="recon-tbody" class="divide-y divide-slate-800/80"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Toast -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 hidden px-4 py-3 rounded-2xl bg-emerald-600 text-white text-xs font-black shadow-2xl"></div>
+  </div>
+
+  <script>
+    const DAYS = [
+      { d: '01', label: 'Sel', locked: true },
+      { d: '02', label: 'Rab', locked: true },
+      { d: '03', label: 'Kam', locked: true },
+      { d: '04', label: 'Jum', locked: false, today: true },
+      { d: '05', label: 'Sab', locked: false },
+      { d: '06', label: 'Min', locked: false },
+      { d: '07', label: 'Sen', locked: false },
+      { d: '08', label: 'Sel', locked: false },
+      { d: '09', label: 'Rab', locked: false },
+      { d: '10', label: 'Kam', locked: false },
+      { d: '11', label: 'Jum', locked: false },
+      { d: '12', label: 'Sab', locked: false },
+      { d: '13', label: 'Min', locked: false },
+      { d: '14', label: 'Sen', locked: false }
+    ];
+
+    const CODES = {
+      S1:   { label: 'S1',   cls: 'bg-blue-600/25 text-blue-300 border-blue-500/50', work: true },
+      S2:   { label: 'S2',   cls: 'bg-indigo-600/25 text-indigo-300 border-indigo-500/50', work: true },
+      S3:   { label: 'S3',   cls: 'bg-amber-600/25 text-amber-300 border-amber-500/50', work: true },
+      OFF:  { label: 'OFF',  cls: 'bg-slate-800 text-slate-400 border-slate-700', work: false },
+      CUTI: { label: 'CUTI', cls: 'bg-sky-600/25 text-sky-300 border-sky-500/50', work: false }
+    };
+
+    const STAFF_DATA = {
+      SERVER: [
+        {
+          name: 'Noel', role: 'Server',
+          roster: ['S1','S1','OFF','S2','S3','S3','S3','S1','S1','OFF','S2','S3','S3','S3'],
+          // Simulated actual check-ins for days 1-4
+          actual: ['S1','S1','S1','S2'] // Day 3 was OFF in roster, but Noel checked in (Masuk di Hari OFF!)
+        },
+        {
+          name: 'Arif', role: 'Server',
+          roster: ['S2','S2','S2','S2','OFF','S1','S1','S2','S2','S2','S2','OFF','S1','S1'],
+          actual: ['S2', null, 'S2', 'S2'] // Day 2 was S2 in roster, no check-in -> ALPA!
+        },
+        {
+          name: 'Jessica', role: 'Server',
+          roster: ['S1','S1','S1','OFF','S2','S2','S2','S1','S1','S1','OFF','S2','S2','S2'],
+          actual: ['S1','S3','S1', null] // Day 2 roster S1, checked in S3 -> BEDA SHIFT!
+        },
+        {
+          name: 'Roni', role: 'Server',
+          roster: ['S3','S3','S3','S3','S3','OFF','S1','S3','S3','S3','S3','S3','OFF','S1'],
+          actual: ['S3','S3','S3','S3'] // Perfect match!
+        },
+        {
+          name: 'Manda', role: 'Cashier',
+          roster: ['S1','CUTI','S1','S1','S2','S2','OFF','S1','S1','S1','S1','S2','S2','OFF'],
+          actual: ['S1', null, 'S1', 'S1'] // Day 2 was CUTI ACC -> Clean!
+        }
+      ],
+      KITCHEN: [
+        {
+          name: 'Martha', role: 'Cook',
+          roster: ['S1','S1','S1','OFF','S2','S2','S2','S1','S1','S1','OFF','S2','S2','S2'],
+          actual: ['S1','S1','S1', null]
+        },
+        {
+          name: 'Harun', role: 'Helper',
+          roster: ['S2','S2','OFF','S1','S1','S1','S1','S2','S2','OFF','S1','S1','S1','S1'],
+          actual: ['S2','S2','S1','S1'] // Masuk di Hari OFF tgl 3
+        }
+      ]
+    };
+
+    let activeBrush = 'S1';
+    let isMouseDown = false;
+    window.addEventListener('mouseup', () => { isMouseDown = false; });
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = '✓ ' + msg;
+      el.classList.remove('hidden');
+      clearTimeout(window._t);
+      window._t = setTimeout(() => el.classList.add('hidden'), 2800);
+    }
+
+    function setMainTab(tab) {
+      document.getElementById('view-roster').classList.toggle('hidden', tab !== 'ROSTER');
+      document.getElementById('view-recon').classList.toggle('hidden', tab !== 'RECON');
+      document.getElementById('tab-roster').className = tab === 'ROSTER'
+        ? 'px-4 py-2 rounded-xl text-xs font-black bg-blue-600 text-white shadow-md cursor-pointer'
+        : 'px-4 py-2 rounded-xl text-xs font-black bg-[#161b24] text-slate-300 border border-slate-700 hover:text-white cursor-pointer';
+      document.getElementById('tab-recon').className = tab === 'RECON'
+        ? 'px-4 py-2 rounded-xl text-xs font-black bg-emerald-600 text-white shadow-md cursor-pointer'
+        : 'px-4 py-2 rounded-xl text-xs font-black bg-[#161b24] text-slate-300 border border-slate-700 hover:text-white cursor-pointer';
+      if (tab === 'RECON') renderRecon();
+    }
+
+    function renderBrushes() {
+      const bar = document.getElementById('brush-bar');
+      bar.innerHTML = Object.keys(CODES).map((k) => {
+        const active = activeBrush === k;
+        return `<button onclick="activeBrush='${k}'; renderBrushes();" class="px-3 py-1 rounded-xl text-[11px] font-black border cursor-pointer ${CODES[k].cls} ${active ? 'ring-2 ring-white scale-105' : 'opacity-70 hover:opacity-100'}">${CODES[k].label}</button>`;
+      }).join('');
+    }
+
+    function paintCell(staffIdx, dayIdx) {
+      const divKey = document.getElementById('div-select').value;
+      const day = DAYS[dayIdx];
+      if (day.locked) {
+        showToast('Tanggal sudah lewat — hanya Manager yang bisa ubah!');
+        return;
+      }
+      STAFF_DATA[divKey][staffIdx].roster[dayIdx] = activeBrush;
+      renderTable();
+    }
+
+    function copyWeek1ToWeek2() {
+      const divKey = document.getElementById('div-select').value;
+      STAFF_DATA[divKey].forEach((st) => {
+        for (let i = 0; i < 7; i++) {
+          if (!DAYS[i + 7].locked) {
+            st.roster[i + 7] = st.roster[i];
+          }
+        }
+      });
+      renderTable();
+      showToast('Jadwal Minggu 1 berhasil disalin ke Minggu 2!');
+    }
+
+    function autoFillPattern() {
+      const divKey = document.getElementById('div-select').value;
+      const shifts = ['S1', 'S2', 'S3'];
+      STAFF_DATA[divKey].forEach((st, idx) => {
+        const base = shifts[idx % shifts.length];
+        for (let i = 0; i < 14; i++) {
+          if (!DAYS[i].locked) {
+            st.roster[i] = ((i + idx) % 7 === 6) ? 'OFF' : base;
+          }
+        }
+      });
+      renderTable();
+      showToast('Pola 6 hari kerja + 1 hari OFF berhasil diisi otomatis!');
+    }
+
+    function renderTable() {
+      const divKey = document.getElementById('div-select').value;
+      const list = STAFF_DATA[divKey];
+
+      const thead = document.getElementById('roster-thead');
+      thead.innerHTML = `
+        <tr class="bg-[#11151d] border-b border-slate-800 text-[10px] font-black uppercase text-slate-400">
+          <th class="py-3 px-4 sticky left-0 bg-[#11151d] z-10 min-w-[140px]">Nama Staff</th>
+          ${DAYS.map((day) => `
+            <th class="py-2 px-1.5 text-center min-w-[50px] ${day.today ? 'bg-blue-950/50 text-blue-300' : ''}">
+              <div>${day.label}</div>
+              <div class="text-white font-mono">${day.d}</div>
+              ${day.locked ? '<div class="text-[8px] text-slate-500">🔒</div>' : ''}
+            </th>
+          `).join('')}
+          <th class="py-3 px-3 text-center bg-[#0d1118]">Expected</th>
+          <th class="py-3 px-3 text-center bg-[#0d1118]">OFF</th>
+        </tr>
+      `;
+
+      const tbody = document.getElementById('roster-tbody');
+      tbody.innerHTML = list.map((st, sIdx) => {
+        const expected = st.roster.filter((c) => CODES[c]?.work).length;
+        const offCount = st.roster.filter((c) => c === 'OFF').length;
+        return `
+          <tr class="hover:bg-[#1b2230]/40">
+            <td class="py-2.5 px-4 sticky left-0 bg-[#161b24] z-10 border-r border-slate-800">
+              <div class="font-black text-white">${st.name}</div>
+              <div class="text-[10px] text-slate-400">${st.role}</div>
+            </td>
+            ${st.roster.map((code, dIdx) => {
+              const day = DAYS[dIdx];
+              const meta = CODES[code] || CODES.OFF;
+              return `
+                <td class="p-1 text-center ${day.today ? 'bg-blue-950/20' : ''}">
+                  <button
+                    type="button"
+                    onmousedown="isMouseDown=true; paintCell(${sIdx}, ${dIdx})"
+                    onmouseenter="if(isMouseDown) paintCell(${sIdx}, ${dIdx})"
+                    class="cell-btn w-full py-1.5 rounded-lg border text-[10px] font-black cursor-pointer ${meta.cls} ${day.locked ? 'opacity-70 cursor-not-allowed' : ''}"
+                  >
+                    ${meta.label}
+                  </button>
+                </td>
+              `;
+            }).join('')}
+            <td class="py-2.5 px-3 text-center font-mono font-black text-emerald-300 bg-[#11151d]">${expected} hr</td>
+            <td class="py-2.5 px-3 text-center font-mono font-bold text-slate-400 bg-[#11151d]">${offCount} hr</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderRecon() {
+      const divKey = document.getElementById('div-select').value;
+      const list = STAFF_DATA[divKey];
+      let matchCnt = 0, alpaCnt = 0, anomCnt = 0;
+
+      const rowsHtml = list.map((st) => {
+        // Compare days 1..4 (past + today)
+        let expPassed = 0;
+        let realPassed = 0;
+        const findings = [];
+
+        for (let i = 0; i < 4; i++) {
+          const r = st.roster[i];
+          const a = st.actual[i];
+          const isWorkRoster = CODES[r]?.work;
+          if (isWorkRoster) expPassed++;
+          if (a) realPassed++;
+
+          if (isWorkRoster && !a) {
+            alpaCnt++;
+            findings.push(`<span class="px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/30 text-[10px] font-black">Tgl ${DAYS[i].d}: ALPA (Jadwal ${r}, tidak absen)</span>`);
+          } else if (r === 'OFF' && a) {
+            anomCnt++;
+            findings.push(`<span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[10px] font-black">Tgl ${DAYS[i].d}: Masuk di Hari OFF (${a})</span>`);
+          } else if (isWorkRoster && a && r !== a) {
+            anomCnt++;
+            findings.push(`<span class="px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/30 text-[10px] font-black">Tgl ${DAYS[i].d}: Beda Shift (Jadwal ${r}, Masuk ${a})</span>`);
+          }
+        }
+
+        if (findings.length === 0) {
+          matchCnt++;
+          findings.push(`<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[10px] font-black">✅ 100% Sesuai Roster</span>`);
+        }
+
+        const diff = realPassed - expPassed;
+        return `
+          <tr class="hover:bg-[#1b2230]/50">
+            <td class="py-3 px-3">
+              <div class="font-black text-white">${st.name}</div>
+              <div class="text-[10px] text-slate-400">${st.role}</div>
+            </td>
+            <td class="py-3 px-3 text-center font-mono font-black text-slate-200">${expPassed} hr</td>
+            <td class="py-3 px-3 text-center font-mono font-black text-emerald-300">${realPassed} hr</td>
+            <td class="py-3 px-3 text-center font-mono font-black ${diff === 0 ? 'text-slate-400' : diff > 0 ? 'text-amber-300' : 'text-rose-400'}">
+              ${diff > 0 ? '+' + diff : diff} hr
+            </td>
+            <td class="py-3 px-3">
+              <div class="flex flex-wrap gap-1.5">${findings.join('')}</div>
+            </td>
+            <td class="py-3 px-3 text-right">
+              ${diff === 0 && findings[0].includes('100%')
+                ? '<span class="text-[11px] font-black text-emerald-400">CLEAR</span>'
+                : `<button onclick="showToast('Simulasi: Anomali ${st.name} disesuaikan ke payroll!')" class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-[11px] font-black cursor-pointer">Sesuaikan</button>`}
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      document.getElementById('kpi-staff').textContent = list.length;
+      document.getElementById('kpi-match').textContent = matchCnt;
+      document.getElementById('kpi-alpa').textContent = alpaCnt;
+      document.getElementById('kpi-anom').textContent = anomCnt;
+      document.getElementById('recon-tbody').innerHTML = rowsHtml;
+    }
+
+    function renderAll() {
+      renderBrushes();
+      renderTable();
+      renderRecon();
+    }
+    renderAll();
+  </script>
+</body>
+</html>
