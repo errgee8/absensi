@@ -1088,7 +1088,8 @@ export function computeExecutiveAnalytics({
 }) {
   const { curStart, curEnd, prevKey, prevStart, prevEnd } = getMonthDateBounds(monthKey);
   const todayYMD = getWitaNowParts().ymd;
-  const auditEnd = curEnd < todayYMD ? curEnd : todayYMD;
+  const yesterdayYMD = addDaysYMD(todayYMD, -1);
+  const auditEnd = curEnd < yesterdayYMD ? curEnd : yesterdayYMD;
 
   const filteredStaff = (staffList || []).filter((s) => {
     if (!s.is_active) return false;
@@ -1151,16 +1152,18 @@ export function computeExecutiveAnalytics({
   const curM = computeShiftMetrics(curShifts);
   const prevM = computeShiftMetrics(prevShifts);
 
-  // Roster Auto-Audit for current month up to today
-  const rosterAudit = computeRosterAudit({
-    startDate: curStart,
-    endDate: auditEnd >= curStart ? auditEnd : curStart,
-    staffList: filteredStaff,
-    shifts: curShifts.map((s) => ({ ...s, date: s.date || s.shift_date })),
-    leaves,
-    allWeeks,
-    schedules
-  });
+  // Roster Auto-Audit for completed days in current month (exclude today so unstarted shifts are never marked ALPA)
+  const rosterAudit = auditEnd >= curStart
+    ? computeRosterAudit({
+        startDate: curStart,
+        endDate: auditEnd,
+        staffList: filteredStaff,
+        shifts: curShifts.map((s) => ({ ...s, date: s.date || s.shift_date })),
+        leaves,
+        allWeeks,
+        schedules
+      })
+    : { rows: [] };
   const totalExpected = rosterAudit.rows.reduce((acc, r) => acc + r.expectedDays, 0);
   const totalReal = rosterAudit.rows.reduce((acc, r) => acc + r.realDays, 0);
   const totalAlpa = rosterAudit.rows.reduce((acc, r) => acc + r.alpaDays, 0);
@@ -1353,11 +1356,14 @@ export function computeExecutiveAnalytics({
   // Division compliance
   const divMap = new Map();
   for (const s of staffScores) {
+    if (String(s.name || '').toLowerCase().startsWith('test')) continue;
     const key = `${s.division} (${(s.venue || '').toLowerCase().includes('jp') ? 'JP' : 'LC'})`;
-    const cur = divMap.get(key) || { div: key, total: 0, onTime: 0, bestHero: null };
+    const cur = divMap.get(key) || { div: key, total: 0, onTime: 0, staffCount: 0, lateStaffCount: 0, bestHero: null };
+    cur.staffCount += 1;
+    if (s.lateCount > 0) cur.lateStaffCount += 1;
     cur.total += s.totalShifts;
     cur.onTime += s.onTime;
-    if (!cur.bestHero || s.bonusScore > cur.bestHero.bonusScore) {
+    if (s.totalShifts > 0 && (!cur.bestHero || s.bonusScore > cur.bestHero.bonusScore)) {
       cur.bestHero = s;
     }
     divMap.set(key, cur);
@@ -1365,6 +1371,8 @@ export function computeExecutiveAnalytics({
   const divisions = Array.from(divMap.values())
     .map((dv) => ({
       div: dv.div,
+      staffCount: dv.staffCount,
+      lateStaffCount: dv.lateStaffCount,
       pct: dv.total > 0 ? Math.round((dv.onTime / dv.total) * 100) : 100,
       hero: dv.bestHero
         ? `${dv.bestHero.name} (${dv.bestHero.backup > 0 ? `${dv.bestHero.backup}x Backup OFF` : `${dv.bestHero.lateCount}x Telat`})`
