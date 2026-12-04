@@ -22,6 +22,7 @@ import {
   getStaffList,
   getRosterToiletAlerts,
   isLuckyCatServer,
+  isLuckyCatFloorDivision,
   expandScheduleOptionsWithFloors,
   validateAndNormalizeServerFloors
 } from '../../utils/api';
@@ -230,7 +231,7 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
     }
     const weekEntries = [];
     for (const st of divisionStaff) {
-      if (!isLuckyCatServer(st.venue, st.division)) continue;
+      if (!isLuckyCatFloorDivision(st.venue, st.division)) continue;
       for (const d of dates) {
         const c = entriesByStaff[String(st.id)]?.[d.date];
         if (c) weekEntries.push(c);
@@ -623,22 +624,22 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                 if (cell.isOff) return { bg: '#86efac', title: 'Off', sub: '' };
                 const startH = cell.startTime ? parseInt(String(cell.startTime).slice(0, 2), 10) : 10;
                 const isMorning = !Number.isNaN(startH) && startH < 14;
+                const lcFloorDiv = isLuckyCatFloorDivision(staff?.venue, myDiv);
                 const effectiveFloor = cell.floor || (isServerLC && isMorning ? 'Lt. 3' : '');
                 const isLt1 = String(effectiveFloor).toLowerCase().includes('1');
                 const isLt3 = String(effectiveFloor).toLowerCase().includes('3');
-                let bg = isMorning ? '#7dd3fc' : isLt1 ? '#e9d5ff' : '#fed7aa';
+                let bg = isMorning ? (isLt1 ? '#ddd6fe' : '#7dd3fc') : (isLt1 ? '#e9d5ff' : '#fed7aa');
                 const noteLower = String(cell.note || '').toLowerCase();
                 if (noteLower.includes('lt 1') || noteLower.includes('lantai 1')) bg = '#f0abfc';
                 else if (cell.note) bg = '#fde047';
-                const title = isMorning
-                  ? (isServerLC ? 'Morning (Lt. 3)' : 'Morning')
-                  : isLt1
-                    ? 'Night (Lt. 1)'
-                    : isLt3
-                      ? 'Night (Lt. 3)'
-                      : isServerLC
-                        ? 'Night (Pilih Lt!)'
-                        : 'Night';
+                const baseLabel = isMorning ? 'Morning' : 'Night';
+                const title = isLt1
+                  ? `${baseLabel} (Lt. 1)`
+                  : isLt3
+                    ? `${baseLabel} (Lt. 3)`
+                    : lcFloorDiv
+                      ? `${baseLabel} (Pilih Lt!)`
+                      : baseLabel;
                 const sub = [effectiveFloor, cell.note].filter(Boolean).join(' • ');
                 return { bg, title, sub };
               };
@@ -1092,9 +1093,9 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                               <div className="text-[9px] opacity-80">Libur</div>
                             </button>
                           </div>
-                          {cell && !cell.isOff && isLuckyCatServer(st.venue, st.division) && !(Number(cell.shiftNumber) === 1 || (cell.startTime && parseInt(String(cell.startTime).slice(0, 2), 10) < 14)) && !String(cell.floor || '').trim() && (
+                          {cell && !cell.isOff && isLuckyCatFloorDivision(st.venue, st.division) && !(isLuckyCatServer(st.venue, st.division) && (Number(cell.shiftNumber) === 1 || (cell.startTime && parseInt(String(cell.startTime).slice(0, 2), 10) < 14))) && !String(cell.floor || '').trim() && (
                             <div className="text-[10px] font-black text-amber-300 bg-rose-500/15 border border-rose-500/40 rounded-lg px-2 py-1">
-                              ⚠️ Wajib pilih Lt. 1 atau Lt. 3 untuk Shift 2 sebelum simpan!
+                              ⚠️ Wajib pilih Lt. 1 atau Lt. 3 sebelum simpan!
                             </div>
                           )}
                           {/* Quick Note / Piket Chips (Per Outlet, Division & Floor Rules) */}
@@ -1203,9 +1204,9 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                                 <div className="text-[9px] opacity-80">Libur</div>
                               </button>
                             </div>
-                            {cell && !cell.isOff && isLuckyCatServer(targetSt.venue, targetSt.division) && !(Number(cell.shiftNumber) === 1 || (cell.startTime && parseInt(String(cell.startTime).slice(0, 2), 10) < 14)) && !String(cell.floor || '').trim() && (
+                            {cell && !cell.isOff && isLuckyCatFloorDivision(targetSt.venue, targetSt.division) && !(isLuckyCatServer(targetSt.venue, targetSt.division) && (Number(cell.shiftNumber) === 1 || (cell.startTime && parseInt(String(cell.startTime).slice(0, 2), 10) < 14))) && !String(cell.floor || '').trim() && (
                               <div className="text-[10px] font-black text-amber-300 bg-rose-500/15 border border-rose-500/40 rounded-lg px-2 py-1">
-                                ⚠️ Wajib pilih Lt. 1 atau Lt. 3 untuk Shift 2 sebelum simpan!
+                                ⚠️ Wajib pilih Lt. 1 atau Lt. 3 sebelum simpan!
                               </div>
                             )}
                             <div className="flex flex-wrap items-center gap-1 pt-1 border-t border-slate-800/80">

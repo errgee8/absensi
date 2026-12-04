@@ -24,6 +24,7 @@ import {
   triggerShiftReminders,
   getAdminStaffList,
   isLuckyCatServer,
+  isLuckyCatFloorDivision,
   expandScheduleOptionsWithFloors,
   validateAndNormalizeServerFloors
 } from '../../utils/api';
@@ -247,7 +248,7 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, initia
     // Also check if any visible LuckyCat Server Shift 2 cells in this week are still missing floor
     const weekEntries = [];
     for (const st of filteredStaff) {
-      if (!isLuckyCatServer(st.venue, st.division)) continue;
+      if (!isLuckyCatFloorDivision(st.venue, st.division)) continue;
       for (const d of dates) {
         const c = entriesByStaff[String(st.id)]?.[d.date];
         if (c) weekEntries.push(c);
@@ -519,22 +520,22 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, initia
           const startH = cell.startTime ? parseInt(String(cell.startTime).slice(0, 2), 10) : 10;
           const isMorning = !Number.isNaN(startH) && startH < 14;
           const lcServer = st && isLuckyCatServer(st.venue, st.division);
+          const lcFloorDiv = st && isLuckyCatFloorDivision(st.venue, st.division);
           const effectiveFloor = cell.floor || (lcServer && isMorning ? 'Lt. 3' : '');
           const isLt1 = String(effectiveFloor).toLowerCase().includes('1');
           const isLt3 = String(effectiveFloor).toLowerCase().includes('3');
-          let bg = isMorning ? '#7dd3fc' : isLt1 ? '#e9d5ff' : '#fed7aa';
+          let bg = isMorning ? (isLt1 ? '#ddd6fe' : '#7dd3fc') : (isLt1 ? '#e9d5ff' : '#fed7aa');
           const noteLower = String(cell.note || '').toLowerCase();
           if (noteLower.includes('lt 1') || noteLower.includes('lantai 1')) bg = '#f0abfc';
           else if (cell.note) bg = '#fde047';
-          const title = isMorning
-            ? (lcServer ? 'Morning (Lt. 3)' : 'Morning')
-            : isLt1
-              ? 'Night (Lt. 1)'
-              : isLt3
-                ? 'Night (Lt. 3)'
-                : lcServer
-                  ? 'Night (Pilih Lt!)'
-                  : 'Night';
+          const baseLabel = isMorning ? 'Morning' : 'Night';
+          const title = isLt1
+            ? `${baseLabel} (Lt. 1)`
+            : isLt3
+              ? `${baseLabel} (Lt. 3)`
+              : lcFloorDiv
+                ? `${baseLabel} (Pilih Lt!)`
+                : baseLabel;
           return {
             bg,
             title,
@@ -823,10 +824,11 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, initia
                             const leaveLbl = cell?.leaveType || (['CUTI', 'IZIN', 'SAKIT'].includes(String(cell?.label || '').toUpperCase()) ? String(cell.label).toUpperCase() : '');
                             const isOff = !cell || cell.isOff;
                             const lcServer = isLuckyCatServer(st.venue, st.division);
+                            const lcFloorDiv = isLuckyCatFloorDivision(st.venue, st.division);
                             const startH = cell?.startTime ? parseInt(String(cell.startTime).slice(0, 2), 10) : 10;
                             const isShift1 = Number(cell?.shiftNumber) === 1 || (!Number.isNaN(startH) && startH < 14);
                             const effFloor = !isOff ? (cell.floor || (lcServer && isShift1 ? 'Lt. 3' : '')) : '';
-                            const missingFloor = !leaveLbl && !isOff && lcServer && !isShift1 && !effFloor;
+                            const missingFloor = !leaveLbl && !isOff && lcFloorDiv && !(lcServer && isShift1) && !effFloor;
                             const label = leaveLbl ? leaveLbl : isOff ? 'OFF' : `${effFloor ? effFloor + ' • ' : ''}${cell.label}`;
                             const isLt1 = !isOff && String(effFloor).toLowerCase().includes('1');
                             return (
