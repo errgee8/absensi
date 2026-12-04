@@ -394,10 +394,12 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
     }
     if (divLower.includes('server') && !venueLower.includes('jp')) {
       if (!cell || cell.isOff) return [];
-      return [
-        { label: 'Piket Toilet Lt 1', icon: '🚽' },
-        { label: 'Piket Toilet Lt 3', icon: '🚽' }
-      ];
+      const startH = cell.startTime ? parseInt(String(cell.startTime).slice(0, 2), 10) : 10;
+      const isNight = !Number.isNaN(startH) && startH >= 18;
+      const fl = String(cell.floor || (!isNight ? 'Lt. 3' : ''));
+      if (fl.includes('1')) return [{ label: 'Piket Toilet Lt 1', icon: '🚽' }];
+      if (fl.includes('3')) return [{ label: 'Piket Toilet Lt 3', icon: '🚽' }];
+      return [];
     }
     return [];
   };
@@ -622,7 +624,8 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                 const startH = cell.startTime ? parseInt(String(cell.startTime).slice(0, 2), 10) : 10;
                 const isMorning = !Number.isNaN(startH) && startH < 14;
                 const lcFloorDiv = isLuckyCatFloorDivision(staff?.venue, myDiv);
-                const effectiveFloor = cell.floor || (isServerLC && isMorning ? 'Lt. 3' : '');
+                const isNight = !Number.isNaN(startH) && startH >= 18;
+                const effectiveFloor = cell.floor || (lcFloorDiv && !isNight ? 'Lt. 3' : '');
                 const isLt1 = String(effectiveFloor).toLowerCase().includes('1');
                 const isLt3 = String(effectiveFloor).toLowerCase().includes('3');
                 let bg = isMorning ? (isLt1 ? '#ddd6fe' : '#7dd3fc') : (isLt1 ? '#e9d5ff' : '#fed7aa');
@@ -1090,9 +1093,9 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                               <div className="text-[9px] opacity-80">Libur</div>
                             </button>
                           </div>
-                          {cell && !cell.isOff && isLuckyCatFloorDivision(st.venue, st.division) && !(isLuckyCatServer(st.venue, st.division) && (Number(cell.shiftNumber) === 1 || (cell.startTime && parseInt(String(cell.startTime).slice(0, 2), 10) < 14))) && !String(cell.floor || '').trim() && (
+                          {cell && !cell.isOff && isLuckyCatFloorDivision(st.venue, st.division) && (cell.startTime && parseInt(String(cell.startTime).slice(0, 2), 10) >= 18) && !String(cell.floor || '').trim() && (
                             <div className="text-[10px] font-black text-amber-300 bg-rose-500/15 border border-rose-500/40 rounded-lg px-2 py-1">
-                              ⚠️ Wajib pilih Lt. 1 atau Lt. 3 sebelum simpan!
+                              ⚠️ Wajib pilih Lt. 1 atau Lt. 3 untuk Shift Malam sebelum simpan!
                             </div>
                           )}
                           {/* Quick Note / Piket Chips (Per Outlet, Division & Floor Rules) */}
@@ -1201,9 +1204,9 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                                 <div className="text-[9px] opacity-80">Libur</div>
                               </button>
                             </div>
-                            {cell && !cell.isOff && isLuckyCatFloorDivision(targetSt.venue, targetSt.division) && !(isLuckyCatServer(targetSt.venue, targetSt.division) && (Number(cell.shiftNumber) === 1 || (cell.startTime && parseInt(String(cell.startTime).slice(0, 2), 10) < 14))) && !String(cell.floor || '').trim() && (
+                            {cell && !cell.isOff && isLuckyCatFloorDivision(targetSt.venue, targetSt.division) && (cell.startTime && parseInt(String(cell.startTime).slice(0, 2), 10) >= 18) && !String(cell.floor || '').trim() && (
                               <div className="text-[10px] font-black text-amber-300 bg-rose-500/15 border border-rose-500/40 rounded-lg px-2 py-1">
-                                ⚠️ Wajib pilih Lt. 1 atau Lt. 3 sebelum simpan!
+                                ⚠️ Wajib pilih Lt. 1 atau Lt. 3 untuk Shift Malam sebelum simpan!
                               </div>
                             )}
                             <div className="flex flex-wrap items-center gap-1 pt-1 border-t border-slate-800/80">

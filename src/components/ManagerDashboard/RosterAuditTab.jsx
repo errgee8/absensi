@@ -163,14 +163,21 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, initia
     });
   }, [staffList, venueFilter, divisionFilter]);
 
-  // Connected live schedules for the selected venue/division
+  // Connected live schedules for the selected venue/division (deduplicated so no double buttons)
   const availableShifts = useMemo(() => {
     const filtered = schedules.filter((sc) => {
       if (venueFilter !== 'ALL' && sc.venue !== venueFilter) return false;
       if (divisionFilter !== 'ALL' && sc.division !== divisionFilter) return false;
       return true;
     });
-    return expandScheduleOptionsWithFloors(filtered);
+    const expanded = expandScheduleOptionsWithFloors(filtered);
+    const seen = new Set();
+    return expanded.filter((sc) => {
+      const sig = `${sc.floor || ''}|${sc.name}|${sc.start_time}`;
+      if (seen.has(sig)) return false;
+      seen.add(sig);
+      return true;
+    });
   }, [schedules, venueFilter, divisionFilter]);
 
   useEffect(() => {
@@ -181,19 +188,31 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, initia
 
   const handleSetCell = (staff, date, option) => {
     const sid = String(staff.id);
-    const prevNote = entriesByStaff[sid]?.[date]?.note || '';
-    const entry = option?.isOff
+    let prevNote = entriesByStaff[sid]?.[date]?.note || '';
+    let resolvedOpt = option;
+    if (option && !option.isOff) {
+      const match = schedules.find(
+        (sc) => sc.venue === staff.venue && sc.division === staff.division && sc.start_time === option.start_time
+      );
+      if (match) {
+        resolvedOpt = { ...match, floor: option.floor || '' };
+      }
+      const fl = String(resolvedOpt.floor || '').toLowerCase();
+      if (fl.includes('1') && prevNote.toLowerCase().includes('lt 3')) prevNote = '';
+      if (fl.includes('3') && prevNote.toLowerCase().includes('lt 1')) prevNote = '';
+    }
+    const entry = resolvedOpt?.isOff
       ? { staffId: sid, date, isOff: true, label: 'OFF', floor: '', scheduleId: null, startTime: null, endTime: null, shiftNumber: null, note: prevNote }
       : {
           staffId: sid,
           date,
           isOff: false,
-          scheduleId: String(option.id),
-          shiftNumber: option.shift_number,
-          label: option.name,
-          floor: option.floor || '',
-          startTime: option.start_time,
-          endTime: option.end_time,
+          scheduleId: String(resolvedOpt.id),
+          shiftNumber: resolvedOpt.shift_number,
+          label: resolvedOpt.name,
+          floor: resolvedOpt.floor || '',
+          startTime: resolvedOpt.start_time,
+          endTime: resolvedOpt.end_time,
           note: prevNote
         };
 
@@ -519,9 +538,9 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, initia
           if (cell.isOff) return { bg: '#86efac', title: 'Off', sub: '', floor: '', isWork: false };
           const startH = cell.startTime ? parseInt(String(cell.startTime).slice(0, 2), 10) : 10;
           const isMorning = !Number.isNaN(startH) && startH < 14;
-          const lcServer = st && isLuckyCatServer(st.venue, st.division);
           const lcFloorDiv = st && isLuckyCatFloorDivision(st.venue, st.division);
-          const effectiveFloor = cell.floor || (lcServer && isMorning ? 'Lt. 3' : '');
+          const isNight = !Number.isNaN(startH) && startH >= 18;
+          const effectiveFloor = cell.floor || (lcFloorDiv && !isNight ? 'Lt. 3' : '');
           const isLt1 = String(effectiveFloor).toLowerCase().includes('1');
           const isLt3 = String(effectiveFloor).toLowerCase().includes('3');
           let bg = isMorning ? (isLt1 ? '#ddd6fe' : '#7dd3fc') : (isLt1 ? '#e9d5ff' : '#fed7aa');
@@ -826,9 +845,9 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, initia
                             const lcServer = isLuckyCatServer(st.venue, st.division);
                             const lcFloorDiv = isLuckyCatFloorDivision(st.venue, st.division);
                             const startH = cell?.startTime ? parseInt(String(cell.startTime).slice(0, 2), 10) : 10;
-                            const isShift1 = Number(cell?.shiftNumber) === 1 || (!Number.isNaN(startH) && startH < 14);
-                            const effFloor = !isOff ? (cell.floor || (lcServer && isShift1 ? 'Lt. 3' : '')) : '';
-                            const missingFloor = !leaveLbl && !isOff && lcFloorDiv && !(lcServer && isShift1) && !effFloor;
+                            const isNight = !Number.isNaN(startH) && startH >= 18;
+                            const effFloor = !isOff ? (cell.floor || (lcFloorDiv && !isNight ? 'Lt. 3' : '')) : '';
+                            const missingFloor = !leaveLbl && !isOff && lcFloorDiv && isNight && !effFloor;
                             const label = leaveLbl ? leaveLbl : isOff ? 'OFF' : `${effFloor ? effFloor + ' • ' : ''}${cell.label}`;
                             const isLt1 = !isOff && String(effFloor).toLowerCase().includes('1');
                             return (
@@ -859,8 +878,8 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, initia
                                   )}
                                 </button>
                                 <div className="mt-0.5 flex flex-wrap items-center justify-center gap-1">
-                                  {!isOff && !leaveLbl && lcServer && (
-                                    <>
+                                  {!isOff && !leaveLbl && lcServer && effFloor && (
+                                    effFloor.toLowerCase().includes('1') ? (
                                       <button
                                         type="button"
                                         onClick={() => handleSetNote(st, d.date, cell?.note === 'Piket Toilet Lt 1' ? '' : 'Piket Toilet Lt 1')}
@@ -869,10 +888,11 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, initia
                                             ? 'bg-fuchsia-500 text-slate-950 border-fuchsia-300'
                                             : 'bg-[#11151d] text-slate-400 border-slate-700 hover:text-fuchsia-300'
                                         }`}
-                                        title="Piket Toilet Lt. 1"
+                                        title="Aktifkan/Nonaktifkan Piket Toilet Lt. 1"
                                       >
-                                        🚽 Lt.1
+                                        🚽 Piket Lt.1
                                       </button>
+                                    ) : (
                                       <button
                                         type="button"
                                         onClick={() => handleSetNote(st, d.date, cell?.note === 'Piket Toilet Lt 3' ? '' : 'Piket Toilet Lt 3')}
@@ -881,11 +901,11 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, initia
                                             ? 'bg-amber-400 text-slate-950 border-amber-200'
                                             : 'bg-[#11151d] text-slate-400 border-slate-700 hover:text-amber-300'
                                         }`}
-                                        title="Piket Toilet Lt. 3"
+                                        title="Aktifkan/Nonaktifkan Piket Toilet Lt. 3"
                                       >
-                                        🚽 Lt.3
+                                        🚽 Piket Lt.3
                                       </button>
-                                    </>
+                                    )
                                   )}
                                   <button
                                     type="button"
