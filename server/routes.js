@@ -1909,6 +1909,10 @@ router.post('/staff', async (req, res) => {
     }
 
     broadcastEvent('STAFF_UPDATE', { action: 'CREATED', staffId: assignedId });
+    if (division) {
+      await setStaffRosterDivision(id, '').catch(() => {});
+    }
+
     staffPinCache.clear();
     cloudDb.syncStaffToToiletDb(db).catch(() => {});
     res.json({
@@ -9034,6 +9038,10 @@ router.post('/roster/staff-division', async (req, res) => {
     const { staffId, rosterDivision } = req.body || {};
     if (!staffId) return res.status(400).json({ error: 'staffId wajib diisi.' });
     const divisionsMap = await setStaffRosterDivision(staffId, rosterDivision);
+    if (division) {
+      await setStaffRosterDivision(id, '').catch(() => {});
+    }
+
     staffPinCache.clear();
     broadcastEvent('STAFF_UPDATE', { action: 'ROSTER_DIVISION_UPDATED', staffId, rosterDivision });
     res.json({ success: true, divisionsMap });
@@ -9067,6 +9075,10 @@ router.put('/staff/:id/assignment', async (req, res) => {
       let q = supabase.from('staff').update(upd);
       q = isUuid ? q.eq('id', id) : q.eq('legacy_code', id);
       await q;
+    }
+
+    if (division) {
+      await setStaffRosterDivision(id, '').catch(() => {});
     }
 
     staffPinCache.clear();

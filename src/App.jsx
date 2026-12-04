@@ -5,6 +5,7 @@ import AdminPinModal from './components/ManagerDashboard/AdminPinModal';
 import StaffPublicProfileModal from './components/StaffView/StaffPublicProfileModal';
 import ToastContainer, { showToast } from './components/Common/Toast';
 import ErrorBoundary from './components/Common/ErrorBoundary';
+import SnowfallOverlay from './components/Common/SnowfallOverlay';
 import { getNetworkStatus, getStaffList, getSettings, getServerTime } from './utils/api';
 import { Smartphone, Download } from 'lucide-react';
 
@@ -108,6 +109,7 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-[#111318] text-slate-100 flex flex-col font-sans selection:bg-blue-600 selection:text-white">
+      <SnowfallOverlay />
       {/* PWA Home Screen Banner - Sleek Dark Indigo Accent */}
       {!isInstalled && (
         <div className="no-print bg-[#131b2e] border-b border-blue-500/30 text-slate-200 px-4 py-2.5 flex items-center justify-between text-xs font-semibold shadow-md">

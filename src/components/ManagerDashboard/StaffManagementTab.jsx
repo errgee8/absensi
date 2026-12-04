@@ -69,7 +69,7 @@ export default function StaffManagementTab({ onStaffUpdated, adminAuth }) {
     try {
       await updateStaffAssignmentApi(staff.id, patch);
       setStaffRoster((prev) =>
-        prev.map((s) => (s.id === staff.id ? { ...s, ...patch } : s))
+        prev.map((s) => (s.id === staff.id ? { ...s, ...patch, ...(patch.division ? { roster_division: patch.division } : {}) } : s))
       );
       if (onStaffUpdated) onStaffUpdated();
       showToast(`Outlet/Divisi ${staff.name} berhasil diperbarui.`, 'success');
@@ -679,16 +679,6 @@ export default function StaffManagementTab({ onStaffUpdated, adminAuth }) {
                     <td className="py-3 px-4 font-black text-white">{staff.name}</td>
                     <td className="py-3 px-4 text-slate-300">
                       <div className="font-bold text-slate-200">{staff.venue} • {staff.division}</div>
-                      <select
-                        disabled={savingDivId === staff.id}
-                        value={staff.roster_division || staff.division || ''}
-                        onChange={(e) => handleAssignRosterDivision(staff, e.target.value)}
-                        className="mt-1 bg-[#12161f] border border-slate-700 rounded-lg px-2 py-1 text-[11px] font-bold text-blue-300 cursor-pointer"
-                      >
-                        {Array.from(new Set([...ROSTER_DIV_OPTIONS, staff.division, staff.roster_division].filter(Boolean))).map((opt) => (
-                          <option key={opt} value={opt}>Divisi Roster: {opt}</option>
-                        ))}
-                      </select>
                     </td>
                       <td className="py-3 px-4 text-slate-400">{staff.role}</td>
                       <td className="py-3 px-4 text-right">
@@ -775,22 +765,11 @@ export default function StaffManagementTab({ onStaffUpdated, adminAuth }) {
                         disabled={savingDivId === staff.id}
                         value={staff.division || ''}
                         onChange={(e) => handleUpdateStaffAssignment(staff, { division: e.target.value })}
-                        className="block w-full max-w-[165px] bg-[#12161f] border border-slate-700 rounded-lg px-2 py-1 text-[11px] font-bold text-slate-200 cursor-pointer"
-                        title="Ubah Divisi Utama Staff"
+                        className="block w-full max-w-[165px] bg-[#12161f] border border-slate-700 rounded-lg px-2 py-1 text-[11px] font-bold text-blue-300 cursor-pointer"
+                        title="Ubah Divisi Utama Staff (otomatis terhubung ke Roster)"
                       >
                         {Array.from(new Set([...DIVISION_OPTIONS, staff.division].filter(Boolean))).map((d) => (
                           <option key={d} value={d}>Divisi: {d}</option>
-                        ))}
-                      </select>
-                      <select
-                        disabled={savingDivId === staff.id}
-                        value={staff.roster_division || staff.division || ''}
-                        onChange={(e) => handleAssignRosterDivision(staff, e.target.value)}
-                        className="block w-full max-w-[165px] bg-[#12161f] border border-slate-700 rounded-lg px-2 py-1 text-[11px] font-bold text-blue-300 cursor-pointer"
-                        title="Assign Divisi Roster untuk pembagian jadwal Captain"
-                      >
-                        {Array.from(new Set([...ROSTER_DIV_OPTIONS, staff.division, staff.roster_division].filter(Boolean))).map((opt) => (
-                          <option key={opt} value={opt}>Roster: {opt}</option>
                         ))}
                       </select>
                     </td>
