@@ -40,7 +40,8 @@ import {
   getRosterWeekApprovals,
   saveRosterWeekApprovals,
   getRosterApprovalKey,
-  getEffectiveWeekDivisionApproval
+  getEffectiveWeekDivisionApproval,
+  computeDailyShiftBriefing
 } from './roster.js';
 
 const router = express.Router();
@@ -9624,6 +9625,55 @@ router.get('/manager/executive-analytics', async (req, res) => {
     });
 
     res.json(analytics);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// 19k. Manager-Only Daily Executive Shift Briefing (1-Page Floor/Shift/Piket Overview)
+router.get('/manager/daily-shift-briefing', async (req, res) => {
+  try {
+    const dateYMD = String(req.query.date || getWitaDateYMD()).slice(0, 10);
+    const venueFilter = String(req.query.venue || 'ALL');
+    const weekStart = getMondayOfWeekYMD(dateYMD);
+
+    const [rawWeekData, schedules, leaves, allStaff, flexibleStaffIds] = await Promise.all([
+      getRosterWeek(weekStart),
+      loadLiveSchedulesWithFloors(),
+      loadAllLeaveRequestsSafe(),
+      loadAllActiveStaffBasic(),
+      getEligibleFlexible9hStaff()
+    ]);
+    const weekData = overlayApprovedLeavesOnRosterWeek(rawWeekData, leaves, allStaff, flexibleStaffIds);
+
+    let shiftsOnDate = [];
+    if (isSupabaseConfigured) {
+      try {
+        const { data } = await supabase
+          .from('attendance_logs')
+          .select('id, staff_id, shift_date, check_in_time, check_out_time, status, flags, notes')
+          .eq('shift_date', dateYMD);
+        if (Array.isArray(data)) {
+          shiftsOnDate = data.map((s) => {
+            let n = {};
+            try { n = typeof s.notes === 'string' ? JSON.parse(s.notes) : (s.notes || {}); } catch {}
+            return { ...s, date: s.shift_date, scheduled_start: n.scheduled_start || null };
+          });
+        }
+      } catch {}
+    } else {
+      shiftsOnDate = db.prepare('SELECT id, staff_id, date, checkin_time, scheduled_start, status, flags, notes FROM shifts WHERE date = ?').all(dateYMD);
+    }
+
+    const result = computeDailyShiftBriefing({
+      dateYMD,
+      venueFilter,
+      staffList: allStaff,
+      entriesByStaff: weekData.entriesByStaff || {},
+      shiftsOnDate,
+      schedules
+    });
+    res.json(result);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

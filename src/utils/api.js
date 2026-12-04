@@ -1504,6 +1504,16 @@ export async function getExecutiveAnalytics({ month, venue = 'ALL' } = {}) {
   return data;
 }
 
+export async function getDailyShiftBriefing({ date, venue = 'ALL' } = {}) {
+  const params = new URLSearchParams();
+  if (date) params.set('date', date);
+  if (venue) params.set('venue', venue);
+  const res = await fetch(`${API_BASE}/manager/daily-shift-briefing?${params.toString()}`);
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Gagal memuat Ringkasan Shift Harian');
+  return data;
+}
+
 export function isLuckyCatServer(venue, division) {
   const v = String(venue || '').replace(/\s+/g, '').toLowerCase();
   const d = String(division || '').trim().toLowerCase();

@@ -1549,3 +1549,192 @@ export function computeExecutiveAnalytics({
     topEvalCandidates
   };
 }
+
+export function computeDailyShiftBriefing({
+  dateYMD,
+  venueFilter = 'ALL',
+  staffList = [],
+  entriesByStaff = {},
+  shiftsOnDate = [],
+  schedules = []
+}) {
+  const schedById = new Map((schedules || []).map((s) => [String(s.id), s]));
+  const shiftByStaff = new Map();
+  for (const sh of shiftsOnDate || []) {
+    shiftByStaff.set(String(sh.staff_id), sh);
+  }
+
+  const fmtTime = (iso) => {
+    if (!iso) return '';
+    try {
+      return new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Asia/Makassar',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false
+      }).format(new Date(iso));
+    } catch {
+      return '';
+    }
+  };
+
+  const groupsMap = new Map(); // venue -> floor -> shiftGroupKey -> { division, shiftName, startTime, floor, staff: [] }
+  const pikets = []; // { venue, floor, label, staffName, status, checkInTime }
+  const leavesList = []; // { venue, division, staffName, leaveType }
+  const backupList = []; // { venue, division, staffName, checkInTime, scheduledStart }
+  const flexList = []; // { venue, division, staffName, status, checkInTime }
+
+  for (const st of staffList || []) {
+    if (!st.is_active || isRosterExcludedStaff(st)) continue;
+    if (venueFilter !== 'ALL' && st.venue !== venueFilter) continue;
+    if (String(st.name || '').toLowerCase().startsWith('test')) continue;
+
+    const ids = [st.id, st.uuid, st.legacy_code].filter(Boolean).map(String);
+    let cell = null;
+    for (const id of ids) {
+      if (entriesByStaff[id]?.[dateYMD]) {
+        cell = entriesByStaff[id][dateYMD];
+        break;
+      }
+    }
+    let actual = null;
+    for (const id of ids) {
+      if (shiftByStaff.has(id)) {
+        actual = shiftByStaff.get(id);
+        break;
+      }
+    }
+
+    const flags = actual ? parseShiftFlags(actual.flags) : [];
+    const notes = actual ? parseShiftNotesObj(actual.notes) : {};
+    const isLate = Boolean(
+      actual &&
+      flags.some((f) => {
+        const fl = String(f).toLowerCase();
+        return fl.includes('flag_late_checkin') || fl.includes('late check-in') || fl.includes('flag_late_partial');
+      }) &&
+      !flags.includes('FLAG_LATE_EXCUSED') &&
+      notes.late_status !== 'WAIVED' &&
+      notes.late_status !== 'EXCUSED'
+    );
+    const checkInTime = actual ? fmtTime(actual.check_in_time || actual.checkin_time) : '';
+
+    const leaveLbl = cell?.leaveType || (['CUTI', 'IZIN', 'SAKIT'].includes(String(cell?.label || '').toUpperCase()) ? String(cell.label).toUpperCase() : '');
+    if (leaveLbl) {
+      leavesList.push({
+        venue: st.venue,
+        division: st.roster_division || st.division,
+        staffName: st.name,
+        leaveType: leaveLbl,
+        checkedIn: Boolean(actual),
+        checkInTime
+      });
+      continue;
+    }
+
+    if (cell?.lockedByFlexible || cell?.startTime === 'FLEXIBLE') {
+      flexList.push({
+        venue: st.venue,
+        division: st.roster_division || st.division,
+        staffName: st.name,
+        status: actual ? 'MATCH' : 'ABSENT',
+        checkInTime
+      });
+      continue;
+    }
+
+    if (!cell || cell.isOff) {
+      if (actual) {
+        backupList.push({
+          venue: st.venue,
+          division: st.roster_division || st.division,
+          staffName: st.name,
+          checkInTime,
+          scheduledStart: actual.scheduled_start || notes.scheduled_start || '',
+          rosterStatus: !cell ? 'Belum Ada Roster' : 'OFF'
+        });
+      }
+      continue;
+    }
+
+    // Scheduled to work
+    const liveSched = cell.scheduleId ? schedById.get(String(cell.scheduleId)) : null;
+    const startTime = liveSched?.start_time || cell.startTime || '';
+    const shiftName = liveSched?.name || cell.label || 'Shift';
+    const isLC = String(st.venue || '').replace(/\s+/g, '').toLowerCase() === 'luckycat';
+    const startH = startTime ? parseInt(String(startTime).slice(0, 2), 10) : 10;
+    const isNight = !Number.isNaN(startH) && startH >= 18;
+    const effFloor = cell.floor || (isLC && !isNight && ['server', 'bar', 'cashier'].includes(String(st.division || '').toLowerCase()) ? 'Lt. 3' : '');
+    const floorGroup = isLC
+      ? (String(effFloor).toLowerCase().includes('1') ? 'Lantai 1' : String(effFloor).toLowerCase().includes('3') ? 'Lantai 3' : 'Area Umum / Belum Pilih Lantai')
+      : 'Area Utama (JP Karaoke)';
+
+    let status = 'ABSENT';
+    if (actual) {
+      const actStart = actual.scheduled_start || notes.scheduled_start || '';
+      const actM = timeToMinutes(actStart);
+      const expM = timeToMinutes(startTime);
+      const matches = actM === null || expM === null || Math.abs(actM - expM) <= 90;
+      status = matches ? 'MATCH' : 'MISMATCH';
+    }
+
+    const divName = st.roster_division || st.division || 'Staff';
+    const gKey = `${st.venue}|||${floorGroup}|||${divName}|||${shiftName}|||${startTime}`;
+    if (!groupsMap.has(gKey)) {
+      groupsMap.set(gKey, {
+        venue: st.venue,
+        floor: floorGroup,
+        division: divName,
+        shiftName,
+        startTime,
+        staff: []
+      });
+    }
+    groupsMap.get(gKey).staff.push({
+      name: st.name,
+      status, // 'MATCH' | 'MISMATCH' | 'ABSENT'
+      checkInTime,
+      isLate,
+      note: cell.note || ''
+    });
+
+    // Piket tracking
+    if (cell.note && (cell.note.toLowerCase().includes('piket') || cell.note.toLowerCase().includes('toilet'))) {
+      pikets.push({
+        venue: st.venue,
+        floor: floorGroup,
+        label: cell.note,
+        staffName: st.name,
+        status,
+        checkInTime
+      });
+    }
+  }
+
+  const groups = Array.from(groupsMap.values()).sort((a, b) => {
+    if (a.venue !== b.venue) return a.venue.localeCompare(b.venue);
+    if (a.floor !== b.floor) return a.floor.localeCompare(b.floor);
+    if (a.startTime !== b.startTime) return a.startTime.localeCompare(b.startTime);
+    return a.division.localeCompare(b.division);
+  });
+
+  const totalScheduled = groups.reduce((acc, g) => acc + g.staff.length, 0);
+  const totalPresent = groups.reduce((acc, g) => acc + g.staff.filter((s) => s.status !== 'ABSENT').length, 0);
+
+  return {
+    date: dateYMD,
+    summary: {
+      totalScheduled,
+      totalPresent,
+      totalAbsent: totalScheduled - totalPresent,
+      totalLeaves: leavesList.length,
+      totalBackup: backupList.length,
+      totalFlex: flexList.length
+    },
+    groups,
+    pikets,
+    leaves: leavesList,
+    backups: backupList,
+    flexStaff: flexList
+  };
+}

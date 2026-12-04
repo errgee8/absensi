@@ -29,7 +29,8 @@ import {
   expandScheduleOptionsWithFloors,
   validateAndNormalizeServerFloors,
   getRosterApprovalKey,
-  reviewRosterApproval
+  reviewRosterApproval,
+  getDailyShiftBriefing
 } from '../../utils/api';
 import { showToast } from '../Common/Toast';
 
@@ -80,6 +81,13 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, initia
   });
   const [auditData, setAuditData] = useState(null);
   const [auditLoading, setAuditLoading] = useState(false);
+
+  // Daily Executive Shift Briefing state
+  const [briefingDate, setBriefingDate] = useState(() => {
+    return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Makassar' }).format(new Date());
+  });
+  const [briefingData, setBriefingData] = useState(null);
+  const [briefingLoading, setBriefingLoading] = useState(false);
 
   const loadRoster = async () => {
     setLoading(true);
@@ -135,6 +143,24 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, initia
       loadAudit();
     }
   }, [subTab, auditStart, auditEnd, venueFilter, divisionFilter]);
+
+  const loadBriefing = async () => {
+    setBriefingLoading(true);
+    try {
+      const res = await getDailyShiftBriefing({ date: briefingDate, venue: venueFilter });
+      setBriefingData(res);
+    } catch (err) {
+      showToast(err.message, 'error');
+    } finally {
+      setBriefingLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (subTab === 'BRIEFING') {
+      loadBriefing();
+    }
+  }, [subTab, briefingDate, venueFilter]);
 
   const isExcludedFromRoster = (s) => {
     const div = String(s?.roster_division || s?.division || '').toLowerCase();
@@ -406,6 +432,14 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, initia
       <div className="bg-[#161b24] border border-slate-800 rounded-3xl p-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <button
+            onClick={() => setSubTab('BRIEFING')}
+            className={`px-4 py-2 rounded-xl text-xs font-black transition cursor-pointer ${
+              subTab === 'BRIEFING' ? 'bg-emerald-600 text-white shadow-md' : 'bg-[#11151d] text-slate-400 hover:text-white border border-slate-800'
+            }`}
+          >
+            📋 Ringkasan Shift Harian
+          </button>
+          <button
             onClick={() => setSubTab('SUMMARY')}
             className={`px-4 py-2 rounded-xl text-xs font-black transition cursor-pointer ${
               subTab === 'SUMMARY' ? 'bg-blue-600 text-white shadow-md' : 'bg-[#11151d] text-slate-400 hover:text-white border border-slate-800'
@@ -545,6 +579,212 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, initia
               </button>
             </div>
           )}
+        </div>
+      )}
+
+      {/* SUBTAB 00: DAILY EXECUTIVE SHIFT BRIEFING (1-PAGE FLOOR/SHIFT/PIKET OVERVIEW) */}
+      {subTab === 'BRIEFING' && (
+        <div className="space-y-4">
+          {/* Controls & KPI Strip */}
+          <div className="bg-[#161b24] border border-slate-800 rounded-3xl p-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-black text-white">📅 Tanggal:</span>
+              <input
+                type="date"
+                value={briefingDate}
+                onChange={(e) => setBriefingDate(e.target.value)}
+                className="bg-[#11151d] border border-slate-700 rounded-xl px-3 py-1.5 text-xs font-bold text-white"
+              />
+              <button
+                type="button"
+                onClick={() => setBriefingDate(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Makassar' }).format(new Date()))}
+                className="px-2.5 py-1.5 rounded-xl bg-blue-600/20 border border-blue-500/40 text-blue-300 text-[11px] font-black cursor-pointer"
+              >
+                Hari Ini
+              </button>
+              <button
+                type="button"
+                onClick={() => setBriefingDate(addDaysYMD(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Makassar' }).format(new Date()), -1))}
+                className="px-2.5 py-1.5 rounded-xl bg-slate-800 text-slate-300 text-[11px] font-bold cursor-pointer"
+              >
+                Kemarin
+              </button>
+              <button
+                type="button"
+                onClick={loadBriefing}
+                disabled={briefingLoading}
+                className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${briefingLoading ? 'animate-spin' : ''}`} />
+                <span>Refresh</span>
+              </button>
+            </div>
+
+            {briefingData?.summary && (
+              <div className="flex flex-wrap items-center gap-2 text-[11px] font-black">
+                <span className="px-2.5 py-1 rounded-xl bg-slate-800 text-slate-200 border border-slate-700">
+                  Terjadwal: {briefingData.summary.totalScheduled}
+                </span>
+                <span className="px-2.5 py-1 rounded-xl bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                  ✅ Hadir: {briefingData.summary.totalPresent}
+                </span>
+                <span className="px-2.5 py-1 rounded-xl bg-rose-500/15 text-rose-300 border border-rose-500/30">
+                  ❌ Belum/Absen: {briefingData.summary.totalAbsent}
+                </span>
+                {briefingData.summary.totalLeaves > 0 && (
+                  <span className="px-2.5 py-1 rounded-xl bg-sky-500/15 text-sky-300 border border-sky-500/30">
+                    🏖️ Izin/Cuti: {briefingData.summary.totalLeaves}
+                  </span>
+                )}
+              </div>
+            )}
+          </div>
+
+          {briefingLoading ? (
+            <div className="bg-[#161b24] border border-slate-800 rounded-3xl p-8 text-center text-xs text-slate-400">
+              Memuat ringkasan shift eksekutif...
+            </div>
+          ) : !briefingData || (briefingData.groups?.length === 0 && briefingData.leaves?.length === 0 && briefingData.backups?.length === 0) ? (
+            <div className="bg-[#161b24] border border-slate-800 rounded-3xl p-8 text-center text-xs text-slate-400">
+              Belum ada jadwal roster yang terisi untuk tanggal {briefingDate}.
+            </div>
+          ) : (() => {
+            const byVenueFloor = new Map();
+            for (const g of briefingData.groups || []) {
+              const vfKey = `${g.venue}|||${g.floor}`;
+              if (!byVenueFloor.has(vfKey)) byVenueFloor.set(vfKey, { venue: g.venue, floor: g.floor, rows: [], pikets: [] });
+              byVenueFloor.get(vfKey).rows.push(g);
+            }
+            for (const pk of briefingData.pikets || []) {
+              const vfKey = `${pk.venue}|||${pk.floor}`;
+              if (!byVenueFloor.has(vfKey)) byVenueFloor.set(vfKey, { venue: pk.venue, floor: pk.floor, rows: [], pikets: [] });
+              byVenueFloor.get(vfKey).pikets.push(pk);
+            }
+            const floorSections = Array.from(byVenueFloor.values());
+
+            return (
+              <div className="space-y-4">
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                  {floorSections.map((sec) => {
+                    const isLt1 = sec.floor.includes('1');
+                    return (
+                      <div key={`${sec.venue}-${sec.floor}`} className="bg-[#161b24] border border-slate-800 rounded-3xl p-4 space-y-3">
+                        <div className="flex items-center justify-between border-b border-slate-800 pb-2">
+                          <span className={`px-2.5 py-1 rounded-xl text-[11px] font-black border ${
+                            isLt1
+                              ? 'bg-purple-500/20 text-purple-200 border-purple-500/40'
+                              : 'bg-blue-500/20 text-blue-200 border-blue-500/40'
+                          }`}>
+                            {sec.venue} • {sec.floor}
+                          </span>
+                          <span className="text-[11px] font-bold text-slate-400">
+                            {sec.rows.reduce((a, r) => a + r.staff.filter((s) => s.status !== 'ABSENT').length, 0)}/
+                            {sec.rows.reduce((a, r) => a + r.staff.length, 0)} Hadir
+                          </span>
+                        </div>
+
+                        <div className="space-y-2.5">
+                          {sec.rows.map((r) => (
+                            <div key={`${r.division}-${r.shiftName}-${r.startTime}`} className="bg-[#11151d] border border-slate-800/80 rounded-2xl p-3 space-y-2">
+                              <div className="flex items-center justify-between text-xs font-black">
+                                <span className="text-white">
+                                  {r.division} • {r.shiftName} {r.startTime ? `(${r.startTime})` : ''}
+                                </span>
+                                <span className="text-emerald-300 font-mono">{r.staff.length} orang</span>
+                              </div>
+                              <div className="flex flex-wrap gap-1.5">
+                                {r.staff.map((st) => (
+                                  <span
+                                    key={st.name}
+                                    className={`px-2.5 py-1 rounded-xl text-[11px] font-black border inline-flex items-center gap-1 ${
+                                      st.status === 'MATCH'
+                                        ? 'bg-emerald-500/15 text-emerald-200 border-emerald-500/40'
+                                        : st.status === 'MISMATCH'
+                                          ? 'bg-amber-500/15 text-amber-200 border-amber-500/40'
+                                          : 'bg-rose-500/15 text-rose-200 border-rose-500/40'
+                                    }`}
+                                  >
+                                    <span>{st.status === 'MATCH' ? '✅' : st.status === 'MISMATCH' ? '⚠️' : '❌'}</span>
+                                    <span>{st.name}</span>
+                                    {st.checkInTime && (
+                                      <span className="text-[9px] opacity-80 font-mono">({st.checkInTime}{st.isLate ? ' Telat' : ''})</span>
+                                    )}
+                                  </span>
+                                ))}
+                              </div>
+                            </div>
+                          ))}
+
+                          {sec.pikets.length > 0 && (
+                            <div className="bg-amber-500/10 border border-amber-500/30 rounded-2xl p-3 space-y-1.5">
+                              <div className="text-[11px] font-black text-amber-300 uppercase">🚽 Piket Area ({sec.floor})</div>
+                              <div className="flex flex-wrap gap-1.5">
+                                {sec.pikets.map((pk, idx) => (
+                                  <span
+                                    key={`${pk.staffName}-${idx}`}
+                                    className={`px-2.5 py-1 rounded-xl text-[11px] font-black border inline-flex items-center gap-1 ${
+                                      pk.status !== 'ABSENT'
+                                        ? 'bg-emerald-500/15 text-emerald-200 border-emerald-500/40'
+                                        : 'bg-rose-500/15 text-rose-200 border-rose-500/40'
+                                    }`}
+                                  >
+                                    <span>{pk.status !== 'ABSENT' ? '✅' : '❌'}</span>
+                                    <span>{pk.staffName}</span>
+                                    <span className="text-[9px] opacity-80">({pk.label})</span>
+                                  </span>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {(briefingData.leaves?.length > 0 || briefingData.backups?.length > 0 || briefingData.flexStaff?.length > 0) && (
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    {briefingData.leaves?.length > 0 && (
+                      <div className="bg-[#161b24] border border-sky-500/30 rounded-2xl p-3 space-y-1.5">
+                        <div className="text-[11px] font-black text-sky-300 uppercase">🏖️ Izin / Cuti / Sakit ACC</div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {briefingData.leaves.map((lv) => (
+                            <span key={lv.staffName} className="px-2 py-0.5 rounded-lg bg-sky-500/15 border border-sky-500/30 text-[11px] font-bold text-sky-200">
+                              ❌ {lv.staffName} ({lv.leaveType}{lv.checkedIn ? ` • Masuk ${lv.checkInTime}` : ''})
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                    {briefingData.backups?.length > 0 && (
+                      <div className="bg-[#161b24] border border-emerald-500/30 rounded-2xl p-3 space-y-1.5">
+                        <div className="text-[11px] font-black text-emerald-300 uppercase">🦸 Backup / Masuk Saat OFF</div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {briefingData.backups.map((bk) => (
+                            <span key={bk.staffName} className="px-2 py-0.5 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-[11px] font-bold text-emerald-200">
+                              ✅ {bk.staffName} ({bk.division} • {bk.checkInTime})
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                    {briefingData.flexStaff?.length > 0 && (
+                      <div className="bg-[#161b24] border border-purple-500/30 rounded-2xl p-3 space-y-1.5">
+                        <div className="text-[11px] font-black text-purple-300 uppercase">⚡ Jadwal Fleksibel 9 Jam</div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {briefingData.flexStaff.map((fl) => (
+                            <span key={fl.staffName} className="px-2 py-0.5 rounded-lg bg-purple-500/15 border border-purple-500/30 text-[11px] font-bold text-purple-200">
+                              {fl.status === 'MATCH' ? `✅ ${fl.staffName} (${fl.checkInTime})` : `⏳ ${fl.staffName} (Belum Absen)`}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
         </div>
       )}
 
