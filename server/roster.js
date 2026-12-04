@@ -1672,8 +1672,8 @@ export function computeDailyShiftBriefing({
     let status = 'ABSENT';
     if (actual) {
       const actStart = actual.scheduled_start || notes.scheduled_start || '';
-      const actM = timeToMinutes(actStart);
-      const expM = timeToMinutes(startTime);
+      const actM = hhmmToMinutes(actStart);
+      const expM = hhmmToMinutes(startTime);
       const matches = actM === null || expM === null || Math.abs(actM - expM) <= 90;
       status = matches ? 'MATCH' : 'MISMATCH';
     }
