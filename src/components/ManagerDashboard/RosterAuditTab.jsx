@@ -27,7 +27,9 @@ import {
   isLuckyCatServer,
   isLuckyCatFloorDivision,
   expandScheduleOptionsWithFloors,
-  validateAndNormalizeServerFloors
+  validateAndNormalizeServerFloors,
+  getRosterApprovalKey,
+  reviewRosterApproval
 } from '../../utils/api';
 import { showToast } from '../Common/Toast';
 
@@ -69,6 +71,7 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, initia
   });
   const [activeBrush, setActiveBrush] = useState(null); // kept for Auto 6-1
   const [editingCell, setEditingCell] = useState(null); // { staff, dateObj }
+  const [approvals, setApprovals] = useState({});
 
   // Auto-Audit state
   const [auditStart, setAuditStart] = useState(() => getDefaultRosterStartWita());
@@ -89,6 +92,7 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, initia
       setEntriesByStaff(rosterRes.entriesByStaff || {});
       setSchedules(rosterRes.schedules || []);
       setSwaps(rosterRes.swaps || []);
+      setApprovals(rosterRes.approvals || {});
       const activeStaff = (Array.isArray(allStaff) ? allStaff : []).filter((s) => s.is_active);
       setStaffList(activeStaff);
       setDirtyEntries({});
@@ -190,6 +194,18 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, initia
 
   const handleSetCell = (staff, date, option) => {
     const sid = String(staff.id);
+    if (option?.isEmpty) {
+      setEntriesByStaff((prev) => {
+        const nextDays = { ...(prev[sid] || {}) };
+        delete nextDays[date];
+        return { ...prev, [sid]: nextDays };
+      });
+      setDirtyEntries((prev) => ({
+        ...prev,
+        [`${sid}:${date}`]: { staffId: sid, date, isEmpty: true }
+      }));
+      return;
+    }
     let prevNote = entriesByStaff[sid]?.[date]?.note || '';
     let resolvedOpt = option;
     if (option && !option.isOff) {
@@ -285,10 +301,35 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, initia
       await saveRosterBulk({
         weekStart,
         entries: list,
-        updatedBy: adminAuth?.label || 'Manager'
+        updatedBy: adminAuth?.label || 'Manager',
+        isManager: true
       });
       setDirtyEntries({});
       showToast(`Berhasil menyimpan ${list.length} jadwal roster!`, 'success');
+    } catch (err) {
+      showToast(err.message, 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleManagerApproval = async (venue, division, decision) => {
+    setSaving(true);
+    try {
+      await reviewRosterApproval({
+        weekStart,
+        venue,
+        division,
+        decision,
+        approvedBy: adminAuth?.label || 'Manager'
+      });
+      await loadRoster();
+      showToast(
+        decision === 'PUBLISH'
+          ? `Roster ${division} berhasil di-ACC & Terpublish!`
+          : `Roster ${division} dikembalikan ke Draft untuk revisi Captain.`,
+        'success'
+      );
     } catch (err) {
       showToast(err.message, 'error');
     } finally {
@@ -585,21 +626,44 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, initia
                     const days = entriesByStaff[String(st.id)] || {};
                     return dates.some((d) => Boolean(days[d.date]));
                   }).length;
-                  const allDone = filledCount === grp.staff.length && grp.staff.length > 0;
                   const shortVenue = grp.isCombinedCS ? 'JP & LC' : ((grp.venue || '').toLowerCase().includes('jp') ? 'JP' : 'LC');
+                  const divKey = getRosterApprovalKey(grp.venue, grp.division);
+                  const appStatus = approvals[divKey]?.status || (weekStart <= '2026-12-01' ? 'PUBLISHED' : 'DRAFT');
                   return (
-                    <span
+                    <div
                       key={`${grp.venue}-${grp.division}`}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-black border ${
-                        allDone
+                      className={`px-3 py-2 rounded-2xl text-xs font-black border flex flex-wrap items-center gap-2 ${
+                        appStatus === 'PUBLISHED'
                           ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
-                          : filledCount > 0
-                            ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
-                            : 'bg-rose-500/15 text-rose-300 border-rose-500/30'
+                          : appStatus === 'PENDING_MANAGER'
+                            ? 'bg-amber-500/15 text-amber-200 border-amber-500/50'
+                            : 'bg-slate-800/70 text-slate-300 border-slate-700'
                       }`}
                     >
-                      {allDone ? '✅' : filledCount > 0 ? '⏳' : '❌'} {grp.division} {shortVenue} ({filledCount}/{grp.staff.length})
-                    </span>
+                      <span>
+                        {appStatus === 'PUBLISHED' ? '✅ Published' : appStatus === 'PENDING_MANAGER' ? '⏳ Menunggu ACC' : '📝 Draft'} • {grp.division} {shortVenue} ({filledCount}/{grp.staff.length})
+                      </span>
+                      {appStatus !== 'PUBLISHED' && (
+                        <button
+                          type="button"
+                          onClick={() => handleManagerApproval(grp.venue, grp.division, 'PUBLISH')}
+                          disabled={saving}
+                          className="px-2 py-0.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-black cursor-pointer"
+                        >
+                          ✓ ACC & Publish
+                        </button>
+                      )}
+                      {appStatus !== 'DRAFT' && (
+                        <button
+                          type="button"
+                          onClick={() => handleManagerApproval(grp.venue, grp.division, 'REVISION')}
+                          disabled={saving}
+                          className="px-2 py-0.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-200 text-[10px] font-bold cursor-pointer"
+                        >
+                          ↩️ Revisi
+                        </button>
+                      )}
+                    </div>
                   );
                 })}
               </div>
@@ -817,17 +881,17 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, initia
                             const leaveLbl = cell?.leaveType || (['CUTI', 'IZIN', 'SAKIT'].includes(String(cell?.label || '').toUpperCase()) ? String(cell.label).toUpperCase() : '');
                             const isFlexLocked = Boolean(cell?.lockedByFlexible || cell?.startTime === 'FLEXIBLE');
                             const isLocked = Boolean(cell?.lockedByLeave || leaveLbl || isFlexLocked);
-                            const isOff = !cell || cell.isOff;
+                            const isOff = Boolean(cell?.isOff);
                             const startH = cell?.startTime ? parseInt(String(cell.startTime).slice(0, 2), 10) : 10;
                             const isMorning = !Number.isNaN(startH) && startH < 14;
                             const isNight = !Number.isNaN(startH) && startH >= 18;
-                            const effFloor = !isOff ? (cell.floor || (lcFloorDiv && !isNight ? 'Lt. 3' : '')) : '';
-                            const missingFloor = !leaveLbl && !isOff && lcFloorDiv && isNight && !effFloor;
+                            const effFloor = cell && !isOff ? (cell.floor || (lcFloorDiv && !isNight ? 'Lt. 3' : '')) : '';
+                            const missingFloor = Boolean(cell && !leaveLbl && !isOff && !isFlexLocked && lcFloorDiv && isNight && !effFloor);
                             const isLt1 = String(effFloor).toLowerCase().includes('1');
                             const isLt3 = String(effFloor).toLowerCase().includes('3');
 
-                            let bg = '#86efac';
-                            let title = 'Off';
+                            let bg = '#f1f5f9';
+                            let title = '-';
                             let sub = '';
 
                             if (leaveLbl) {
@@ -838,7 +902,10 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, initia
                               bg = '#ddd6fe';
                               title = 'Fleksibel 9J 🔒';
                               sub = 'Terkunci';
-                            } else if (!isOff) {
+                            } else if (cell?.isOff) {
+                              bg = '#86efac';
+                              title = 'Off';
+                            } else if (cell) {
                               const base = isMorning ? 'Morning' : isNight ? 'Night' : (cell.label || 'Middle');
                               bg = isMorning ? '#7dd3fc' : isLt1 ? '#e9d5ff' : '#fed7aa';
                               const noteLower = String(cell.note || '').toLowerCase();
@@ -983,7 +1050,7 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, initia
                       setEditingCell(null);
                     }}
                     className={`py-2.5 px-3 rounded-2xl border text-left cursor-pointer transition ${
-                      !cell || cell.isOff
+                      cell?.isOff
                         ? 'bg-emerald-600 text-white border-emerald-400 font-black'
                         : 'bg-[#11151d] border-slate-700 text-slate-300 hover:border-slate-500'
                     }`}
@@ -991,6 +1058,19 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, initia
                     <div className="text-xs font-black">OFF (Libur)</div>
                     <div className="text-[10px] opacity-80">Tidak masuk kerja</div>
                   </button>
+                  {cell && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        handleSetCell(targetSt, d.date, { isEmpty: true });
+                        setEditingCell(null);
+                      }}
+                      className="py-2.5 px-3 rounded-2xl border border-slate-700 bg-[#11151d] text-slate-400 hover:text-white text-left cursor-pointer transition"
+                    >
+                      <div className="text-xs font-black">Kosongkan (-)</div>
+                      <div className="text-[10px] opacity-80">Reset ke belum diisi</div>
+                    </button>
+                  )}
                 </div>
               </div>
 

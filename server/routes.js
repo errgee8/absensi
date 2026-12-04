@@ -36,7 +36,11 @@ import {
   getToiletPicketAlerts,
   runShiftRemindersCycle,
   getMondayOfWeekYMD,
-  getDefaultRosterStartYMD
+  getDefaultRosterStartYMD,
+  getRosterWeekApprovals,
+  saveRosterWeekApprovals,
+  getRosterApprovalKey,
+  getEffectiveWeekDivisionApproval
 } from './roster.js';
 
 const router = express.Router();
@@ -9106,21 +9110,28 @@ async function loadAllLeaveRequestsSafe() {
 router.get('/roster', async (req, res) => {
   try {
     const weekStart = req.query.weekStart || getDefaultRosterStartYMD(getWitaDateYMD());
-    const [rawWeekData, schedules, captains, swaps, leaves, allStaff, flexibleStaffIds] = await Promise.all([
+    const [rawWeekData, schedules, captains, swaps, leaves, allStaff, flexibleStaffIds, approvalsMap] = await Promise.all([
       getRosterWeek(weekStart),
       loadLiveSchedulesWithFloors(),
       getRosterCaptains(),
       getSwapRequests(),
       loadAllLeaveRequestsSafe(),
       loadAllActiveStaffBasic(),
-      getEligibleFlexible9hStaff()
+      getEligibleFlexible9hStaff(),
+      getRosterWeekApprovals()
     ]);
     const weekData = overlayApprovedLeavesOnRosterWeek(rawWeekData, leaves, allStaff, flexibleStaffIds);
+    const weekApprovals = {};
+    const prefix = `${weekData.weekStart}::`;
+    for (const [k, v] of Object.entries(approvalsMap || {})) {
+      if (k.startsWith(prefix)) weekApprovals[k.slice(prefix.length)] = v;
+    }
     res.json({
       ...weekData,
       schedules,
       captains,
-      swaps
+      swaps,
+      approvals: weekApprovals
     });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -9130,17 +9141,35 @@ router.get('/roster', async (req, res) => {
 // 19c. Bulk Save Weekly Roster (Captain / Manager)
 router.post('/roster/bulk', async (req, res) => {
   try {
-    const { weekStart, entries, updatedBy } = req.body || {};
+    const { weekStart, entries, updatedBy, isManager } = req.body || {};
     if (!Array.isArray(entries)) {
       return res.status(400).json({ error: 'entries harus berupa array.' });
     }
-    const [leaves, allStaff, flexibleStaffIds] = await Promise.all([
+    const targetWeek = weekStart || getDefaultRosterStartYMD(getWitaDateYMD());
+    const [leaves, allStaff, flexibleStaffIds, approvalsMap] = await Promise.all([
       loadAllLeaveRequestsSafe(),
       loadAllActiveStaffBasic(),
-      getEligibleFlexible9hStaff()
+      getEligibleFlexible9hStaff(),
+      getRosterWeekApprovals()
     ]);
+    if (!isManager) {
+      const staffById = new Map();
+      for (const s of allStaff) {
+        [s.id, s.uuid, s.legacy_code].filter(Boolean).forEach((k) => staffById.set(String(k), s));
+      }
+      for (const item of entries) {
+        const st = staffById.get(String(item?.staffId));
+        if (!st) continue;
+        const app = getEffectiveWeekDivisionApproval(approvalsMap, targetWeek, st.venue, st.division);
+        if (app.status === 'PUBLISHED') {
+          return res.status(403).json({
+            error: `Roster ${st.division} minggu ${targetWeek} sudah di-ACC Manager & Terpublish. Hanya Manager yang bisa mengubah.`
+          });
+        }
+      }
+    }
     const rawResult = await saveRosterEntriesBulk({
-      weekStart: weekStart || getDefaultRosterStartYMD(getWitaDateYMD()),
+      weekStart: targetWeek,
       entries,
       updatedBy: updatedBy || 'Captain',
       approvedLeaves: leaves,
@@ -9150,6 +9179,62 @@ router.post('/roster/bulk', async (req, res) => {
     const result = overlayApprovedLeavesOnRosterWeek(rawResult, leaves, allStaff, flexibleStaffIds);
     broadcastEvent('ROSTER_UPDATE', { weekStart: result.weekStart });
     res.json({ success: true, ...result });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// 19c2. Captain Submit Weekly Roster for Manager Approval
+router.post('/roster/submit', async (req, res) => {
+  try {
+    const { weekStart, venue, division, submittedBy } = req.body || {};
+    if (!weekStart || !division) {
+      return res.status(400).json({ error: 'weekStart dan division wajib diisi.' });
+    }
+    const approvalsMap = await getRosterWeekApprovals();
+    const divKey = getRosterApprovalKey(venue, division);
+    const fullKey = `${weekStart}::${divKey}`;
+    const existing = getEffectiveWeekDivisionApproval(approvalsMap, weekStart, venue, division);
+    if (existing.status === 'PUBLISHED') {
+      return res.status(403).json({ error: 'Roster minggu ini sudah di-ACC & Terpublish.' });
+    }
+    const record = {
+      status: 'PENDING_MANAGER',
+      submittedBy: submittedBy || 'Captain',
+      submittedAt: new Date().toISOString()
+    };
+    approvalsMap[fullKey] = record;
+    await saveRosterWeekApprovals(approvalsMap);
+    broadcastEvent('ROSTER_UPDATE', { weekStart });
+    res.json({ success: true, divKey, approval: record });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// 19c3. Manager Approve & Publish (or Request Revision) Weekly Roster
+router.post('/roster/approve', async (req, res) => {
+  try {
+    const { weekStart, venue, division, decision, approvedBy, note } = req.body || {};
+    if (!weekStart || !division) {
+      return res.status(400).json({ error: 'weekStart dan division wajib diisi.' });
+    }
+    const approvalsMap = await getRosterWeekApprovals();
+    const divKey = getRosterApprovalKey(venue, division);
+    const fullKey = `${weekStart}::${divKey}`;
+    const prev = approvalsMap[fullKey] || {};
+    const nextStatus = decision === 'PUBLISH' ? 'PUBLISHED' : 'DRAFT';
+    const record = {
+      ...prev,
+      status: nextStatus,
+      approvedBy: approvedBy || 'Manager',
+      approvedAt: new Date().toISOString(),
+      note: note || ''
+    };
+    approvalsMap[fullKey] = record;
+    await saveRosterWeekApprovals(approvalsMap);
+    broadcastEvent('ROSTER_UPDATE', { weekStart });
+    res.json({ success: true, divKey, approval: record });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -9177,18 +9262,21 @@ router.get('/roster/my', async (req, res) => {
     const { staffId, weekStart } = req.query;
     if (!staffId) return res.status(400).json({ error: 'staffId wajib diisi.' });
     const targetWeek = weekStart || getDefaultRosterStartYMD(getWitaDateYMD());
-    const [rawWeekData, schedules, allSwaps, leaves, allStaff, flexibleStaffIds] = await Promise.all([
+    const [rawWeekData, schedules, allSwaps, leaves, allStaff, flexibleStaffIds, approvalsMap] = await Promise.all([
       getRosterWeek(targetWeek),
       loadLiveSchedulesWithFloors(),
       getSwapRequests(),
       loadAllLeaveRequestsSafe(),
       loadAllActiveStaffBasic(),
-      getEligibleFlexible9hStaff()
+      getEligibleFlexible9hStaff(),
+      getRosterWeekApprovals()
     ]);
     const weekData = overlayApprovedLeavesOnRosterWeek(rawWeekData, leaves, allStaff, flexibleStaffIds);
 
-    const staffRow = db.prepare('SELECT id, uuid FROM staff WHERE id = ? OR uuid = ? LIMIT 1').get(staffId, staffId);
-    const ids = [String(staffId), staffRow?.id, staffRow?.uuid].filter(Boolean).map(String);
+    const staffRow = allStaff.find(
+      (s) => String(s.id) === String(staffId) || String(s.uuid) === String(staffId) || String(s.legacy_code) === String(staffId)
+    ) || db.prepare('SELECT id, uuid, venue, division FROM staff WHERE id = ? OR uuid = ? LIMIT 1').get(staffId, staffId);
+    const ids = [String(staffId), staffRow?.id, staffRow?.uuid, staffRow?.legacy_code].filter(Boolean).map(String);
     let myDays = {};
     for (const id of ids) {
       if (weekData.entriesByStaff[id]) {
@@ -9197,13 +9285,27 @@ router.get('/roster/my', async (req, res) => {
       }
     }
 
+    const approval = staffRow
+      ? getEffectiveWeekDivisionApproval(approvalsMap, targetWeek, staffRow.venue, staffRow.division)
+      : { status: 'PUBLISHED' };
+    if (approval.status !== 'PUBLISHED') {
+      const filteredDays = {};
+      for (const [dKey, cell] of Object.entries(myDays)) {
+        if (cell?.lockedByLeave || cell?.lockedByFlexible) {
+          filteredDays[dKey] = cell;
+        }
+      }
+      myDays = filteredDays;
+    }
+
     const mySwaps = allSwaps.filter((sw) => ids.includes(String(sw.requesterId)) || ids.includes(String(sw.targetStaffId)));
     res.json({
       weekStart: weekData.weekStart,
       dates: weekData.dates,
       myDays,
       schedules,
-      swaps: mySwaps
+      swaps: mySwaps,
+      approvalStatus: approval.status
     });
   } catch (err) {
     res.status(500).json({ error: err.message });

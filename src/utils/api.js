@@ -1346,14 +1346,43 @@ export async function getRosterWeek(weekStart) {
   return data;
 }
 
-export async function saveRosterBulk({ weekStart, entries, updatedBy }) {
+export async function saveRosterBulk({ weekStart, entries, updatedBy, isManager = false }) {
   const res = await fetch(`${API_BASE}/roster/bulk`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ weekStart, entries, updatedBy })
+    body: JSON.stringify({ weekStart, entries, updatedBy, isManager })
   });
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || 'Gagal menyimpan jadwal Roster');
+  return data;
+}
+
+export function getRosterApprovalKey(venue, division) {
+  const div = String(division || '').trim();
+  if (div.toLowerCase().includes('cleaning')) return 'ALL::Cleaning Service';
+  const v = String(venue || '').replace(/\s+/g, '').toLowerCase() === 'luckycat' ? 'LuckyCat' : String(venue || '').trim();
+  return `${v}::${div}`;
+}
+
+export async function submitRosterForApproval({ weekStart, venue, division, submittedBy }) {
+  const res = await fetch(`${API_BASE}/roster/submit`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ weekStart, venue, division, submittedBy })
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Gagal mengajukan ACC Roster');
+  return data;
+}
+
+export async function reviewRosterApproval({ weekStart, venue, division, decision, approvedBy, note = '' }) {
+  const res = await fetch(`${API_BASE}/roster/approve`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ weekStart, venue, division, decision, approvedBy, note })
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Gagal memproses ACC Roster');
   return data;
 }
 

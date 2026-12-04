@@ -160,6 +160,33 @@ export async function getAllRosterWeeks() {
   return data && typeof data === 'object' && !Array.isArray(data) ? data : {};
 }
 
+export async function getRosterWeekApprovals() {
+  const data = await readAppSetting('roster_week_approvals', {});
+  return data && typeof data === 'object' && !Array.isArray(data) ? data : {};
+}
+
+export async function saveRosterWeekApprovals(map) {
+  await writeAppSetting('roster_week_approvals', map, 'Weekly roster approval status per division');
+  return map;
+}
+
+export function getRosterApprovalKey(venue, division) {
+  const div = String(division || '').trim();
+  if (div.toLowerCase().includes('cleaning')) return 'ALL::Cleaning Service';
+  const v = String(venue || '').replace(/\s+/g, '').toLowerCase() === 'luckycat' ? 'LuckyCat' : String(venue || '').trim();
+  return `${v}::${div}`;
+}
+
+export function getEffectiveWeekDivisionApproval(approvalsMap = {}, weekStart, venue, division) {
+  const divKey = getRosterApprovalKey(venue, division);
+  const fullKey = `${weekStart}::${divKey}`;
+  if (approvalsMap[fullKey]) return approvalsMap[fullKey];
+  if (String(weekStart || '') <= '2026-12-01') {
+    return { status: 'PUBLISHED', legacy: true };
+  }
+  return { status: 'DRAFT' };
+}
+
 export async function getRosterWeek(weekStartYMD) {
   const start = weekStartYMD || getDefaultRosterStartYMD();
   const dates = getWeekDates(start);
@@ -339,6 +366,10 @@ export async function saveRosterEntriesBulk({ weekStart, entries = [], updatedBy
     const mon = getMondayOfWeekYMD(dStr);
     if (!all[mon] || typeof all[mon] !== 'object') all[mon] = {};
     if (!all[mon][sid] || typeof all[mon][sid] !== 'object') all[mon][sid] = {};
+    if (item.isEmpty) {
+      delete all[mon][sid][dStr];
+      continue;
+    }
     all[mon][sid][dStr] = {
       scheduleId: item.isOff ? null : (item.scheduleId != null ? String(item.scheduleId) : null),
       shiftNumber: item.isOff ? null : (item.shiftNumber != null ? Number(item.shiftNumber) : null),

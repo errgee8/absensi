@@ -24,7 +24,9 @@ import {
   isLuckyCatServer,
   isLuckyCatFloorDivision,
   expandScheduleOptionsWithFloors,
-  validateAndNormalizeServerFloors
+  validateAndNormalizeServerFloors,
+  getRosterApprovalKey,
+  submitRosterForApproval
 } from '../../utils/api';
 import { showToast } from '../Common/Toast';
 
@@ -69,6 +71,8 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
   const [divisionStaff, setDivisionStaff] = useState([]);
   const [dirtyEntries, setDirtyEntries] = useState({});
   const [toiletAlerts, setToiletAlerts] = useState([]);
+  const [approvals, setApprovals] = useState({});
+  const [myApprovalStatus, setMyApprovalStatus] = useState('PUBLISHED');
   const [saving, setSaving] = useState(false);
 
   // Swap Modal state
@@ -98,7 +102,9 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
       setMyDays(myRes.myDays || {});
       setMySwaps(myRes.swaps || []);
       setSchedules(myRes.schedules || []);
+      setMyApprovalStatus(myRes.approvalStatus || 'PUBLISHED');
       setEntriesByStaff(weekRes.entriesByStaff || {});
+      setApprovals(weekRes.approvals || {});
 
       const myRosterDiv = getEffectiveRosterDivision(staff);
       const isCS = isCleaningServiceDiv(myRosterDiv);
@@ -153,11 +159,31 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
     );
   };
 
+  const captainDivKey = getRosterApprovalKey(staff?.venue, getEffectiveRosterDivision(staff));
+  const captainApproval = approvals[captainDivKey] || (weekStart <= '2026-12-01' ? { status: 'PUBLISHED' } : { status: 'DRAFT' });
+  const isRosterPublished = captainApproval.status === 'PUBLISHED';
+
   const handleCaptainSetCell = (targetStaff, date, option) => {
+    if (isRosterPublished) {
+      showToast('Terkunci: Roster minggu ini sudah di-ACC Manager & Terpublish.', 'warning');
+      return;
+    }
     const sid = String(targetStaff.id);
     const prevEntry = entriesByStaff[sid]?.[date] || {};
     if (isCellLockedByLeave(prevEntry)) {
-      showToast('Terkunci: Cuti/Izin sudah di-ACC Manager.', 'warning');
+      showToast('Terkunci: Jadwal ini sudah dikunci oleh Manager.', 'warning');
+      return;
+    }
+    if (option?.isEmpty) {
+      setEntriesByStaff((prev) => {
+        const nextDays = { ...(prev[sid] || {}) };
+        delete nextDays[date];
+        return { ...prev, [sid]: nextDays };
+      });
+      setDirtyEntries((prev) => ({
+        ...prev,
+        [`${sid}:${date}`]: { staffId: sid, date, isEmpty: true }
+      }));
       return;
     }
     let keptNote = prevEntry.note || '';
@@ -250,7 +276,60 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
         updatedBy: `Captain ${staff.name}`
       });
       setDirtyEntries({});
-      showToast(`Roster berhasil disimpan (${list.length} jadwal)!`, 'success');
+      showToast(`Draft roster disimpan (${list.length} jadwal). Klik Ajukan ACC Manager jika sudah lengkap!`, 'success');
+    } catch (err) {
+      showToast(err.message, 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleCaptainSubmitForApproval = async () => {
+    if (isRosterPublished) {
+      showToast('Roster minggu ini sudah di-ACC & Terpublish.', 'info');
+      return;
+    }
+    for (const st of divisionStaff) {
+      for (const d of dates) {
+        const c = entriesByStaff[String(st.id)]?.[d.date];
+        if (!c) {
+          showToast(`Masih ada jadwal kosong (${st.name} tgl ${d.date}). Semua hari wajib diisi Shift atau OFF sebelum diajukan!`, 'error');
+          return;
+        }
+      }
+    }
+    const weekEntries = [];
+    for (const st of divisionStaff) {
+      if (!isLuckyCatFloorDivision(st.venue, st.division)) continue;
+      for (const d of dates) {
+        const c = entriesByStaff[String(st.id)]?.[d.date];
+        if (c) weekEntries.push(c);
+      }
+    }
+    const weekErr = validateAndNormalizeServerFloors(weekEntries, divisionStaff);
+    if (weekErr) {
+      showToast(weekErr, 'error');
+      return;
+    }
+    setSaving(true);
+    try {
+      const list = Object.values(dirtyEntries);
+      if (list.length > 0) {
+        await saveRosterBulk({
+          weekStart,
+          entries: list,
+          updatedBy: `Captain ${staff.name}`
+        });
+        setDirtyEntries({});
+      }
+      await submitRosterForApproval({
+        weekStart,
+        venue: staff.venue,
+        division: getEffectiveRosterDivision(staff),
+        submittedBy: `Captain ${staff.name}`
+      });
+      await loadData();
+      showToast('Roster 1 minggu berhasil diajukan ke Manager untuk ACC & Publish!', 'success');
     } catch (err) {
       showToast(err.message, 'error');
     } finally {
@@ -483,6 +562,12 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
             <div className="py-10 text-center text-xs text-slate-400">Memuat jadwal...</div>
           ) : tab === 'MY' ? (
             <>
+              {myApprovalStatus !== 'PUBLISHED' && (
+                <div className="bg-amber-500/15 border border-amber-500/40 rounded-2xl p-3 text-xs font-bold text-amber-200 flex items-center gap-2">
+                  <span>⏳</span>
+                  <span>Jadwal minggu ini sedang disusun / menunggu ACC Manager (belum terpublish).</span>
+                </div>
+              )}
               {/* Incoming Peer Swap Requests (Need My ACC First) */}
               {incomingPeerSwaps.length > 0 && (
                 <div className="bg-amber-950/30 border border-amber-500/40 rounded-2xl p-3 space-y-2.5">
@@ -601,7 +686,7 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
               const isServerJP = isJP && myDiv.toLowerCase().includes('server');
 
               const getSummaryCell = (cell) => {
-                if (!cell) return { bg: '#86efac', title: 'Off', sub: '' };
+                if (!cell) return { bg: '#f1f5f9', title: '-', sub: '' };
                 const leaveLbl = cell.leaveType || (['CUTI', 'IZIN', 'SAKIT'].includes(String(cell.label || '').toUpperCase()) ? String(cell.label).toUpperCase() : '');
                 if (leaveLbl) return { bg: '#bae6fd', title: leaveLbl, sub: 'ACC Manager' };
                 if (cell.lockedByFlexible || cell.startTime === 'FLEXIBLE') return { bg: '#ddd6fe', title: 'Fleksibel 9J 🔒', sub: 'Terkunci' };
@@ -940,32 +1025,61 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                   ))}
                 </div>
               )}
-              <div className="flex flex-wrap gap-1.5">
+              {/* Approval Status Banner */}
+              <div className={`rounded-2xl p-3 border text-xs font-bold flex flex-wrap items-center justify-between gap-2 ${
+                captainApproval.status === 'PUBLISHED'
+                  ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-200'
+                  : captainApproval.status === 'PENDING_MANAGER'
+                    ? 'bg-amber-500/15 border-amber-500/40 text-amber-200'
+                    : 'bg-slate-800/70 border-slate-700 text-slate-300'
+              }`}>
+                <div>
+                  {captainApproval.status === 'PUBLISHED'
+                    ? '✅ Terpublish (ACC Manager) 🔒 — Jadwal terkunci, hanya Manager yang bisa mengubah.'
+                    : captainApproval.status === 'PENDING_MANAGER'
+                      ? '⏳ Menunggu ACC Manager — Belum terpublish ke staff (masih bisa diedit sebelum di-ACC).'
+                      : '📝 Status: Draft — Isi semua jadwal (Shift atau OFF), lalu klik Ajukan ACC Manager.'}
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
                 <button
                   onClick={handleCopyPrevWeek}
-                  disabled={saving}
-                  className="px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-[11px] font-black flex items-center gap-1 cursor-pointer"
+                  disabled={saving || isRosterPublished}
+                  className="px-3 py-1.5 rounded-xl bg-indigo-600 disabled:opacity-40 text-white text-[11px] font-black flex items-center gap-1 cursor-pointer"
                 >
                   <Copy className="w-3 h-3" />
                   <span>Copy Minggu Lalu</span>
                 </button>
                 <button
                   onClick={handleAutoFill61}
-                  className="px-3 py-1.5 rounded-xl bg-emerald-600/20 border border-emerald-500/40 text-emerald-300 text-[11px] font-black flex items-center gap-1 cursor-pointer"
+                  disabled={isRosterPublished}
+                  className="px-3 py-1.5 rounded-xl bg-emerald-600/20 border border-emerald-500/40 disabled:opacity-40 text-emerald-300 text-[11px] font-black flex items-center gap-1 cursor-pointer"
                 >
                   <Zap className="w-3 h-3" />
                   <span>Auto 6-1</span>
                 </button>
-                <button
-                  onClick={handleCaptainSave}
-                  disabled={saving}
-                  className={`ml-auto px-3.5 py-1.5 rounded-xl text-[11px] font-black flex items-center gap-1 cursor-pointer ${
-                    dirtyCount > 0 ? 'bg-emerald-600 text-white shadow' : 'bg-blue-600 text-white'
-                  }`}
-                >
-                  <Save className="w-3 h-3" />
-                  <span>Simpan {dirtyCount > 0 ? `(${dirtyCount})` : ''}</span>
-                </button>
+                <div className="ml-auto flex flex-wrap items-center gap-1.5">
+                  <button
+                    onClick={handleCaptainSave}
+                    disabled={saving || isRosterPublished}
+                    className={`px-3 py-1.5 rounded-xl text-[11px] font-black flex items-center gap-1 cursor-pointer disabled:opacity-40 ${
+                      dirtyCount > 0 ? 'bg-blue-600 text-white shadow' : 'bg-slate-700 text-slate-200'
+                    }`}
+                  >
+                    <Save className="w-3 h-3" />
+                    <span>Simpan Draft {dirtyCount > 0 ? `(${dirtyCount})` : ''}</span>
+                  </button>
+                  {!isRosterPublished && (
+                    <button
+                      onClick={handleCaptainSubmitForApproval}
+                      disabled={saving}
+                      className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-black flex items-center gap-1 cursor-pointer shadow"
+                    >
+                      <span>📤 Ajukan ACC Manager</span>
+                    </button>
+                  )}
+                </div>
               </div>
 
               <div className="text-[11px] text-slate-400 font-semibold flex items-center justify-between px-1">
@@ -1005,18 +1119,18 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                             const cell = entriesByStaff[String(st.id)]?.[d.date];
                             const leaveLbl = cell?.leaveType || (['CUTI', 'IZIN', 'SAKIT'].includes(String(cell?.label || '').toUpperCase()) ? String(cell.label).toUpperCase() : '');
                             const isFlexLocked = Boolean(cell?.lockedByFlexible || cell?.startTime === 'FLEXIBLE');
-                            const isLocked = isCellLockedByLeave(cell);
-                            const isOff = !cell || cell.isOff;
+                            const isLocked = isCellLockedByLeave(cell) || isRosterPublished;
+                            const isOff = Boolean(cell?.isOff);
                             const startH = cell?.startTime ? parseInt(String(cell.startTime).slice(0, 2), 10) : 10;
                             const isMorning = !Number.isNaN(startH) && startH < 14;
                             const isNight = !Number.isNaN(startH) && startH >= 18;
-                            const effFloor = !isOff ? (cell.floor || (lcFloorDiv && !isNight ? 'Lt. 3' : '')) : '';
-                            const missingFloor = !leaveLbl && !isOff && lcFloorDiv && isNight && !effFloor;
+                            const effFloor = cell && !isOff ? (cell.floor || (lcFloorDiv && !isNight ? 'Lt. 3' : '')) : '';
+                            const missingFloor = Boolean(cell && !leaveLbl && !isOff && !isFlexLocked && lcFloorDiv && isNight && !effFloor);
                             const isLt1 = String(effFloor).toLowerCase().includes('1');
                             const isLt3 = String(effFloor).toLowerCase().includes('3');
 
-                            let bg = '#86efac';
-                            let title = 'Off';
+                            let bg = '#f1f5f9';
+                            let title = '-';
                             let sub = '';
 
                             if (leaveLbl) {
@@ -1027,7 +1141,10 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                               bg = '#ddd6fe';
                               title = 'Fleksibel 9J 🔒';
                               sub = 'Terkunci';
-                            } else if (!isOff) {
+                            } else if (cell?.isOff) {
+                              bg = '#86efac';
+                              title = 'Off';
+                            } else if (cell) {
                               const base = isMorning ? 'Morning' : isNight ? 'Night' : (cell.label || 'Middle');
                               bg = isMorning ? '#7dd3fc' : isLt1 ? '#e9d5ff' : '#fed7aa';
                               const noteLower = String(cell.note || '').toLowerCase();
@@ -1050,9 +1167,11 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                                 onClick={() => {
                                   if (isLocked) {
                                     showToast(
-                                      isFlexLocked
-                                        ? 'Terkunci: Jadwal Fleksibel 9 Jam tidak bisa diubah.'
-                                        : `Terkunci: ${leaveLbl} sudah di-ACC Manager.`,
+                                      isRosterPublished
+                                        ? 'Terkunci: Roster minggu ini sudah di-ACC Manager & Terpublish.'
+                                        : isFlexLocked
+                                          ? 'Terkunci: Jadwal Fleksibel 9 Jam tidak bisa diubah.'
+                                          : `Terkunci: ${leaveLbl} sudah di-ACC Manager.`,
                                       'warning'
                                     );
                                     return;
@@ -1149,7 +1268,7 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                         setEditingCell(null);
                       }}
                       className={`py-2.5 px-3 rounded-2xl border text-left cursor-pointer transition ${
-                        !cell || cell.isOff
+                        cell?.isOff
                           ? 'bg-emerald-600 text-white border-emerald-400 font-black'
                           : 'bg-[#11151d] border-slate-700 text-slate-300 hover:border-slate-500'
                       }`}
@@ -1157,6 +1276,19 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                       <div className="text-xs font-black">OFF (Libur)</div>
                       <div className="text-[10px] opacity-80">Tidak masuk kerja</div>
                     </button>
+                    {cell && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          handleCaptainSetCell(targetSt, d.date, { isEmpty: true });
+                          setEditingCell(null);
+                        }}
+                        className="py-2.5 px-3 rounded-2xl border border-slate-700 bg-[#11151d] text-slate-400 hover:text-white text-left cursor-pointer transition"
+                      >
+                        <div className="text-xs font-black">Kosongkan (-)</div>
+                        <div className="text-[10px] opacity-80">Reset ke belum diisi</div>
+                      </button>
+                    )}
                   </div>
                 </div>
 
