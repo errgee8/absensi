@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mockup: Executive Analytics Bulanan</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { background: #0f131a; color: #e2e8f0; font-family: Inter, system-ui, sans-serif; }
+  </style>
+</head>
+<body class="min-h-screen p-3 sm:p-6">
+  <div class="max-w-6xl mx-auto space-y-4">
+
+    <!-- Header Controls -->
+    <div class="bg-[#161b24] border border-slate-800 rounded-3xl p-4 sm:p-5 shadow-2xl flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <img src="/staff-portal-logo-light.png" alt="Staff Portal" class="h-10 w-auto object-contain hidden sm:block" />
+        <div>
+          <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-amber-400/20 text-amber-300 border border-amber-400/40">
+            🧪 INTERACTIVE MOCKUP — EXECUTIVE ANALYTICS
+          </span>
+          <h1 class="text-base sm:text-xl font-black text-white mt-1">
+            Laporan Bulanan Manajemen (Grafik &amp; Insight Otomatis)
+          </h1>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <select id="outlet-filter" onchange="renderAll()" class="bg-[#11151d] border border-slate-700 rounded-xl px-3 py-2 text-xs font-bold text-white">
+          <option value="ALL">Semua Outlet (JP &amp; LC)</option>
+          <option value="LC">LuckyCat</option>
+          <option value="JP">JP Karaoke</option>
+        </select>
+        <select id="month-filter" onchange="renderAll()" class="bg-[#11151d] border border-slate-700 rounded-xl px-3 py-2 text-xs font-bold text-white">
+          <option value="DES">Desember 2026</option>
+          <option value="NOV">November 2026</option>
+        </select>
+        <button onclick="downloadInfographicPng()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black shadow-lg cursor-pointer">
+          📥 Export Gambar Report (PNG)
+        </button>
+      </div>
+    </div>
+
+    <!-- Executive Summary Insight Banner -->
+    <div class="bg-gradient-to-r from-blue-950/80 via-[#161b24] to-emerald-950/60 border border-blue-500/30 rounded-3xl p-4 space-y-2">
+      <div class="text-[11px] font-black uppercase tracking-wider text-blue-300">✨ Ringkasan Otomatis Sistem</div>
+      <div id="summary-bullets" class="grid grid-cols-1 md:grid-cols-3 gap-2 text-xs font-bold text-slate-200"></div>
+    </div>
+
+    <!-- 4 KPI Cards -->
+    <div id="kpi-grid" class="grid grid-cols-2 lg:grid-cols-4 gap-3"></div>
+
+    <!-- Charts Grid (2x2) -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+
+      <!-- Chart 1: Staff Kurang Mengikuti Peraturan -->
+      <div class="bg-[#161b24] border border-slate-800 rounded-3xl p-4 sm:p-5 space-y-3 shadow-xl">
+        <div class="flex items-center justify-between">
+          <div>
+            <h3 class="text-sm font-black text-white">🚨 Staff Paling Kurang Disiplin</h3>
+            <p class="text-[11px] text-slate-400">Gabungan: Telat + Alpa (Roster) + Poin Minus + Skip QR</p>
+          </div>
+          <span class="px-2 py-1 rounded-lg bg-rose-500/15 text-rose-300 text-[10px] font-black">Top 5 Risiko</span>
+        </div>
+        <div id="chart-risk" class="space-y-2.5 pt-1"></div>
+      </div>
+
+      <!-- Chart 2: Hari Paling Sering Izin / Tidak Masuk -->
+      <div class="bg-[#161b24] border border-slate-800 rounded-3xl p-4 sm:p-5 space-y-3 shadow-xl">
+        <div class="flex items-center justify-between">
+          <div>
+            <h3 class="text-sm font-black text-white">📅 Hari Paling Sering Izin &amp; Tidak Masuk</h3>
+            <p class="text-[11px] text-slate-400">Distribusi Izin + Sakit + Alpa per hari (Senin–Minggu)</p>
+          </div>
+          <span class="px-2 py-1 rounded-lg bg-amber-500/15 text-amber-300 text-[10px] font-black">Pola Mingguan</span>
+        </div>
+        <div id="chart-days" class="h-48 flex items-end justify-between gap-2 pt-4 px-2"></div>
+      </div>
+
+      <!-- Chart 3: Alasan Izin & Telat Paling Sering -->
+      <div class="bg-[#161b24] border border-slate-800 rounded-3xl p-4 sm:p-5 space-y-3 shadow-xl">
+        <div class="flex items-center justify-between">
+          <div>
+            <h3 class="text-sm font-black text-white">💬 Alasan Izin &amp; Telat Paling Sering Dipakai</h3>
+            <p class="text-[11px] text-slate-400">Pengelompokan otomatis dari alasan tertulis staff</p>
+          </div>
+          <span class="px-2 py-1 rounded-lg bg-sky-500/15 text-sky-300 text-[10px] font-black">Top Alasan</span>
+        </div>
+        <div id="chart-reasons" class="space-y-2.5 pt-1"></div>
+      </div>
+
+      <!-- Chart 4: Perbandingan Divisi & Pahlawan Backup -->
+      <div class="bg-[#161b24] border border-slate-800 rounded-3xl p-4 sm:p-5 space-y-3 shadow-xl">
+        <div class="flex items-center justify-between">
+          <div>
+            <h3 class="text-sm font-black text-white">🏆 Kepatuhan per Divisi &amp; Staff Teladan</h3>
+            <p class="text-[11px] text-slate-400">% On-Time Rate per divisi + top backup di hari OFF</p>
+          </div>
+          <span class="px-2 py-1 rounded-lg bg-emerald-500/15 text-emerald-300 text-[10px] font-black">Performa Tim</span>
+        </div>
+        <div id="chart-divisions" class="space-y-2.5 pt-1"></div>
+      </div>
+
+    </div>
+
+    <div id="toast" class="fixed bottom-5 right-5 z-50 hidden px-4 py-3 rounded-2xl bg-emerald-600 text-white text-xs font-black shadow-2xl"></div>
+  </div>
+
+  <script>
+    const DATA = {
+      ALL: {
+        kpis: [
+          { lbl: 'KEHADIRAN (REAL VS ROSTER)', val: '96.2%', sub: '+1.8% vs bulan lalu', cls: 'text-emerald-400 border-emerald-500/30' },
+          { lbl: 'KETEPATAN WAKTU (ON-TIME)', val: '91.4%', sub: 'Grace period 10 mnt', cls: 'text-blue-400 border-blue-500/30' },
+          { lbl: 'TOTAL IZIN / SAKIT / ALPA', val: '14 Hr', sub: '11 Izin ACC • 3 Alpa', cls: 'text-amber-400 border-amber-500/30' },
+          { lbl: 'KEPATUHAN QR TOILET', val: '94.8%', sub: '182 / 192 inspeksi', cls: 'text-teal-400 border-teal-500/30' }
+        ],
+        summary: [
+          '✅ Ketepatan waktu naik +3.2% menjadi 91.4% sejak Roster & Reminder HP aktif.',
+          '⚠️ Hari paling rawan izin/alpa: Sabtu (34%) dan Jumat (24%).',
+          '🏆 Divisi paling disiplin: Cashier LC (98% On-Time, 0 Alpa).'
+        ],
+        risks: [
+          { name: 'Bima Aditya (Server LC)', score: 86, detail: '4x Telat (62m) • 1x Alpa • -10 Poin' },
+          { name: 'Dimas Saputra (Bar LC)', score: 72, detail: '3x Telat (45m) • 2x Tukar Mendadak' },
+          { name: 'Kevin Pratama (Server JP)', score: 58, detail: '3x Telat (31m) • 1x Skip QR' },
+          { name: 'Sandro Putra (Kitchen LC)', score: 44, detail: '2x Telat (24m) • -5 Poin' },
+          { name: 'Tania Dewi (Cleaning)', score: 32, detail: '1x Alpa • 1x Telat (12m)' }
+        ],
+        days: [
+          { d: 'Sen', n: 1 }, { d: 'Sel', n: 1 }, { d: 'Rab', n: 2 },
+          { d: 'Kam', n: 2 }, { d: 'Jum', n: 4 }, { d: 'Sab', n: 6, peak: true }, { d: 'Min', n: 3 }
+        ],
+        reasons: [
+          { label: 'Urusan Keluarga Mendadak', pct: 35, cnt: 8, color: 'bg-amber-400' },
+          { label: 'Sakit / Demam / Kontrol Dokter', pct: 28, cnt: 6, color: 'bg-sky-400' },
+          { label: 'Hujan Deras & Macet Jalan', pct: 22, cnt: 5, color: 'bg-indigo-400' },
+          { label: 'Kendaraan / Ban Bocor', pct: 15, cnt: 3, color: 'bg-rose-400' }
+        ],
+        divisions: [
+          { div: 'Cashier LC', pct: 98, hero: 'Nadia Kusuma (0x Telat)' },
+          { div: 'Server JP', pct: 94, hero: 'Raka Pratama (3x Backup OFF)' },
+          { div: 'Cleaning (JP & LC)', pct: 92, hero: 'Yohan (99% QR Toilet)' },
+          { div: 'Bar LC', pct: 88, hero: 'Clara Wijaya (0x Telat)' },
+          { div: 'Server LC', pct: 86, hero: 'Arif (2x Backup OFF)' }
+        ]
+      }
+    };
+    DATA.LC = JSON.parse(JSON.stringify(DATA.ALL));
+    DATA.LC.kpis[0].val = '95.8%'; DATA.LC.kpis[1].val = '90.6%';
+    DATA.JP = JSON.parse(JSON.stringify(DATA.ALL));
+    DATA.JP.kpis[0].val = '97.1%'; DATA.JP.kpis[1].val = '93.2%';
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = '✓ ' + msg;
+      el.classList.remove('hidden');
+      setTimeout(() => el.classList.add('hidden'), 2600);
+    }
+
+    function renderAll() {
+      const outlet = document.getElementById('outlet-filter').value;
+      const d = DATA[outlet] || DATA.ALL;
+
+      document.getElementById('summary-bullets').innerHTML = d.summary.map(s => `
+        <div class="bg-[#11151d]/80 border border-slate-800 rounded-2xl px-3 py-2">${s}</div>
+      `).join('');
+
+      document.getElementById('kpi-grid').innerHTML = d.kpis.map(k => `
+        <div class="bg-[#161b24] border ${k.cls} rounded-2xl p-4">
+          <div class="text-[10px] font-black text-slate-400 uppercase">${k.lbl}</div>
+          <div class="text-2xl font-black mt-1 ${k.cls.split(' ')[0]}">${k.val}</div>
+          <div class="text-[11px] text-slate-400 font-bold mt-0.5">${k.sub}</div>
+        </div>
+      `).join('');
+
+      document.getElementById('chart-risk').innerHTML = d.risks.map((r, i) => `
+        <div class="bg-[#11151d] border border-slate-800 rounded-2xl p-2.5 space-y-1.5">
+          <div class="flex items-center justify-between text-xs">
+            <span class="font-black text-white">#${i + 1} ${r.name}</span>
+            <span class="font-mono font-black text-rose-400">Skor ${r.score}</span>
+          </div>
+          <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+            <div class="h-full bg-gradient-to-r from-amber-500 to-rose-500 rounded-full" style="width:${r.score}%"></div>
+          </div>
+          <div class="text-[10px] text-slate-400 font-bold">${r.detail}</div>
+        </div>
+      `).join('');
+
+      const maxDay = Math.max(...d.days.map(x => x.n), 1);
+      document.getElementById('chart-days').innerHTML = d.days.map(x => {
+        const h = Math.round((x.n / maxDay) * 120);
+        return `
+          <div class="flex-1 flex flex-col items-center justify-end gap-1.5">
+            <span class="text-xs font-black ${x.peak ? 'text-rose-400' : 'text-slate-300'}">${x.n}x</span>
+            <div class="w-full max-w-[38px] rounded-t-xl transition-all ${x.peak ? 'bg-gradient-to-t from-rose-600 to-amber-400 shadow-lg shadow-rose-600/30' : 'bg-blue-600/70'}" style="height:${h}px"></div>
+            <span class="text-[11px] font-black ${x.peak ? 'text-rose-300' : 'text-slate-400'}">${x.d}</span>
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('chart-reasons').innerHTML = d.reasons.map(r => `
+        <div class="space-y-1">
+          <div class="flex items-center justify-between text-xs">
+            <span class="font-bold text-slate-200">${r.label}</span>
+            <span class="font-mono font-black text-white">${r.pct}% (${r.cnt}x)</span>
+          </div>
+          <div class="w-full h-2.5 bg-[#11151d] border border-slate-800 rounded-full overflow-hidden">
+            <div class="h-full ${r.color} rounded-full" style="width:${r.pct}%"></div>
+          </div>
+        </div>
+      `).join('');
+
+      document.getElementById('chart-divisions').innerHTML = d.divisions.map(dv => `
+        <div class="bg-[#11151d] border border-slate-800 rounded-2xl p-2.5 space-y-1">
+          <div class="flex items-center justify-between text-xs">
+            <span class="font-black text-white">${dv.div}</span>
+            <span class="font-mono font-black text-emerald-400">${dv.pct}% On-Time</span>
+          </div>
+          <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+            <div class="h-full bg-emerald-500 rounded-full" style="width:${dv.pct}%"></div>
+          </div>
+          <div class="text-[10px] text-emerald-300/90 font-bold">⭐ ${dv.hero}</div>
+        </div>
+      `).join('');
+    }
+
+    function downloadInfographicPng() {
+      const c = document.createElement('canvas');
+      c.width = 1200; c.height = 700;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#0f131a'; ctx.fillRect(0, 0, 1200, 700);
+      ctx.fillStyle = '#ffffff'; ctx.font = 'bold 26px Inter, sans-serif';
+      ctx.fillText('EXECUTIVE ANALYTICS REPORT — DESEMBER 2026', 40, 56);
+      ctx.fillStyle = '#94a3b8'; ctx.font = '15px Inter, sans-serif';
+      ctx.fillText('Staff Portal by RyanGerrit • Ringkasan Kinerja & Kedisiplinan Bulanan', 40, 84);
+      const boxes = [
+        ['KEHADIRAN', '96.2%', '#34d399'], ['ON-TIME RATE', '91.4%', '#60a5fa'],
+        ['IZIN / ALPA', '14 Hr', '#fbbf24'], ['QR TOILET', '94.8%', '#2dd4bf']
+      ];
+      boxes.forEach((b, i) => {
+        const x = 40 + i * 285;
+        ctx.fillStyle = '#161b24'; ctx.fillRect(x, 120, 265, 110);
+        ctx.fillStyle = '#94a3b8'; ctx.font = 'bold 12px Inter, sans-serif'; ctx.fillText(b[0], x + 20, 152);
+        ctx.fillStyle = b[2]; ctx.font = 'bold 34px Inter, sans-serif'; ctx.fillText(b[1], x + 20, 200);
+      });
+      ctx.fillStyle = '#161b24'; ctx.fillRect(40, 260, 1120, 390);
+      ctx.fillStyle = '#ffffff'; ctx.font = 'bold 18px Inter, sans-serif';
+      ctx.fillText('Simulasi Export PNG — Siap Dikirim ke WhatsApp Owner / Rapat Manajemen!', 70, 310);
+      const a = document.createElement('a');
+      a.download = 'Executive_Analytics_Mockup.png';
+      a.href = c.toDataURL('image/png');
+      a.click();
+      showToast('Mockup PNG Report berhasil didownload!');
+    }
+
+    renderAll();
+  </script>
+</body>
+</html>
