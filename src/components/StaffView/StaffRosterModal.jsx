@@ -386,13 +386,15 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/80 backdrop-blur-sm p-0 sm:p-4">
-      <div className="bg-[#0f131a] border border-slate-800 rounded-t-3xl sm:rounded-3xl w-full max-w-lg max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
+      <div className={`bg-[#0f131a] border border-slate-800 rounded-t-3xl sm:rounded-3xl w-full ${tab === 'SUMMARY' ? 'max-w-lg sm:max-w-3xl' : 'max-w-lg'} max-h-[92vh] flex flex-col overflow-hidden shadow-2xl`}>
         {/* Header */}
         <div className="p-4 bg-[#161b24] border-b border-slate-800 flex items-center justify-between">
           <div>
             <h3 className="text-sm font-black text-white flex items-center gap-2">
               <Calendar className="w-4 h-4 text-blue-400" />
-              <span>{tab === 'CAPTAIN' ? 'Atur Roster Divisi (Captain)' : 'Jadwal Roster Saya'}</span>
+              <span>
+                {tab === 'CAPTAIN' ? 'Atur Roster Divisi (Captain)' : tab === 'SUMMARY' ? 'Rangkuman Jadwal Divisi' : 'Jadwal Roster Saya'}
+              </span>
             </h3>
             <p className="text-[11px] text-slate-400 font-bold">{staff?.venue} • {getEffectiveRosterDivision(staff)}</p>
           </div>
@@ -401,30 +403,38 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
           </button>
         </div>
 
-        {/* Mode Switcher if Captain */}
-        {isCaptain && (
-          <div className="px-4 pt-3">
-            <div className="bg-[#161b24] border border-slate-800 rounded-2xl p-1 grid grid-cols-2 gap-1">
-              <button
-                onClick={() => setTab('MY')}
-                className={`py-2 rounded-xl text-xs font-black cursor-pointer ${
-                  tab === 'MY' ? 'bg-blue-600 text-white' : 'text-slate-400'
-                }`}
-              >
-                📅 Jadwal Saya
-              </button>
+        {/* Mode Switcher (All Staff: Jadwal Saya & Rangkuman Divisi; Captain adds Atur Roster) */}
+        <div className="px-4 pt-3">
+          <div className={`bg-[#161b24] border border-slate-800 rounded-2xl p-1 grid ${isCaptain ? 'grid-cols-3' : 'grid-cols-2'} gap-1`}>
+            <button
+              onClick={() => setTab('MY')}
+              className={`py-2 rounded-xl text-[11px] sm:text-xs font-black cursor-pointer ${
+                tab === 'MY' ? 'bg-blue-600 text-white' : 'text-slate-400'
+              }`}
+            >
+              📅 Jadwal Saya
+            </button>
+            <button
+              onClick={() => setTab('SUMMARY')}
+              className={`py-2 rounded-xl text-[11px] sm:text-xs font-black cursor-pointer ${
+                tab === 'SUMMARY' ? 'bg-blue-600 text-white' : 'text-slate-400'
+              }`}
+            >
+              📊 Rangkuman
+            </button>
+            {isCaptain && (
               <button
                 onClick={() => setTab('CAPTAIN')}
-                className={`py-2 rounded-xl text-xs font-black cursor-pointer flex items-center justify-center gap-1 ${
+                className={`py-2 rounded-xl text-[11px] sm:text-xs font-black cursor-pointer flex items-center justify-center gap-1 ${
                   tab === 'CAPTAIN' ? 'bg-blue-600 text-white' : 'text-slate-400'
                 }`}
               >
                 <Star className="w-3.5 h-3.5" />
-                <span>Atur Roster Divisi</span>
+                <span>Atur Roster</span>
               </button>
-            </div>
+            )}
           </div>
-        )}
+        </div>
 
         {/* Week Selector */}
         <div className="px-4 pt-3 flex items-center justify-between gap-2">
@@ -558,6 +568,146 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                 </div>
               )}
             </>
+          ) : tab === 'SUMMARY' ? (
+            /* VISUAL DIVISION SCHEDULE SUMMARY CARD (Auto-highlights logged-in staff) */
+            (() => {
+              const myDiv = getEffectiveRosterDivision(staff);
+              const isJP = String(staff?.venue || '').toLowerCase().includes('jp');
+              const sheetTitle = `${myDiv.toUpperCase()} ${isJP ? 'JP' : 'LC'}`;
+              const isServerLC = !isJP && myDiv.toLowerCase().includes('server');
+              const isServerJP = isJP && myDiv.toLowerCase().includes('server');
+
+              const getSummaryCell = (cell) => {
+                if (!cell || cell.isOff) return { bg: '#86efac', title: 'Off', sub: '' };
+                const startH = cell.startTime ? parseInt(String(cell.startTime).slice(0, 2), 10) : 10;
+                const isMorning = !Number.isNaN(startH) && startH < 14;
+                let bg = isMorning ? '#7dd3fc' : '#fed7aa';
+                const noteLower = String(cell.note || '').toLowerCase();
+                if (noteLower.includes('lt 1') || noteLower.includes('lantai 1')) bg = '#f0abfc';
+                else if (cell.note) bg = '#fde047';
+                const title = isMorning ? 'Morning' : 'Night';
+                const sub = [cell.floor, cell.note].filter(Boolean).join(' • ');
+                return { bg, title, sub };
+              };
+
+              const legends = [
+                ...divisionSchedules.map((sc) => {
+                  const h = sc.start_time ? parseInt(String(sc.start_time).slice(0, 2), 10) : 10;
+                  const isM = !Number.isNaN(h) && h < 14;
+                  return {
+                    label: `${sc.floor ? sc.floor + ' • ' : ''}${isM ? 'Morning' : 'Night'} (${sc.name})`,
+                    desc: `${sc.start_time} - ${sc.end_time}`,
+                    bg: isM ? '#7dd3fc' : '#fed7aa'
+                  };
+                }),
+                { label: 'Off', desc: 'Libur', bg: '#86efac' },
+                ...(isServerLC
+                  ? [
+                      { label: 'Piket Toilet Lt 1', desc: 'Khusus Shift Lt 1', bg: '#f0abfc' },
+                      { label: 'Piket Toilet Lt 3', desc: 'Khusus Shift Lt 3', bg: '#fde047' }
+                    ]
+                  : isServerJP
+                    ? [{ label: 'Piket Bar', desc: 'Tugas Bar (Server JP)', bg: '#fde047' }]
+                    : myDiv.toLowerCase().includes('cleaning')
+                      ? [{ label: 'Piket Toilet', desc: 'Inspeksi Toilet 2 Jam Sekali', bg: '#fde047' }]
+                      : [])
+              ];
+
+              return (
+                <div className="bg-white text-slate-900 rounded-2xl p-3 sm:p-5 shadow-xl border-2 border-slate-300 space-y-3">
+                  {/* Card Top Header */}
+                  <div className="flex items-center justify-between gap-2 border-b-2 border-slate-200 pb-2.5">
+                    <div>
+                      <div className="text-[11px] sm:text-xs font-black text-slate-800">PERIODE JADWAL</div>
+                      <div className="text-[10px] font-bold text-slate-500">{weekStart} s/d {addDaysYMD(weekStart, 6)}</div>
+                    </div>
+                    <div className="text-center">
+                      <h4 className="text-sm sm:text-lg font-black underline decoration-2 underline-offset-4 text-slate-950 uppercase">
+                        {sheetTitle}
+                      </h4>
+                    </div>
+                    <div className="flex items-center gap-1.5 bg-slate-900 text-white px-2.5 py-1.5 rounded-xl shrink-0">
+                      <div className="w-6 h-6 rounded-lg bg-blue-600 flex items-center justify-center font-black text-[10px]">
+                        SP
+                      </div>
+                      <div className="leading-tight hidden sm:block">
+                        <div className="text-[9px] font-black uppercase text-blue-300">STAFF PORTAL</div>
+                        <div className="text-[8px] font-bold text-slate-300">JP &amp; LuckyCat</div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Color-Coded Matrix Table */}
+                  <div className="overflow-x-auto rounded-lg border-2 border-slate-800">
+                    <table className="w-full border-collapse text-[10px] sm:text-xs text-center">
+                      <thead>
+                        <tr className="bg-slate-100 text-slate-900 font-black">
+                          <th rowSpan={2} className="sticky left-0 z-10 bg-slate-100 border border-slate-700 py-1.5 px-2.5 text-left min-w-[88px]">
+                            Staf
+                          </th>
+                          {dates.map((d) => (
+                            <th key={d.date} className="border border-slate-700 py-1 px-1.5 min-w-[68px]">
+                              {d.dayNum}
+                            </th>
+                          ))}
+                        </tr>
+                        <tr className="bg-slate-50 text-slate-700 font-bold text-[9px] sm:text-[10px]">
+                          {dates.map((d) => (
+                            <th key={d.date} className="border border-slate-700 py-1 px-1.5">
+                              {d.dayName}
+                            </th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {divisionStaff.map((st) => {
+                          const isMe = myIds.includes(String(st.id)) || (st.uuid && myIds.includes(String(st.uuid)));
+                          return (
+                            <tr key={st.id} className={isMe ? 'ring-2 ring-inset ring-blue-600' : ''}>
+                              <td className={`sticky left-0 z-10 border border-slate-700 py-1.5 px-2.5 text-left font-black ${
+                                isMe ? 'bg-blue-600 text-white' : 'bg-white text-slate-950'
+                              }`}>
+                                {isMe ? '👉 ' : ''}{st.name}
+                              </td>
+                              {dates.map((d) => {
+                                const cell = entriesByStaff[String(st.id)]?.[d.date] || (st.uuid ? entriesByStaff[String(st.uuid)]?.[d.date] : null);
+                                const sc = getSummaryCell(cell);
+                                return (
+                                  <td
+                                    key={d.date}
+                                    style={{ background: sc.bg }}
+                                    className="border border-slate-700 py-1 px-1 leading-tight text-slate-950"
+                                  >
+                                    <div className="font-black text-[10px] sm:text-[11px]">{sc.title}</div>
+                                    {sc.sub && (
+                                      <div className="text-[8.5px] font-bold text-slate-900/90 mt-0.5">{sc.sub}</div>
+                                    )}
+                                  </td>
+                                );
+                              })}
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  {/* Legend Box */}
+                  <div className="max-w-sm border-2 border-slate-800 rounded-lg overflow-hidden text-[10px] sm:text-xs font-bold">
+                    {legends.map((lg, idx) => (
+                      <div key={idx} className="grid grid-cols-2 border-b border-slate-800 last:border-b-0">
+                        <div style={{ background: lg.bg }} className="py-1 px-2 text-center font-black text-slate-950 border-r border-slate-800">
+                          {lg.label}
+                        </div>
+                        <div className="py-1 px-2 bg-white text-slate-900 font-bold flex items-center">
+                          {lg.desc}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              );
+            })()
           ) : (
             /* CAPTAIN PORTRAIT 1-THUMB ROSTER */
             <div className="space-y-3">
