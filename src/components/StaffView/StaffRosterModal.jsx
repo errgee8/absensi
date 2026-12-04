@@ -403,26 +403,10 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
   };
 
   const dirtyCount = Object.keys(dirtyEntries).length;
-  const activeDay = dates[selectedDayIdx];
-  const floorStats = useMemo(() => {
-    if (!activeDay) return { floors: {}, off: 0 };
-    const floors = {};
-    let off = 0;
-    divisionStaff.forEach((st) => {
-      const cell = entriesByStaff[String(st.id)]?.[activeDay.date];
-      if (!cell || cell.isOff) {
-        off++;
-      } else {
-        const key = cell.floor || 'Umum';
-        floors[key] = (floors[key] || 0) + 1;
-      }
-    });
-    return { floors, off };
-  }, [activeDay, divisionStaff, entriesByStaff]);
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/80 backdrop-blur-sm p-0 sm:p-4">
-      <div className={`bg-[#0f131a] border border-slate-800 rounded-t-3xl sm:rounded-3xl w-full ${tab === 'SUMMARY' ? 'max-w-lg sm:max-w-3xl' : 'max-w-lg'} max-h-[92vh] flex flex-col overflow-hidden shadow-2xl`}>
+      <div className={`bg-[#0f131a] border border-slate-800 rounded-t-3xl sm:rounded-3xl w-full ${(tab === 'SUMMARY' || tab === 'CAPTAIN') ? 'max-w-lg sm:max-w-3xl' : 'max-w-lg'} max-h-[92vh] flex flex-col overflow-hidden shadow-2xl`}>
         {/* Header */}
         <div className="p-4 bg-[#161b24] border-b border-slate-800 flex items-center justify-between">
           <div>
