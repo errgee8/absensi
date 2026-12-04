@@ -614,8 +614,19 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                       : [])
               ];
 
-              const downloadSchedulePng = () => {
+              const downloadSchedulePng = async () => {
                 try {
+                  // Preload custom Staff Portal logo
+                  let logoImg = null;
+                  try {
+                    logoImg = await new Promise((resolve) => {
+                      const img = new Image();
+                      img.onload = () => resolve(img);
+                      img.onerror = () => resolve(null);
+                      img.src = '/staff-portal-logo.jpg';
+                    });
+                  } catch {}
+
                   const scale = 2;
                   const nameColW = 140;
                   const dayColW = 105;
@@ -656,26 +667,21 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                   const titleW = ctx.measureText(sheetTitle).width;
                   ctx.fillRect(totalW / 2 - titleW / 2, pad + 34, titleW, 2);
 
-                  // Right Staff Portal Badge
-                  const badgeW = 136;
-                  const badgeH = 38;
-                  const badgeX = totalW - pad - badgeW;
-                  const badgeY = pad + 8;
-                  ctx.fillStyle = '#0f172a';
-                  ctx.fillRect(badgeX, badgeY, badgeW, badgeH);
-                  ctx.fillStyle = '#2563eb';
-                  ctx.fillRect(badgeX + 6, badgeY + 6, 26, 26);
-                  ctx.fillStyle = '#ffffff';
-                  ctx.font = '900 11px Inter, system-ui, sans-serif';
-                  ctx.textAlign = 'center';
-                  ctx.fillText('SP', badgeX + 19, badgeY + 23);
-                  ctx.textAlign = 'left';
-                  ctx.fillStyle = '#93c5fd';
-                  ctx.font = '900 10px Inter, system-ui, sans-serif';
-                  ctx.fillText('STAFF PORTAL', badgeX + 38, badgeY + 18);
-                  ctx.fillStyle = '#cbd5e1';
-                  ctx.font = 'bold 9px Inter, system-ui, sans-serif';
-                  ctx.fillText('JP & LuckyCat', badgeX + 38, badgeY + 30);
+                  // Right Staff Portal Logo
+                  if (logoImg) {
+                    const logoSize = 52;
+                    ctx.drawImage(logoImg, totalW - pad - logoSize, pad, logoSize, logoSize);
+                  } else {
+                    const badgeW = 136;
+                    const badgeH = 38;
+                    const badgeX = totalW - pad - badgeW;
+                    const badgeY = pad + 8;
+                    ctx.fillStyle = '#0f172a';
+                    ctx.fillRect(badgeX, badgeY, badgeW, badgeH);
+                    ctx.fillStyle = '#ffffff';
+                    ctx.font = '900 10px Inter, system-ui, sans-serif';
+                    ctx.fillText('STAFF PORTAL', badgeX + 12, badgeY + 23);
+                  }
 
                   // Table Header
                   const tx = pad;
@@ -799,15 +805,11 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                         {sheetTitle}
                       </h4>
                     </div>
-                    <div className="flex items-center gap-1.5 bg-slate-900 text-white px-2.5 py-1.5 rounded-xl shrink-0">
-                      <div className="w-6 h-6 rounded-lg bg-blue-600 flex items-center justify-center font-black text-[10px]">
-                        SP
-                      </div>
-                      <div className="leading-tight hidden sm:block">
-                        <div className="text-[9px] font-black uppercase text-blue-300">STAFF PORTAL</div>
-                        <div className="text-[8px] font-bold text-slate-300">JP &amp; LuckyCat</div>
-                      </div>
-                    </div>
+                    <img
+                      src="/staff-portal-logo.jpg"
+                      alt="Staff Portal by RyanGerrit"
+                      className="w-12 h-12 rounded-xl object-cover border border-slate-300 bg-white shadow-sm shrink-0"
+                    />
                   </div>
 
                   {/* Color-Coded Matrix Table */}

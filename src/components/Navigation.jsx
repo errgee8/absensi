@@ -27,9 +27,11 @@ export default function Navigation({
         <div className="flex items-center justify-between h-16">
           {/* Logo & Venue Name */}
           <div className="flex items-center space-x-3">
-            <div className="w-10 h-10 rounded-2xl bg-blue-600 flex items-center justify-center text-white shadow-md shadow-blue-600/30">
-              <ShieldCheck className="w-6 h-6 stroke-[2.5]" />
-            </div>
+            <img
+              src="/staff-portal-logo.jpg"
+              alt="Staff Portal by RyanGerrit"
+              className="w-10 h-10 rounded-2xl object-cover shadow-md border border-slate-700 bg-white"
+            />
             <div>
               <div className="flex items-center space-x-2">
                 <span className="font-bold text-base sm:text-lg tracking-tight text-white">

@@ -1246,7 +1246,8 @@ function buildVisualRosterSheet({
   rosterRows = [],
   dates = [],
   periodStart = '',
-  periodEnd = ''
+  periodEnd = '',
+  logoId = null
 }) {
   const ws = workbook.addWorksheet(sheetName, {
     views: [{ state: 'frozen', xSplit: 2, ySplit: 5 }]
@@ -1254,6 +1255,16 @@ function buildVisualRosterSheet({
 
   const dayNames = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
   const totalCols = Math.max(11, 2 + dates.length);
+
+  // Embed Staff Portal Logo if available
+  if (logoId !== null && logoId !== undefined) {
+    try {
+      ws.addImage(logoId, {
+        tl: { col: Math.max(2, totalCols - 1.5), row: 0 },
+        ext: { width: 54, height: 54 }
+      });
+    } catch {}
+  }
 
   // Title
   ws.mergeCells(1, 1, 1, totalCols);
@@ -1486,10 +1497,21 @@ export async function exportMonthlyPayrollReport({
   rosterAudit = null
 }) {
   const workbook = new ExcelJS.Workbook();
-  workbook.creator = 'JP Karaoke & LuckyCat Management System';
+  workbook.creator = 'Staff Portal by RyanGerrit';
   workbook.lastModifiedBy = 'Payroll & Operational Manager Audit';
   workbook.created = new Date();
   workbook.modified = new Date();
+
+  let logoId = null;
+  if (typeof window !== 'undefined' && typeof fetch === 'function') {
+    try {
+      const logoRes = await fetch('/staff-portal-logo.jpg');
+      if (logoRes.ok) {
+        const buf = await logoRes.arrayBuffer();
+        logoId = workbook.addImage({ buffer: buf, extension: 'jpeg' });
+      }
+    } catch {}
+  }
 
   // Filter completed shifts strictly
   const completedShifts = (shifts || []).filter(
@@ -1567,6 +1589,13 @@ export async function exportMonthlyPayrollReport({
   });
 
   // Sheet 3 & 4: Visual Color-Coded Roster Matrix + Expected vs Real Detail List
+  if (logoId !== null && logoId !== undefined) {
+    try {
+      workbook.worksheets.forEach((ws) => {
+        ws.addImage(logoId, { tl: { col: 11, row: 0 }, ext: { width: 52, height: 52 } });
+      });
+    } catch {}
+  }
   if (rosterAudit && Array.isArray(rosterAudit.rows) && Array.isArray(rosterAudit.dates) && rosterAudit.dates.length > 0) {
     const jpRosterRows = sortStaffByDivision(
       rosterAudit.rows.filter((r) => (r.venue || '').toLowerCase().includes('jp')),
@@ -1585,7 +1614,8 @@ export async function exportMonthlyPayrollReport({
         rosterRows: jpRosterRows,
         dates: rosterAudit.dates,
         periodStart,
-        periodEnd
+        periodEnd,
+        logoId
       });
     }
 
@@ -1597,7 +1627,8 @@ export async function exportMonthlyPayrollReport({
         rosterRows: lcRosterRows,
         dates: rosterAudit.dates,
         periodStart,
-        periodEnd
+        periodEnd,
+        logoId
       });
     }
   }
