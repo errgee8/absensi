@@ -628,7 +628,7 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, initia
                   }).length;
                   const shortVenue = grp.isCombinedCS ? 'JP & LC' : ((grp.venue || '').toLowerCase().includes('jp') ? 'JP' : 'LC');
                   const divKey = getRosterApprovalKey(grp.venue, grp.division);
-                  const appStatus = approvals[divKey]?.status || (weekStart <= '2026-12-01' ? 'PUBLISHED' : 'DRAFT');
+                  const appStatus = approvals[divKey]?.status || 'DRAFT';
                   return (
                     <div
                       key={`${grp.venue}-${grp.division}`}

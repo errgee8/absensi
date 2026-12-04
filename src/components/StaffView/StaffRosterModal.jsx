@@ -160,7 +160,7 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
   };
 
   const captainDivKey = getRosterApprovalKey(staff?.venue, getEffectiveRosterDivision(staff));
-  const captainApproval = approvals[captainDivKey] || (weekStart <= '2026-12-01' ? { status: 'PUBLISHED' } : { status: 'DRAFT' });
+  const captainApproval = approvals[captainDivKey] || { status: 'DRAFT' };
   const isRosterPublished = captainApproval.status === 'PUBLISHED';
 
   const handleCaptainSetCell = (targetStaff, date, option) => {

@@ -181,9 +181,6 @@ export function getEffectiveWeekDivisionApproval(approvalsMap = {}, weekStart, v
   const divKey = getRosterApprovalKey(venue, division);
   const fullKey = `${weekStart}::${divKey}`;
   if (approvalsMap[fullKey]) return approvalsMap[fullKey];
-  if (String(weekStart || '') <= '2026-12-01') {
-    return { status: 'PUBLISHED', legacy: true };
-  }
   return { status: 'DRAFT' };
 }
 
