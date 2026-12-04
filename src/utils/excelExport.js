@@ -1339,7 +1339,7 @@ function buildVisualRosterSheet({
     if (noteLower.includes('lt 1') || noteLower.includes('lantai 1') || noteLower.includes('runner')) {
       return { text: `${baseText} (Piket Lt1)`, bg: 'FFE8A2D6', fg: 'FF4A044E', bold: true }; // Pink/Ungu
     }
-    if (noteLower.includes('lt 2') || noteLower.includes('lantai 2') || noteLower.includes('toilet') || cell.note) {
+    if (noteLower.includes('lt 3') || noteLower.includes('lantai 3') || noteLower.includes('toilet') || noteLower.includes('bar') || cell.note) {
       return { text: `${baseText} (${cell.note})`, bg: 'FFFACC15', fg: 'FF422006', bold: true }; // Kuning Emas
     }
     if (isMorning) {
@@ -1382,7 +1382,7 @@ function buildVisualRosterSheet({
     { label: 'Night (Shift 2 / 3)', desc: '18:30 - 03:30', bg: 'FFFCD5B4', fg: 'FF0F172A' },
     { label: 'Off', desc: 'Hari Libur Sesuai Roster', bg: 'FF90EE90', fg: 'FF064E3B' },
     { label: 'Piket Toilet Lt 1', desc: 'Catatan Piket Lantai 1 / Runner', bg: 'FFE8A2D6', fg: 'FF4A044E' },
-    { label: 'Piket Toilet Lt 2', desc: 'Catatan Piket Lantai 2 / Toilet Checker', bg: 'FFFACC15', fg: 'FF422006' },
+    { label: 'Piket Toilet Lt 3 / Bar', desc: 'Catatan Piket Lantai 3 / Piket Bar JP', bg: 'FFFACC15', fg: 'FF422006' },
     { label: 'ALPA', desc: 'Terjadwal masuk, tidak absen & tanpa izin ACC', bg: 'FFFCA5A5', fg: 'FF7F1D1D' },
     { label: 'Backup / Beda Shift', desc: 'Masuk di hari Off atau berbeda jam shift', bg: 'FFFDBA74', fg: 'FF7C2D12' }
   ];

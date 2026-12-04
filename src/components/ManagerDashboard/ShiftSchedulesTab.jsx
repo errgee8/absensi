@@ -465,7 +465,7 @@ export default function ShiftSchedulesTab() {
                             >
                               <option value="">Semua Lantai</option>
                               <option value="Lt 1">Lt 1</option>
-                              <option value="Lt 2">Lt 2</option>
+                              <option value="Lt 3">Lt 3</option>
                             </select>
                           </div>
                         ) : (
@@ -686,7 +686,7 @@ export default function ShiftSchedulesTab() {
                           >
                             <option value="">Semua Lantai</option>
                             <option value="Lt 1">Lt 1</option>
-                            <option value="Lt 2">Lt 2</option>
+                            <option value="Lt 3">Lt 3</option>
                           </select>
                         </div>
                       ) : (
@@ -943,7 +943,7 @@ export default function ShiftSchedulesTab() {
                     >
                       <option value="">Semua Lantai</option>
                       <option value="Lt 1">Lt 1</option>
-                      <option value="Lt 2">Lt 2</option>
+                      <option value="Lt 3">Lt 3</option>
                     </select>
                   </div>
 

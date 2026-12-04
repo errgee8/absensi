@@ -141,8 +141,17 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
   const handleCaptainSetCell = (targetStaff, date, option) => {
     const sid = String(targetStaff.id);
     const prevEntry = entriesByStaff[sid]?.[date] || {};
+    let keptNote = prevEntry.note || '';
+    const nextFloor = option?.isOff ? '' : String(option.floor || '');
+    if (option?.isOff && keptNote.toLowerCase().includes('toilet')) {
+      keptNote = '';
+    } else if (nextFloor.includes('1') && keptNote.toLowerCase().includes('lt 3')) {
+      keptNote = '';
+    } else if (nextFloor.includes('3') && keptNote.toLowerCase().includes('lt 1')) {
+      keptNote = '';
+    }
     const entry = option?.isOff
-      ? { staffId: sid, date, isOff: true, label: 'OFF', floor: '', scheduleId: null, startTime: null, endTime: null, shiftNumber: null, note: prevEntry.note || '' }
+      ? { staffId: sid, date, isOff: true, label: 'OFF', floor: '', scheduleId: null, startTime: null, endTime: null, shiftNumber: null, note: keptNote }
       : {
           staffId: sid,
           date,
@@ -150,10 +159,10 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
           scheduleId: String(option.id),
           shiftNumber: option.shift_number,
           label: option.name,
-          floor: option.floor || '',
+          floor: nextFloor,
           startTime: option.start_time,
           endTime: option.end_time,
-          note: prevEntry.note || ''
+          note: keptNote
         };
     setEntriesByStaff((prev) => ({
       ...prev,
@@ -334,6 +343,28 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
   const incomingPeerSwaps = mySwaps.filter(
     (sw) => sw.status === 'PENDING_PEER' && myIds.includes(String(sw.targetStaffId || ''))
   );
+
+  const getNotePresetsForCell = (targetStaff, cell) => {
+    const venueLower = String(targetStaff?.venue || '').toLowerCase();
+    const divLower = getEffectiveRosterDivision(targetStaff).toLowerCase();
+    if (divLower.includes('cleaning')) {
+      return [{ label: 'Piket Toilet', icon: '🚽' }];
+    }
+    if (divLower.includes('server') && venueLower.includes('jp')) {
+      return [{ label: 'Piket Bar', icon: '🍸' }];
+    }
+    if (divLower.includes('server') && !venueLower.includes('jp')) {
+      if (!cell || cell.isOff) return [];
+      const fl = String(cell.floor || '');
+      if (fl.includes('1')) return [{ label: 'Piket Toilet Lt 1', icon: '🚽' }];
+      if (fl.includes('3')) return [{ label: 'Piket Toilet Lt 3', icon: '🚽' }];
+      return [
+        { label: 'Piket Toilet Lt 1', icon: '🚽' },
+        { label: 'Piket Toilet Lt 3', icon: '🚽' }
+      ];
+    }
+    return [];
+  };
 
   const dirtyCount = Object.keys(dirtyEntries).length;
   const activeDay = dates[selectedDayIdx];
@@ -667,22 +698,22 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                               <div className="text-[9px] opacity-80">Libur</div>
                             </button>
                           </div>
-                          {/* Quick Note / Piket Toilet Chips */}
+                          {/* Quick Note / Piket Chips (Per Outlet, Division & Floor Rules) */}
                           <div className="flex flex-wrap items-center gap-1 pt-1 border-t border-slate-800/80">
-                            {['Piket Toilet Lt 1', 'Piket Toilet Lt 2'].map((preset) => {
-                              const activeNote = cell?.note === preset;
+                            {getNotePresetsForCell(st, cell).map((preset) => {
+                              const activeNote = cell?.note === preset.label;
                               return (
                                 <button
-                                  key={preset}
+                                  key={preset.label}
                                   type="button"
-                                  onClick={() => activeDay && handleCaptainSetNote(st, activeDay.date, preset)}
+                                  onClick={() => activeDay && handleCaptainSetNote(st, activeDay.date, preset.label)}
                                   className={`px-2 py-1 rounded-lg text-[10px] font-black border cursor-pointer ${
                                     activeNote
                                       ? 'bg-teal-500 text-slate-950 border-teal-300'
                                       : 'bg-[#11151d] text-slate-400 border-slate-800 hover:text-teal-300'
                                   }`}
                                 >
-                                  🚽 {preset}
+                                  {preset.icon} {preset.label}
                                 </button>
                               );
                             })}
@@ -695,7 +726,7 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                               }}
                               className="px-2 py-1 rounded-lg text-[10px] font-bold bg-[#11151d] text-slate-300 border border-slate-800 hover:border-slate-600 cursor-pointer"
                             >
-                              ✏️ {cell?.note && !['Piket Toilet Lt 1', 'Piket Toilet Lt 2'].includes(cell.note) ? cell.note : 'Note'}
+                              ✏️ {cell?.note && !getNotePresetsForCell(st, cell).some(p => p.label === cell.note) ? cell.note : 'Note'}
                             </button>
                           </div>
                         </div>
@@ -753,20 +784,20 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                               </button>
                             </div>
                             <div className="flex flex-wrap items-center gap-1 pt-1 border-t border-slate-800/80">
-                              {['Piket Toilet Lt 1', 'Piket Toilet Lt 2'].map((preset) => {
-                                const activeNote = cell?.note === preset;
+                              {getNotePresetsForCell(targetSt, cell).map((preset) => {
+                                const activeNote = cell?.note === preset.label;
                                 return (
                                   <button
-                                    key={preset}
+                                    key={preset.label}
                                     type="button"
-                                    onClick={() => handleCaptainSetNote(targetSt, d.date, preset)}
+                                    onClick={() => handleCaptainSetNote(targetSt, d.date, preset.label)}
                                     className={`px-2 py-1 rounded-lg text-[10px] font-black border cursor-pointer ${
                                       activeNote
                                         ? 'bg-teal-500 text-slate-950 border-teal-300'
                                         : 'bg-[#11151d] text-slate-400 border-slate-800 hover:text-teal-300'
                                     }`}
                                   >
-                                    🚽 {preset}
+                                    {preset.icon} {preset.label}
                                   </button>
                                 );
                               })}
@@ -778,7 +809,7 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                                 }}
                                 className="px-2 py-1 rounded-lg text-[10px] font-bold bg-[#11151d] text-slate-300 border border-slate-800 cursor-pointer"
                               >
-                                ✏️ {cell?.note && !['Piket Toilet Lt 1', 'Piket Toilet Lt 2'].includes(cell.note) ? cell.note : 'Note'}
+                                ✏️ {cell?.note && !getNotePresetsForCell(targetSt, cell).some(p => p.label === cell.note) ? cell.note : 'Note'}
                               </button>
                             </div>
                           </div>

@@ -639,7 +639,7 @@ export async function getToiletPicketAlerts({ allStaff = [], schedules = [], shi
     }
     if (!entry || entry.isOff) continue;
     const noteLower = String(entry.note || '').toLowerCase();
-    if (!noteLower.includes('toilet') && !noteLower.includes('piket')) continue;
+    if (!noteLower.includes('toilet')) continue;
 
     const liveSched = entry.scheduleId ? schedById.get(String(entry.scheduleId)) : null;
     const startTime = liveSched?.start_time || entry.startTime;
@@ -711,7 +711,7 @@ export async function runShiftRemindersCycle({ allStaff = [], schedules = [], sh
     }
     if (!entry || entry.isOff) continue;
     const noteLower = String(entry.note || '').toLowerCase();
-    const isToiletPicket = noteLower.includes('toilet') || noteLower.includes('piket');
+    const isToiletPicket = noteLower.includes('toilet');
     const isOnLeaveToday = ids.some((id) => onLeaveTodayIds.has(id));
 
     const liveSched = entry.scheduleId ? schedById.get(String(entry.scheduleId)) : null;
