@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mockup: Tampilan Rangkuman Jadwal Staff Portal</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { background: #0f131a; color: #e2e8f0; font-family: Inter, system-ui, sans-serif; }
+    .sheet-table { border-collapse: collapse; width: 100%; }
+    .sheet-table th, .sheet-table td { border: 1.5px solid #334155; text-align: center; }
+    .sticky-col { position: sticky; left: 0; z-index: 10; }
+  </style>
+</head>
+<body class="min-h-screen p-3 sm:p-6">
+  <div class="max-w-4xl mx-auto space-y-4">
+
+    <!-- Controls Header -->
+    <div class="bg-[#161b24] border border-slate-800 rounded-3xl p-4 shadow-xl space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-amber-400/20 text-amber-300 border border-amber-400/40">
+            🧪 MOCKUP TAMPILAN JADWAL STAFF
+          </span>
+          <h1 class="text-base sm:text-lg font-black text-white mt-1">
+            Rangkuman Roster Divisi (Tampilan Cepat di Staff Portal)
+          </h1>
+        </div>
+        <div class="flex flex-wrap gap-1.5">
+          <button onclick="setPreset('SERVER_LC')" id="btn-SERVER_LC" class="px-3 py-1.5 rounded-xl text-xs font-black bg-blue-600 text-white cursor-pointer">
+            Server LC
+          </button>
+          <button onclick="setPreset('SERVER_JP')" id="btn-SERVER_JP" class="px-3 py-1.5 rounded-xl text-xs font-black bg-[#11151d] text-slate-300 border border-slate-700 cursor-pointer">
+            Server JP
+          </button>
+          <button onclick="setPreset('CASHIER_LC')" id="btn-CASHIER_LC" class="px-3 py-1.5 rounded-xl text-xs font-black bg-[#11151d] text-slate-300 border border-slate-700 cursor-pointer">
+            Cashier LC
+          </button>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2 text-xs">
+        <span class="text-slate-400 font-bold">Sorot Nama Saya:</span>
+        <select id="me-select" onchange="renderSheet()" class="bg-[#11151d] border border-slate-700 rounded-xl px-3 py-1.5 text-xs font-black text-white"></select>
+        <span class="text-[11px] text-emerald-300 font-bold ml-auto">
+          *Staff langsung melihat shift, lantai &amp; piket dalam 1 pandangan!
+        </span>
+      </div>
+    </div>
+
+    <!-- WHITE PAPER-STYLE SCHEDULE CARD (Exact match to user template + Staff Portal branding) -->
+    <div class="bg-white text-slate-900 rounded-3xl p-4 sm:p-6 shadow-2xl border-4 border-slate-200 space-y-4">
+
+      <!-- Card Top Header: Month | Title | Staff Portal Logo -->
+      <div class="flex items-center justify-between gap-2 border-b-2 border-slate-200 pb-3">
+        <div class="text-left">
+          <div class="text-xs sm:text-sm font-black tracking-wide text-slate-800">DESEMBER 2026</div>
+          <div class="text-[10px] sm:text-xs font-bold text-slate-500">Periode: 01 – 07 Des</div>
+        </div>
+
+        <div class="text-center">
+          <h2 id="sheet-title" class="text-lg sm:text-2xl font-black tracking-wide underline decoration-2 underline-offset-4 text-slate-950 uppercase">
+            SERVER LC
+          </h2>
+          <div class="text-[10px] font-bold text-slate-500 mt-0.5">Jadwal Resmi Divisi</div>
+        </div>
+
+        <!-- Staff Portal Logo Badge (Replaces LuckyCat Logo) -->
+        <div class="flex items-center gap-2 bg-slate-900 text-white px-3 py-2 rounded-2xl shadow-md shrink-0">
+          <div class="w-7 h-7 rounded-xl bg-blue-600 flex items-center justify-center font-black text-xs shadow-inner">
+            SP
+          </div>
+          <div class="leading-tight text-left hidden sm:block">
+            <div class="text-[10px] font-black tracking-wider uppercase text-blue-300">STAFF PORTAL</div>
+            <div class="text-[9px] font-bold text-slate-300">JP &amp; LuckyCat</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Color-Coded Matrix Table -->
+      <div class="overflow-x-auto rounded-xl border-2 border-slate-800">
+        <table class="sheet-table text-[11px] sm:text-xs">
+          <thead id="sheet-thead"></thead>
+          <tbody id="sheet-tbody"></tbody>
+        </table>
+      </div>
+
+      <!-- Legend Table (Exact match to uploaded image) -->
+      <div id="legend-wrap" class="max-w-md border-2 border-slate-800 rounded-lg overflow-hidden text-xs font-bold"></div>
+    </div>
+
+  </div>
+
+  <script>
+    const DAYS = [
+      { num: '01', name: 'Selasa', short: 'Sel' },
+      { num: '02', name: 'Rabu',   short: 'Rab' },
+      { num: '03', name: 'Kamis',  short: 'Kam' },
+      { num: '04', name: 'Jumat',  short: 'Jum' },
+      { num: '05', name: 'Sabtu',  short: 'Sab' },
+      { num: '06', name: 'Minggu', short: 'Min' },
+      { num: '07', name: 'Senin',  short: 'Sen' }
+    ];
+
+    // Shift types:
+    // OFF -> green (#86efac)
+    // M   -> Morning (#7dd3fc sky blue)
+    // N   -> Night (#fed7aa peach)
+    // Note overrides:
+    // 'Piket Lt 1' -> pink/purple (#f0abfc)
+    // 'Piket Lt 3' or 'Piket Bar' -> gold (#fde047)
+    const PRESETS = {
+      SERVER_LC: {
+        title: 'SERVER LC',
+        rows: [
+          { name: 'Ferin',   days: [{t:'OFF'}, {t:'N', fl:'Lt 1', note:'Piket Lt 1'}, {t:'M', fl:'Lt 3'}, {t:'M', fl:'Lt 3'}, {t:'M', fl:'Lt 3'}, {t:'M', fl:'Lt 3'}, {t:'M', fl:'Lt 3', note:'Piket Lt 3'}] },
+          { name: 'Oky',     days: [{t:'OFF'}, {t:'N', fl:'Lt 3'}, {t:'N', fl:'Lt 3'}, {t:'N', fl:'Lt 1'}, {t:'M', fl:'Lt 3'}, {t:'M', fl:'Lt 3', note:'Piket Lt 3'}, {t:'M', fl:'Lt 3'}] },
+          { name: 'Mahya',   days: [{t:'N', fl:'Lt 1'}, {t:'OFF'}, {t:'N', fl:'Lt 1', note:'Piket Lt 1'}, {t:'N', fl:'Lt 3'}, {t:'N', fl:'Lt 3'}, {t:'N', fl:'Lt 1'}, {t:'M', fl:'Lt 3'}] },
+          { name: 'Noel',    days: [{t:'M', fl:'Lt 3', note:'Piket Lt 3'}, {t:'M', fl:'Lt 3'}, {t:'OFF'}, {t:'N', fl:'Lt 1', note:'Piket Lt 1'}, {t:'M', fl:'Lt 3'}, {t:'M', fl:'Lt 3'}, {t:'M', fl:'Lt 3'}] },
+          { name: 'Arif',    days: [{t:'M', fl:'Lt 3'}, {t:'M', fl:'Lt 3'}, {t:'M', fl:'Lt 3'}, {t:'OFF'}, {t:'N', fl:'Lt 1', note:'Piket Lt 1'}, {t:'N', fl:'Lt 3'}, {t:'N', fl:'Lt 3'}] },
+          { name: 'Jessica', days: [{t:'M', fl:'Lt 3'}, {t:'M', fl:'Lt 3'}, {t:'OFF'}, {t:'N', fl:'Lt 3'}, {t:'N', fl:'Lt 3'}, {t:'M', fl:'Lt 3'}, {t:'M', fl:'Lt 3'}] },
+          { name: 'Roni',    days: [{t:'N', fl:'Lt 1', note:'Piket Lt 1'}, {t:'N', fl:'Lt 3'}, {t:'M', fl:'Lt 3', note:'Piket Lt 3'}, {t:'M', fl:'Lt 3'}, {t:'M', fl:'Lt 3'}, {t:'N', fl:'Lt 3'}, {t:'N', fl:'Lt 1'}] }
+        ],
+        legends: [
+          { label: 'Morning', desc: '10:00 - 19:00 (Lt 3)', bg: '#7dd3fc' },
+          { label: 'Night', desc: '18:30 - 03:30 (Lt 1 / Lt 3)', bg: '#fed7aa' },
+          { label: 'Off', desc: 'Libur', bg: '#86efac' },
+          { label: 'Piket Toilet Lt 1', desc: 'Khusus Shift Lt 1', bg: '#f0abfc' },
+          { label: 'Piket Toilet Lt 3', desc: 'Khusus Shift Lt 3', bg: '#fde047' }
+        ]
+      },
+      SERVER_JP: {
+        title: 'SERVER JP',
+        rows: [
+          { name: 'Alex',   days: [{t:'M'}, {t:'M', note:'Piket Bar'}, {t:'OFF'}, {t:'N'}, {t:'N'}, {t:'N'}, {t:'M'}] },
+          { name: 'Bima',   days: [{t:'N', note:'Piket Bar'}, {t:'N'}, {t:'M'}, {t:'M', note:'Piket Bar'}, {t:'OFF'}, {t:'M'}, {t:'N'}] },
+          { name: 'Chandra',days: [{t:'M'}, {t:'OFF'}, {t:'N', note:'Piket Bar'}, {t:'N'}, {t:'M', note:'Piket Bar'}, {t:'M'}, {t:'OFF'}] },
+          { name: 'Dika',   days: [{t:'OFF'}, {t:'M'}, {t:'M'}, {t:'OFF'}, {t:'N'}, {t:'N', note:'Piket Bar'}, {t:'M', note:'Piket Bar'}] }
+        ],
+        legends: [
+          { label: 'Morning (Shift 1)', desc: '13:30 - 22:00 (1 Lantai)', bg: '#7dd3fc' },
+          { label: 'Night (Shift 2)', desc: '18:30 - 03:00 (1 Lantai)', bg: '#fed7aa' },
+          { label: 'Off', desc: 'Libur', bg: '#86efac' },
+          { label: 'Piket Bar', desc: 'Tugas Bar (Server JP)', bg: '#fde047' }
+        ]
+      },
+      CASHIER_LC: {
+        title: 'CASHIER LC',
+        rows: [
+          { name: 'Manda', days: [{t:'M'}, {t:'M'}, {t:'OFF'}, {t:'N'}, {t:'N'}, {t:'M'}, {t:'M'}] },
+          { name: 'Sinta', days: [{t:'N'}, {t:'N'}, {t:'M'}, {t:'OFF'}, {t:'M'}, {t:'N'}, {t:'N'}] }
+        ],
+        legends: [
+          { label: 'Morning (Shift 1)', desc: '10:00 - 19:00', bg: '#7dd3fc' },
+          { label: 'Night (Shift 2)', desc: '18:30 - 03:30', bg: '#fed7aa' },
+          { label: 'Off', desc: 'Libur', bg: '#86efac' }
+        ]
+      }
+    };
+
+    let currentPreset = 'SERVER_LC';
+
+    function setPreset(key) {
+      currentPreset = key;
+      ['SERVER_LC', 'SERVER_JP', 'CASHIER_LC'].forEach((k) => {
+        document.getElementById('btn-' + k).className = k === key
+          ? 'px-3 py-1.5 rounded-xl text-xs font-black bg-blue-600 text-white cursor-pointer'
+          : 'px-3 py-1.5 rounded-xl text-xs font-black bg-[#11151d] text-slate-300 border border-slate-700 cursor-pointer';
+      });
+      const sel = document.getElementById('me-select');
+      sel.innerHTML = '<option value="">-- Semua (Tanpa Sorot) --</option>' +
+        PRESETS[key].rows.map(r => `<option value="${r.name}">${r.name}</option>`).join('');
+      if (PRESETS[key].rows[0]) sel.value = PRESETS[key].rows[0].name;
+      renderSheet();
+    }
+
+    function getCellStyle(cell) {
+      if (cell.t === 'OFF') return { bg: '#86efac', title: 'Off', sub: '' };
+      let bg = cell.t === 'M' ? '#7dd3fc' : '#fed7aa';
+      if (cell.note === 'Piket Lt 1') bg = '#f0abfc';
+      else if (cell.note) bg = '#fde047';
+      const title = cell.t === 'M' ? 'Morning' : 'Night';
+      const parts = [cell.fl, cell.note].filter(Boolean);
+      return { bg, title, sub: parts.join(' • ') };
+    }
+
+    function renderSheet() {
+      const p = PRESETS[currentPreset];
+      const highlightName = document.getElementById('me-select').value;
+      document.getElementById('sheet-title').textContent = p.title;
+
+      document.getElementById('sheet-thead').innerHTML = `
+        <tr class="bg-slate-100 text-slate-900 font-black">
+          <th rowspan="2" class="sticky-col bg-slate-100 py-2 px-3 text-left min-w-[92px]">Staf</th>
+          ${DAYS.map(d => `<th class="py-1 px-2 min-w-[74px]">${d.num}</th>`).join('')}
+        </tr>
+        <tr class="bg-slate-50 text-slate-700 font-bold text-[10px]">
+          ${DAYS.map(d => `<th class="py-1 px-2">${d.name}</th>`).join('')}
+        </tr>
+      `;
+
+      document.getElementById('sheet-tbody').innerHTML = p.rows.map((r) => {
+        const isMe = highlightName && r.name === highlightName;
+        return `
+          <tr class="${isMe ? 'ring-2 ring-inset ring-blue-600' : ''}">
+            <td class="sticky-col py-2 px-3 text-left font-black ${isMe ? 'bg-blue-600 text-white' : 'bg-white text-slate-950'}">
+              ${isMe ? '👉 ' : ''}${r.name}
+            </td>
+            ${r.days.map((c) => {
+              const st = getCellStyle(c);
+              return `
+                <td style="background:${st.bg}" class="py-1.5 px-1.5 leading-tight text-slate-950">
+                  <div class="font-black text-[11px]">${st.title}</div>
+                  ${st.sub ? `<div class="text-[9px] font-bold text-slate-900/90 mt-0.5">${st.sub}</div>` : ''}
+                </td>
+              `;
+            }).join('')}
+          </tr>
+        `;
+      }).join('');
+
+      document.getElementById('legend-wrap').innerHTML = p.legends.map((lg) => `
+        <div class="grid grid-cols-2 border-b border-slate-800 last:border-b-0">
+          <div style="background:${lg.bg}" class="py-1.5 px-3 text-center font-black text-slate-950 border-r border-slate-800">${lg.label}</div>
+          <div class="py-1.5 px-3 bg-white text-slate-900 font-bold flex items-center">${lg.desc}</div>
+        </div>
+      `).join('');
+    }
+
+    setPreset('SERVER_LC');
+  </script>
+</body>
+</html>
