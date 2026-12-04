@@ -858,17 +858,47 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, initia
                                     <div className="mt-0.5 text-[9px] text-teal-300 font-black truncate">📝 {cell.note}</div>
                                   )}
                                 </button>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    const txt = window.prompt(`Catatan / Piket untuk ${st.name} (${d.date}):`, cell?.note || '');
-                                    if (txt !== null) handleSetNote(st, d.date, txt);
-                                  }}
-                                  className="mt-0.5 text-[9px] text-slate-500 hover:text-teal-300 cursor-pointer"
-                                  title="Tambah / Edit Catatan (misal: Piket Toilet Lt 1)"
-                                >
-                                  ✏️ Note
-                                </button>
+                                <div className="mt-0.5 flex flex-wrap items-center justify-center gap-1">
+                                  {!isOff && !leaveLbl && lcServer && (
+                                    <>
+                                      <button
+                                        type="button"
+                                        onClick={() => handleSetNote(st, d.date, cell?.note === 'Piket Toilet Lt 1' ? '' : 'Piket Toilet Lt 1')}
+                                        className={`px-1.5 py-0.5 rounded text-[9px] font-black border cursor-pointer ${
+                                          cell?.note === 'Piket Toilet Lt 1'
+                                            ? 'bg-fuchsia-500 text-slate-950 border-fuchsia-300'
+                                            : 'bg-[#11151d] text-slate-400 border-slate-700 hover:text-fuchsia-300'
+                                        }`}
+                                        title="Piket Toilet Lt. 1"
+                                      >
+                                        🚽 Lt.1
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => handleSetNote(st, d.date, cell?.note === 'Piket Toilet Lt 3' ? '' : 'Piket Toilet Lt 3')}
+                                        className={`px-1.5 py-0.5 rounded text-[9px] font-black border cursor-pointer ${
+                                          cell?.note === 'Piket Toilet Lt 3'
+                                            ? 'bg-amber-400 text-slate-950 border-amber-200'
+                                            : 'bg-[#11151d] text-slate-400 border-slate-700 hover:text-amber-300'
+                                        }`}
+                                        title="Piket Toilet Lt. 3"
+                                      >
+                                        🚽 Lt.3
+                                      </button>
+                                    </>
+                                  )}
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const txt = window.prompt(`Catatan / Piket untuk ${st.name} (${d.date}):`, cell?.note || '');
+                                      if (txt !== null) handleSetNote(st, d.date, txt);
+                                    }}
+                                    className="text-[9px] text-slate-500 hover:text-teal-300 cursor-pointer"
+                                    title="Tambah / Edit Catatan (misal: Piket Toilet Lt 1)"
+                                  >
+                                    ✏️ Note
+                                  </button>
+                                </div>
                               </td>
                             );
                           })}

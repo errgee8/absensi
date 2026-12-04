@@ -394,9 +394,6 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
     }
     if (divLower.includes('server') && !venueLower.includes('jp')) {
       if (!cell || cell.isOff) return [];
-      const fl = String(cell.floor || '');
-      if (fl.includes('1')) return [{ label: 'Piket Toilet Lt 1', icon: '🚽' }];
-      if (fl.includes('3')) return [{ label: 'Piket Toilet Lt 3', icon: '🚽' }];
       return [
         { label: 'Piket Toilet Lt 1', icon: '🚽' },
         { label: 'Piket Toilet Lt 3', icon: '🚽' }
