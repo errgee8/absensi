@@ -9,7 +9,8 @@ import {
   Save,
   ArrowLeftRight,
   AlertTriangle,
-  Star
+  Star,
+  Download
 } from 'lucide-react';
 import {
   getRosterWeek,
@@ -613,7 +614,179 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                       : [])
               ];
 
+              const downloadSchedulePng = () => {
+                try {
+                  const scale = 2;
+                  const nameColW = 140;
+                  const dayColW = 105;
+                  const pad = 24;
+                  const headerH = 74;
+                  const theadH = 50;
+                  const rowH = 42;
+                  const legendRowH = 28;
+                  const tableW = nameColW + dates.length * dayColW;
+                  const totalW = Math.max(720, tableW + pad * 2);
+                  const tableH = theadH + divisionStaff.length * rowH;
+                  const legendH = legends.length * legendRowH;
+                  const totalH = pad + headerH + tableH + 20 + legendH + pad;
+
+                  const canvas = document.createElement('canvas');
+                  canvas.width = totalW * scale;
+                  canvas.height = totalH * scale;
+                  const ctx = canvas.getContext('2d');
+                  ctx.scale(scale, scale);
+
+                  // White background
+                  ctx.fillStyle = '#ffffff';
+                  ctx.fillRect(0, 0, totalW, totalH);
+
+                  // Top Header
+                  ctx.fillStyle = '#1e293b';
+                  ctx.font = 'bold 13px Inter, system-ui, sans-serif';
+                  ctx.fillText('PERIODE JADWAL', pad, pad + 20);
+                  ctx.fillStyle = '#64748b';
+                  ctx.font = 'bold 11px Inter, system-ui, sans-serif';
+                  ctx.fillText(`${weekStart} s/d ${addDaysYMD(weekStart, 6)}`, pad, pad + 38);
+
+                  // Center Title
+                  ctx.fillStyle = '#020617';
+                  ctx.font = '900 20px Inter, system-ui, sans-serif';
+                  ctx.textAlign = 'center';
+                  ctx.fillText(sheetTitle, totalW / 2, pad + 30);
+                  const titleW = ctx.measureText(sheetTitle).width;
+                  ctx.fillRect(totalW / 2 - titleW / 2, pad + 34, titleW, 2);
+
+                  // Right Staff Portal Badge
+                  const badgeW = 136;
+                  const badgeH = 38;
+                  const badgeX = totalW - pad - badgeW;
+                  const badgeY = pad + 8;
+                  ctx.fillStyle = '#0f172a';
+                  ctx.fillRect(badgeX, badgeY, badgeW, badgeH);
+                  ctx.fillStyle = '#2563eb';
+                  ctx.fillRect(badgeX + 6, badgeY + 6, 26, 26);
+                  ctx.fillStyle = '#ffffff';
+                  ctx.font = '900 11px Inter, system-ui, sans-serif';
+                  ctx.textAlign = 'center';
+                  ctx.fillText('SP', badgeX + 19, badgeY + 23);
+                  ctx.textAlign = 'left';
+                  ctx.fillStyle = '#93c5fd';
+                  ctx.font = '900 10px Inter, system-ui, sans-serif';
+                  ctx.fillText('STAFF PORTAL', badgeX + 38, badgeY + 18);
+                  ctx.fillStyle = '#cbd5e1';
+                  ctx.font = 'bold 9px Inter, system-ui, sans-serif';
+                  ctx.fillText('JP & LuckyCat', badgeX + 38, badgeY + 30);
+
+                  // Table Header
+                  const tx = pad;
+                  const ty = pad + headerH;
+                  ctx.strokeStyle = '#334155';
+                  ctx.lineWidth = 1.5;
+
+                  // Staf merged header
+                  ctx.fillStyle = '#f1f5f9';
+                  ctx.fillRect(tx, ty, nameColW, theadH);
+                  ctx.strokeRect(tx, ty, nameColW, theadH);
+                  ctx.fillStyle = '#0f172a';
+                  ctx.font = '900 12px Inter, system-ui, sans-serif';
+                  ctx.textAlign = 'left';
+                  ctx.fillText('Staf', tx + 10, ty + 30);
+
+                  dates.forEach((d, idx) => {
+                    const x = tx + nameColW + idx * dayColW;
+                    ctx.fillStyle = '#f1f5f9';
+                    ctx.fillRect(x, ty, dayColW, 25);
+                    ctx.strokeRect(x, ty, dayColW, 25);
+                    ctx.fillStyle = '#f8fafc';
+                    ctx.fillRect(x, ty + 25, dayColW, 25);
+                    ctx.strokeRect(x, ty + 25, dayColW, 25);
+
+                    ctx.textAlign = 'center';
+                    ctx.fillStyle = '#0f172a';
+                    ctx.font = '900 12px Inter, system-ui, sans-serif';
+                    ctx.fillText(String(d.dayNum), x + dayColW / 2, ty + 17);
+                    ctx.fillStyle = '#334155';
+                    ctx.font = 'bold 10px Inter, system-ui, sans-serif';
+                    ctx.fillText(String(d.dayName), x + dayColW / 2, ty + 41);
+                  });
+
+                  // Staff Rows
+                  divisionStaff.forEach((st, rIdx) => {
+                    const y = ty + theadH + rIdx * rowH;
+                    const isMe = myIds.includes(String(st.id)) || (st.uuid && myIds.includes(String(st.uuid)));
+
+                    ctx.fillStyle = isMe ? '#2563eb' : '#ffffff';
+                    ctx.fillRect(tx, y, nameColW, rowH);
+                    ctx.strokeRect(tx, y, nameColW, rowH);
+                    ctx.fillStyle = isMe ? '#ffffff' : '#020617';
+                    ctx.font = '900 12px Inter, system-ui, sans-serif';
+                    ctx.textAlign = 'left';
+                    ctx.fillText((isMe ? '👉 ' : '') + String(st.name || ''), tx + 8, y + 25);
+
+                    dates.forEach((d, cIdx) => {
+                      const x = tx + nameColW + cIdx * dayColW;
+                      const cell = entriesByStaff[String(st.id)]?.[d.date] || (st.uuid ? entriesByStaff[String(st.uuid)]?.[d.date] : null);
+                      const sc = getSummaryCell(cell);
+                      ctx.fillStyle = sc.bg;
+                      ctx.fillRect(x, y, dayColW, rowH);
+                      ctx.strokeRect(x, y, dayColW, rowH);
+
+                      ctx.textAlign = 'center';
+                      ctx.fillStyle = '#020617';
+                      ctx.font = '900 11px Inter, system-ui, sans-serif';
+                      ctx.fillText(sc.title, x + dayColW / 2, sc.sub ? y + 17 : y + 25);
+                      if (sc.sub) {
+                        ctx.font = 'bold 9px Inter, system-ui, sans-serif';
+                        ctx.fillText(sc.sub.slice(0, 18), x + dayColW / 2, y + 32);
+                      }
+                    });
+                  });
+
+                  // Legend Box
+                  const lyStart = ty + tableH + 20;
+                  const lCol1 = 170;
+                  const lCol2 = 230;
+                  legends.forEach((lg, idx) => {
+                    const y = lyStart + idx * legendRowH;
+                    ctx.fillStyle = lg.bg;
+                    ctx.fillRect(tx, y, lCol1, legendRowH);
+                    ctx.strokeRect(tx, y, lCol1, legendRowH);
+                    ctx.fillStyle = '#020617';
+                    ctx.font = '900 11px Inter, system-ui, sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.fillText(lg.label.slice(0, 24), tx + lCol1 / 2, y + 18);
+
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fillRect(tx + lCol1, y, lCol2, legendRowH);
+                    ctx.strokeRect(tx + lCol1, y, lCol2, legendRowH);
+                    ctx.fillStyle = '#0f172a';
+                    ctx.font = 'bold 11px Inter, system-ui, sans-serif';
+                    ctx.textAlign = 'left';
+                    ctx.fillText(lg.desc, tx + lCol1 + 10, y + 18);
+                  });
+
+                  const link = document.createElement('a');
+                  link.download = `Jadwal_${sheetTitle.replace(/\s+/g, '_')}_${weekStart}.png`;
+                  link.href = canvas.toDataURL('image/png');
+                  link.click();
+                  showToast('Gambar jadwal berhasil didownload ke perangkat Anda!', 'success');
+                } catch (err) {
+                  showToast('Gagal menyimpan gambar jadwal: ' + err.message, 'error');
+                }
+              };
+
               return (
+                <div className="space-y-2.5">
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      onClick={downloadSchedulePng}
+                      className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black flex items-center gap-1.5 shadow cursor-pointer"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      <span>Simpan Gambar ke Galeri (PNG)</span>
+                    </button>
+                  </div>
                 <div className="bg-white text-slate-900 rounded-2xl p-3 sm:p-5 shadow-xl border-2 border-slate-300 space-y-3">
                   {/* Card Top Header */}
                   <div className="flex items-center justify-between gap-2 border-b-2 border-slate-200 pb-2.5">
@@ -705,6 +878,7 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                       </div>
                     ))}
                   </div>
+                </div>
                 </div>
               );
             })()
