@@ -29,7 +29,7 @@ import LatenessReviewTab from './LatenessReviewTab';
 import StaffAuditTab from './StaffAuditTab';
 import RosterAuditTab from './RosterAuditTab';
 import { exportMonthlyPayrollReport, exportTimesheetToExcel } from '../../utils/excelExport';
-import { getShifts, getStats, getShiftSchedules, getStaffList, getLeaveRequests, getAnnouncements, getAnnouncementReaders, getPoints, getStaffDayAdjustments, subscribeRealtimeEvents, sendPresenceHeartbeat, authorizeEarlyCheckout, getManagerOvertimeLogs, createManagerOvertimeLog, getRosterSwaps } from '../../utils/api';
+import { getShifts, getStats, getShiftSchedules, getStaffList, getLeaveRequests, getAnnouncements, getAnnouncementReaders, getPoints, getStaffDayAdjustments, subscribeRealtimeEvents, sendPresenceHeartbeat, authorizeEarlyCheckout, getManagerOvertimeLogs, createManagerOvertimeLog, getRosterSwaps, getRosterAudit } from '../../utils/api';
 import { getOperationalDateYMD, getOperationalYesterdayYMD, getWitaDateYMD, getAppNow, formatWitaDateTime, formatWitaTimeOnly, formatDuration } from '../../utils/time';
 import { resolveShift, computeShiftLateMinutes } from '../../utils/shiftResolver';
 import { showToast } from '../Common/Toast';
@@ -500,13 +500,14 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
       if (!monthKeys.includes(endYm)) monthKeys.push(endYm);
       yearKeys.add(endDate.slice(0, 4));
 
-      const [monthShifts, allStaffList, leaveResults, adjResults, overtimeData, pointsData] = await Promise.all([
+      const [monthShifts, allStaffList, leaveResults, adjResults, overtimeData, pointsData, rosterAudit] = await Promise.all([
         getShifts({ startDate, endDate }),
         getStaffList('ALL'),
         Promise.all(Array.from(yearKeys).map((yr) => getLeaveRequests({ year: yr }).catch(() => []))),
         Promise.all(monthKeys.map((ym) => getStaffDayAdjustments(ym).catch(() => ({ adjustments: [] })))),
         getManagerOvertimeLogs().catch(() => ({ logs: [] })),
-        getPoints({ cycleKey: 'ALL' }).catch(() => null)
+        getPoints({ cycleKey: 'ALL' }).catch(() => null),
+        getRosterAudit({ startDate, endDate, venue: 'ALL', division: 'ALL' }).catch(() => null)
       ]);
 
       const allLeaveRequests = leaveResults.flat();
@@ -529,7 +530,8 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
         schedules: schedules || [],
         periodStart: startDate,
         periodEnd: endDate,
-        exportTimestamp
+        exportTimestamp,
+        rosterAudit
       });
     } catch (err) {
       console.error('Failed to export Excel payroll recap:', err);

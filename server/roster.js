@@ -464,6 +464,7 @@ export function computeRosterAudit({
     let backupDays = 0;
     let diffShiftDays = 0;
     const findings = [];
+    const dailyMatrix = {};
 
     for (const d of dates) {
       const mon = getMondayOfWeekYMD(d);
@@ -494,7 +495,16 @@ export function computeRosterAudit({
 
       if (actualShift) realDays++;
 
-      if (!entry) continue;
+      if (!entry) {
+        if (leaveType) {
+          dailyMatrix[d] = { status: 'IZIN', label: leaveType, floor: '', startTime: '', note: '' };
+        } else if (actualShift) {
+          dailyMatrix[d] = { status: 'MATCH', label: actualShift.scheduled_start || 'Hadir', floor: '', startTime: actualShift.scheduled_start || '', note: '' };
+        } else {
+          dailyMatrix[d] = { status: 'NONE', label: '-', floor: '', startTime: '', note: '' };
+        }
+        continue;
+      }
 
       if (entry.isOff) {
         offDays++;
@@ -507,12 +517,17 @@ export function computeRosterAudit({
             rosterLabel: 'OFF',
             actualLabel: actualShift.scheduled_start || 'Hadir'
           });
+          dailyMatrix[d] = { status: 'BACKUP_OFF', label: 'Backup', floor: '', startTime: actualShift.scheduled_start || '', note: entry.note || '' };
+        } else {
+          dailyMatrix[d] = { status: 'OFF', label: 'Off', floor: '', startTime: '', note: entry.note || '' };
         }
       } else {
         const liveSched = entry.scheduleId ? schedById.get(String(entry.scheduleId)) : null;
         const expStart = liveSched?.start_time || entry.startTime || '';
+        const expEnd = liveSched?.end_time || entry.endTime || '';
         const expFloor = liveSched?.floor ?? entry.floor ?? '';
-        const expLabel = `${expFloor ? expFloor + ' • ' : ''}${liveSched?.name || entry.label || 'Shift'}`;
+        const expName = liveSched?.name || entry.label || 'Shift';
+        const expLabel = `${expFloor ? expFloor + ' • ' : ''}${expName}`;
 
         if (leaveType) {
           leaveDays++;
@@ -522,6 +537,7 @@ export function computeRosterAudit({
             rosterLabel: expLabel,
             actualLabel: leaveType
           });
+          dailyMatrix[d] = { status: 'IZIN', label: leaveType, floor: expFloor, startTime: expStart, endTime: expEnd, note: entry.note || '' };
         } else {
           expectedDays++;
           if (!actualShift) {
@@ -533,6 +549,7 @@ export function computeRosterAudit({
               rosterLabel: expLabel,
               actualLabel: 'Tidak Hadir'
             });
+            dailyMatrix[d] = { status: 'ALPA', label: expName, floor: expFloor, startTime: expStart, endTime: expEnd, note: entry.note || '' };
           } else if (expStart && actualShift.scheduled_start && expStart !== actualShift.scheduled_start) {
             diffShiftDays++;
             totalAnomalies++;
@@ -542,6 +559,9 @@ export function computeRosterAudit({
               rosterLabel: `${expLabel} (${expStart})`,
               actualLabel: actualShift.scheduled_start
             });
+            dailyMatrix[d] = { status: 'BEDA_SHIFT', label: expName, floor: expFloor, startTime: expStart, actualStart: actualShift.scheduled_start, note: entry.note || '' };
+          } else {
+            dailyMatrix[d] = { status: 'MATCH', label: expName, floor: expFloor, startTime: expStart, endTime: expEnd, note: entry.note || '' };
           }
         }
       }
@@ -565,13 +585,15 @@ export function computeRosterAudit({
       backupDays,
       diffShiftDays,
       diffDays: realDays - expectedDays,
-      findings
+      findings,
+      dailyMatrix
     };
   });
 
   return {
     startDate,
     endDate,
+    dates,
     summary: {
       totalStaff: rows.length,
       matched: totalMatched,

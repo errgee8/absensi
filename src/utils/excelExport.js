@@ -108,7 +108,8 @@ function buildVenuePayrollSheet({
   schedules = [],
   periodStart = '',
   periodEnd = '',
-  exportTimestamp = ''
+  exportTimestamp = '',
+  rosterAudit = null
 }) {
   const worksheet = workbook.addWorksheet(sheetName, {
     views: [{ state: 'frozen', ySplit: 6, showGridLines: true }],
@@ -1238,6 +1239,231 @@ function buildLeaveRequestsDetailSheet({ workbook, leaveRequests = [], exportTim
   });
 }
 
+function buildVisualRosterSheet({
+  workbook,
+  sheetName,
+  venueTitle,
+  rosterRows = [],
+  dates = [],
+  periodStart = '',
+  periodEnd = ''
+}) {
+  const ws = workbook.addWorksheet(sheetName, {
+    views: [{ state: 'frozen', xSplit: 2, ySplit: 5 }]
+  });
+
+  const dayNames = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+  const totalCols = Math.max(11, 2 + dates.length);
+
+  // Title
+  ws.mergeCells(1, 1, 1, totalCols);
+  const titleCell = ws.getCell(1, 1);
+  titleCell.value = `${venueTitle} — SCHEDULE MATRIX & EXPECTED vs REAL`;
+  titleCell.font = { name: 'Calibri', size: 15, bold: true, underline: true, color: { argb: 'FF0F172A' } };
+  titleCell.alignment = { horizontal: 'center', vertical: 'middle' };
+  ws.getRow(1).height = 28;
+
+  ws.mergeCells(2, 1, 2, totalCols);
+  const subCell = ws.getCell(2, 1);
+  subCell.value = `PERIODE: ${periodStart || '-'} s/d ${periodEnd || '-'}`;
+  subCell.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FF334155' } };
+  subCell.alignment = { horizontal: 'left', vertical: 'middle' };
+  ws.getRow(2).height = 20;
+
+  // Two-row header (Row 4 = Day Number, Row 5 = Day Name, matching schedule template)
+  const rDayNum = ws.getRow(4);
+  const rDayName = ws.getRow(5);
+  rDayNum.height = 20;
+  rDayName.height = 20;
+
+  ws.mergeCells(4, 1, 5, 1);
+  ws.mergeCells(4, 2, 5, 2);
+  const stafHdr = ws.getCell(4, 1);
+  stafHdr.value = 'Staf';
+  const divHdr = ws.getCell(4, 2);
+  divHdr.value = 'Divisi';
+
+  [stafHdr, divHdr].forEach((c) => {
+    c.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FF0F172A' } };
+    c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
+    c.alignment = { horizontal: 'center', vertical: 'middle' };
+    c.border = { top: { style: 'medium' }, left: { style: 'thin' }, bottom: { style: 'double' }, right: { style: 'thin' } };
+  });
+
+  ws.getColumn(1).width = 20;
+  ws.getColumn(2).width = 18;
+
+  dates.forEach((d, idx) => {
+    const col = 3 + idx;
+    const dow = new Date(`${d}T12:00:00Z`).getUTCDay();
+    const cNum = rDayNum.getCell(col);
+    const cName = rDayName.getCell(col);
+    cNum.value = parseInt(d.slice(8, 10), 10);
+    cName.value = dayNames[dow];
+    [cNum, cName].forEach((c) => {
+      c.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF0F172A' } };
+      c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } };
+      c.alignment = { horizontal: 'center', vertical: 'middle' };
+    });
+    cNum.border = { top: { style: 'medium' }, left: { style: 'thin' }, bottom: { style: 'thin' }, right: { style: 'thin' } };
+    cName.border = { top: { style: 'thin' }, left: { style: 'thin' }, bottom: { style: 'double' }, right: { style: 'thin' } };
+    ws.getColumn(col).width = 13;
+  });
+
+  // Helper to classify cell color matching user's template
+  const resolveCellStyle = (cell) => {
+    if (!cell || cell.status === 'NONE') {
+      return { text: '-', bg: 'FFFFFFFF', fg: 'FF94A3B8', bold: false };
+    }
+    if (cell.status === 'OFF') {
+      return { text: 'Off', bg: 'FF90EE90', fg: 'FF064E3B', bold: true }; // Hijau
+    }
+    if (cell.status === 'ALPA') {
+      return { text: `ALPA (${cell.label || ''})`, bg: 'FFFCA5A5', fg: 'FF7F1D1D', bold: true }; // Merah
+    }
+    if (cell.status === 'IZIN') {
+      return { text: `Izin (${cell.label || ''})`, bg: 'FFBAE6FD', fg: 'FF0C4A6E', bold: true }; // Biru Pucat
+    }
+    if (cell.status === 'BACKUP_OFF') {
+      return { text: 'Backup (Off)', bg: 'FFFDBA74', fg: 'FF7C2D12', bold: true }; // Oranye
+    }
+    if (cell.status === 'BEDA_SHIFT') {
+      return { text: `Beda (${cell.actualStart || ''})`, bg: 'FFFDBA74', fg: 'FF7C2D12', bold: true };
+    }
+
+    const noteLower = String(cell.note || '').toLowerCase();
+    const isMorning = cell.startTime ? parseInt(cell.startTime.slice(0, 2), 10) < 14 : String(cell.label || '').toLowerCase().includes('1');
+    const floorPrefix = cell.floor ? `${cell.floor} ` : '';
+    const baseText = `${floorPrefix}${isMorning ? 'Morning' : 'Night'}`;
+
+    if (noteLower.includes('lt 1') || noteLower.includes('lantai 1') || noteLower.includes('runner')) {
+      return { text: `${baseText} (Piket Lt1)`, bg: 'FFE8A2D6', fg: 'FF4A044E', bold: true }; // Pink/Ungu
+    }
+    if (noteLower.includes('lt 2') || noteLower.includes('lantai 2') || noteLower.includes('toilet') || cell.note) {
+      return { text: `${baseText} (${cell.note})`, bg: 'FFFACC15', fg: 'FF422006', bold: true }; // Kuning Emas
+    }
+    if (isMorning) {
+      return { text: baseText, bg: 'FF87CEEB', fg: 'FF0F172A', bold: false }; // Biru Langit
+    }
+    return { text: baseText, bg: 'FFFCD5B4', fg: 'FF0F172A', bold: false }; // Peach / Salmon
+  };
+
+  let curRow = 6;
+  rosterRows.forEach((r) => {
+    const row = ws.getRow(curRow);
+    row.height = 20;
+    const cName = row.getCell(1);
+    const cDiv = row.getCell(2);
+    cName.value = r.name;
+    cDiv.value = r.division;
+    [cName, cDiv].forEach((c) => {
+      c.font = { name: 'Calibri', size: 10, bold: c === cName, color: { argb: 'FF0F172A' } };
+      c.alignment = { horizontal: 'left', vertical: 'middle' };
+      c.border = { top: { style: 'thin' }, left: { style: 'thin' }, bottom: { style: 'thin' }, right: { style: 'thin' } };
+    });
+
+    dates.forEach((d, idx) => {
+      const cell = r.dailyMatrix?.[d];
+      const st = resolveCellStyle(cell);
+      const xlCell = row.getCell(3 + idx);
+      xlCell.value = st.text;
+      xlCell.font = { name: 'Calibri', size: 9.5, bold: st.bold, color: { argb: st.fg } };
+      xlCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: st.bg } };
+      xlCell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+      xlCell.border = { top: { style: 'thin' }, left: { style: 'thin' }, bottom: { style: 'thin' }, right: { style: 'thin' } };
+    });
+    curRow++;
+  });
+
+  // Legend Box right below Matrix
+  curRow += 1;
+  const legends = [
+    { label: 'Morning (Shift 1)', desc: '10:00 - 19:00', bg: 'FF87CEEB', fg: 'FF0F172A' },
+    { label: 'Night (Shift 2 / 3)', desc: '18:30 - 03:30', bg: 'FFFCD5B4', fg: 'FF0F172A' },
+    { label: 'Off', desc: 'Hari Libur Sesuai Roster', bg: 'FF90EE90', fg: 'FF064E3B' },
+    { label: 'Piket Toilet Lt 1', desc: 'Catatan Piket Lantai 1 / Runner', bg: 'FFE8A2D6', fg: 'FF4A044E' },
+    { label: 'Piket Toilet Lt 2', desc: 'Catatan Piket Lantai 2 / Toilet Checker', bg: 'FFFACC15', fg: 'FF422006' },
+    { label: 'ALPA', desc: 'Terjadwal masuk, tidak absen & tanpa izin ACC', bg: 'FFFCA5A5', fg: 'FF7F1D1D' },
+    { label: 'Backup / Beda Shift', desc: 'Masuk di hari Off atau berbeda jam shift', bg: 'FFFDBA74', fg: 'FF7C2D12' }
+  ];
+
+  legends.forEach((lg) => {
+    const lr = ws.getRow(curRow);
+    lr.height = 18;
+    const lc1 = lr.getCell(1);
+    const lc2 = lr.getCell(2);
+    ws.mergeCells(curRow, 2, curRow, 4);
+    lc1.value = lg.label;
+    lc1.font = { name: 'Calibri', size: 10, bold: true, color: { argb: lg.fg } };
+    lc1.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: lg.bg } };
+    lc1.alignment = { horizontal: 'center', vertical: 'middle' };
+    lc1.border = { top: { style: 'thin' }, left: { style: 'thin' }, bottom: { style: 'thin' }, right: { style: 'thin' } };
+
+    lc2.value = lg.desc;
+    lc2.font = { name: 'Calibri', size: 10, color: { argb: 'FF0F172A' } };
+    lc2.alignment = { horizontal: 'left', vertical: 'middle' };
+    lc2.border = { top: { style: 'thin' }, left: { style: 'thin' }, bottom: { style: 'thin' }, right: { style: 'thin' } };
+    curRow++;
+  });
+
+  // Detailed List Per Staff (Expected vs Real) below Legend
+  curRow += 2;
+  ws.mergeCells(curRow, 1, curRow, 11);
+  const detTitle = ws.getCell(curRow, 1);
+  detTitle.value = `RINCIAN EXPECTED vs REAL PER NAMA STAFF (${venueTitle})`;
+  detTitle.font = { name: 'Calibri', size: 12, bold: true, color: { argb: 'FF0F172A' } };
+  ws.getRow(curRow).height = 22;
+  curRow++;
+
+  const detHeaders = ['No', 'Nama Staff', 'Divisi', 'Expected (Roster)', 'Real (Hadir)', 'Selisih', 'Izin / Cuti', 'Alpa', 'Backup (OFF)', 'Beda Shift', 'Keterangan / Rincian Temuan'];
+  const hdrRow = ws.getRow(curRow);
+  hdrRow.height = 22;
+  detHeaders.forEach((h, i) => {
+    const c = hdrRow.getCell(1 + i);
+    c.value = h;
+    c.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
+    c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E293B' } };
+    c.alignment = { horizontal: i >= 3 && i <= 9 ? 'center' : 'left', vertical: 'middle' };
+    c.border = { top: { style: 'thin' }, left: { style: 'thin' }, bottom: { style: 'thin' }, right: { style: 'thin' } };
+  });
+  curRow++;
+
+  rosterRows.forEach((r, idx) => {
+    const row = ws.getRow(curRow);
+    row.height = 20;
+    const findingsText = (r.findings || []).length === 0
+      ? (r.expectedDays > 0 ? 'CLEAR (100% Sesuai Roster)' : 'Belum ada jadwal roster')
+      : r.findings.map((f) => `${f.date.slice(5)}: ${f.type} (${f.rosterLabel} -> ${f.actualLabel})`).join(' | ');
+
+    const vals = [
+      idx + 1,
+      r.name,
+      r.division,
+      r.expectedDays,
+      r.realDays,
+      r.diffDays > 0 ? `+${r.diffDays}` : r.diffDays,
+      r.leaveDays,
+      r.alpaDays,
+      r.backupDays,
+      r.diffShiftDays,
+      findingsText
+    ];
+    vals.forEach((v, i) => {
+      const c = row.getCell(1 + i);
+      c.value = v;
+      c.font = {
+        name: 'Calibri',
+        size: 10,
+        bold: i === 1 || (i === 7 && r.alpaDays > 0),
+        color: { argb: i === 7 && r.alpaDays > 0 ? 'FFB91C1C' : 'FF0F172A' }
+      };
+      c.alignment = { horizontal: i === 0 || (i >= 3 && i <= 9) ? 'center' : 'left', vertical: 'middle' };
+      c.border = { top: { style: 'thin' }, left: { style: 'thin' }, bottom: { style: 'thin' }, right: { style: 'thin' } };
+    });
+    curRow++;
+  });
+}
+
 /**
  * Main export function: Generates the Executive Month-to-Date Payroll & Attendance Report
  * - Sheet 1: Rekap Gaji JP Karaoke (All JP Staff grouped by Division, month-to-date)
@@ -1256,7 +1482,8 @@ export async function exportMonthlyPayrollReport({
   schedules = [],
   periodStart = '',
   periodEnd = '',
-  exportTimestamp = ''
+  exportTimestamp = '',
+  rosterAudit = null
 }) {
   const workbook = new ExcelJS.Workbook();
   workbook.creator = 'JP Karaoke & LuckyCat Management System';
@@ -1277,7 +1504,7 @@ export async function exportMonthlyPayrollReport({
 
   // Sort staff within division
   const divisionOrderJP = ['Server and Cashier', 'Cleaning Service', 'Storage Staff', 'Management'];
-  const divisionOrderLC = ['Bar, Cashier, and Server', 'Kitchen', 'Cleaning Service', 'Management'];
+  const divisionOrderLC = ['Bar', 'Server', 'Cashier', 'Bar, Cashier, and Server', 'Kitchen', 'Cleaning Service', 'Management'];
 
   const sortStaffByDivision = (staffList, orderList) => {
     return [...staffList].sort((a, b) => {
@@ -1338,6 +1565,42 @@ export async function exportMonthlyPayrollReport({
     periodEnd,
     exportTimestamp
   });
+
+  // Sheet 3 & 4: Visual Color-Coded Roster Matrix + Expected vs Real Detail List
+  if (rosterAudit && Array.isArray(rosterAudit.rows) && Array.isArray(rosterAudit.dates) && rosterAudit.dates.length > 0) {
+    const jpRosterRows = sortStaffByDivision(
+      rosterAudit.rows.filter((r) => (r.venue || '').toLowerCase().includes('jp')),
+      divisionOrderJP
+    );
+    const lcRosterRows = sortStaffByDivision(
+      rosterAudit.rows.filter((r) => !(r.venue || '').toLowerCase().includes('jp')),
+      divisionOrderLC
+    );
+
+    if (jpRosterRows.length > 0) {
+      buildVisualRosterSheet({
+        workbook,
+        sheetName: 'Roster Matrix JP Karaoke',
+        venueTitle: 'JP KARAOKE',
+        rosterRows: jpRosterRows,
+        dates: rosterAudit.dates,
+        periodStart,
+        periodEnd
+      });
+    }
+
+    if (lcRosterRows.length > 0) {
+      buildVisualRosterSheet({
+        workbook,
+        sheetName: 'Roster Matrix LuckyCat',
+        venueTitle: 'LUCKYCAT',
+        rosterRows: lcRosterRows,
+        dates: rosterAudit.dates,
+        periodStart,
+        periodEnd
+      });
+    }
+  }
 
   // Generate buffer and trigger browser download
   const buffer = await workbook.xlsx.writeBuffer();
