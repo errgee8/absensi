@@ -146,6 +146,8 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
     if (!cell) return false;
     return Boolean(
       cell.lockedByLeave ||
+      cell.lockedByFlexible ||
+      cell.startTime === 'FLEXIBLE' ||
       cell.leaveType ||
       ['CUTI', 'IZIN', 'SAKIT'].includes(String(cell.label || '').toUpperCase())
     );
@@ -602,6 +604,7 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                 if (!cell) return { bg: '#86efac', title: 'Off', sub: '' };
                 const leaveLbl = cell.leaveType || (['CUTI', 'IZIN', 'SAKIT'].includes(String(cell.label || '').toUpperCase()) ? String(cell.label).toUpperCase() : '');
                 if (leaveLbl) return { bg: '#bae6fd', title: leaveLbl, sub: 'ACC Manager' };
+                if (cell.lockedByFlexible || cell.startTime === 'FLEXIBLE') return { bg: '#ddd6fe', title: 'Fleksibel 9J 🔒', sub: 'Terkunci' };
                 if (cell.isOff) return { bg: '#86efac', title: 'Off', sub: '' };
                 const startH = cell.startTime ? parseInt(String(cell.startTime).slice(0, 2), 10) : 10;
                 const isMorning = !Number.isNaN(startH) && startH < 14;
@@ -1001,6 +1004,7 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                           {dates.map((d) => {
                             const cell = entriesByStaff[String(st.id)]?.[d.date];
                             const leaveLbl = cell?.leaveType || (['CUTI', 'IZIN', 'SAKIT'].includes(String(cell?.label || '').toUpperCase()) ? String(cell.label).toUpperCase() : '');
+                            const isFlexLocked = Boolean(cell?.lockedByFlexible || cell?.startTime === 'FLEXIBLE');
                             const isLocked = isCellLockedByLeave(cell);
                             const isOff = !cell || cell.isOff;
                             const startH = cell?.startTime ? parseInt(String(cell.startTime).slice(0, 2), 10) : 10;
@@ -1019,6 +1023,10 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                               bg = '#bae6fd';
                               title = `${leaveLbl} 🔒`;
                               sub = 'ACC Manager';
+                            } else if (isFlexLocked) {
+                              bg = '#ddd6fe';
+                              title = 'Fleksibel 9J 🔒';
+                              sub = 'Terkunci';
                             } else if (!isOff) {
                               const base = isMorning ? 'Morning' : isNight ? 'Night' : (cell.label || 'Middle');
                               bg = isMorning ? '#7dd3fc' : isLt1 ? '#e9d5ff' : '#fed7aa';
@@ -1041,7 +1049,12 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                                 key={d.date}
                                 onClick={() => {
                                   if (isLocked) {
-                                    showToast(`Terkunci: ${leaveLbl} sudah di-ACC Manager.`, 'warning');
+                                    showToast(
+                                      isFlexLocked
+                                        ? 'Terkunci: Jadwal Fleksibel 9 Jam tidak bisa diubah.'
+                                        : `Terkunci: ${leaveLbl} sudah di-ACC Manager.`,
+                                      'warning'
+                                    );
                                     return;
                                   }
                                   setEditingCell({ staff: st, dateObj: d });

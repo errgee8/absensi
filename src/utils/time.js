@@ -265,8 +265,8 @@ export function computeCheckoutLockState({ activeShift, staff, now = getAppNow()
   if (isFlex9h && activeShift.checkin_time) {
     const cinMs = new Date(activeShift.checkin_time).getTime();
     if (!isNaN(cinMs)) {
-      // 8.5 hours = 8 hours 30 mins (30 mins before 9 hours)
-      const unlockMs = cinMs + (8.5 * 60 * 60 * 1000);
+      // Full 9 hours = 9 hours completed before checkout unlocks
+      const unlockMs = cinMs + (9 * 60 * 60 * 1000);
       const unlockTimeStr = new Intl.DateTimeFormat('en-GB', {
         timeZone: 'Asia/Makassar',
         hour: '2-digit',
@@ -283,7 +283,7 @@ export function computeCheckoutLockState({ activeShift, staff, now = getAppNow()
         locked: true,
         unlockTimeStr,
         unlockLabel: `🔒 ${unlockTimeStr}`,
-        reason: `Terkunci hingga 30 menit sebelum 9 jam kerja selesai (Pukul ${unlockTimeStr} WITA).`
+        reason: `Terkunci hingga 9 jam kerja terpenuhi (Pukul ${unlockTimeStr} WITA).`
       };
     }
   }

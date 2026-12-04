@@ -537,6 +537,7 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, initia
           if (!cell) return { bg: '#f1f5f9', title: '-', sub: '', floor: '', isWork: false };
           const leaveLbl = cell.leaveType || (['CUTI', 'IZIN', 'SAKIT'].includes(String(cell.label || '').toUpperCase()) ? String(cell.label).toUpperCase() : '');
           if (leaveLbl) return { bg: '#bae6fd', title: leaveLbl, sub: 'ACC', floor: '', isWork: false };
+          if (cell.lockedByFlexible || cell.startTime === 'FLEXIBLE') return { bg: '#ddd6fe', title: 'Fleksibel 9J 🔒', sub: 'Terkunci', floor: '', isWork: true };
           if (cell.isOff) return { bg: '#86efac', title: 'Off', sub: '', floor: '', isWork: false };
           const startH = cell.startTime ? parseInt(String(cell.startTime).slice(0, 2), 10) : 10;
           const isMorning = !Number.isNaN(startH) && startH < 14;
@@ -814,6 +815,8 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, initia
                           {dates.map((d) => {
                             const cell = staffDays[d.date];
                             const leaveLbl = cell?.leaveType || (['CUTI', 'IZIN', 'SAKIT'].includes(String(cell?.label || '').toUpperCase()) ? String(cell.label).toUpperCase() : '');
+                            const isFlexLocked = Boolean(cell?.lockedByFlexible || cell?.startTime === 'FLEXIBLE');
+                            const isLocked = Boolean(cell?.lockedByLeave || leaveLbl || isFlexLocked);
                             const isOff = !cell || cell.isOff;
                             const startH = cell?.startTime ? parseInt(String(cell.startTime).slice(0, 2), 10) : 10;
                             const isMorning = !Number.isNaN(startH) && startH < 14;
@@ -831,6 +834,10 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, initia
                               bg = '#bae6fd';
                               title = `${leaveLbl} 🔒`;
                               sub = 'ACC Manager';
+                            } else if (isFlexLocked) {
+                              bg = '#ddd6fe';
+                              title = 'Fleksibel 9J 🔒';
+                              sub = 'Terkunci';
                             } else if (!isOff) {
                               const base = isMorning ? 'Morning' : isNight ? 'Night' : (cell.label || 'Middle');
                               bg = isMorning ? '#7dd3fc' : isLt1 ? '#e9d5ff' : '#fed7aa';
@@ -851,9 +858,22 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, initia
                             return (
                               <td
                                 key={d.date}
-                                onClick={() => setEditingCell({ staff: st, dateObj: d })}
+                                onClick={() => {
+                                  if (isLocked) {
+                                    showToast(
+                                      isFlexLocked
+                                        ? 'Terkunci: Staff ini masuk jadwal Fleksibel 9 Jam.'
+                                        : `Terkunci: ${leaveLbl} sudah di-ACC Manager.`,
+                                      'warning'
+                                    );
+                                    return;
+                                  }
+                                  setEditingCell({ staff: st, dateObj: d });
+                                }}
                                 style={{ background: bg }}
-                                className="border-r border-slate-300 py-2 px-1.5 text-center cursor-pointer transition hover:ring-2 hover:ring-inset hover:ring-slate-900/40 select-none"
+                                className={`border-r border-slate-300 py-2 px-1.5 text-center transition select-none ${
+                                  isLocked ? 'cursor-not-allowed opacity-90' : 'cursor-pointer hover:ring-2 hover:ring-inset hover:ring-slate-900/40'
+                                }`}
                               >
                                 <div className="font-black text-[11px] text-slate-950">{title}</div>
                                 {sub && (

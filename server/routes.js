@@ -3535,9 +3535,9 @@ router.post('/checkout', async (req, res) => {
   if (isShiftFlex9h && !isEarlyAuthorized && shift.checkin_time) {
     const cinMs = new Date(shift.checkin_time).getTime();
     if (!isNaN(cinMs)) {
-      // 8.5 hours = 510 minutes (30 minutes before 9 hours completed)
-      const unlockMs = cinMs + (8.5 * 60 * 60 * 1000);
-      if (Date.now() < (unlockMs - 2 * 60 * 1000)) {
+      // Full 9 hours = 540 minutes (cannot check out early before 9 hours are fulfilled)
+      const unlockMs = cinMs + (9 * 60 * 60 * 1000);
+      if (Date.now() < (unlockMs - 60 * 1000)) {
         const unlockTimeStr = new Intl.DateTimeFormat('en-GB', {
           timeZone: 'Asia/Makassar',
           hour: '2-digit',
@@ -3545,7 +3545,7 @@ router.post('/checkout', async (req, res) => {
           hour12: false
         }).format(new Date(unlockMs));
         return res.status(403).json({
-          error: `Check-Out masih terkunci hingga 30 menit sebelum 9 jam kerja selesai (Pukul ${unlockTimeStr} WITA). Hubungi Manager untuk membuka kunci jika ada izin darurat.`
+          error: `Check-Out masih terkunci hingga 9 jam kerja terpenuhi (Pukul ${unlockTimeStr} WITA). Hubungi Manager jika ada izin pulang awal darurat.`
         });
       }
     }
@@ -9106,15 +9106,16 @@ async function loadAllLeaveRequestsSafe() {
 router.get('/roster', async (req, res) => {
   try {
     const weekStart = req.query.weekStart || getDefaultRosterStartYMD(getWitaDateYMD());
-    const [rawWeekData, schedules, captains, swaps, leaves, allStaff] = await Promise.all([
+    const [rawWeekData, schedules, captains, swaps, leaves, allStaff, flexibleStaffIds] = await Promise.all([
       getRosterWeek(weekStart),
       loadLiveSchedulesWithFloors(),
       getRosterCaptains(),
       getSwapRequests(),
       loadAllLeaveRequestsSafe(),
-      loadAllActiveStaffBasic()
+      loadAllActiveStaffBasic(),
+      getEligibleFlexible9hStaff()
     ]);
-    const weekData = overlayApprovedLeavesOnRosterWeek(rawWeekData, leaves, allStaff);
+    const weekData = overlayApprovedLeavesOnRosterWeek(rawWeekData, leaves, allStaff, flexibleStaffIds);
     res.json({
       ...weekData,
       schedules,
@@ -9133,18 +9134,20 @@ router.post('/roster/bulk', async (req, res) => {
     if (!Array.isArray(entries)) {
       return res.status(400).json({ error: 'entries harus berupa array.' });
     }
-    const [leaves, allStaff] = await Promise.all([
+    const [leaves, allStaff, flexibleStaffIds] = await Promise.all([
       loadAllLeaveRequestsSafe(),
-      loadAllActiveStaffBasic()
+      loadAllActiveStaffBasic(),
+      getEligibleFlexible9hStaff()
     ]);
     const rawResult = await saveRosterEntriesBulk({
       weekStart: weekStart || getDefaultRosterStartYMD(getWitaDateYMD()),
       entries,
       updatedBy: updatedBy || 'Captain',
       approvedLeaves: leaves,
-      staffList: allStaff
+      staffList: allStaff,
+      flexibleStaffIds
     });
-    const result = overlayApprovedLeavesOnRosterWeek(rawResult, leaves, allStaff);
+    const result = overlayApprovedLeavesOnRosterWeek(rawResult, leaves, allStaff, flexibleStaffIds);
     broadcastEvent('ROSTER_UPDATE', { weekStart: result.weekStart });
     res.json({ success: true, ...result });
   } catch (err) {
@@ -9174,14 +9177,15 @@ router.get('/roster/my', async (req, res) => {
     const { staffId, weekStart } = req.query;
     if (!staffId) return res.status(400).json({ error: 'staffId wajib diisi.' });
     const targetWeek = weekStart || getDefaultRosterStartYMD(getWitaDateYMD());
-    const [rawWeekData, schedules, allSwaps, leaves, allStaff] = await Promise.all([
+    const [rawWeekData, schedules, allSwaps, leaves, allStaff, flexibleStaffIds] = await Promise.all([
       getRosterWeek(targetWeek),
       loadLiveSchedulesWithFloors(),
       getSwapRequests(),
       loadAllLeaveRequestsSafe(),
-      loadAllActiveStaffBasic()
+      loadAllActiveStaffBasic(),
+      getEligibleFlexible9hStaff()
     ]);
-    const weekData = overlayApprovedLeavesOnRosterWeek(rawWeekData, leaves, allStaff);
+    const weekData = overlayApprovedLeavesOnRosterWeek(rawWeekData, leaves, allStaff, flexibleStaffIds);
 
     const staffRow = db.prepare('SELECT id, uuid FROM staff WHERE id = ? OR uuid = ? LIMIT 1').get(staffId, staffId);
     const ids = [String(staffId), staffRow?.id, staffRow?.uuid].filter(Boolean).map(String);

@@ -189,8 +189,13 @@ export async function getRosterWeek(weekStartYMD) {
   };
 }
 
-export function overlayApprovedLeavesOnRosterWeek(weekData, leaves = [], staffList = []) {
-  if (!weekData || !Array.isArray(weekData.dates) || !Array.isArray(leaves) || leaves.length === 0) {
+export function overlayApprovedLeavesOnRosterWeek(weekData, leaves = [], staffList = [], flexibleStaffIds = []) {
+  if (!weekData || !Array.isArray(weekData.dates)) {
+    return weekData;
+  }
+  const hasLeaves = Array.isArray(leaves) && leaves.length > 0;
+  const hasFlex = Array.isArray(flexibleStaffIds) && flexibleStaffIds.length > 0;
+  if (!hasLeaves && !hasFlex) {
     return weekData;
   }
   const dateSet = new Set(weekData.dates.map((d) => d.date));
@@ -205,7 +210,7 @@ export function overlayApprovedLeavesOnRosterWeek(weekData, leaves = [], staffLi
     }
   }
 
-  for (const lv of leaves) {
+  for (const lv of leaves || []) {
     const stStatus = String(lv?.status || '').toUpperCase();
     if (stStatus !== 'APPROVED' && stStatus !== 'ADJUSTED') continue;
     const cat = String(lv?.category || lv?.type || '').toUpperCase();
@@ -246,13 +251,47 @@ export function overlayApprovedLeavesOnRosterWeek(weekData, leaves = [], staffLi
     }
   }
 
+  // Overlay Flexible 9-Hour Staff (locked across all non-leave days in the week)
+  if (hasFlex) {
+    const flexIdSet = new Set();
+    for (const fid of flexibleStaffIds) {
+      const ids = aliasMap.get(String(fid)) || [String(fid)];
+      ids.forEach((id) => flexIdSet.add(id));
+    }
+    for (const sid of flexIdSet) {
+      if (!entriesByStaff[sid] || typeof entriesByStaff[sid] !== 'object') {
+        entriesByStaff[sid] = {};
+      }
+      for (const d of weekData.dates) {
+        const curCell = entriesByStaff[sid][d.date];
+        if (curCell?.lockedByLeave) continue; // Approved Leave takes precedence visually
+        entriesByStaff[sid] = {
+          ...entriesByStaff[sid],
+          [d.date]: {
+            staffId: sid,
+            date: d.date,
+            scheduleId: 'sched_flex_9h',
+            shiftNumber: 99,
+            label: 'Fleksibel 9 Jam',
+            floor: '',
+            startTime: 'FLEXIBLE',
+            endTime: 'FLEXIBLE (9 Jam)',
+            isOff: false,
+            lockedByFlexible: true,
+            note: 'Jadwal Fleksibel 9 Jam'
+          }
+        };
+      }
+    }
+  }
+
   return {
     ...weekData,
     entriesByStaff
   };
 }
 
-export async function saveRosterEntriesBulk({ weekStart, entries = [], updatedBy = 'Captain', approvedLeaves = [], staffList = [] }) {
+export async function saveRosterEntriesBulk({ weekStart, entries = [], updatedBy = 'Captain', approvedLeaves = [], staffList = [], flexibleStaffIds = [] }) {
   const all = await getAllRosterWeeks();
   const nowIso = new Date().toISOString();
 
@@ -280,11 +319,23 @@ export async function saveRosterEntriesBulk({ weekStart, entries = [], updatedBy
     }
   }
 
+  const lockedFlexIds = new Set();
+  if (Array.isArray(flexibleStaffIds) && flexibleStaffIds.length > 0) {
+    for (const st of staffList || []) {
+      const keys = [st.id, st.uuid, st.legacy_code].filter(Boolean).map(String);
+      if (keys.some((k) => flexibleStaffIds.includes(k))) {
+        keys.forEach((k) => lockedFlexIds.add(k));
+      }
+    }
+    flexibleStaffIds.forEach((id) => lockedFlexIds.add(String(id)));
+  }
+
   for (const item of entries) {
     if (!item?.staffId || !item?.date) continue;
     const sid = String(item.staffId);
     const dStr = String(item.date);
     if (lockedLeaveKeys.has(`${sid}:${dStr}`)) continue; // Locked by Manager-approved Cuti/Izin/Sakit
+    if (lockedFlexIds.has(sid)) continue; // Locked by Flexible 9-Hour schedule
     const mon = getMondayOfWeekYMD(dStr);
     if (!all[mon] || typeof all[mon] !== 'object') all[mon] = {};
     if (!all[mon][sid] || typeof all[mon][sid] !== 'object') all[mon][sid] = {};
