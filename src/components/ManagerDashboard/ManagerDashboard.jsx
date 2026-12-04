@@ -638,6 +638,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
               badge: pendingSwapsCount,
               items: [
                 { id: 'AUDIT', icon: LayoutDashboard, label: 'Riwayat & Audit Shift' },
+                { id: 'ROSTER_SUMMARY', icon: FileSpreadsheet, label: 'Rangkuman Roster (1-Klik)' },
                 { id: 'ROSTER', icon: Calendar, label: 'Roster & Auto-Audit' },
                 { id: 'SWAPS', icon: ArrowLeftRight, label: 'Tukar Shift', badge: pendingSwapsCount, badgeCls: 'bg-amber-400 text-slate-950 animate-pulse' },
                 { id: 'STAFF_AUDIT', icon: Users, label: 'Audit Staff' }
@@ -1258,6 +1259,19 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
         {visitedTabs.has('QUIZ') && (
           <div className={activeTab === 'QUIZ' ? 'block' : 'hidden'}>
             <QuizLeaderboardTab adminAuth={adminAuth} />
+          </div>
+        )}
+
+        {/* Tab 1a-summary: 1-CLICK ALL-DIVISION ROSTER SUMMARY */}
+        {visitedTabs.has('ROSTER_SUMMARY') && (
+          <div className={activeTab === 'ROSTER_SUMMARY' ? 'block' : 'hidden'}>
+            <RosterAuditTab
+              adminAuth={adminAuth}
+              initialSubTab="SUMMARY"
+              initialVenueFilter="ALL"
+              hideSubNav
+              onPendingSwapsChange={setPendingSwapsCount}
+            />
           </div>
         )}
 

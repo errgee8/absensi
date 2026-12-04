@@ -43,8 +43,8 @@ function getDefaultRosterStartWita() {
   return base.toISOString().slice(0, 10);
 }
 
-export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, initialSubTab = 'ROSTER', hideSubNav = false }) {
-  const [subTab, setSubTab] = useState(initialSubTab); // 'ROSTER' | 'AUDIT' | 'SWAPS'
+export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, initialSubTab = 'ROSTER', hideSubNav = false, initialVenueFilter = 'LuckyCat' }) {
+  const [subTab, setSubTab] = useState(initialSubTab); // 'SUMMARY' | 'ROSTER' | 'AUDIT' | 'SWAPS'
   const [weekStart, setWeekStart] = useState(() => getDefaultRosterStartWita());
   const [dates, setDates] = useState([]);
   const [entriesByStaff, setEntriesByStaff] = useState({});
@@ -55,8 +55,13 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, initia
   const [saving, setSaving] = useState(false);
   const [dirtyEntries, setDirtyEntries] = useState({});
 
-  const [venueFilter, setVenueFilter] = useState('LuckyCat');
+  const [venueFilter, setVenueFilter] = useState(initialVenueFilter);
   const [divisionFilter, setDivisionFilter] = useState('ALL');
+  const [summaryFloorFilter, setSummaryFloorFilter] = useState('ALL');
+  const [summaryFocusDate, setSummaryFocusDate] = useState(() => {
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Makassar' }).format(new Date());
+    return addDaysYMD(today, 1); // default to "Besok" for instant checking!
+  });
   const [activeBrush, setActiveBrush] = useState(null); // schedule object or { isOff: true }
 
   // Auto-Audit state
@@ -300,12 +305,20 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, initia
       <div className="bg-[#161b24] border border-slate-800 rounded-3xl p-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <button
+            onClick={() => setSubTab('SUMMARY')}
+            className={`px-4 py-2 rounded-xl text-xs font-black transition cursor-pointer ${
+              subTab === 'SUMMARY' ? 'bg-blue-600 text-white shadow-md' : 'bg-[#11151d] text-slate-400 hover:text-white border border-slate-800'
+            }`}
+          >
+            📊 Rangkuman Semua Divisi
+          </button>
+          <button
             onClick={() => setSubTab('ROSTER')}
             className={`px-4 py-2 rounded-xl text-xs font-black transition cursor-pointer ${
               subTab === 'ROSTER' ? 'bg-blue-600 text-white shadow-md' : 'bg-[#11151d] text-slate-400 hover:text-white border border-slate-800'
             }`}
           >
-            📅 Matriks Roster Mingguan
+            📅 Edit Matriks Roster
           </button>
           <button
             onClick={() => setSubTab('AUDIT')}
@@ -367,8 +380,31 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, initia
             </select>
           </div>
 
-          {subTab === 'ROSTER' ? (
+          {subTab === 'ROSTER' || subTab === 'SUMMARY' ? (
             <div className="flex flex-wrap items-center gap-2">
+              {subTab === 'SUMMARY' && (
+                <select
+                  value={summaryFloorFilter}
+                  onChange={(e) => setSummaryFloorFilter(e.target.value)}
+                  className="bg-[#11151d] border border-slate-700 rounded-xl px-3 py-2 text-xs font-bold text-amber-300"
+                >
+                  <option value="ALL">Semua Lantai</option>
+                  <option value="Lt 1">Khusus Lt 1</option>
+                  <option value="Lt 3">Khusus Lt 3</option>
+                </select>
+              )}
+              <button
+                onClick={() => setWeekStart(getDefaultRosterStartWita())}
+                className="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-[11px] font-bold text-slate-200 cursor-pointer"
+              >
+                Minggu Ini
+              </button>
+              <button
+                onClick={() => setWeekStart(addDaysYMD(getDefaultRosterStartWita(), 7))}
+                className="px-2.5 py-1.5 rounded-xl bg-indigo-600/30 border border-indigo-500/40 hover:bg-indigo-600/50 text-[11px] font-black text-indigo-200 cursor-pointer"
+              >
+                Minggu Depan
+              </button>
               <button
                 onClick={() => setWeekStart(addDaysYMD(weekStart, -7))}
                 className="p-2 rounded-xl bg-[#11151d] border border-slate-700 text-slate-300 hover:text-white cursor-pointer"
@@ -376,7 +412,7 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, initia
                 <ChevronLeft className="w-4 h-4" />
               </button>
               <span className="px-3 py-1.5 rounded-xl bg-[#11151d] border border-slate-700 text-xs font-black text-white">
-                Minggu: {weekStart} s/d {addDaysYMD(weekStart, 6)}
+                {weekStart} s/d {addDaysYMD(weekStart, 6)}
               </span>
               <button
                 onClick={() => setWeekStart(addDaysYMD(weekStart, 7))}
@@ -410,6 +446,218 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, initia
           )}
         </div>
       )}
+
+      {/* SUBTAB 0: ALL-IN-ONE VISUAL ROSTER SUMMARY (1-CLICK MANAGER VIEW) */}
+      {subTab === 'SUMMARY' && (() => {
+        const grouped = new Map();
+        staffList.forEach((st) => {
+          if (venueFilter !== 'ALL' && st.venue !== venueFilter) return;
+          const rDiv = st.roster_division || st.division || 'Lainnya';
+          if (divisionFilter !== 'ALL' && st.division !== divisionFilter && rDiv !== divisionFilter) return;
+          const key = `${st.venue}|||${rDiv}`;
+          if (!grouped.has(key)) grouped.set(key, { venue: st.venue, division: rDiv, staff: [] });
+          grouped.get(key).staff.push(st);
+        });
+        const groups = Array.from(grouped.values());
+
+        const effectiveFocusDate = dates.some((d) => d.date === summaryFocusDate)
+          ? summaryFocusDate
+          : (dates[0]?.date || summaryFocusDate);
+
+        const getVisualCell = (cell) => {
+          if (!cell) return { bg: '#f1f5f9', title: '-', sub: '', floor: '', isWork: false };
+          const leaveLbl = cell.leaveType || (['CUTI', 'IZIN', 'SAKIT'].includes(String(cell.label || '').toUpperCase()) ? String(cell.label).toUpperCase() : '');
+          if (leaveLbl) return { bg: '#bae6fd', title: leaveLbl, sub: 'ACC', floor: '', isWork: false };
+          if (cell.isOff) return { bg: '#86efac', title: 'Off', sub: '', floor: '', isWork: false };
+          const startH = cell.startTime ? parseInt(String(cell.startTime).slice(0, 2), 10) : 10;
+          const isMorning = !Number.isNaN(startH) && startH < 14;
+          let bg = isMorning ? '#7dd3fc' : '#fed7aa';
+          const noteLower = String(cell.note || '').toLowerCase();
+          if (noteLower.includes('lt 1') || noteLower.includes('lantai 1')) bg = '#f0abfc';
+          else if (cell.note) bg = '#fde047';
+          return {
+            bg,
+            title: isMorning ? 'Morning' : 'Night',
+            sub: [cell.floor, cell.note].filter(Boolean).join(' • '),
+            floor: cell.floor || '',
+            isWork: true
+          };
+        };
+
+        return (
+          <div className="space-y-4">
+            {/* 1. Submission Status Checklist Across All Divisions */}
+            <div className="bg-[#161b24] border border-slate-800 rounded-3xl p-4 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-xs font-black uppercase tracking-wider text-slate-300">
+                  📋 Status Pengumpulan Roster ({weekStart} s/d {addDaysYMD(weekStart, 6)})
+                </h3>
+                <button onClick={loadRoster} className="px-3 py-1 rounded-xl bg-slate-800 text-[11px] font-bold text-slate-300 hover:text-white cursor-pointer">
+                  Refresh
+                </button>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {groups.map((grp) => {
+                  const filledCount = grp.staff.filter((st) => {
+                    const days = entriesByStaff[String(st.id)] || {};
+                    return dates.some((d) => Boolean(days[d.date]));
+                  }).length;
+                  const allDone = filledCount === grp.staff.length && grp.staff.length > 0;
+                  const shortVenue = (grp.venue || '').toLowerCase().includes('jp') ? 'JP' : 'LC';
+                  return (
+                    <span
+                      key={`${grp.venue}-${grp.division}`}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-black border ${
+                        allDone
+                          ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                          : filledCount > 0
+                            ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+                            : 'bg-rose-500/15 text-rose-300 border-rose-500/30'
+                      }`}
+                    >
+                      {allDone ? '✅' : filledCount > 0 ? '⏳' : '❌'} {grp.division} {shortVenue} ({filledCount}/{grp.staff.length})
+                    </span>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* 2. Quick "Who Works On Date / Tomorrow" Spotlight */}
+            <div className="bg-[#161b24] border border-slate-800 rounded-3xl p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-xs font-black uppercase tracking-wider text-blue-300">
+                  👀 Cek Cepat: Siapa Masuk Tanggal {effectiveFocusDate}
+                </h3>
+                <div className="flex flex-wrap gap-1">
+                  {dates.map((d) => (
+                    <button
+                      key={d.date}
+                      onClick={() => setSummaryFocusDate(d.date)}
+                      className={`px-2.5 py-1 rounded-xl text-[11px] font-black cursor-pointer transition ${
+                        effectiveFocusDate === d.date
+                          ? 'bg-blue-600 text-white'
+                          : 'bg-[#11151d] text-slate-400 hover:text-white border border-slate-800'
+                      }`}
+                    >
+                      {d.shortName} {d.dayNum}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                {groups.map((grp) => {
+                  const shortVenue = (grp.venue || '').toLowerCase().includes('jp') ? 'JP' : 'LC';
+                  const working = [];
+                  const offOrLeave = [];
+                  grp.staff.forEach((st) => {
+                    const cell = entriesByStaff[String(st.id)]?.[effectiveFocusDate];
+                    const vc = getVisualCell(cell);
+                    if (summaryFloorFilter !== 'ALL' && vc.floor && vc.floor !== summaryFloorFilter) return;
+                    if (vc.isWork) {
+                      working.push({ name: st.name, ...vc, startTime: cell?.startTime || '' });
+                    } else if (summaryFloorFilter === 'ALL') {
+                      offOrLeave.push({ name: st.name, title: vc.title });
+                    }
+                  });
+                  return (
+                    <div key={`day-${grp.venue}-${grp.division}`} className="bg-[#11151d] border border-slate-800 rounded-2xl p-3 space-y-2">
+                      <div className="flex items-center justify-between border-b border-slate-800 pb-1.5">
+                        <span className="text-xs font-black text-white">{grp.division} {shortVenue}</span>
+                        <span className="text-[10px] font-black text-emerald-300">{working.length} Masuk</span>
+                      </div>
+                      {working.length === 0 ? (
+                        <div className="text-[11px] text-slate-500">Belum ada / tidak ada yang masuk.</div>
+                      ) : (
+                        <div className="flex flex-wrap gap-1">
+                          {working.map((w) => (
+                            <span
+                              key={w.name}
+                              style={{ background: w.bg }}
+                              className="px-2 py-0.5 rounded-lg text-[10px] font-black text-slate-950"
+                            >
+                              {w.name} • {w.title}{w.sub ? ` (${w.sub})` : ''}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                      {offOrLeave.length > 0 && (
+                        <div className="text-[10px] text-slate-400">
+                          Off/Izin: {offOrLeave.map((o) => `${o.name}${o.title !== 'Off' && o.title !== '-' ? ` (${o.title})` : ''}`).join(', ')}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* 3. Visual Color-Coded Schedule Cards per Division */}
+            <div className="space-y-4">
+              {groups.map((grp) => {
+                const shortVenue = (grp.venue || '').toLowerCase().includes('jp') ? 'JP' : 'LC';
+                const sheetTitle = `${grp.division.toUpperCase()} ${shortVenue}`;
+                return (
+                  <div key={`card-${grp.venue}-${grp.division}`} className="bg-white text-slate-900 rounded-2xl p-3 sm:p-5 shadow-xl border-2 border-slate-300 space-y-3">
+                    <div className="flex items-center justify-between gap-2 border-b-2 border-slate-200 pb-2">
+                      <div>
+                        <div className="text-[11px] font-black text-slate-800">{grp.venue}</div>
+                        <div className="text-[10px] font-bold text-slate-500">{weekStart} s/d {addDaysYMD(weekStart, 6)}</div>
+                      </div>
+                      <h4 className="text-base sm:text-lg font-black underline decoration-2 underline-offset-4 text-slate-950 uppercase">
+                        {sheetTitle}
+                      </h4>
+                      <img src="/staff-portal-logo.png" alt="Staff Portal" className="h-10 w-auto object-contain shrink-0" />
+                    </div>
+
+                    <div className="overflow-x-auto rounded-lg border-2 border-slate-800">
+                      <table className="w-full border-collapse text-[10px] sm:text-xs text-center">
+                        <thead>
+                          <tr className="bg-slate-100 text-slate-900 font-black">
+                            <th rowSpan={2} className="border border-slate-700 py-1.5 px-2.5 text-left min-w-[110px]">Staf</th>
+                            {dates.map((d) => (
+                              <th key={d.date} className="border border-slate-700 py-1 px-1.5 min-w-[78px]">{d.dayNum}</th>
+                            ))}
+                          </tr>
+                          <tr className="bg-slate-50 text-slate-700 font-bold text-[10px]">
+                            {dates.map((d) => (
+                              <th key={d.date} className="border border-slate-700 py-1 px-1.5">{d.dayName}</th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {grp.staff.map((st) => (
+                            <tr key={st.id}>
+                              <td className="border border-slate-700 py-1.5 px-2.5 text-left font-black text-slate-950 bg-white">
+                                {st.name}
+                              </td>
+                              {dates.map((d) => {
+                                const cell = entriesByStaff[String(st.id)]?.[d.date];
+                                const vc = getVisualCell(cell);
+                                const dimmed = summaryFloorFilter !== 'ALL' && vc.floor && vc.floor !== summaryFloorFilter;
+                                return (
+                                  <td
+                                    key={d.date}
+                                    style={{ background: vc.bg, opacity: dimmed ? 0.25 : 1 }}
+                                    className="border border-slate-700 py-1 px-1 leading-tight text-slate-950"
+                                  >
+                                    <div className="font-black text-[10px] sm:text-[11px]">{vc.title}</div>
+                                    {vc.sub && <div className="text-[8.5px] font-bold text-slate-900/90 mt-0.5">{vc.sub}</div>}
+                                  </td>
+                                );
+                              })}
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })()}
 
       {/* SUBTAB 1: ROSTER MATRIX */}
       {subTab === 'ROSTER' && (
