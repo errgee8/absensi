@@ -22,7 +22,10 @@ import {
   reviewRosterSwap,
   getRosterAudit,
   triggerShiftReminders,
-  getAdminStaffList
+  getAdminStaffList,
+  isLuckyCatServer,
+  expandScheduleOptionsWithFloors,
+  validateAndNormalizeServerFloors
 } from '../../utils/api';
 import { showToast } from '../Common/Toast';
 
@@ -161,11 +164,12 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, initia
 
   // Connected live schedules for the selected venue/division
   const availableShifts = useMemo(() => {
-    return schedules.filter((sc) => {
+    const filtered = schedules.filter((sc) => {
       if (venueFilter !== 'ALL' && sc.venue !== venueFilter) return false;
       if (divisionFilter !== 'ALL' && sc.division !== divisionFilter) return false;
       return true;
     });
+    return expandScheduleOptionsWithFloors(filtered);
   }, [schedules, venueFilter, divisionFilter]);
 
   useEffect(() => {
@@ -233,6 +237,25 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, initia
     const list = Object.values(dirtyEntries);
     if (list.length === 0) {
       showToast('Tidak ada perubahan roster untuk disimpan.', 'info');
+      return;
+    }
+    const errMsg = validateAndNormalizeServerFloors(list, staffList);
+    if (errMsg) {
+      showToast(errMsg, 'error');
+      return;
+    }
+    // Also check if any visible LuckyCat Server Shift 2 cells in this week are still missing floor
+    const weekEntries = [];
+    for (const st of filteredStaff) {
+      if (!isLuckyCatServer(st.venue, st.division)) continue;
+      for (const d of dates) {
+        const c = entriesByStaff[String(st.id)]?.[d.date];
+        if (c) weekEntries.push(c);
+      }
+    }
+    const weekErr = validateAndNormalizeServerFloors(weekEntries, staffList);
+    if (weekErr) {
+      showToast(weekErr, 'error');
       return;
     }
     setSaving(true);
@@ -488,22 +511,35 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, initia
           ? summaryFocusDate
           : (dates[0]?.date || summaryFocusDate);
 
-        const getVisualCell = (cell) => {
+        const getVisualCell = (cell, st) => {
           if (!cell) return { bg: '#f1f5f9', title: '-', sub: '', floor: '', isWork: false };
           const leaveLbl = cell.leaveType || (['CUTI', 'IZIN', 'SAKIT'].includes(String(cell.label || '').toUpperCase()) ? String(cell.label).toUpperCase() : '');
           if (leaveLbl) return { bg: '#bae6fd', title: leaveLbl, sub: 'ACC', floor: '', isWork: false };
           if (cell.isOff) return { bg: '#86efac', title: 'Off', sub: '', floor: '', isWork: false };
           const startH = cell.startTime ? parseInt(String(cell.startTime).slice(0, 2), 10) : 10;
           const isMorning = !Number.isNaN(startH) && startH < 14;
-          let bg = isMorning ? '#7dd3fc' : '#fed7aa';
+          const lcServer = st && isLuckyCatServer(st.venue, st.division);
+          const effectiveFloor = cell.floor || (lcServer && isMorning ? 'Lt. 3' : '');
+          const isLt1 = String(effectiveFloor).toLowerCase().includes('1');
+          const isLt3 = String(effectiveFloor).toLowerCase().includes('3');
+          let bg = isMorning ? '#7dd3fc' : isLt1 ? '#e9d5ff' : '#fed7aa';
           const noteLower = String(cell.note || '').toLowerCase();
           if (noteLower.includes('lt 1') || noteLower.includes('lantai 1')) bg = '#f0abfc';
           else if (cell.note) bg = '#fde047';
+          const title = isMorning
+            ? (lcServer ? 'Morning (Lt. 3)' : 'Morning')
+            : isLt1
+              ? 'Night (Lt. 1)'
+              : isLt3
+                ? 'Night (Lt. 3)'
+                : lcServer
+                  ? 'Night (Pilih Lt!)'
+                  : 'Night';
           return {
             bg,
-            title: isMorning ? 'Morning' : 'Night',
-            sub: [cell.floor, cell.note].filter(Boolean).join(' • '),
-            floor: cell.floor || '',
+            title,
+            sub: [effectiveFloor, cell.note].filter(Boolean).join(' • '),
+            floor: effectiveFloor,
             isWork: true
           };
         };
@@ -576,7 +612,7 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, initia
                   const offOrLeave = [];
                   grp.staff.forEach((st) => {
                     const cell = entriesByStaff[String(st.id)]?.[effectiveFocusDate];
-                    const vc = getVisualCell(cell);
+                    const vc = getVisualCell(cell, st);
                     if (summaryFloorFilter !== 'ALL' && vc.floor && vc.floor !== summaryFloorFilter) return;
                     if (vc.isWork) {
                       working.push({ name: st.name, ...vc, startTime: cell?.startTime || '' });
@@ -657,7 +693,7 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, initia
                               </td>
                               {dates.map((d) => {
                                 const cell = entriesByStaff[String(st.id)]?.[d.date];
-                                const vc = getVisualCell(cell);
+                                const vc = getVisualCell(cell, st);
                                 const dimmed = summaryFloorFilter !== 'ALL' && vc.floor && vc.floor !== summaryFloorFilter;
                                 return (
                                   <td
@@ -690,15 +726,20 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, initia
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="text-[11px] font-black text-slate-400 uppercase mr-1">🖌️ Kuas Shift (Klik Sel):</span>
               {availableShifts.map((sc) => {
-                const isSelected = activeBrush && !activeBrush.isOff && String(activeBrush.id) === String(sc.id);
+                const isSelected = activeBrush && !activeBrush.isOff && (activeBrush.optionKey || String(activeBrush.id)) === (sc.optionKey || String(sc.id));
+                const isLt1Brush = String(sc.floor || '').toLowerCase().includes('1');
                 return (
                   <button
-                    key={sc.id}
+                    key={sc.optionKey || sc.id}
                     onClick={() => setActiveBrush(sc)}
                     className={`px-3 py-1.5 rounded-xl text-[11px] font-black border cursor-pointer transition ${
                       isSelected
-                        ? 'bg-blue-600 text-white border-blue-400 ring-2 ring-blue-400/40'
-                        : 'bg-[#11151d] text-slate-300 border-slate-700 hover:border-slate-500'
+                        ? isLt1Brush
+                          ? 'bg-purple-600 text-white border-purple-400 ring-2 ring-purple-400/40'
+                          : 'bg-blue-600 text-white border-blue-400 ring-2 ring-blue-400/40'
+                        : isLt1Brush
+                          ? 'bg-[#11151d] text-purple-300 border-purple-500/40 hover:border-purple-400'
+                          : 'bg-[#11151d] text-slate-300 border-slate-700 hover:border-slate-500'
                     }`}
                   >
                     {sc.floor ? `${sc.floor} • ` : ''}{sc.name} ({sc.start_time})
@@ -781,8 +822,13 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, initia
                             const cell = staffDays[d.date];
                             const leaveLbl = cell?.leaveType || (['CUTI', 'IZIN', 'SAKIT'].includes(String(cell?.label || '').toUpperCase()) ? String(cell.label).toUpperCase() : '');
                             const isOff = !cell || cell.isOff;
-                            const label = leaveLbl ? leaveLbl : isOff ? 'OFF' : `${cell.floor ? cell.floor + ' • ' : ''}${cell.label}`;
-                            const isLt1 = !isOff && String(cell.floor || '').toLowerCase().includes('1');
+                            const lcServer = isLuckyCatServer(st.venue, st.division);
+                            const startH = cell?.startTime ? parseInt(String(cell.startTime).slice(0, 2), 10) : 10;
+                            const isShift1 = Number(cell?.shiftNumber) === 1 || (!Number.isNaN(startH) && startH < 14);
+                            const effFloor = !isOff ? (cell.floor || (lcServer && isShift1 ? 'Lt. 3' : '')) : '';
+                            const missingFloor = !leaveLbl && !isOff && lcServer && !isShift1 && !effFloor;
+                            const label = leaveLbl ? leaveLbl : isOff ? 'OFF' : `${effFloor ? effFloor + ' • ' : ''}${cell.label}`;
+                            const isLt1 = !isOff && String(effFloor).toLowerCase().includes('1');
                             return (
                               <td key={d.date} className="p-1.5 text-center">
                                 <button
@@ -792,12 +838,17 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, initia
                                       ? 'bg-sky-500/20 text-sky-300 border-sky-500/40'
                                       : isOff
                                       ? 'bg-slate-800/70 text-slate-500 border-slate-700'
-                                      : isLt1
-                                        ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
-                                        : 'bg-blue-600/20 text-blue-300 border-blue-500/40'
+                                      : missingFloor
+                                        ? 'bg-rose-500/15 text-rose-200 border-rose-500/60 border-dashed'
+                                        : isLt1
+                                          ? 'bg-purple-500/20 text-purple-200 border-purple-500/50'
+                                          : 'bg-blue-600/20 text-blue-300 border-blue-500/40'
                                   }`}
                                 >
                                   <div>{label}</div>
+                                  {missingFloor && (
+                                    <div className="text-[9px] text-amber-300 font-black">⚠️ Pilih Lt.1/3</div>
+                                  )}
                                   {!isOff && cell.startTime && (
                                     <div className="text-[9px] opacity-80 font-mono">{cell.startTime}</div>
                                   )}

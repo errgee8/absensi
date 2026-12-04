@@ -1474,3 +1474,46 @@ export async function getExecutiveAnalytics({ month, venue = 'ALL' } = {}) {
   if (!res.ok) throw new Error(data.error || 'Gagal memuat Executive Analytics');
   return data;
 }
+
+export function isLuckyCatServer(venue, division) {
+  const v = String(venue || '').replace(/\s+/g, '').toLowerCase();
+  const d = String(division || '').trim().toLowerCase();
+  return v === 'luckycat' && d === 'server';
+}
+
+export function expandScheduleOptionsWithFloors(schedules = []) {
+  const out = [];
+  for (const sc of schedules) {
+    if (isLuckyCatServer(sc.venue, sc.division)) {
+      const startH = sc.start_time ? parseInt(String(sc.start_time).slice(0, 2), 10) : 10;
+      const isShift1 = Number(sc.shift_number) === 1 || (!Number.isNaN(startH) && startH < 14);
+      if (isShift1) {
+        out.push({ ...sc, optionKey: String(sc.id), floor: sc.floor || 'Lt. 3' });
+      } else {
+        out.push({ ...sc, optionKey: `${sc.id}-lt1`, floor: 'Lt. 1' });
+        out.push({ ...sc, optionKey: `${sc.id}-lt3`, floor: 'Lt. 3' });
+      }
+    } else {
+      out.push({ ...sc, optionKey: String(sc.id), floor: sc.floor || '' });
+    }
+  }
+  return out;
+}
+
+export function validateAndNormalizeServerFloors(entries = [], staffList = []) {
+  const staffMap = new Map((staffList || []).map((s) => [String(s.id), s]));
+  for (const e of entries) {
+    if (!e || e.isOff) continue;
+    if (e.leaveType || ['CUTI', 'IZIN', 'SAKIT'].includes(String(e.label || '').toUpperCase())) continue;
+    const st = staffMap.get(String(e.staffId));
+    if (!st || !isLuckyCatServer(st.venue, st.division)) continue;
+    const startH = e.startTime ? parseInt(String(e.startTime).slice(0, 2), 10) : 10;
+    const isShift1 = Number(e.shiftNumber) === 1 || (!Number.isNaN(startH) && startH < 14);
+    if (isShift1) {
+      if (!String(e.floor || '').trim()) e.floor = 'Lt. 3';
+    } else if (!String(e.floor || '').trim()) {
+      return `Wajib pilih Lt. 1 atau Lt. 3 untuk Shift 2 Server LuckyCat (${st.name} tgl ${e.date})!`;
+    }
+  }
+  return null;
+}

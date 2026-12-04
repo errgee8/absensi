@@ -20,7 +20,10 @@ import {
   createRosterSwap,
   respondPeerRosterSwap,
   getStaffList,
-  getRosterToiletAlerts
+  getRosterToiletAlerts,
+  isLuckyCatServer,
+  expandScheduleOptionsWithFloors,
+  validateAndNormalizeServerFloors
 } from '../../utils/api';
 import { showToast } from '../Common/Toast';
 
@@ -123,11 +126,12 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
   const isCleaningCaptain = isCleaningServiceDiv(getEffectiveRosterDivision(staff));
   const divisionSchedules = useMemo(() => {
     const myDiv = getEffectiveRosterDivision(staff);
-    return (schedules || []).filter((sc) =>
+    const filtered = (schedules || []).filter((sc) =>
       isCleaningCaptain
         ? isCleaningServiceDiv(sc.division)
         : (sc.venue === staff?.venue && (sc.division === myDiv || sc.division === staff?.division))
     );
+    return expandScheduleOptionsWithFloors(filtered);
   }, [schedules, staff?.venue, staff?.division, staff?.roster_division, isCleaningCaptain]);
 
   const getSchedulesForTargetStaff = (targetStaff) => {
@@ -217,6 +221,24 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
     const list = Object.values(dirtyEntries);
     if (list.length === 0) {
       showToast('Tidak ada perubahan untuk disimpan.', 'info');
+      return;
+    }
+    const errMsg = validateAndNormalizeServerFloors(list, divisionStaff);
+    if (errMsg) {
+      showToast(errMsg, 'error');
+      return;
+    }
+    const weekEntries = [];
+    for (const st of divisionStaff) {
+      if (!isLuckyCatServer(st.venue, st.division)) continue;
+      for (const d of dates) {
+        const c = entriesByStaff[String(st.id)]?.[d.date];
+        if (c) weekEntries.push(c);
+      }
+    }
+    const weekErr = validateAndNormalizeServerFloors(weekEntries, divisionStaff);
+    if (weekErr) {
+      showToast(weekErr, 'error');
       return;
     }
     setSaving(true);
@@ -601,12 +623,23 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                 if (cell.isOff) return { bg: '#86efac', title: 'Off', sub: '' };
                 const startH = cell.startTime ? parseInt(String(cell.startTime).slice(0, 2), 10) : 10;
                 const isMorning = !Number.isNaN(startH) && startH < 14;
-                let bg = isMorning ? '#7dd3fc' : '#fed7aa';
+                const effectiveFloor = cell.floor || (isServerLC && isMorning ? 'Lt. 3' : '');
+                const isLt1 = String(effectiveFloor).toLowerCase().includes('1');
+                const isLt3 = String(effectiveFloor).toLowerCase().includes('3');
+                let bg = isMorning ? '#7dd3fc' : isLt1 ? '#e9d5ff' : '#fed7aa';
                 const noteLower = String(cell.note || '').toLowerCase();
                 if (noteLower.includes('lt 1') || noteLower.includes('lantai 1')) bg = '#f0abfc';
                 else if (cell.note) bg = '#fde047';
-                const title = isMorning ? 'Morning' : 'Night';
-                const sub = [cell.floor, cell.note].filter(Boolean).join(' • ');
+                const title = isMorning
+                  ? (isServerLC ? 'Morning (Lt. 3)' : 'Morning')
+                  : isLt1
+                    ? 'Night (Lt. 1)'
+                    : isLt3
+                      ? 'Night (Lt. 3)'
+                      : isServerLC
+                        ? 'Night (Pilih Lt!)'
+                        : 'Night';
+                const sub = [effectiveFloor, cell.note].filter(Boolean).join(' • ');
                 return { bg, title, sub };
               };
 
@@ -614,10 +647,11 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                 ...divisionSchedules.map((sc) => {
                   const h = sc.start_time ? parseInt(String(sc.start_time).slice(0, 2), 10) : 10;
                   const isM = !Number.isNaN(h) && h < 14;
+                  const isLt1 = String(sc.floor || '').toLowerCase().includes('1');
                   return {
                     label: `${sc.floor ? sc.floor + ' • ' : ''}${isM ? 'Morning' : 'Night'} (${sc.name})`,
                     desc: `${sc.start_time} - ${sc.end_time}`,
-                    bg: isM ? '#7dd3fc' : '#fed7aa'
+                    bg: isM ? '#7dd3fc' : isLt1 ? '#e9d5ff' : '#fed7aa'
                   };
                 }),
                 { label: 'Off', desc: 'Libur', bg: '#86efac' },
@@ -1022,18 +1056,23 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                           <>
                           <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
                             {staffScheds.map((sc) => {
-                              const active = cell && !cell.isOff && String(cell.scheduleId) === String(sc.id);
                               const isLt1 = String(sc.floor || '').toLowerCase().includes('1');
+                              const lcS = isLuckyCatServer(st.venue, st.division);
+                              const active = cell && !cell.isOff && String(cell.scheduleId) === String(sc.id)
+                                && (!sc.floor || String(cell.floor || '').toLowerCase() === String(sc.floor).toLowerCase()
+                                  || (lcS && sc.floor === 'Lt. 3' && Number(sc.shift_number) === 1 && !cell.floor));
                               return (
                                 <button
-                                  key={sc.id}
+                                  key={sc.optionKey || sc.id}
                                   onClick={() => activeDay && handleCaptainSetCell(st, activeDay.date, sc)}
                                   className={`py-1.5 px-2 rounded-xl border text-left leading-tight cursor-pointer ${
                                     active
                                       ? isLt1
-                                        ? 'bg-amber-500 text-slate-950 border-amber-300 font-black'
+                                        ? 'bg-purple-600 text-white border-purple-300 font-black'
                                         : 'bg-blue-600 text-white border-blue-400 font-black'
-                                      : 'bg-[#11151d] border-slate-700 text-slate-400'
+                                      : isLt1
+                                        ? 'bg-[#11151d] border-purple-500/40 text-purple-300'
+                                        : 'bg-[#11151d] border-slate-700 text-slate-400'
                                   }`}
                                 >
                                   <div className="text-[11px] font-black">{sc.floor ? `${sc.floor} • ` : ''}{sc.name}</div>
@@ -1053,6 +1092,11 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                               <div className="text-[9px] opacity-80">Libur</div>
                             </button>
                           </div>
+                          {cell && !cell.isOff && isLuckyCatServer(st.venue, st.division) && !(Number(cell.shiftNumber) === 1 || (cell.startTime && parseInt(String(cell.startTime).slice(0, 2), 10) < 14)) && !String(cell.floor || '').trim() && (
+                            <div className="text-[10px] font-black text-amber-300 bg-rose-500/15 border border-rose-500/40 rounded-lg px-2 py-1">
+                              ⚠️ Wajib pilih Lt. 1 atau Lt. 3 untuk Shift 2 sebelum simpan!
+                            </div>
+                          )}
                           {/* Quick Note / Piket Chips (Per Outlet, Division & Floor Rules) */}
                           <div className="flex flex-wrap items-center gap-1 pt-1 border-t border-slate-800/80">
                             {getNotePresetsForCell(st, cell).map((preset) => {
@@ -1125,13 +1169,23 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                             <>
                             <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
                               {staffScheds.map((sc) => {
-                                const active = cell && !cell.isOff && String(cell.scheduleId) === String(sc.id);
+                                const isLt1 = String(sc.floor || '').toLowerCase().includes('1');
+                                const lcS = isLuckyCatServer(targetSt.venue, targetSt.division);
+                                const active = cell && !cell.isOff && String(cell.scheduleId) === String(sc.id)
+                                  && (!sc.floor || String(cell.floor || '').toLowerCase() === String(sc.floor).toLowerCase()
+                                    || (lcS && sc.floor === 'Lt. 3' && Number(sc.shift_number) === 1 && !cell.floor));
                                 return (
                                   <button
-                                    key={sc.id}
+                                    key={sc.optionKey || sc.id}
                                     onClick={() => handleCaptainSetCell(targetSt, d.date, sc)}
                                     className={`py-1.5 px-2 rounded-xl border text-left leading-tight cursor-pointer ${
-                                      active ? 'bg-blue-600 text-white border-blue-400' : 'bg-[#11151d] border-slate-700 text-slate-400'
+                                      active
+                                        ? isLt1
+                                          ? 'bg-purple-600 text-white border-purple-300 font-black'
+                                          : 'bg-blue-600 text-white border-blue-400 font-black'
+                                        : isLt1
+                                          ? 'bg-[#11151d] border-purple-500/40 text-purple-300'
+                                          : 'bg-[#11151d] border-slate-700 text-slate-400'
                                     }`}
                                   >
                                     <div className="text-[11px] font-black">{sc.floor ? `${sc.floor} • ` : ''}{sc.name}</div>
@@ -1149,6 +1203,11 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                                 <div className="text-[9px] opacity-80">Libur</div>
                               </button>
                             </div>
+                            {cell && !cell.isOff && isLuckyCatServer(targetSt.venue, targetSt.division) && !(Number(cell.shiftNumber) === 1 || (cell.startTime && parseInt(String(cell.startTime).slice(0, 2), 10) < 14)) && !String(cell.floor || '').trim() && (
+                              <div className="text-[10px] font-black text-amber-300 bg-rose-500/15 border border-rose-500/40 rounded-lg px-2 py-1">
+                                ⚠️ Wajib pilih Lt. 1 atau Lt. 3 untuk Shift 2 sebelum simpan!
+                              </div>
+                            )}
                             <div className="flex flex-wrap items-center gap-1 pt-1 border-t border-slate-800/80">
                               {getNotePresetsForCell(targetSt, cell).map((preset) => {
                                 const activeNote = cell?.note === preset.label;
