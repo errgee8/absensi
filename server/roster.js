@@ -1245,27 +1245,37 @@ export function computeExecutiveAnalytics({
   const weekendLeaveByStaff = new Map();
   let curLeaveDays = 0;
 
+  const leaveCutoff = curEnd < todayYMD ? curEnd : todayYMD;
+  let scheduledFutureLeaveDays = 0;
+
   for (const lv of leaves || []) {
     const st = staffById.get(String(lv.staff_id));
     if (!st) continue;
-    if (String(lv.status || '').toUpperCase() === 'REJECTED') continue;
+    if (String(lv.status || '').toUpperCase() !== 'APPROVED') continue;
     const sDate = String(lv.start_date || lv.date || '').slice(0, 10);
     const eDate = String(lv.end_date || sDate).slice(0, 10);
     if (!sDate || sDate > curEnd || eDate < curStart) continue;
 
-    const cat = classifyReasonCategory(lv.reason || lv.category);
-    reasonCounts.set(cat, (reasonCounts.get(cat) || 0) + 1);
-
     let c = sDate < curStart ? curStart : sDate;
     const endLoop = eDate > curEnd ? curEnd : eDate;
+    let countedInElapsed = false;
     for (let i = 0; i < 31 && c <= endLoop; i++) {
-      curLeaveDays++;
-      const dow = new Date(`${c}T12:00:00Z`).getUTCDay();
-      dowCounts[dow]++;
-      if (dow === 5 || dow === 6 || dow === 0) {
-        weekendLeaveByStaff.set(st.name, (weekendLeaveByStaff.get(st.name) || 0) + 1);
+      if (c <= leaveCutoff) {
+        curLeaveDays++;
+        countedInElapsed = true;
+        const dow = new Date(`${c}T12:00:00Z`).getUTCDay();
+        dowCounts[dow]++;
+        if (dow === 5 || dow === 6 || dow === 0) {
+          weekendLeaveByStaff.set(st.name, (weekendLeaveByStaff.get(st.name) || 0) + 1);
+        }
+      } else {
+        scheduledFutureLeaveDays++;
       }
       c = addDaysYMD(c, 1);
+    }
+    if (countedInElapsed) {
+      const cat = classifyReasonCategory(lv.reason || lv.category);
+      reasonCounts.set(cat, (reasonCounts.get(cat) || 0) + 1);
     }
   }
 
@@ -1435,6 +1445,7 @@ export function computeExecutiveAnalytics({
       onTimePct: curM.onTimePct,
       onTimeDiff: Math.round((curM.onTimePct - prevM.onTimePct) * 10) / 10,
       totalLeaveDays: curLeaveDays,
+      scheduledFutureLeaveDays,
       totalAlpa,
       toiletCount: curToilets.length
     },
