@@ -39,7 +39,8 @@ import {
 import {
   updateStaffProfilePhoto,
   updateStaffMood,
-  saveStaffThemeRemote
+  saveStaffThemeRemote,
+  getMyRoster
 } from '../../utils/api';
 import DevicePermissionModal from './DevicePermissionModal';
 import StaffThemeModal, { getStaffTheme, saveStaffTheme } from './StaffThemeModal';
@@ -135,6 +136,7 @@ export default function KioskPortalScreen({
 
   const [shiftModalOpen, setShiftModalOpen] = useState(false);
   const [selectedShiftChoice, setSelectedShiftChoice] = useState(null);
+  const [todayRosterEntry, setTodayRosterEntry] = useState(null);
   const [toastMessage, setToastMessage] = useState(null);
 
   const isVip = isVipStaff(staff);
@@ -169,6 +171,15 @@ export default function KioskPortalScreen({
           if (staff.uuid) saveStaffThemeRemote(staff.uuid, localThemeId);
         }
       } catch {}
+
+      // Fetch today's roster entry so scheduled staff don't need to pick a shift at check-in
+      const todayYMD = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Makassar' }).format(new Date());
+      getMyRoster(staff.id)
+        .then((res) => {
+          const entry = res?.myDays?.[todayYMD] || null;
+          setTodayRosterEntry(entry);
+        })
+        .catch(() => setTodayRosterEntry(null));
     }
   }, [staff]);
 
@@ -355,6 +366,32 @@ export default function KioskPortalScreen({
         start_time: staff?.shift_start || '00:00',
         end_time: staff?.shift_end || '23:59'
       });
+      return;
+    }
+    const isScheduledWork = Boolean(
+      todayRosterEntry &&
+      !todayRosterEntry.isOff &&
+      !todayRosterEntry.leaveType &&
+      !['CUTI', 'IZIN', 'SAKIT'].includes(String(todayRosterEntry.label || '').toUpperCase()) &&
+      todayRosterEntry.startTime
+    );
+    if (isScheduledWork) {
+      const matched = availableSchedules.find(
+        (s) =>
+          (todayRosterEntry.scheduleId && String(s.id) === String(todayRosterEntry.scheduleId)) ||
+          (todayRosterEntry.startTime && s.start_time === todayRosterEntry.startTime)
+      );
+      const rosterShift = matched
+        ? { ...matched, floor: todayRosterEntry.floor || matched.floor || '' }
+        : {
+            id: todayRosterEntry.scheduleId || null,
+            name: todayRosterEntry.label || 'Shift Terjadwal',
+            start_time: todayRosterEntry.startTime,
+            end_time: todayRosterEntry.endTime || '',
+            shift_number: todayRosterEntry.shiftNumber || null,
+            floor: todayRosterEntry.floor || ''
+          };
+      onTriggerCamera('checkin', rosterShift);
       return;
     }
     if (availableSchedules.length > 0) {
