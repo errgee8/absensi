@@ -744,10 +744,19 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, initia
               {groups.map((grp) => {
                 const shortVenue = grp.isCombinedCS ? 'JP & LC' : ((grp.venue || '').toLowerCase().includes('jp') ? 'JP' : 'LC');
                 const sheetTitle = grp.isCombinedCS ? 'CLEANING SERVICE (JP & LC)' : `${grp.division.toUpperCase()} ${shortVenue}`;
+                const divKey = getRosterApprovalKey(grp.venue, grp.division);
+                const appRec = approvals[divKey];
+                const isPublished = appRec?.status === 'PUBLISHED';
+                const accName = (!appRec?.approvedBy || appRec.approvedBy === 'Manager') ? 'Operational Manager' : appRec.approvedBy;
                 return (
                   <div key={`card-${grp.venue}-${grp.division}`} className="bg-white text-slate-900 rounded-2xl p-3 sm:p-5 shadow-xl border-2 border-slate-300 space-y-3">
                     <div className="flex items-center justify-between gap-2 border-b-2 border-slate-200 pb-2">
                       <div>
+                        {isPublished && (
+                          <div className="inline-flex items-center gap-1 px-2 py-0.5 mb-1 rounded-md bg-emerald-100 border border-emerald-400 text-[10px] font-black text-emerald-900">
+                            <span>🔒 Acc by : {accName}</span>
+                          </div>
+                        )}
                         <div className="text-[11px] font-black text-slate-800">{grp.venue}</div>
                         <div className="text-[10px] font-bold text-slate-500">{weekStart} s/d {addDaysYMD(weekStart, 6)}</div>
                       </div>

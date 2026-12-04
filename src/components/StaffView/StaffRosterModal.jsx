@@ -776,12 +776,21 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                   ctx.fillRect(0, 0, totalW, totalH);
 
                   // Top Header
+                  const sumDivKey = getRosterApprovalKey(staff?.venue, myDiv);
+                  const sumApp = approvals[sumDivKey];
+                  const isSumPublished = sumApp?.status === 'PUBLISHED';
+                  const sumAccName = (!sumApp?.approvedBy || sumApp.approvedBy === 'Manager') ? 'Operational Manager' : sumApp.approvedBy;
+                  if (isSumPublished) {
+                    ctx.fillStyle = '#065f46';
+                    ctx.font = 'bold 11px Inter, system-ui, sans-serif';
+                    ctx.fillText(`🔒 Acc by : ${sumAccName}`, pad, pad + 6);
+                  }
                   ctx.fillStyle = '#1e293b';
                   ctx.font = 'bold 13px Inter, system-ui, sans-serif';
-                  ctx.fillText('PERIODE JADWAL', pad, pad + 20);
+                  ctx.fillText(staff?.venue || 'PERIODE JADWAL', pad, pad + 24);
                   ctx.fillStyle = '#64748b';
                   ctx.font = 'bold 11px Inter, system-ui, sans-serif';
-                  ctx.fillText(`${weekStart} s/d ${addDaysYMD(weekStart, 6)}`, pad, pad + 38);
+                  ctx.fillText(`${weekStart} s/d ${addDaysYMD(weekStart, 6)}`, pad, pad + 42);
 
                   // Center Title
                   ctx.fillStyle = '#020617';
@@ -922,7 +931,18 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                   {/* Card Top Header */}
                   <div className="flex items-center justify-between gap-2 border-b-2 border-slate-200 pb-2.5">
                     <div>
-                      <div className="text-[11px] sm:text-xs font-black text-slate-800">PERIODE JADWAL</div>
+                      {(() => {
+                        const sumDivKey = getRosterApprovalKey(staff?.venue, myDiv);
+                        const sumApp = approvals[sumDivKey];
+                        const isSumPublished = sumApp?.status === 'PUBLISHED';
+                        const sumAccName = (!sumApp?.approvedBy || sumApp.approvedBy === 'Manager') ? 'Operational Manager' : sumApp.approvedBy;
+                        return isSumPublished ? (
+                          <div className="inline-flex items-center gap-1 px-2 py-0.5 mb-1 rounded-md bg-emerald-100 border border-emerald-400 text-[10px] font-black text-emerald-900">
+                            <span>🔒 Acc by : {sumAccName}</span>
+                          </div>
+                        ) : null;
+                      })()}
+                      <div className="text-[11px] sm:text-xs font-black text-slate-800">{staff?.venue || 'PERIODE JADWAL'}</div>
                       <div className="text-[10px] font-bold text-slate-500">{weekStart} s/d {addDaysYMD(weekStart, 6)}</div>
                     </div>
                     <div className="text-center">
