@@ -629,143 +629,161 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
           </div>
         )}
 
-        {/* Navigation Tabs Bar - Unified Polished Dark Theme */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-4">
-          <div className="flex flex-wrap bg-[#161b24] p-1.5 rounded-2xl border border-slate-800 shadow-md gap-1">
-            {[
-              { id: 'AUDIT', icon: LayoutDashboard, label: 'Riwayat & Audit Shift' },
-              { id: 'ROSTER', icon: Calendar, label: 'Roster & Auto-Audit' },
-              { id: 'SWAPS', icon: ArrowLeftRight, label: 'Tukar Shift', badge: pendingSwapsCount, badgeCls: 'bg-amber-400 text-slate-950 animate-pulse' },
-              { id: 'STAFF_AUDIT', icon: Users, label: 'Audit Staff' },
-              { id: 'LATE_REVIEW', icon: AlertCircle, label: 'Review Telat', badge: pendingLateCount, badgeCls: 'bg-amber-500 text-slate-950 animate-pulse' },
-              { id: 'TOILET', icon: Sparkles, label: 'Kebersihan Toilet (QR)' },
-              { id: 'LEAVE', icon: FileText, label: 'Perizinan & Cuti', badge: pendingLeaveCount, badgeCls: 'bg-rose-600 text-white animate-pulse' },
-              { id: 'OVERTIME', icon: Timer, label: 'Lembur', badge: pendingOvertimeCount, badgeCls: 'bg-amber-400 text-slate-950 animate-pulse' },
-              { id: 'POINT', icon: Award, label: 'Point', badge: pendingPointsCount, badgeCls: 'bg-amber-500 text-slate-950' },
-              { id: 'REPORTS', icon: ShieldAlert, label: 'Laporan Aduan' },
-              { id: 'QUIZ', icon: Trophy, label: 'History Kuis (LC)' }
-            ].map((tab) => {
-              const Icon = tab.icon;
-              const isActive = activeTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`flex items-center space-x-2 px-3.5 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
-                    isActive
-                      ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
-                      : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
-                  }`}
-                >
-                  <Icon className="w-4 h-4 stroke-[2.2]" />
-                  <span>{tab.label}</span>
-                  {tab.badge > 0 && (
-                    <span className={`ml-1 px-2 py-0.5 rounded-full text-[10px] font-black ${
-                      isActive ? 'bg-white text-blue-700' : tab.badgeCls
-                    }`}>
-                      {tab.badge}
-                    </span>
+        {/* Navigation Tabs Bar - Categorized 2-Level Polished Dark Theme */}
+        {(() => {
+          const tabGroups = [
+            {
+              key: 'OPS',
+              label: '📋 Operasional & Roster',
+              badge: pendingSwapsCount,
+              items: [
+                { id: 'AUDIT', icon: LayoutDashboard, label: 'Riwayat & Audit Shift' },
+                { id: 'ROSTER', icon: Calendar, label: 'Roster & Auto-Audit' },
+                { id: 'SWAPS', icon: ArrowLeftRight, label: 'Tukar Shift', badge: pendingSwapsCount, badgeCls: 'bg-amber-400 text-slate-950 animate-pulse' },
+                { id: 'STAFF_AUDIT', icon: Users, label: 'Audit Staff' }
+              ]
+            },
+            {
+              key: 'REVIEW',
+              label: '⚠️ Review & Perizinan',
+              badge: pendingLateCount + pendingLeaveCount + pendingOvertimeCount,
+              items: [
+                { id: 'LATE_REVIEW', icon: AlertCircle, label: 'Review Telat', badge: pendingLateCount, badgeCls: 'bg-amber-500 text-slate-950 animate-pulse' },
+                { id: 'LEAVE', icon: FileText, label: 'Perizinan & Cuti', badge: pendingLeaveCount, badgeCls: 'bg-rose-600 text-white animate-pulse' },
+                { id: 'OVERTIME', icon: Timer, label: 'Lembur', badge: pendingOvertimeCount, badgeCls: 'bg-amber-400 text-slate-950 animate-pulse' }
+              ]
+            },
+            {
+              key: 'QUALITY',
+              label: '🏆 Toilet, Point & Kuis',
+              badge: pendingPointsCount,
+              items: [
+                { id: 'TOILET', icon: Sparkles, label: 'Kebersihan Toilet (QR)' },
+                { id: 'POINT', icon: Award, label: 'Point', badge: pendingPointsCount, badgeCls: 'bg-amber-500 text-slate-950' },
+                { id: 'REPORTS', icon: ShieldAlert, label: 'Laporan Aduan' },
+                { id: 'QUIZ', icon: Trophy, label: 'History Kuis (LC)' }
+              ]
+            },
+            ...(!isReadOnly
+              ? [{
+                  key: 'SETTINGS',
+                  label: '⚙️ Pengaturan & Sistem',
+                  badge: 0,
+                  items: [
+                    { id: 'SCHEDULES', icon: Clock, label: 'Divisi & Jam Kerja' },
+                    { id: 'STAFF', icon: Users, label: 'Pengaturan Staff & Captain' },
+                    { id: 'SEND_MESSAGE', icon: Mail, label: 'Kirim Pesan' },
+                    { id: 'MONITORING', icon: Activity, label: 'Monitoring' }
+                  ]
+                }]
+              : [])
+          ];
+
+          const currentGroup = tabGroups.find((g) => g.items.some((t) => t.id === activeTab)) || tabGroups[0];
+
+          return (
+            <div className="space-y-2.5 border-b border-slate-800 pb-4">
+              {/* Row 1: 4 Category Pills + Quick Action Buttons */}
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+                <div className="flex flex-wrap bg-[#161b24] p-1.5 rounded-2xl border border-slate-800 shadow-md gap-1.5">
+                  {tabGroups.map((grp) => {
+                    const isGrpActive = grp.key === currentGroup.key;
+                    return (
+                      <button
+                        key={grp.key}
+                        type="button"
+                        onClick={() => {
+                          if (!grp.items.some((t) => t.id === activeTab)) {
+                            setActiveTab(grp.items[0].id);
+                          }
+                        }}
+                        className={`flex items-center space-x-2 px-3.5 py-2 rounded-xl text-xs font-black transition cursor-pointer ${
+                          isGrpActive
+                            ? 'bg-slate-800 text-white border border-blue-500/40 shadow'
+                            : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
+                        }`}
+                      >
+                        <span>{grp.label}</span>
+                        {grp.badge > 0 && (
+                          <span className="px-1.5 py-0.5 rounded-full text-[10px] font-black bg-amber-400 text-slate-950">
+                            {grp.badge}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="flex items-center flex-wrap gap-2">
+                  {onOpenLeaderboard && (
+                    <button
+                      type="button"
+                      onClick={onOpenLeaderboard}
+                      className="flex items-center space-x-2 px-3.5 py-2 rounded-xl text-xs font-bold bg-[#161b24] border border-slate-700 text-amber-300 hover:text-white hover:border-amber-400 transition cursor-pointer"
+                      title="Buka Peringkat Kinerja Staf Terajin & Bonus Bulanan"
+                    >
+                      <Trophy className="w-4 h-4 text-amber-400 stroke-[2.2]" />
+                      <span>Leaderboard Bonus</span>
+                    </button>
                   )}
-                </button>
-              );
-            })}
+                  <button
+                    type="button"
+                    onClick={() => setKudosModalOpen(true)}
+                    className="flex items-center space-x-2 px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-950/80 to-slate-900 border border-amber-500/40 text-amber-300 hover:text-amber-100 hover:border-amber-400 text-xs font-bold transition shadow-sm cursor-pointer active:scale-95"
+                    title="Buka Log Audit Pengiriman Bintang Apresiasi (Peer Kudos). Identitas pengirim anonim tetap terlihat untuk Manager."
+                  >
+                    <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
+                    <span>Log Bintang</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setChatModalOpen(true)}
+                    className="flex items-center space-x-2 px-3.5 py-2 rounded-xl bg-gradient-to-r from-cyan-950/80 to-slate-900 border border-cyan-500/40 text-cyan-300 hover:text-cyan-100 hover:border-cyan-400 text-xs font-bold transition shadow-sm cursor-pointer active:scale-95"
+                    title="Buka Lounge Room Chat (Ghost Mode: Nama Manager tidak akan muncul di daftar online staff)"
+                  >
+                    <span className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse" />
+                    <span>Room Chat</span>
+                  </button>
+                  <div className="flex items-center space-x-2 px-3 py-2 rounded-xl bg-[#161b24] border border-slate-800 shadow-sm text-[11px] font-mono font-bold text-emerald-400">
+                    <span className="flex h-2 w-2 rounded-full bg-emerald-500 animate-ping" />
+                    <Radio className="w-3.5 h-3.5 text-emerald-400 stroke-[2.2]" />
+                    <span>Live</span>
+                  </div>
+                </div>
+              </div>
 
-            {onOpenLeaderboard && (
-              <button
-                type="button"
-                onClick={onOpenLeaderboard}
-                className="flex items-center space-x-2 px-3.5 py-2 rounded-xl text-xs font-bold text-slate-300 hover:text-white hover:bg-slate-800/80 transition cursor-pointer"
-                title="Buka Peringkat Kinerja Staf Terajin & Bonus Bulanan"
-              >
-                <Trophy className="w-4 h-4 text-amber-400 stroke-[2.2]" />
-                <span>Leaderboard Bonus</span>
-              </button>
-            )}
-
-            {!isReadOnly && (
-              <>
-                <button
-                  onClick={() => setActiveTab('SCHEDULES')}
-                  className={`flex items-center space-x-2 px-3.5 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
-                    activeTab === 'SCHEDULES'
-                      ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
-                      : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
-                  }`}
-                >
-                  <Clock className="w-4 h-4 stroke-[2.2]" />
-                  <span>Divisi &amp; Jam Kerja</span>
-                </button>
-
-                <button
-                  onClick={() => setActiveTab('STAFF')}
-                  className={`flex items-center space-x-2 px-3.5 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
-                    activeTab === 'STAFF'
-                      ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
-                      : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
-                  }`}
-                >
-                  <Users className="w-4 h-4 stroke-[2.2]" />
-                  <span>Pengaturan Staff &amp; Captain</span>
-                </button>
-
-                <button
-                  onClick={() => setActiveTab('SEND_MESSAGE')}
-                  className={`flex items-center space-x-2 px-3.5 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
-                    activeTab === 'SEND_MESSAGE'
-                      ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
-                      : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
-                  }`}
-                >
-                  <Mail className="w-4 h-4 stroke-[2.2]" />
-                  <span>Kirim Pesan</span>
-                </button>
-
-                <button
-                  onClick={() => setActiveTab('MONITORING')}
-                  className={`flex items-center space-x-2 px-3.5 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
-                    activeTab === 'MONITORING'
-                      ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
-                      : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
-                  }`}
-                >
-                  <Activity className="w-4 h-4 stroke-[2.2]" />
-                  <span>Monitoring</span>
-                </button>
-              </>
-            )}
-          </div>
-
-          <div className="flex items-center flex-wrap gap-2">
-            {/* Peer Kudos Star Audit Button for Manager */}
-            <button
-              type="button"
-              onClick={() => setKudosModalOpen(true)}
-              className="flex items-center space-x-2 px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-950/80 to-slate-900 border border-amber-500/40 text-amber-300 hover:text-amber-100 hover:border-amber-400 text-xs font-bold transition shadow-sm cursor-pointer active:scale-95"
-              title="Buka Log Audit Pengiriman Bintang Apresiasi (Peer Kudos). Identitas pengirim anonim tetap terlihat untuk Manager."
-            >
-              <Star className="w-3.5 h-3.5 text-amber-400 fill-amber-400" />
-              <span>⭐ Log Bintang</span>
-            </button>
-
-            {/* Room Chat Lounge Button (Ghost Mode for Manager) */}
-            <button
-              type="button"
-              onClick={() => setChatModalOpen(true)}
-              className="flex items-center space-x-2 px-3.5 py-2 rounded-xl bg-gradient-to-r from-cyan-950/80 to-slate-900 border border-cyan-500/40 text-cyan-300 hover:text-cyan-100 hover:border-cyan-400 text-xs font-bold transition shadow-sm cursor-pointer active:scale-95"
-              title="Buka Lounge Room Chat (Ghost Mode: Nama Manager tidak akan muncul di daftar online staff)"
-            >
-              <span className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse" />
-              <span>💬 Room Chat (Ghost)</span>
-            </button>
-
-            {/* SSE Realtime Indicator */}
-            <div className="flex items-center space-x-2 px-3.5 py-2 rounded-xl bg-[#161b24] border border-slate-800 shadow-sm text-xs font-mono font-bold text-emerald-400">
-              <span className="flex h-2.5 w-2.5 rounded-full bg-emerald-500 animate-ping" />
-              <Radio className="w-4 h-4 text-emerald-400 stroke-[2.2]" />
-              <span>Realtime Live Sync Active</span>
+              {/* Row 2: Sub-tabs inside active category */}
+              <div className="flex flex-wrap items-center gap-1.5 bg-[#12161f] p-1.5 rounded-2xl border border-slate-800/80">
+                {currentGroup.items.map((tab) => {
+                  const Icon = tab.icon;
+                  const isActive = activeTab === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setActiveTab(tab.id)}
+                      className={`flex items-center space-x-2 px-3.5 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
+                        isActive
+                          ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
+                          : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
+                      }`}
+                    >
+                      <Icon className="w-4 h-4 stroke-[2.2]" />
+                      <span>{tab.label}</span>
+                      {tab.badge > 0 && (
+                        <span className={`ml-1 px-2 py-0.5 rounded-full text-[10px] font-black ${
+                          isActive ? 'bg-white text-blue-700' : tab.badgeCls
+                        }`}>
+                          {tab.badge}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-          </div>
-        </div>
+          );
+        })()}
 
         {/* Tab 1: AUDIT (Preserved in DOM for instant 0ms switching) */}
         <div className={activeTab === 'AUDIT' ? 'space-y-6 block' : 'hidden'}>
