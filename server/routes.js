@@ -22,6 +22,7 @@ import {
   resolveEffectiveRosterDivision,
   getAllRosterWeeks,
   getRosterWeek,
+  overlayApprovedLeavesOnRosterWeek,
   saveRosterEntriesBulk,
   applyApprovedLeaveToRoster,
   copyPreviousWeekRoster,
@@ -9089,16 +9090,30 @@ router.put('/staff/:id/assignment', async (req, res) => {
   }
 });
 
-// 19b. Get Weekly Roster + Connected Schedules + Swaps
+// 19b. Get Weekly Roster + Connected Schedules + Swaps (with Approved Leaves Overlaid)
+async function loadAllLeaveRequestsSafe() {
+  if (isSupabaseConfigured) {
+    try {
+      const list = await cloudDb.getSetting('leave_requests');
+      if (Array.isArray(list) && list.length > 0) return list;
+    } catch {}
+  }
+  const local = getSetting('leave_requests');
+  return Array.isArray(local) ? local : [];
+}
+
 router.get('/roster', async (req, res) => {
   try {
     const weekStart = req.query.weekStart || getDefaultRosterStartYMD(getWitaDateYMD());
-    const [weekData, schedules, captains, swaps] = await Promise.all([
+    const [rawWeekData, schedules, captains, swaps, leaves, allStaff] = await Promise.all([
       getRosterWeek(weekStart),
       loadLiveSchedulesWithFloors(),
       getRosterCaptains(),
-      getSwapRequests()
+      getSwapRequests(),
+      loadAllLeaveRequestsSafe(),
+      loadAllActiveStaffBasic()
     ]);
+    const weekData = overlayApprovedLeavesOnRosterWeek(rawWeekData, leaves, allStaff);
     res.json({
       ...weekData,
       schedules,
@@ -9151,11 +9166,14 @@ router.get('/roster/my', async (req, res) => {
     const { staffId, weekStart } = req.query;
     if (!staffId) return res.status(400).json({ error: 'staffId wajib diisi.' });
     const targetWeek = weekStart || getDefaultRosterStartYMD(getWitaDateYMD());
-    const [weekData, schedules, allSwaps] = await Promise.all([
+    const [rawWeekData, schedules, allSwaps, leaves, allStaff] = await Promise.all([
       getRosterWeek(targetWeek),
       loadLiveSchedulesWithFloors(),
-      getSwapRequests()
+      getSwapRequests(),
+      loadAllLeaveRequestsSafe(),
+      loadAllActiveStaffBasic()
     ]);
+    const weekData = overlayApprovedLeavesOnRosterWeek(rawWeekData, leaves, allStaff);
 
     const staffRow = db.prepare('SELECT id, uuid FROM staff WHERE id = ? OR uuid = ? LIMIT 1').get(staffId, staffId);
     const ids = [String(staffId), staffRow?.id, staffRow?.uuid].filter(Boolean).map(String);

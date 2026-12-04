@@ -189,6 +189,68 @@ export async function getRosterWeek(weekStartYMD) {
   };
 }
 
+export function overlayApprovedLeavesOnRosterWeek(weekData, leaves = [], staffList = []) {
+  if (!weekData || !Array.isArray(weekData.dates) || !Array.isArray(leaves) || leaves.length === 0) {
+    return weekData;
+  }
+  const dateSet = new Set(weekData.dates.map((d) => d.date));
+  const entriesByStaff = { ...(weekData.entriesByStaff || {}) };
+
+  // Build lookup from any staff identifier (id, uuid, legacy_code) to all known IDs for that staff
+  const aliasMap = new Map();
+  for (const st of staffList || []) {
+    const keys = [st.id, st.uuid, st.legacy_code].filter(Boolean).map(String);
+    for (const k of keys) {
+      aliasMap.set(k, keys);
+    }
+  }
+
+  for (const lv of leaves) {
+    const stStatus = String(lv?.status || '').toUpperCase();
+    if (stStatus !== 'APPROVED' && stStatus !== 'ADJUSTED') continue;
+    const cat = String(lv?.category || lv?.type || '').toUpperCase();
+    if (cat === 'IZIN_PULANG_AWAL') continue;
+
+    const leaveLabel = cat.includes('CUTI') ? 'CUTI' : cat.includes('SAKIT') ? 'SAKIT' : 'IZIN';
+    const sDate = String(lv.approved_start_date || lv.start_date || lv.date || '').slice(0, 10);
+    const eDate = String(lv.approved_end_date || lv.end_date || sDate).slice(0, 10);
+    if (!sDate) continue;
+
+    const targetIds = aliasMap.get(String(lv.staff_id)) || [String(lv.staff_id)];
+    let cur = sDate;
+    for (let i = 0; i < 60 && cur <= eDate; i++) {
+      if (dateSet.has(cur)) {
+        for (const sid of targetIds) {
+          if (!entriesByStaff[sid] || typeof entriesByStaff[sid] !== 'object') {
+            entriesByStaff[sid] = {};
+          }
+          entriesByStaff[sid] = {
+            ...entriesByStaff[sid],
+            [cur]: {
+              ...(entriesByStaff[sid][cur] || {}),
+              scheduleId: null,
+              shiftNumber: null,
+              label: leaveLabel,
+              leaveType: leaveLabel,
+              floor: '',
+              startTime: null,
+              endTime: null,
+              isOff: true,
+              note: leaveLabel
+            }
+          };
+        }
+      }
+      cur = addDaysYMD(cur, 1);
+    }
+  }
+
+  return {
+    ...weekData,
+    entriesByStaff
+  };
+}
+
 export async function saveRosterEntriesBulk({ weekStart, entries = [], updatedBy = 'Captain' }) {
   const all = await getAllRosterWeeks();
   const nowIso = new Date().toISOString();
