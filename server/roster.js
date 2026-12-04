@@ -1117,7 +1117,9 @@ export function computeExecutiveAnalytics({
       total++;
       const flags = parseShiftFlags(sh.flags);
       const notes = parseShiftNotesObj(sh.notes);
-      const isLate = flags.includes('FLAG_LATE_CHECKIN') && notes.late_review_status !== 'WAIVED' && !notes.late_waived;
+      const hasLateFlag = flags.some((f) => String(f).includes('FLAG_LATE_CHECKIN') || String(f).toLowerCase().includes('late check-in'));
+      const isWaived = flags.includes('FLAG_LATE_EXCUSED') || notes.late_review_status === 'WAIVED' || notes.late_review_status === 'EXCUSED' || Boolean(notes.late_waived);
+      const isLate = hasLateFlag && !isWaived;
       const lm = Number(notes.late_minutes || sh.late_minutes || 0);
       if (isLate) {
         lateCount++;
@@ -1126,9 +1128,12 @@ export function computeExecutiveAnalytics({
       } else {
         onTime++;
       }
-      const breakBad = flags.includes('FLAG_BREAK_OVER') || flags.includes('FLAG_LATE_BREAK');
+      const breakBad = flags.some((f) => {
+        const fl = String(f).toLowerCase();
+        return fl.includes('break_over') || fl.includes('late_break') || fl.includes('over break');
+      });
       if (!breakBad) breakOk++;
-      const earlyOut = flags.includes('FLAG_EARLY_CHECKOUT') && !flags.includes('FLAG_EARLY_CHECKOUT_APPROVED');
+      const earlyOut = flags.some((f) => String(f).includes('EARLY_CHECKOUT')) && !flags.includes('FLAG_EARLY_CHECKOUT_APPROVED');
       if (!isLate && !earlyOut) inOutOk++;
     }
     return {

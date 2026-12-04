@@ -9320,11 +9320,15 @@ router.get('/roster/audit', async (req, res) => {
       try {
         const { data } = await supabase
           .from('attendance_logs')
-          .select('id, staff_id, shift_date, scheduled_start, status')
+          .select('id, staff_id, shift_date, status, notes')
           .gte('shift_date', startDate)
           .lte('shift_date', endDate);
         if (Array.isArray(data)) {
-          shifts = data.map((r) => ({ ...r, date: r.shift_date }));
+          shifts = data.map((r) => {
+            let n = {};
+            try { n = typeof r.notes === 'string' ? JSON.parse(r.notes) : (r.notes || {}); } catch {}
+            return { ...r, date: r.shift_date, scheduled_start: n.scheduled_start || null };
+          });
         }
       } catch {}
     } else {
@@ -9452,7 +9456,8 @@ router.get('/manager/executive-analytics', async (req, res) => {
     const [y, m] = monthKey.split('-').map((n) => parseInt(n, 10));
     const prevD = new Date(Date.UTC(y, m - 2, 1));
     const prevStart = `${prevD.getUTCFullYear()}-${String(prevD.getUTCMonth() + 1).padStart(2, '0')}-01`;
-    const curEnd = `${monthKey}-31`;
+    const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    const curEnd = `${monthKey}-${String(lastDay).padStart(2, '0')}`;
 
     const [allStaff, schedules, allWeeks, swaps, leaves] = await Promise.all([
       loadAllActiveStaffBasic(),
@@ -9465,12 +9470,19 @@ router.get('/manager/executive-analytics', async (req, res) => {
     let shiftsAll = [];
     if (isSupabaseConfigured) {
       try {
-        const { data } = await supabase
+        const { data, error: shErr } = await supabase
           .from('attendance_logs')
-          .select('id, staff_id, shift_date, scheduled_start, status, flags, notes')
+          .select('id, staff_id, shift_date, check_in_time, check_out_time, duration_minutes, status, flags, notes')
           .gte('shift_date', prevStart)
           .lte('shift_date', curEnd);
-        if (Array.isArray(data)) shiftsAll = data.map((s) => ({ ...s, date: s.shift_date }));
+        if (shErr) console.warn('analytics attendance_logs err:', shErr.message);
+        if (Array.isArray(data)) {
+          shiftsAll = data.map((s) => {
+            let n = {};
+            try { n = typeof s.notes === 'string' ? JSON.parse(s.notes) : (s.notes || {}); } catch {}
+            return { ...s, date: s.shift_date, scheduled_start: n.scheduled_start || null };
+          });
+        }
       } catch {}
     } else {
       shiftsAll = db.prepare('SELECT id, staff_id, date, scheduled_start, status, flags, notes FROM shifts WHERE date >= ? AND date <= ?').all(prevStart, curEnd);
