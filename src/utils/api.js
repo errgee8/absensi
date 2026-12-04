@@ -1464,3 +1464,13 @@ export async function updateStaffAssignmentApi(staffId, { venue, division, role 
   if (!res.ok) throw new Error(data.error || 'Gagal memperbarui outlet/divisi staff');
   return data;
 }
+
+export async function getExecutiveAnalytics({ month, venue = 'ALL' } = {}) {
+  const params = new URLSearchParams();
+  if (month) params.set('month', month);
+  if (venue) params.set('venue', venue);
+  const res = await fetch(`${API_BASE}/manager/executive-analytics?${params.toString()}`);
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Gagal memuat Executive Analytics');
+  return data;
+}

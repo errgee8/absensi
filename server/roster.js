@@ -1029,3 +1029,412 @@ export async function runShiftRemindersCycle({ allStaff = [], schedules = [], sh
   await writeAppSetting(APP_SETTINGS_KEYS.ROSTER_REMINDER_LOGS, logs, 'Deduplicated roster push reminder logs');
   return { ok: true, todayYMD, nowWita: `${String(nowParts.hour).padStart(2, '0')}:${String(nowParts.minute).padStart(2, '0')}`, sentCount };
 }
+
+function getMonthDateBounds(monthKey) {
+  const [y, m] = String(monthKey || '2026-12').split('-').map((n) => parseInt(n, 10));
+  const start = `${y}-${String(m).padStart(2, '0')}-01`;
+  const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const end = `${y}-${String(m).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
+  const prevD = new Date(Date.UTC(y, m - 2, 1));
+  const prevKey = `${prevD.getUTCFullYear()}-${String(prevD.getUTCMonth() + 1).padStart(2, '0')}`;
+  const prevLastDay = new Date(Date.UTC(prevD.getUTCFullYear(), prevD.getUTCMonth() + 1, 0)).getUTCDate();
+  return {
+    curStart: start,
+    curEnd: end,
+    prevKey,
+    prevStart: `${prevKey}-01`,
+    prevEnd: `${prevKey}-${String(prevLastDay).padStart(2, '0')}`
+  };
+}
+
+function classifyReasonCategory(text) {
+  const t = String(text || '').toLowerCase();
+  if (!t.trim()) return 'Lainnya / Tanpa Keterangan';
+  if (t.includes('sakit') || t.includes('demam') || t.includes('dokter') || t.includes('obat') || t.includes('klinik') || t.includes('sehat')) return 'Sakit / Kesehatan';
+  if (t.includes('keluarga') || t.includes('acara') || t.includes('ortu') || t.includes('anak') || t.includes('upacara') || t.includes('nikah') || t.includes('duka')) return 'Urusan Keluarga / Adat';
+  if (t.includes('hujan') || t.includes('macet') || t.includes('banjir') || t.includes('jalan') || t.includes('traff')) return 'Cuaca / Macet';
+  if (t.includes('ban') || t.includes('motor') || t.includes('mobil') || t.includes('bensin') || t.includes('bengkel') || t.includes('mogok')) return 'Kendaraan Bermasalah';
+  return 'Keperluan Pribadi Lainnya';
+}
+
+function parseShiftFlags(raw) {
+  if (Array.isArray(raw)) return raw;
+  if (typeof raw === 'string') {
+    try { const p = JSON.parse(raw); return Array.isArray(p) ? p : []; } catch { return []; }
+  }
+  return [];
+}
+
+function parseShiftNotesObj(raw) {
+  if (raw && typeof raw === 'object' && !Array.isArray(raw)) return raw;
+  if (typeof raw === 'string') {
+    try { const p = JSON.parse(raw); return p && typeof p === 'object' ? p : {}; } catch { return {}; }
+  }
+  return {};
+}
+
+export function computeExecutiveAnalytics({
+  monthKey,
+  venueFilter = 'ALL',
+  staffList = [],
+  shiftsAll = [],
+  leaves = [],
+  pointsList = [],
+  overtimeLogs = [],
+  allWeeks = {},
+  schedules = [],
+  swaps = [],
+  toiletInspections = []
+}) {
+  const { curStart, curEnd, prevKey, prevStart, prevEnd } = getMonthDateBounds(monthKey);
+  const todayYMD = getWitaNowParts().ymd;
+  const auditEnd = curEnd < todayYMD ? curEnd : todayYMD;
+
+  const filteredStaff = (staffList || []).filter((s) => {
+    if (!s.is_active) return false;
+    if (venueFilter !== 'ALL' && s.venue !== venueFilter) return false;
+    return true;
+  });
+
+  const staffById = new Map();
+  for (const s of filteredStaff) {
+    [s.id, s.uuid, s.legacy_code].filter(Boolean).forEach((k) => staffById.set(String(k), s));
+  }
+
+  const inVenueShifts = (shiftsAll || []).filter((sh) => staffById.has(String(sh.staff_id)));
+  const curShifts = inVenueShifts.filter((sh) => {
+    const d = String(sh.date || sh.shift_date || '').slice(0, 10);
+    return d >= curStart && d <= curEnd;
+  });
+  const prevShifts = inVenueShifts.filter((sh) => {
+    const d = String(sh.date || sh.shift_date || '').slice(0, 10);
+    return d >= prevStart && d <= prevEnd;
+  });
+
+  const computeShiftMetrics = (list) => {
+    let total = 0, onTime = 0, lateCount = 0, lateMins = 0, breakOk = 0, inOutOk = 0, borderlineLate = 0;
+    for (const sh of list) {
+      total++;
+      const flags = parseShiftFlags(sh.flags);
+      const notes = parseShiftNotesObj(sh.notes);
+      const isLate = flags.includes('FLAG_LATE_CHECKIN') && notes.late_review_status !== 'WAIVED' && !notes.late_waived;
+      const lm = Number(notes.late_minutes || sh.late_minutes || 0);
+      if (isLate) {
+        lateCount++;
+        lateMins += lm;
+        if (lm > 0 && lm <= 15) borderlineLate++;
+      } else {
+        onTime++;
+      }
+      const breakBad = flags.includes('FLAG_BREAK_OVER') || flags.includes('FLAG_LATE_BREAK');
+      if (!breakBad) breakOk++;
+      const earlyOut = flags.includes('FLAG_EARLY_CHECKOUT') && !flags.includes('FLAG_EARLY_CHECKOUT_APPROVED');
+      if (!isLate && !earlyOut) inOutOk++;
+    }
+    return {
+      total,
+      onTime,
+      lateCount,
+      lateMins,
+      borderlineLate,
+      onTimePct: total > 0 ? Math.round((onTime / total) * 1000) / 10 : 100,
+      breakPct: total > 0 ? Math.round((breakOk / total) * 1000) / 10 : 100,
+      inOutPct: total > 0 ? Math.round((inOutOk / total) * 1000) / 10 : 100
+    };
+  };
+
+  const curM = computeShiftMetrics(curShifts);
+  const prevM = computeShiftMetrics(prevShifts);
+
+  // Roster Auto-Audit for current month up to today
+  const rosterAudit = computeRosterAudit({
+    startDate: curStart,
+    endDate: auditEnd >= curStart ? auditEnd : curStart,
+    staffList: filteredStaff,
+    shifts: curShifts.map((s) => ({ ...s, date: s.date || s.shift_date })),
+    leaves,
+    allWeeks,
+    schedules
+  });
+  const totalExpected = rosterAudit.rows.reduce((acc, r) => acc + r.expectedDays, 0);
+  const totalReal = rosterAudit.rows.reduce((acc, r) => acc + r.realDays, 0);
+  const totalAlpa = rosterAudit.rows.reduce((acc, r) => acc + r.alpaDays, 0);
+  const attendancePct = totalExpected > 0 ? Math.min(100, Math.round((totalReal / totalExpected) * 1000) / 10) : curM.onTimePct;
+
+  // Week-over-Week 4-week lateness trend
+  const weeklyLate = [];
+  for (let w = 3; w >= 0; w--) {
+    const wEnd = addDaysYMD(todayYMD, -w * 7);
+    const wStart = addDaysYMD(wEnd, -6);
+    const wShifts = inVenueShifts.filter((sh) => {
+      const d = String(sh.date || sh.shift_date || '').slice(0, 10);
+      return d >= wStart && d <= wEnd;
+    });
+    const wm = computeShiftMetrics(wShifts);
+    weeklyLate.push({
+      label: w === 0 ? 'Minggu Ini' : w === 1 ? 'Minggu Lalu' : `${w} Mgg Lalu`,
+      range: `${wStart.slice(5)}..${wEnd.slice(5)}`,
+      cnt: wm.lateCount,
+      mins: wm.lateMins,
+      best: false
+    });
+  }
+  const curWk = weeklyLate[3]?.cnt ?? 0;
+  const prevWk = weeklyLate[2]?.cnt ?? 0;
+  const wowPct = prevWk > 0 ? Math.round(((curWk - prevWk) / prevWk) * 100) : (curWk === 0 ? 0 : 100);
+  if (weeklyLate[3]) weeklyLate[3].best = curWk <= prevWk;
+
+  // Points Month-over-Month
+  let curPosPts = 0, curNegPts = 0, prevPosPts = 0, prevNegPts = 0;
+  const staffPointsAgg = new Map();
+  for (const pt of pointsList || []) {
+    if (!staffById.has(String(pt.staff_id))) continue;
+    const d = String(pt.created_at || pt.date || '').slice(0, 10);
+    const val = Number(pt.points || pt.amount || 0);
+    if (d >= curStart && d <= curEnd) {
+      if (val >= 0) curPosPts += val;
+      else curNegPts += val;
+      const cur = staffPointsAgg.get(String(pt.staff_id)) || { pos: 0, neg: 0 };
+      if (val >= 0) cur.pos += val;
+      else cur.neg += val;
+      staffPointsAgg.set(String(pt.staff_id), cur);
+    } else if (d >= prevStart && d <= prevEnd) {
+      if (val >= 0) prevPosPts += val;
+      else prevNegPts += val;
+    }
+  }
+
+  // Overtime Month-over-Month
+  let curOtMins = 0, prevOtMins = 0;
+  const otByDiv = new Map();
+  for (const ot of overtimeLogs || []) {
+    const st = staffById.get(String(ot.staff_id));
+    if (!st) continue;
+    if (String(ot.status || '').toUpperCase() === 'REJECTED') continue;
+    const d = String(ot.overtime_date || ot.date || '').slice(0, 10);
+    const mins = Number(ot.approved_minutes ?? ot.duration_minutes ?? 0);
+    if (d >= curStart && d <= curEnd) {
+      curOtMins += mins;
+      const div = st.division || 'Lainnya';
+      otByDiv.set(div, (otByDiv.get(div) || 0) + mins);
+    } else if (d >= prevStart && d <= prevEnd) {
+      prevOtMins += mins;
+    }
+  }
+
+  // Day-of-Week Leave & Alpa + Top Reasons
+  const dowLabels = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+  const dowCounts = [0, 0, 0, 0, 0, 0, 0];
+  const reasonCounts = new Map();
+  const weekendLeaveByStaff = new Map();
+  let curLeaveDays = 0;
+
+  for (const lv of leaves || []) {
+    const st = staffById.get(String(lv.staff_id));
+    if (!st) continue;
+    if (String(lv.status || '').toUpperCase() === 'REJECTED') continue;
+    const sDate = String(lv.start_date || lv.date || '').slice(0, 10);
+    const eDate = String(lv.end_date || sDate).slice(0, 10);
+    if (!sDate || sDate > curEnd || eDate < curStart) continue;
+
+    const cat = classifyReasonCategory(lv.reason || lv.category);
+    reasonCounts.set(cat, (reasonCounts.get(cat) || 0) + 1);
+
+    let c = sDate < curStart ? curStart : sDate;
+    const endLoop = eDate > curEnd ? curEnd : eDate;
+    for (let i = 0; i < 31 && c <= endLoop; i++) {
+      curLeaveDays++;
+      const dow = new Date(`${c}T12:00:00Z`).getUTCDay();
+      dowCounts[dow]++;
+      if (dow === 5 || dow === 6 || dow === 0) {
+        weekendLeaveByStaff.set(st.name, (weekendLeaveByStaff.get(st.name) || 0) + 1);
+      }
+      c = addDaysYMD(c, 1);
+    }
+  }
+
+  for (const r of rosterAudit.rows) {
+    for (const f of r.findings || []) {
+      if (f.type === 'ALPA') {
+        const dow = new Date(`${f.date}T12:00:00Z`).getUTCDay();
+        dowCounts[dow]++;
+      }
+    }
+  }
+  for (const sh of curShifts) {
+    const notes = parseShiftNotesObj(sh.notes);
+    if (notes.late_reason) {
+      const cat = classifyReasonCategory(notes.late_reason);
+      reasonCounts.set(cat, (reasonCounts.get(cat) || 0) + 1);
+    }
+  }
+
+  // Reorder Mon..Sun
+  const dayOrder = [1, 2, 3, 4, 5, 6, 0];
+  const maxDow = Math.max(...dowCounts, 1);
+  const daysDistribution = dayOrder.map((idx) => ({
+    d: dowLabels[idx],
+    n: dowCounts[idx],
+    peak: dowCounts[idx] > 0 && dowCounts[idx] === maxDow
+  }));
+  const peakDayObj = daysDistribution.reduce((a, b) => (b.n > a.n ? b : a), { d: '-', n: 0 });
+
+  const totalReasons = Array.from(reasonCounts.values()).reduce((a, b) => a + b, 0) || 1;
+  const topReasons = Array.from(reasonCounts.entries())
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 5)
+    .map(([label, cnt]) => ({
+      label,
+      cnt,
+      pct: Math.round((cnt / totalReasons) * 100)
+    }));
+
+  // Per-staff risk score, bonus score, divisions & red flags
+  const staffScores = filteredStaff
+    .filter((s) => !isRosterExcludedStaff(s))
+    .map((st) => {
+      const ids = [st.id, st.uuid, st.legacy_code].filter(Boolean).map(String);
+      const myShifts = curShifts.filter((sh) => ids.includes(String(sh.staff_id)));
+      const sm = computeShiftMetrics(myShifts);
+      const auditRow = rosterAudit.rows.find((r) => ids.includes(String(r.staffId)));
+      const alpa = auditRow?.alpaDays || 0;
+      const backup = auditRow?.backupDays || 0;
+      const pts = ids.reduce((acc, id) => {
+        const p = staffPointsAgg.get(id);
+        return p ? { pos: acc.pos + p.pos, neg: acc.neg + p.neg } : acc;
+      }, { pos: 0, neg: 0 });
+      const mySwaps = (swaps || []).filter(
+        (sw) => ids.includes(String(sw.requesterId)) && String(sw.date || '').slice(0, 7) === monthKey
+      ).length;
+
+      const riskScore = sm.lateCount * 12 + Math.round(sm.lateMins / 5) + alpa * 25 + Math.abs(pts.neg) * 2 + mySwaps * 5;
+      const bonusScore = sm.onTime * 4 + backup * 15 + pts.pos * 2 - sm.lateCount * 10 - alpa * 20;
+
+      return {
+        staffId: st.id,
+        name: st.name,
+        venue: st.venue,
+        division: st.roster_division || st.division,
+        lateCount: sm.lateCount,
+        lateMins: sm.lateMins,
+        borderlineLate: sm.borderlineLate,
+        onTime: sm.onTime,
+        totalShifts: sm.total,
+        alpa,
+        backup,
+        posPts: pts.pos,
+        negPts: pts.neg,
+        swapsCount: mySwaps,
+        riskScore,
+        bonusScore
+      };
+    });
+
+  const topRisks = [...staffScores]
+    .filter((s) => s.riskScore > 0)
+    .sort((a, b) => b.riskScore - a.riskScore)
+    .slice(0, 5);
+
+  const topBonusCandidates = [...staffScores]
+    .filter((s) => s.totalShifts > 0)
+    .sort((a, b) => b.bonusScore - a.bonusScore)
+    .slice(0, 3);
+
+  const topEvalCandidates = [...staffScores]
+    .filter((s) => s.riskScore > 0)
+    .sort((a, b) => b.riskScore - a.riskScore)
+    .slice(0, 3);
+
+  // Division compliance
+  const divMap = new Map();
+  for (const s of staffScores) {
+    const key = `${s.division} (${(s.venue || '').toLowerCase().includes('jp') ? 'JP' : 'LC'})`;
+    const cur = divMap.get(key) || { div: key, total: 0, onTime: 0, bestHero: null };
+    cur.total += s.totalShifts;
+    cur.onTime += s.onTime;
+    if (!cur.bestHero || s.bonusScore > cur.bestHero.bonusScore) {
+      cur.bestHero = s;
+    }
+    divMap.set(key, cur);
+  }
+  const divisions = Array.from(divMap.values())
+    .map((dv) => ({
+      div: dv.div,
+      pct: dv.total > 0 ? Math.round((dv.onTime / dv.total) * 100) : 100,
+      hero: dv.bestHero
+        ? `${dv.bestHero.name} (${dv.bestHero.backup > 0 ? `${dv.bestHero.backup}x Backup OFF` : `${dv.bestHero.lateCount}x Telat`})`
+        : '-'
+    }))
+    .sort((a, b) => b.pct - a.pct);
+
+  // Floor Stability (Lt 1 vs Lt 3 LuckyCat)
+  const floorStats = { lt1Sched: 0, lt1Swap: 0, lt3Sched: 0, lt3Swap: 0 };
+  for (const r of rosterAudit.rows) {
+    for (const cell of Object.values(r.dailyMatrix || {})) {
+      const fl = String(cell?.floor || '');
+      if (fl.includes('1')) floorStats.lt1Sched++;
+      else if (fl.includes('3')) floorStats.lt3Sched++;
+    }
+  }
+  for (const sw of swaps || []) {
+    if (String(sw.date || '').slice(0, 7) !== monthKey) continue;
+    if (String(sw.fromFloor || '').includes('1')) floorStats.lt1Swap++;
+    else if (String(sw.fromFloor || '').includes('3')) floorStats.lt3Swap++;
+  }
+
+  // Smart Red Flags
+  const redFlags = [];
+  for (const [name, cnt] of weekendLeaveByStaff.entries()) {
+    if (cnt >= 2) redFlags.push({ type: 'WEEKEND_LEAVE', title: `${name}: ${cnt} hari izin/cuti di akhir pekan (Jum–Min)` });
+  }
+  for (const s of staffScores) {
+    if (s.swapsCount >= 2) redFlags.push({ type: 'FREQUENT_SWAP', title: `${s.name}: ${s.swapsCount}x mengajukan tukar shift bulan ini` });
+    if (s.borderlineLate >= 2) redFlags.push({ type: 'BORDERLINE_LATE', title: `${s.name}: ${s.borderlineLate}x telat tipis (1–15 mnt setelah grace period)` });
+  }
+
+  // Toilet QR summary for current month
+  const curToilets = (toiletInspections || []).filter((t) => {
+    const d = String(t.created_at || t.inspected_at || '').slice(0, 10);
+    return d >= curStart && d <= curEnd;
+  });
+
+  const bestDiv = divisions[0];
+  const executiveSummary = [
+    `Ketepatan waktu bulan ini: ${curM.onTimePct}% (${curM.onTimePct >= prevM.onTimePct ? '+' : ''}${Math.round((curM.onTimePct - prevM.onTimePct) * 10) / 10}% vs bulan lalu).`,
+    peakDayObj.n > 0 ? `Hari paling sering izin/alpa: ${peakDayObj.d} (${peakDayObj.n} kejadian).` : 'Belum ada lonjakan izin/alpa di hari tertentu.',
+    bestDiv ? `Divisi paling disiplin: ${bestDiv.div} (${bestDiv.pct}% On-Time).` : 'Data divisi sedang dikumpulkan.'
+  ];
+
+  return {
+    monthKey,
+    prevKey,
+    executiveSummary,
+    kpis: {
+      attendancePct,
+      onTimePct: curM.onTimePct,
+      onTimeDiff: Math.round((curM.onTimePct - prevM.onTimePct) * 10) / 10,
+      totalLeaveDays: curLeaveDays,
+      totalAlpa,
+      toiletCount: curToilets.length
+    },
+    wowBadge: wowPct <= 0
+      ? `📉 Telat Minggu Ini Turun ${wowPct}% vs Minggu Lalu`
+      : `📈 Telat Minggu Ini Naik +${wowPct}% vs Minggu Lalu`,
+    weeklyLate,
+    momComparison: [
+      { title: 'Istirahat Sesuai Jam (Break Compliance)', prev: `${prevM.breakPct}%`, cur: `${curM.breakPct}%`, improved: curM.breakPct >= prevM.breakPct },
+      { title: 'Check-In & Check-Out Sesuai Jam Kerja', prev: `${prevM.inOutPct}%`, cur: `${curM.inOutPct}%`, improved: curM.inOutPct >= prevM.inOutPct },
+      { title: 'Pelanggaran / Poin Minus Tim', prev: `${prevNegPts} Poin`, cur: `${curNegPts} Poin`, improved: Math.abs(curNegPts) <= Math.abs(prevNegPts) },
+      { title: 'Total Lembur Tercatat', prev: `${Math.round(prevOtMins / 60 * 10) / 10} Jam`, cur: `${Math.round(curOtMins / 60 * 10) / 10} Jam`, improved: true }
+    ],
+    topRisks,
+    daysDistribution,
+    topReasons,
+    divisions,
+    overtimeByDivision: Array.from(otByDiv.entries()).map(([div, mins]) => ({ div, hours: Math.round((mins / 60) * 10) / 10 })),
+    floorStats,
+    redFlags: redFlags.slice(0, 8),
+    topBonusCandidates,
+    topEvalCandidates
+  };
+}

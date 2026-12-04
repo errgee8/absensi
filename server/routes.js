@@ -32,6 +32,7 @@ import {
   reviewSwapRequest,
   resolveRosterEntryForStaffDate,
   computeRosterAudit,
+  computeExecutiveAnalytics,
   getToiletPicketAlerts,
   runShiftRemindersCycle,
   getMondayOfWeekYMD,
@@ -9436,6 +9437,75 @@ router.get('/roster/toilet-alerts', async (req, res) => {
 
     const result = await getToiletPicketAlerts({ allStaff, schedules, shiftsToday, leaves });
     res.json(result);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// 19j. Manager-Only Executive Analytics (Monthly Insights, WoW, MoM, Red Flags)
+router.get('/manager/executive-analytics', async (req, res) => {
+  try {
+    const todayYMD = getWitaDateYMD();
+    const monthKey = String(req.query.month || todayYMD.slice(0, 7));
+    const venueFilter = String(req.query.venue || 'ALL');
+
+    const [y, m] = monthKey.split('-').map((n) => parseInt(n, 10));
+    const prevD = new Date(Date.UTC(y, m - 2, 1));
+    const prevStart = `${prevD.getUTCFullYear()}-${String(prevD.getUTCMonth() + 1).padStart(2, '0')}-01`;
+    const curEnd = `${monthKey}-31`;
+
+    const [allStaff, schedules, allWeeks, swaps, leaves] = await Promise.all([
+      loadAllActiveStaffBasic(),
+      loadLiveSchedulesWithFloors(),
+      getAllRosterWeeks(),
+      getSwapRequests(),
+      loadAllLeaveRequestsSafe()
+    ]);
+
+    let shiftsAll = [];
+    if (isSupabaseConfigured) {
+      try {
+        const { data } = await supabase
+          .from('attendance_logs')
+          .select('id, staff_id, shift_date, scheduled_start, status, flags, notes')
+          .gte('shift_date', prevStart)
+          .lte('shift_date', curEnd);
+        if (Array.isArray(data)) shiftsAll = data.map((s) => ({ ...s, date: s.shift_date }));
+      } catch {}
+    } else {
+      shiftsAll = db.prepare('SELECT id, staff_id, date, scheduled_start, status, flags, notes FROM shifts WHERE date >= ? AND date <= ?').all(prevStart, curEnd);
+    }
+
+    let pointsList = [];
+    let overtimeLogs = [];
+    let toiletInspections = [];
+    if (isSupabaseConfigured) {
+      try { pointsList = (await cloudDb.getSetting('staff_points')) || []; } catch {}
+      try { overtimeLogs = (await cloudDb.getSetting('staff_overtime_logs')) || []; } catch {}
+      try {
+        const { data: tData } = await supabase.from('toilet_inspections').select('id, created_at').gte('created_at', `${monthKey}-01`);
+        if (Array.isArray(tData)) toiletInspections = tData;
+      } catch {}
+    } else {
+      pointsList = getSetting('staff_points') || [];
+      overtimeLogs = getSetting('staff_overtime_logs') || [];
+    }
+
+    const analytics = computeExecutiveAnalytics({
+      monthKey,
+      venueFilter,
+      staffList: allStaff,
+      shiftsAll,
+      leaves,
+      pointsList: Array.isArray(pointsList) ? pointsList : [],
+      overtimeLogs: Array.isArray(overtimeLogs) ? overtimeLogs : [],
+      allWeeks,
+      schedules,
+      swaps,
+      toiletInspections
+    });
+
+    res.json(analytics);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

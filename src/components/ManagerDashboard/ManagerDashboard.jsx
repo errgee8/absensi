@@ -28,12 +28,13 @@ import { EditShiftModal, ManualShiftModal } from './ShiftEditModals';
 import LatenessReviewTab from './LatenessReviewTab';
 import StaffAuditTab from './StaffAuditTab';
 import RosterAuditTab from './RosterAuditTab';
+import ExecutiveAnalyticsTab from './ExecutiveAnalyticsTab';
 import { exportMonthlyPayrollReport, exportTimesheetToExcel } from '../../utils/excelExport';
 import { getShifts, getStats, getShiftSchedules, getStaffList, getLeaveRequests, getAnnouncements, getAnnouncementReaders, getPoints, getStaffDayAdjustments, subscribeRealtimeEvents, sendPresenceHeartbeat, authorizeEarlyCheckout, getManagerOvertimeLogs, createManagerOvertimeLog, getRosterSwaps, getRosterAudit } from '../../utils/api';
 import { getOperationalDateYMD, getOperationalYesterdayYMD, getWitaDateYMD, getAppNow, formatWitaDateTime, formatWitaTimeOnly, formatDuration } from '../../utils/time';
 import { resolveShift, computeShiftLateMinutes } from '../../utils/shiftResolver';
 import { showToast } from '../Common/Toast';
-import { LayoutDashboard, Users, Clock, Radio, Building2, Sparkles, Eye, ShieldAlert, Trophy, FileText, Megaphone, Activity, Award, Unlock, AlertCircle, Star, RefreshCw, Mail, Timer, FileSpreadsheet, X, Calendar, ArrowLeftRight } from 'lucide-react';
+import { LayoutDashboard, Users, Clock, Radio, Building2, Sparkles, Eye, ShieldAlert, Trophy, FileText, Megaphone, Activity, Award, Unlock, AlertCircle, Star, RefreshCw, Mail, Timer, FileSpreadsheet, X, Calendar, ArrowLeftRight, TrendingUp } from 'lucide-react';
 
 export default function ManagerDashboard({ venueSettings, refreshSettings, adminAuth, isReadOnly = false, onOpenLeaderboard }) {
   const isStrictViewOnly = Boolean(adminAuth?.strictViewOnly);
@@ -638,6 +639,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
               badge: pendingSwapsCount,
               items: [
                 { id: 'AUDIT', icon: LayoutDashboard, label: 'Riwayat & Audit Shift' },
+                ...(!isReadOnly && !isStrictViewOnly ? [{ id: 'ANALYTICS', icon: TrendingUp, label: 'Executive Analytics' }] : []),
                 { id: 'ROSTER_SUMMARY', icon: FileSpreadsheet, label: 'Rangkuman Roster (1-Klik)' },
                 { id: 'ROSTER', icon: Calendar, label: 'Roster & Auto-Audit' },
                 { id: 'SWAPS', icon: ArrowLeftRight, label: 'Tukar Shift', badge: pendingSwapsCount, badgeCls: 'bg-amber-400 text-slate-950 animate-pulse' },
@@ -1259,6 +1261,13 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
         {visitedTabs.has('QUIZ') && (
           <div className={activeTab === 'QUIZ' ? 'block' : 'hidden'}>
             <QuizLeaderboardTab adminAuth={adminAuth} />
+          </div>
+        )}
+
+        {/* Tab 1a-analytics: MANAGER-ONLY EXECUTIVE ANALYTICS */}
+        {!isReadOnly && !isStrictViewOnly && visitedTabs.has('ANALYTICS') && (
+          <div className={activeTab === 'ANALYTICS' ? 'block' : 'hidden'}>
+            <ExecutiveAnalyticsTab />
           </div>
         )}
 
