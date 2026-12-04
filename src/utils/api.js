@@ -1453,3 +1453,14 @@ export async function getRosterToiletAlerts() {
   if (!res.ok) throw new Error(data.error || 'Gagal memuat alert piket toilet');
   return data;
 }
+
+export async function updateStaffAssignmentApi(staffId, { venue, division, role }) {
+  const res = await fetch(`${API_BASE}/staff/${encodeURIComponent(staffId)}/assignment`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ venue, division, role })
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Gagal memperbarui outlet/divisi staff');
+  return data;
+}

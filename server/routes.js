@@ -9042,6 +9042,41 @@ router.post('/roster/staff-division', async (req, res) => {
   }
 });
 
+router.put('/staff/:id/assignment', async (req, res) => {
+  const { id } = req.params;
+  const { venue, division, role } = req.body || {};
+  try {
+    const normVenue = venue && venue.replace(/\s+/g, '').toLowerCase() === 'luckycat' ? 'LuckyCat' : venue;
+    if (normVenue || division || role) {
+      db.prepare(`
+        UPDATE staff SET
+          venue = COALESCE(?, venue),
+          division = COALESCE(?, division),
+          department = COALESCE(?, department),
+          role = COALESCE(?, role)
+        WHERE id = ? OR uuid = ?
+      `).run(normVenue || null, division || null, division || null, role || null, id, id);
+    }
+
+    if (isSupabaseConfigured) {
+      const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
+      const upd = { updated_at: new Date().toISOString() };
+      if (normVenue) upd.venue = normVenue;
+      if (division) { upd.division = division; upd.department = division; }
+      if (role) upd.role = role;
+      let q = supabase.from('staff').update(upd);
+      q = isUuid ? q.eq('id', id) : q.eq('legacy_code', id);
+      await q;
+    }
+
+    staffPinCache.clear();
+    broadcastEvent('STAFF_UPDATE', { action: 'ASSIGNMENT_UPDATED', staffId: id, venue: normVenue, division, role });
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // 19b. Get Weekly Roster + Connected Schedules + Swaps
 router.get('/roster', async (req, res) => {
   try {
