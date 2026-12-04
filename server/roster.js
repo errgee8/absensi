@@ -459,6 +459,18 @@ export async function resolveRosterEntryForStaffDate(staff, dateYMD, liveSchedul
   return entry;
 }
 
+export function isRosterExcludedStaff(st) {
+  const div = String(st?.roster_division || st?.division || '').toLowerCase();
+  const role = String(st?.role || '').toLowerCase();
+  return (
+    div.includes('management') ||
+    div.includes('view only') ||
+    role.includes('view only') ||
+    role.includes('operational manager') ||
+    role.includes('assistant manager')
+  );
+}
+
 export function computeRosterAudit({
   startDate,
   endDate,
@@ -468,6 +480,7 @@ export function computeRosterAudit({
   allWeeks = {},
   schedules = []
 }) {
+  const eligibleStaff = (staffList || []).filter((st) => !isRosterExcludedStaff(st));
   const schedById = new Map((schedules || []).map((s) => [String(s.id), s]));
   const approvedLeavesByStaffDate = new Map();
   for (const lv of leaves || []) {
@@ -504,7 +517,7 @@ export function computeRosterAudit({
   let totalAlpa = 0;
   let totalAnomalies = 0;
 
-  const rows = (staffList || []).map((st) => {
+  const rows = eligibleStaff.map((st) => {
     const ids = [st.id, st.uuid, st.legacy_code].filter(Boolean).map(String);
     let expectedDays = 0;
     let realDays = 0;

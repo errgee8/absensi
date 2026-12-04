@@ -1167,8 +1167,8 @@ export default function KioskPortalScreen({
             </div>
           </button>
 
-          {/* C2. JADWAL ROSTER & CAPTAIN ROSTER */}
-          {onOpenRosterModal && (
+          {/* C2. JADWAL ROSTER & CAPTAIN ROSTER (Hidden for Management & View Only unless Captain) */}
+          {onOpenRosterModal && (staff?.is_captain || (!String(staff?.division || '').toLowerCase().includes('management') && !String(staff?.role || '').toLowerCase().includes('view only'))) && (
             <button
               type="button"
               onClick={() => onOpenRosterModal(staff?.is_captain ? 'CAPTAIN' : 'MY')}

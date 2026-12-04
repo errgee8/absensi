@@ -126,10 +126,22 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, initia
     }
   }, [subTab, auditStart, auditEnd, venueFilter, divisionFilter]);
 
+  const isExcludedFromRoster = (s) => {
+    const div = String(s?.roster_division || s?.division || '').toLowerCase();
+    const role = String(s?.role || '').toLowerCase();
+    return (
+      div.includes('management') ||
+      div.includes('view only') ||
+      role.includes('view only') ||
+      role.includes('operational manager') ||
+      role.includes('assistant manager')
+    );
+  };
+
   const divisionsForVenue = useMemo(() => {
     const set = new Set(
       staffList
-        .filter((s) => venueFilter === 'ALL' || s.venue === venueFilter)
+        .filter((s) => !isExcludedFromRoster(s) && (venueFilter === 'ALL' || s.venue === venueFilter))
         .map((s) => s.division)
         .filter(Boolean)
     );
@@ -138,6 +150,9 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, initia
 
   const filteredStaff = useMemo(() => {
     return staffList.filter((s) => {
+      if (isExcludedFromRoster(s)) return false;
+      const isCS = String(s.roster_division || s.division || '').toLowerCase().includes('cleaning');
+      if (isCS && divisionFilter.toLowerCase().includes('cleaning')) return true;
       if (venueFilter !== 'ALL' && s.venue !== venueFilter) return false;
       if (divisionFilter !== 'ALL' && s.division !== divisionFilter) return false;
       return true;
@@ -451,11 +466,20 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, initia
       {subTab === 'SUMMARY' && (() => {
         const grouped = new Map();
         staffList.forEach((st) => {
-          if (venueFilter !== 'ALL' && st.venue !== venueFilter) return;
+          if (isExcludedFromRoster(st)) return;
           const rDiv = st.roster_division || st.division || 'Lainnya';
+          const isCS = String(rDiv).toLowerCase().includes('cleaning');
+          if (!isCS && venueFilter !== 'ALL' && st.venue !== venueFilter) return;
           if (divisionFilter !== 'ALL' && st.division !== divisionFilter && rDiv !== divisionFilter) return;
-          const key = `${st.venue}|||${rDiv}`;
-          if (!grouped.has(key)) grouped.set(key, { venue: st.venue, division: rDiv, staff: [] });
+          const key = isCS ? 'CLEANING_ALL' : `${st.venue}|||${rDiv}`;
+          if (!grouped.has(key)) {
+            grouped.set(key, {
+              venue: isCS ? 'JP & LuckyCat' : st.venue,
+              division: isCS ? 'Cleaning Service' : rDiv,
+              isCombinedCS: isCS,
+              staff: []
+            });
+          }
           grouped.get(key).staff.push(st);
         });
         const groups = Array.from(grouped.values());
@@ -503,7 +527,7 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, initia
                     return dates.some((d) => Boolean(days[d.date]));
                   }).length;
                   const allDone = filledCount === grp.staff.length && grp.staff.length > 0;
-                  const shortVenue = (grp.venue || '').toLowerCase().includes('jp') ? 'JP' : 'LC';
+                  const shortVenue = grp.isCombinedCS ? 'JP & LC' : ((grp.venue || '').toLowerCase().includes('jp') ? 'JP' : 'LC');
                   return (
                     <span
                       key={`${grp.venue}-${grp.division}`}
@@ -547,7 +571,7 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, initia
 
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
                 {groups.map((grp) => {
-                  const shortVenue = (grp.venue || '').toLowerCase().includes('jp') ? 'JP' : 'LC';
+                  const shortVenue = grp.isCombinedCS ? 'JP & LC' : ((grp.venue || '').toLowerCase().includes('jp') ? 'JP' : 'LC');
                   const working = [];
                   const offOrLeave = [];
                   grp.staff.forEach((st) => {
@@ -595,8 +619,8 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, initia
             {/* 3. Visual Color-Coded Schedule Cards per Division */}
             <div className="space-y-4">
               {groups.map((grp) => {
-                const shortVenue = (grp.venue || '').toLowerCase().includes('jp') ? 'JP' : 'LC';
-                const sheetTitle = `${grp.division.toUpperCase()} ${shortVenue}`;
+                const shortVenue = grp.isCombinedCS ? 'JP & LC' : ((grp.venue || '').toLowerCase().includes('jp') ? 'JP' : 'LC');
+                const sheetTitle = grp.isCombinedCS ? 'CLEANING SERVICE (JP & LC)' : `${grp.division.toUpperCase()} ${shortVenue}`;
                 return (
                   <div key={`card-${grp.venue}-${grp.division}`} className="bg-white text-slate-900 rounded-2xl p-3 sm:p-5 shadow-xl border-2 border-slate-300 space-y-3">
                     <div className="flex items-center justify-between gap-2 border-b-2 border-slate-200 pb-2">
