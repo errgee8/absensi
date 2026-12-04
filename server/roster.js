@@ -218,6 +218,56 @@ export async function saveRosterEntriesBulk({ weekStart, entries = [], updatedBy
   return getRosterWeek(weekStart);
 }
 
+export async function applyApprovedLeaveToRoster(leaveRecord, reviewerName = 'Manager') {
+  if (!leaveRecord || !leaveRecord.staff_id) return null;
+  const cat = String(leaveRecord.category || leaveRecord.type || '').toUpperCase();
+  if (cat === 'IZIN_PULANG_AWAL') return null;
+
+  const leaveLabel = cat.includes('CUTI') ? 'CUTI' : cat.includes('SAKIT') ? 'SAKIT' : 'IZIN';
+  const sDate = String(leaveRecord.approved_start_date || leaveRecord.start_date || leaveRecord.date || '').slice(0, 10);
+  const eDate = String(leaveRecord.approved_end_date || leaveRecord.end_date || sDate).slice(0, 10);
+  if (!sDate) return null;
+
+  // Resolve canonical legacy_code/id if staff_id is UUID in SQLite or Supabase
+  let targetIds = [String(leaveRecord.staff_id)];
+  try {
+    const row = db.prepare('SELECT id, uuid FROM staff WHERE id = ? OR uuid = ? LIMIT 1').get(leaveRecord.staff_id, leaveRecord.staff_id);
+    if (row?.id) targetIds = [String(row.id)];
+    else if (isSupabaseConfigured) {
+      const { data: sRow } = await supabase.from('staff').select('id, legacy_code').or(`id.eq.${leaveRecord.staff_id},legacy_code.eq.${leaveRecord.staff_id}`).maybeSingle();
+      if (sRow) targetIds = [String(sRow.legacy_code || sRow.id)];
+    }
+  } catch {}
+
+  const all = await getAllRosterWeeks();
+  const nowIso = new Date().toISOString();
+  let cur = sDate;
+  for (let i = 0; i < 45 && cur <= eDate; i++) {
+    const mon = getMondayOfWeekYMD(cur);
+    if (!all[mon] || typeof all[mon] !== 'object') all[mon] = {};
+    for (const sid of targetIds) {
+      if (!all[mon][sid] || typeof all[mon][sid] !== 'object') all[mon][sid] = {};
+      all[mon][sid][cur] = {
+        scheduleId: null,
+        shiftNumber: null,
+        label: leaveLabel,
+        leaveType: leaveLabel,
+        floor: '',
+        startTime: null,
+        endTime: null,
+        isOff: true,
+        note: leaveLabel,
+        updatedBy: `ACC ${reviewerName}`,
+        updatedAt: nowIso
+      };
+    }
+    cur = addDaysYMD(cur, 1);
+  }
+
+  await writeAppSetting(APP_SETTINGS_KEYS.ROSTER_WEEKLY_DATA, all, 'Weekly staff roster schedules');
+  return { leaveLabel, sDate, eDate, targetIds };
+}
+
 export async function copyPreviousWeekRoster({ weekStart, staffIds = [], updatedBy = 'Captain' }) {
   const start = weekStart || getDefaultRosterStartYMD();
   const dates = getWeekDates(start);
@@ -507,6 +557,13 @@ export function computeRosterAudit({
       }
 
       if (entry.isOff) {
+        const isLeaveRoster = Boolean(entry.leaveType) || ['CUTI', 'IZIN', 'SAKIT'].includes(String(entry.label || '').toUpperCase());
+        if (isLeaveRoster || leaveType) {
+          leaveDays++;
+          const lbl = leaveType || entry.leaveType || entry.label || 'IZIN';
+          dailyMatrix[d] = { status: 'IZIN', label: lbl, floor: '', startTime: '', note: entry.note || '' };
+          continue;
+        }
         offDays++;
         if (actualShift) {
           backupDays++;

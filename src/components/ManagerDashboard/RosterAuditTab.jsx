@@ -507,15 +507,18 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, initia
                           </td>
                           {dates.map((d) => {
                             const cell = staffDays[d.date];
+                            const leaveLbl = cell?.leaveType || (['CUTI', 'IZIN', 'SAKIT'].includes(String(cell?.label || '').toUpperCase()) ? String(cell.label).toUpperCase() : '');
                             const isOff = !cell || cell.isOff;
-                            const label = isOff ? 'OFF' : `${cell.floor ? cell.floor + ' • ' : ''}${cell.label}`;
+                            const label = leaveLbl ? leaveLbl : isOff ? 'OFF' : `${cell.floor ? cell.floor + ' • ' : ''}${cell.label}`;
                             const isLt1 = !isOff && String(cell.floor || '').toLowerCase().includes('1');
                             return (
                               <td key={d.date} className="p-1.5 text-center">
                                 <button
                                   onClick={() => activeBrush && handleSetCell(st, d.date, activeBrush)}
                                   className={`w-full py-2 px-1.5 rounded-xl border text-[10px] font-black cursor-pointer transition ${
-                                    isOff
+                                    leaveLbl
+                                      ? 'bg-sky-500/20 text-sky-300 border-sky-500/40'
+                                      : isOff
                                       ? 'bg-slate-800/70 text-slate-500 border-slate-700'
                                       : isLt1
                                         ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'

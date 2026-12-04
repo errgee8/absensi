@@ -23,6 +23,7 @@ import {
   getAllRosterWeeks,
   getRosterWeek,
   saveRosterEntriesBulk,
+  applyApprovedLeaveToRoster,
   copyPreviousWeekRoster,
   getSwapRequests,
   createSwapRequest,
@@ -4981,6 +4982,16 @@ router.post('/leave-requests/:id/review', async (req, res) => {
       );
     } catch (e) {
       console.warn('SQLite leave review sync note:', e.message);
+    }
+
+    // Auto-sync APPROVED / ADJUSTED Cuti, Izin, Sakit directly into Roster Matrix
+    if ((action === 'APPROVE' || action === 'ADJUST') && updated && updated.category !== 'IZIN_PULANG_AWAL') {
+      try {
+        await applyApprovedLeaveToRoster(updated, auth.reviewerName);
+        broadcastEvent('ROSTER_UPDATE', { action: 'LEAVE_APPROVED', staffId: updated.staff_id });
+      } catch (rosterSyncErr) {
+        console.warn('Roster leave sync note:', rosterSyncErr.message);
+      }
     }
 
     // SPECIAL HANDLING: If Early Departure Request (IZIN_PULANG_AWAL) is APPROVED

@@ -499,6 +499,7 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
               <div className="space-y-2">
                 {dates.map((d) => {
                   const entry = myDays[d.date];
+                  const leaveLbl = entry?.leaveType || (['CUTI', 'IZIN', 'SAKIT'].includes(String(entry?.label || '').toUpperCase()) ? String(entry.label).toUpperCase() : '');
                   const isOff = !entry || entry.isOff;
                   const liveSched = entry?.scheduleId
                     ? schedules.find((s) => String(s.id) === String(entry.scheduleId))
@@ -506,7 +507,7 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                   const startT = liveSched?.start_time || entry?.startTime;
                   const endT = liveSched?.end_time || entry?.endTime;
                   const floor = liveSched?.floor ?? entry?.floor ?? '';
-                  const label = isOff ? 'OFF (Libur)' : `${floor ? floor + ' • ' : ''}${liveSched?.name || entry?.label}`;
+                  const label = leaveLbl ? `${leaveLbl} (ACC)` : isOff ? 'OFF (Libur)' : `${floor ? floor + ' • ' : ''}${liveSched?.name || entry?.label}`;
                   const isLt1 = !isOff && String(floor).toLowerCase().includes('1');
 
                   return (
@@ -514,7 +515,7 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                       <div>
                         <div className="text-xs font-black text-white">{d.dayName}, {d.date}</div>
                         <div className={`text-xs font-black mt-0.5 ${
-                          isOff ? 'text-slate-400' : isLt1 ? 'text-amber-300' : 'text-blue-300'
+                          leaveLbl ? 'text-sky-300' : isOff ? 'text-slate-400' : isLt1 ? 'text-amber-300' : 'text-blue-300'
                         }`}>
                           {label} {!isOff && startT ? `(${startT}–${endT})` : ''}
                         </div>
@@ -579,7 +580,10 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
               const isServerJP = isJP && myDiv.toLowerCase().includes('server');
 
               const getSummaryCell = (cell) => {
-                if (!cell || cell.isOff) return { bg: '#86efac', title: 'Off', sub: '' };
+                if (!cell) return { bg: '#86efac', title: 'Off', sub: '' };
+                const leaveLbl = cell.leaveType || (['CUTI', 'IZIN', 'SAKIT'].includes(String(cell.label || '').toUpperCase()) ? String(cell.label).toUpperCase() : '');
+                if (leaveLbl) return { bg: '#bae6fd', title: leaveLbl, sub: 'ACC Manager' };
+                if (cell.isOff) return { bg: '#86efac', title: 'Off', sub: '' };
                 const startH = cell.startTime ? parseInt(String(cell.startTime).slice(0, 2), 10) : 10;
                 const isMorning = !Number.isNaN(startH) && startH < 14;
                 let bg = isMorning ? '#7dd3fc' : '#fed7aa';
