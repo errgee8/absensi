@@ -18,7 +18,8 @@ import {
   copyPreviousWeekRoster,
   createRosterSwap,
   respondPeerRosterSwap,
-  getStaffList
+  getStaffList,
+  getRosterToiletAlerts
 } from '../../utils/api';
 import { showToast } from '../Common/Toast';
 
@@ -64,6 +65,7 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
   const [entriesByStaff, setEntriesByStaff] = useState({});
   const [divisionStaff, setDivisionStaff] = useState([]);
   const [dirtyEntries, setDirtyEntries] = useState({});
+  const [toiletAlerts, setToiletAlerts] = useState([]);
   const [saving, setSaving] = useState(false);
 
   // Swap Modal state
@@ -82,11 +84,13 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
     if (!staff?.id) return;
     setLoading(true);
     try {
-      const [myRes, weekRes, allStaff] = await Promise.all([
+      const [myRes, weekRes, allStaff, toiletAlertsRes] = await Promise.all([
         getMyRoster(staff.id, weekStart),
         getRosterWeek(weekStart).catch(() => ({ entriesByStaff: {} })),
-        getStaffList('ALL').catch(() => [])
+        getStaffList('ALL').catch(() => []),
+        isCaptain ? getRosterToiletAlerts().catch(() => ({ alerts: [] })) : Promise.resolve({ alerts: [] })
       ]);
+      setToiletAlerts(Array.isArray(toiletAlertsRes?.alerts) ? toiletAlertsRes.alerts : []);
       setDates(myRes.dates || []);
       setMyDays(myRes.myDays || {});
       setMySwaps(myRes.swaps || []);
@@ -526,6 +530,19 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
           ) : (
             /* CAPTAIN PORTRAIT 1-THUMB ROSTER */
             <div className="space-y-3">
+              {toiletAlerts.length > 0 && (
+                <div className="bg-rose-950/50 border border-rose-500/50 rounded-2xl p-3 space-y-1">
+                  <div className="text-[11px] font-black text-rose-300 uppercase flex items-center gap-1.5">
+                    <AlertTriangle className="w-3.5 h-3.5" />
+                    <span>Wajib Tunjuk Pengganti Piket Toilet Hari Ini!</span>
+                  </div>
+                  {toiletAlerts.map((al) => (
+                    <div key={al.staffId} className="text-[11px] text-rose-100 font-semibold">
+                      • <strong>{al.staffName}</strong> ({al.note}) — {al.reason}. Silakan pindahkan piket toilet ke staff yang masuk!
+                    </div>
+                  ))}
+                </div>
+              )}
               <div className="flex flex-wrap gap-1.5">
                 <button
                   onClick={handleCopyPrevWeek}

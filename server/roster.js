@@ -611,6 +611,58 @@ function hhmmToMinutes(hhmm) {
   return h * 60 + m;
 }
 
+export async function getToiletPicketAlerts({ allStaff = [], schedules = [], shiftsToday = [], leaves = [] } = {}) {
+  const nowParts = getWitaNowParts();
+  const todayYMD = nowParts.ymd;
+  const nowMin = nowParts.totalMinutes;
+  const mon = getMondayOfWeekYMD(todayYMD);
+  const allWeeks = await getAllRosterWeeks();
+  const weekMap = allWeeks[mon] || {};
+  const schedById = new Map((schedules || []).map((s) => [String(s.id), s]));
+
+  const checkedInIds = new Set(
+    (shiftsToday || []).flatMap((s) => [String(s.staff_id || ''), String(s.legacy_code || '')]).filter(Boolean)
+  );
+  const onLeaveIds = new Set(
+    (leaves || [])
+      .filter((l) => String(l.status || '').toUpperCase() === 'APPROVED' && String(l.start_date) <= todayYMD && String(l.end_date || l.start_date) >= todayYMD)
+      .map((l) => String(l.staff_id))
+  );
+
+  const alerts = [];
+  for (const st of allStaff || []) {
+    if (!st.is_active) continue;
+    const ids = [st.id, st.uuid, st.legacy_code].filter(Boolean).map(String);
+    let entry = null;
+    for (const id of ids) {
+      if (weekMap[id]?.[todayYMD]) { entry = weekMap[id][todayYMD]; break; }
+    }
+    if (!entry || entry.isOff) continue;
+    const noteLower = String(entry.note || '').toLowerCase();
+    if (!noteLower.includes('toilet') && !noteLower.includes('piket')) continue;
+
+    const liveSched = entry.scheduleId ? schedById.get(String(entry.scheduleId)) : null;
+    const startTime = liveSched?.start_time || entry.startTime;
+    const startMin = hhmmToMinutes(startTime);
+    const hasCheckedIn = ids.some((id) => checkedInIds.has(id));
+    const isOnLeave = ids.some((id) => onLeaveIds.has(id));
+    const isLateNoShow = startMin !== null && (nowMin - startMin) >= 15 && !hasCheckedIn;
+
+    if (isOnLeave || isLateNoShow) {
+      alerts.push({
+        staffId: st.id,
+        staffName: st.name,
+        venue: st.venue,
+        division: st.division,
+        note: entry.note,
+        startTime,
+        reason: isOnLeave ? 'Izin/Cuti ACC' : 'Belum Check-In'
+      });
+    }
+  }
+  return { todayYMD, alerts };
+}
+
 export async function runShiftRemindersCycle({ allStaff = [], schedules = [], shiftsToday = [], leaves = [] } = {}) {
   const nowParts = getWitaNowParts();
   const todayYMD = nowParts.ymd;
@@ -658,7 +710,9 @@ export async function runShiftRemindersCycle({ allStaff = [], schedules = [], sh
       }
     }
     if (!entry || entry.isOff) continue;
-    if (ids.some((id) => onLeaveTodayIds.has(id))) continue;
+    const noteLower = String(entry.note || '').toLowerCase();
+    const isToiletPicket = noteLower.includes('toilet') || noteLower.includes('piket');
+    const isOnLeaveToday = ids.some((id) => onLeaveTodayIds.has(id));
 
     const liveSched = entry.scheduleId ? schedById.get(String(entry.scheduleId)) : null;
     const startTime = liveSched?.start_time || entry.startTime;
@@ -669,6 +723,45 @@ export async function runShiftRemindersCycle({ allStaff = [], schedules = [], sh
     const endMin = hhmmToMinutes(endTime);
     const hasCheckedIn = ids.some((id) => checkedInStaffIds.has(id));
     const isStillActive = ids.some((id) => activeShiftStaffIds.has(id));
+
+    // 0. Toilet Picket Replacement Alert to Captains if assigned staff is on leave or hasn't checked in >= 15m
+    if (isToiletPicket && (isOnLeaveToday || (startMin !== null && (nowMin - startMin) >= 15 && !hasCheckedIn))) {
+      const replaceKey = `${todayYMD}:TOILET_REPLACE:${st.id}`;
+      if (!logs[replaceKey] && captains.length > 0) {
+        await sendPushNotification({
+          staffIds: captains,
+          title: `🚨 Tunjuk Pengganti Piket Toilet!`,
+          body: `${st.name} (${entry.note}) ${isOnLeaveToday ? 'sedang izin/cuti' : 'belum check-in'} hari ini. Captain wajib tentukan pengganti piket toilet di Roster!`,
+          url: '/',
+          tag: `toilet-replace-${todayYMD}-${st.id}`
+        }).catch(() => {});
+        logs[replaceKey] = new Date().toISOString();
+        sentCount++;
+      }
+    }
+
+    if (isOnLeaveToday) continue;
+
+    // 0b. 2-Hour Recurring Toilet Inspection Reminder during shift for Piket Toilet staff
+    if (isToiletPicket && hasCheckedIn && startMin !== null) {
+      const adjustedEnd = endMin !== null && endMin < startMin ? endMin + 1440 : (startMin + 540);
+      const adjustedNow = nowMin < startMin ? nowMin + 1440 : nowMin;
+      if (adjustedNow >= startMin && adjustedNow <= adjustedEnd) {
+        const slotIdx = Math.floor((adjustedNow - startMin) / 120);
+        const toiletSlotKey = `${todayYMD}:TOILET_2H:${st.id}:S${slotIdx}`;
+        if (!logs[toiletSlotKey]) {
+          await sendPushNotification({
+            staffIds: ids,
+            title: `🚽 Waktunya Inspeksi Toilet (${entry.note})`,
+            body: `Pengingat rutin 2 jam sekali: silakan cek & scan QR kebersihan toilet sekarang.`,
+            url: '/',
+            tag: `toilet-2h-${todayYMD}-${slotIdx}`
+          }).catch(() => {});
+          logs[toiletSlotKey] = new Date().toISOString();
+          sentCount++;
+        }
+      }
+    }
 
     // 1. T-30 min pre-shift reminder (20..40 mins before start)
     if (startMin !== null && !hasCheckedIn) {

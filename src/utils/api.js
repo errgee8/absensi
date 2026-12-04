@@ -1446,3 +1446,10 @@ export async function respondPeerRosterSwap(id, { decision, note = '' }) {
   if (!res.ok) throw new Error(data.error || 'Gagal memproses persetujuan tukar shift');
   return data;
 }
+
+export async function getRosterToiletAlerts() {
+  const res = await fetch(`${API_BASE}/roster/toilet-alerts`);
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Gagal memuat alert piket toilet');
+  return data;
+}

@@ -30,6 +30,7 @@ import {
   reviewSwapRequest,
   resolveRosterEntryForStaffDate,
   computeRosterAudit,
+  getToiletPicketAlerts,
   runShiftRemindersCycle,
   getMondayOfWeekYMD,
   getDefaultRosterStartYMD
@@ -9319,5 +9320,42 @@ async function handleShiftRemindersTrigger(req, res) {
 
 router.get('/cron/shift-reminders', handleShiftRemindersTrigger);
 router.post('/cron/shift-reminders', handleShiftRemindersTrigger);
+
+// 19i. Toilet Picket Replacement Alerts (for Captain & Manager)
+router.get('/roster/toilet-alerts', async (req, res) => {
+  try {
+    const todayYMD = getWitaDateYMD();
+    const [allStaff, schedules] = await Promise.all([
+      loadAllActiveStaffBasic(),
+      loadLiveSchedulesWithFloors()
+    ]);
+
+    let shiftsToday = [];
+    if (isSupabaseConfigured) {
+      try {
+        const { data } = await supabase
+          .from('attendance_logs')
+          .select('id, staff_id, shift_date, status')
+          .eq('shift_date', todayYMD);
+        if (Array.isArray(data)) shiftsToday = data;
+      } catch {}
+    } else {
+      shiftsToday = db.prepare('SELECT id, staff_id, date, status FROM shifts WHERE date = ?').all(todayYMD);
+    }
+
+    let leaves = [];
+    if (isSupabaseConfigured) {
+      try { leaves = (await cloudDb.getSetting('leave_requests')) || []; } catch {}
+    }
+    if (!Array.isArray(leaves) || leaves.length === 0) {
+      leaves = getSetting('leave_requests') || [];
+    }
+
+    const result = await getToiletPicketAlerts({ allStaff, schedules, shiftsToday, leaves });
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
 
 export default router;
