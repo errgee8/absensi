@@ -51,6 +51,35 @@
     <!-- 4 KPI Cards -->
     <div id="kpi-grid" class="grid grid-cols-2 lg:grid-cols-4 gap-3"></div>
 
+    <!-- OWNER PROOF SECTION: Week-over-Week & Month-over-Month Improvement -->
+    <div class="bg-[#161b24] border border-emerald-500/30 rounded-3xl p-4 sm:p-5 space-y-4 shadow-xl">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+            📈 BUKTI PERBAIKAN UNTUK OWNER (IMPROVEMENT BY DATA)
+          </span>
+          <h3 class="text-sm sm:text-base font-black text-white mt-1">
+            Tren Keterlambatan Mingguan &amp; Perbandingan Bulan Lalu vs Bulan Ini
+          </h3>
+        </div>
+        <span id="wow-badge" class="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-black shadow"></span>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <!-- Weekly Lateness Trend Chart (4 Weeks) -->
+        <div class="bg-[#11151d] border border-slate-800 rounded-2xl p-4 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-black text-white">⏱️ Tren Keterlambatan 4 Minggu Terakhir</span>
+            <span class="text-[10px] text-emerald-300 font-bold">Makin Rendah = Makin Baik</span>
+          </div>
+          <div id="chart-weekly-late" class="h-44 flex items-end justify-between gap-3 pt-4 px-2"></div>
+        </div>
+
+        <!-- Month-over-Month Improvement Cards -->
+        <div id="mom-compare" class="space-y-2.5"></div>
+      </div>
+    </div>
+
     <!-- Charts Grid (2x2) -->
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
 
@@ -144,6 +173,19 @@
           { div: 'Cleaning (JP & LC)', pct: 92, hero: 'Yohan (99% QR Toilet)' },
           { div: 'Bar LC', pct: 88, hero: 'Clara Wijaya (0x Telat)' },
           { div: 'Server LC', pct: 86, hero: 'Arif (2x Backup OFF)' }
+        ],
+        wowDelta: '📉 Telat Minggu Ini Turun -42% vs Minggu Lalu',
+        weeklyLate: [
+          { lbl: 'Minggu 1', cnt: 19, mins: 245 },
+          { lbl: 'Minggu 2', cnt: 14, mins: 168 },
+          { lbl: 'Minggu 3', cnt: 9, mins: 94 },
+          { lbl: 'Minggu Ini', cnt: 5, mins: 48, best: true }
+        ],
+        mom: [
+          { title: 'Istirahat Sesuai Jam (Break Compliance)', prev: '74%', cur: '93%', diff: '+19% Membaik' },
+          { title: 'Check-In & Check-Out Sesuai Jam Kerja', prev: '81%', cur: '95%', diff: '+14% Membaik' },
+          { title: 'Pelanggaran / Poin Minus Tim', prev: '-48 Poin', cur: '-12 Poin', diff: 'Turun 75%!' },
+          { title: 'Akumulasi Poin Positif Kedisiplinan', prev: '+85 Poin', cur: '+145 Poin', diff: '+70% Naik' }
         ]
       }
     };
@@ -222,6 +264,33 @@
             <div class="h-full bg-emerald-500 rounded-full" style="width:${dv.pct}%"></div>
           </div>
           <div class="text-[10px] text-emerald-300/90 font-bold">⭐ ${dv.hero}</div>
+        </div>
+      `).join('');
+
+      document.getElementById('wow-badge').textContent = d.wowDelta;
+      const maxLate = Math.max(...d.weeklyLate.map(w => w.cnt), 1);
+      document.getElementById('chart-weekly-late').innerHTML = d.weeklyLate.map(w => {
+        const h = Math.round((w.cnt / maxLate) * 105);
+        return `
+          <div class="flex-1 flex flex-col items-center justify-end gap-1">
+            <span class="text-[11px] font-black ${w.best ? 'text-emerald-400' : 'text-slate-300'}">${w.cnt}x (${w.mins}m)</span>
+            <div class="w-full max-w-[46px] rounded-t-xl ${w.best ? 'bg-gradient-to-t from-emerald-600 to-teal-400 shadow-lg shadow-emerald-600/30' : 'bg-rose-500/65'}" style="height:${h}px"></div>
+            <span class="text-[11px] font-black ${w.best ? 'text-emerald-300' : 'text-slate-400'}">${w.lbl}</span>
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('mom-compare').innerHTML = d.mom.map(m => `
+        <div class="bg-[#11151d] border border-slate-800 rounded-2xl p-3 flex items-center justify-between gap-2">
+          <div>
+            <div class="text-xs font-black text-white">${m.title}</div>
+            <div class="text-[11px] text-slate-400 font-bold mt-0.5">
+              Bulan Lalu: <span class="text-slate-300">${m.prev}</span> ➔ Bulan Ini: <span class="text-emerald-300 font-black">${m.cur}</span>
+            </div>
+          </div>
+          <span class="px-2.5 py-1 rounded-xl bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-[10px] font-black shrink-0">
+            ${m.diff}
+          </span>
         </div>
       `).join('');
     }
