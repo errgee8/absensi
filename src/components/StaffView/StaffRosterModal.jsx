@@ -64,9 +64,7 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
   const [loading, setLoading] = useState(true);
 
   // Captain Mode state
-  const [captainSubMode, setCaptainSubMode] = useState('BY_DAY'); // 'BY_DAY' | 'BY_STAFF'
-  const [selectedDayIdx, setSelectedDayIdx] = useState(0);
-  const [selectedStaffIdx, setSelectedStaffIdx] = useState(0);
+  const [editingCell, setEditingCell] = useState(null); // { staff, dateObj }
   const [entriesByStaff, setEntriesByStaff] = useState({});
   const [divisionStaff, setDivisionStaff] = useState([]);
   const [dirtyEntries, setDirtyEntries] = useState({});
@@ -983,273 +981,234 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                 </button>
               </div>
 
-              {/* Sub-mode: Per Hari vs Per Staff */}
-              <div className="bg-[#161b24] border border-slate-800 rounded-2xl p-1 grid grid-cols-2 gap-1">
-                <button
-                  onClick={() => setCaptainSubMode('BY_DAY')}
-                  className={`py-1.5 rounded-xl text-xs font-black cursor-pointer ${
-                    captainSubMode === 'BY_DAY' ? 'bg-blue-600 text-white' : 'text-slate-400'
-                  }`}
-                >
-                  📆 Isi Per Hari
-                </button>
-                <button
-                  onClick={() => setCaptainSubMode('BY_STAFF')}
-                  className={`py-1.5 rounded-xl text-xs font-black cursor-pointer ${
-                    captainSubMode === 'BY_STAFF' ? 'bg-blue-600 text-white' : 'text-slate-400'
-                  }`}
-                >
-                  👤 Isi Per Staff
-                </button>
+              <div className="text-[11px] text-slate-400 font-semibold flex items-center justify-between px-1">
+                <span>👆 Tap kolom hari mana saja untuk ubah Shift, Lantai, & Piket</span>
+                <span className="text-[10px] text-slate-500">Divisi: <strong className="text-slate-300">{getEffectiveRosterDivision(staff)}</strong></span>
               </div>
 
-              {captainSubMode === 'BY_DAY' ? (
-                <>
-                  {/* 7 Day Pills */}
-                  <div className="grid grid-cols-7 gap-1 bg-[#161b24] border border-slate-800 rounded-2xl p-1.5">
-                    {dates.map((d, idx) => (
-                      <button
-                        key={d.date}
-                        onClick={() => setSelectedDayIdx(idx)}
-                        className={`py-1.5 rounded-xl text-center cursor-pointer ${
-                          idx === selectedDayIdx ? 'bg-blue-600 text-white' : 'text-slate-400'
-                        }`}
-                      >
-                        <div className="text-[10px] font-bold">{d.shortName}</div>
-                        <div className="text-xs font-black font-mono">{d.dayNum}</div>
-                      </button>
-                    ))}
-                  </div>
-
-                  {/* Floor Composition Summary */}
-                  <div className="flex flex-wrap gap-1.5 text-[10px] font-black">
-                    {Object.entries(floorStats.floors).map(([fl, cnt]) => (
-                      <span key={fl} className="px-2.5 py-1 rounded-xl bg-blue-950/50 border border-blue-500/30 text-blue-200">
-                        🏢 {fl}: {cnt} org
-                      </span>
-                    ))}
-                    <span className="px-2.5 py-1 rounded-xl bg-slate-800 text-slate-300">
-                      💤 OFF: {floorStats.off}
-                    </span>
-                  </div>
-
-                  {/* Staff Cards */}
-                  <div className="space-y-2">
+              {/* Interactive Color-Coded Matrix Table */}
+              <div className="bg-white rounded-2xl overflow-x-auto border border-slate-700 shadow-lg">
+                <table className="w-full border-collapse text-center min-w-[640px]">
+                  <thead>
+                    <tr className="bg-slate-100 text-slate-900 text-[10px] sm:text-xs font-black">
+                      <th className="sticky left-0 z-10 bg-slate-100 border border-slate-300 py-2 px-2.5 text-left min-w-[100px] shadow-[2px_0_4px_rgba(0,0,0,0.06)]">
+                        Staf
+                      </th>
+                      {dates.map((d) => (
+                        <th key={d.date} className="border border-slate-300 py-1.5 px-1 min-w-[80px]">
+                          <div className="font-mono text-[11px]">{d.dayNum}</div>
+                          <div className="text-[10px] font-bold text-slate-600">{d.dayName}</div>
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
                     {divisionStaff.map((st) => {
-                      const cell = activeDay ? entriesByStaff[String(st.id)]?.[activeDay.date] : null;
-                      const staffScheds = getSchedulesForTargetStaff(st);
-                      const isLocked = isCellLockedByLeave(cell);
-                      const leaveLbl = cell?.leaveType || cell?.label || 'CUTI';
+                      const isMe = String(st.id) === String(staff?.id);
+                      const lcFloorDiv = isLuckyCatFloorDivision(st.venue, st.division);
                       return (
-                        <div key={st.id} className="bg-[#161b24] border border-slate-800 rounded-2xl p-3 space-y-2">
-                          <div className="flex items-center justify-between">
-                            <span className="text-xs font-black text-white">{st.name}</span>
-                            <span className="text-[10px] text-slate-400">
-                              {isCleaningCaptain ? `${st.venue} • ` : ''}{st.role}
-                            </span>
-                          </div>
-                          {isLocked ? (
-                            <div className="py-2.5 px-3 rounded-xl bg-sky-950/60 border border-sky-500/40 text-sky-200 text-xs font-black flex items-center justify-between">
-                              <span>🔒 {leaveLbl} ACC Manager</span>
-                              <span className="text-[10px] text-sky-300/80 font-bold">Terkunci</span>
-                            </div>
-                          ) : (
-                          <>
-                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-                            {staffScheds.map((sc) => {
-                              const isLt1 = String(sc.floor || '').toLowerCase().includes('1');
-                              const lcS = isLuckyCatServer(st.venue, st.division);
-                              const active = cell && !cell.isOff && String(cell.scheduleId) === String(sc.id)
-                                && (!sc.floor || String(cell.floor || '').toLowerCase() === String(sc.floor).toLowerCase()
-                                  || (lcS && sc.floor === 'Lt. 3' && Number(sc.shift_number) === 1 && !cell.floor));
-                              return (
-                                <button
-                                  key={sc.optionKey || sc.id}
-                                  onClick={() => activeDay && handleCaptainSetCell(st, activeDay.date, sc)}
-                                  className={`py-1.5 px-2 rounded-xl border text-left leading-tight cursor-pointer ${
-                                    active
-                                      ? isLt1
-                                        ? 'bg-purple-600 text-white border-purple-300 font-black'
-                                        : 'bg-blue-600 text-white border-blue-400 font-black'
-                                      : isLt1
-                                        ? 'bg-[#11151d] border-purple-500/40 text-purple-300'
-                                        : 'bg-[#11151d] border-slate-700 text-slate-400'
-                                  }`}
-                                >
-                                  <div className="text-[11px] font-black">{sc.floor ? `${sc.floor} • ` : ''}{sc.name}</div>
-                                  <div className="text-[9px] opacity-80">{sc.start_time}</div>
-                                </button>
-                              );
-                            })}
-                            <button
-                              onClick={() => activeDay && handleCaptainSetCell(st, activeDay.date, { isOff: true })}
-                              className={`py-1.5 px-2 rounded-xl border text-center cursor-pointer ${
-                                !cell || cell.isOff
-                                  ? 'bg-slate-600 text-white border-slate-400 font-black'
-                                  : 'bg-[#11151d] border-slate-700 text-slate-400'
-                              }`}
-                            >
-                              <div className="text-[11px] font-black">OFF</div>
-                              <div className="text-[9px] opacity-80">Libur</div>
-                            </button>
-                          </div>
-                          {cell && !cell.isOff && isLuckyCatFloorDivision(st.venue, st.division) && (cell.startTime && parseInt(String(cell.startTime).slice(0, 2), 10) >= 18) && !String(cell.floor || '').trim() && (
-                            <div className="text-[10px] font-black text-amber-300 bg-rose-500/15 border border-rose-500/40 rounded-lg px-2 py-1">
-                              ⚠️ Wajib pilih Lt. 1 atau Lt. 3 untuk Shift Malam sebelum simpan!
-                            </div>
-                          )}
-                          {/* Quick Note / Piket Chips (Per Outlet, Division & Floor Rules) */}
-                          <div className="flex flex-wrap items-center gap-1 pt-1 border-t border-slate-800/80">
-                            {getNotePresetsForCell(st, cell).map((preset) => {
-                              const activeNote = cell?.note === preset.label;
-                              return (
-                                <button
-                                  key={preset.label}
-                                  type="button"
-                                  onClick={() => activeDay && handleCaptainSetNote(st, activeDay.date, preset.label)}
-                                  className={`px-2 py-1 rounded-lg text-[10px] font-black border cursor-pointer ${
-                                    activeNote
-                                      ? 'bg-teal-500 text-slate-950 border-teal-300'
-                                      : 'bg-[#11151d] text-slate-400 border-slate-800 hover:text-teal-300'
-                                  }`}
-                                >
-                                  {preset.icon} {preset.label}
-                                </button>
-                              );
-                            })}
-                            <button
-                              type="button"
-                              onClick={() => {
-                                if (!activeDay) return;
-                                const custom = window.prompt(`Catatan untuk ${st.name} (${activeDay.date}):`, cell?.note || '');
-                                if (custom !== null) handleCaptainSetNote(st, activeDay.date, custom);
-                              }}
-                              className="px-2 py-1 rounded-lg text-[10px] font-bold bg-[#11151d] text-slate-300 border border-slate-800 hover:border-slate-600 cursor-pointer"
-                            >
-                              ✏️ {cell?.note && !getNotePresetsForCell(st, cell).some(p => p.label === cell.note) ? cell.note : 'Note'}
-                            </button>
-                          </div>
-                          </>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                </>
-              ) : (
-                /* BY_STAFF */
-                <>
-                  <select
-                    value={selectedStaffIdx}
-                    onChange={(e) => setSelectedStaffIdx(Number(e.target.value))}
-                    className="w-full bg-[#161b24] border border-slate-700 rounded-xl px-3 py-2 text-xs font-black text-white"
-                  >
-                    {divisionStaff.map((s, idx) => (
-                      <option key={s.id} value={idx}>
-                        {s.name} ({isCleaningCaptain ? `${s.venue} • ` : ''}{s.role})
-                      </option>
-                    ))}
-                  </select>
-                  {divisionStaff[selectedStaffIdx] && (
-                    <div className="space-y-2">
-                      {dates.map((d) => {
-                        const targetSt = divisionStaff[selectedStaffIdx];
-                        const cell = entriesByStaff[String(targetSt.id)]?.[d.date];
-                        const staffScheds = getSchedulesForTargetStaff(targetSt);
-                        const isLocked = isCellLockedByLeave(cell);
-                        const leaveLbl = cell?.leaveType || cell?.label || 'CUTI';
-                        return (
-                          <div key={d.date} className="bg-[#161b24] border border-slate-800 rounded-2xl p-3 space-y-2">
-                            <div className="text-xs font-black text-white">{d.dayName}, {d.date}</div>
-                            {isLocked ? (
-                              <div className="py-2.5 px-3 rounded-xl bg-sky-950/60 border border-sky-500/40 text-sky-200 text-xs font-black flex items-center justify-between">
-                                <span>🔒 {leaveLbl} ACC Manager</span>
-                                <span className="text-[10px] text-sky-300/80 font-bold">Terkunci</span>
-                              </div>
-                            ) : (
-                            <>
-                            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-                              {staffScheds.map((sc) => {
-                                const isLt1 = String(sc.floor || '').toLowerCase().includes('1');
-                                const lcS = isLuckyCatServer(targetSt.venue, targetSt.division);
-                                const active = cell && !cell.isOff && String(cell.scheduleId) === String(sc.id)
-                                  && (!sc.floor || String(cell.floor || '').toLowerCase() === String(sc.floor).toLowerCase()
-                                    || (lcS && sc.floor === 'Lt. 3' && Number(sc.shift_number) === 1 && !cell.floor));
-                                return (
-                                  <button
-                                    key={sc.optionKey || sc.id}
-                                    onClick={() => handleCaptainSetCell(targetSt, d.date, sc)}
-                                    className={`py-1.5 px-2 rounded-xl border text-left leading-tight cursor-pointer ${
-                                      active
-                                        ? isLt1
-                                          ? 'bg-purple-600 text-white border-purple-300 font-black'
-                                          : 'bg-blue-600 text-white border-blue-400 font-black'
-                                        : isLt1
-                                          ? 'bg-[#11151d] border-purple-500/40 text-purple-300'
-                                          : 'bg-[#11151d] border-slate-700 text-slate-400'
-                                    }`}
-                                  >
-                                    <div className="text-[11px] font-black">{sc.floor ? `${sc.floor} • ` : ''}{sc.name}</div>
-                                    <div className="text-[9px] opacity-80">{sc.start_time}</div>
-                                  </button>
-                                );
-                              })}
-                              <button
-                                onClick={() => handleCaptainSetCell(targetSt, d.date, { isOff: true })}
-                                className={`py-1.5 px-2 rounded-xl border text-center cursor-pointer ${
-                                  !cell || cell.isOff ? 'bg-slate-600 text-white border-slate-400' : 'bg-[#11151d] border-slate-700 text-slate-400'
+                        <tr key={st.id} className="hover:brightness-95">
+                          <td className="sticky left-0 z-10 bg-white border border-slate-300 py-2 px-2.5 text-left font-black text-slate-950 text-[11px] sm:text-xs shadow-[2px_0_4px_rgba(0,0,0,0.06)]">
+                            <div>{isMe ? '👉 ' : ''}{st.name}</div>
+                            {isCleaningCaptain && (
+                              <div className="text-[9px] font-bold text-slate-500">{st.venue}</div>
+                            )}
+                          </td>
+                          {dates.map((d) => {
+                            const cell = entriesByStaff[String(st.id)]?.[d.date];
+                            const leaveLbl = cell?.leaveType || (['CUTI', 'IZIN', 'SAKIT'].includes(String(cell?.label || '').toUpperCase()) ? String(cell.label).toUpperCase() : '');
+                            const isLocked = isCellLockedByLeave(cell);
+                            const isOff = !cell || cell.isOff;
+                            const startH = cell?.startTime ? parseInt(String(cell.startTime).slice(0, 2), 10) : 10;
+                            const isMorning = !Number.isNaN(startH) && startH < 14;
+                            const isNight = !Number.isNaN(startH) && startH >= 18;
+                            const effFloor = !isOff ? (cell.floor || (lcFloorDiv && !isNight ? 'Lt. 3' : '')) : '';
+                            const missingFloor = !leaveLbl && !isOff && lcFloorDiv && isNight && !effFloor;
+                            const isLt1 = String(effFloor).toLowerCase().includes('1');
+                            const isLt3 = String(effFloor).toLowerCase().includes('3');
+
+                            let bg = '#86efac';
+                            let title = 'Off';
+                            let sub = '';
+
+                            if (leaveLbl) {
+                              bg = '#bae6fd';
+                              title = `${leaveLbl} 🔒`;
+                              sub = 'ACC Manager';
+                            } else if (!isOff) {
+                              const base = isMorning ? 'Morning' : isNight ? 'Night' : (cell.label || 'Middle');
+                              bg = isMorning ? '#7dd3fc' : isLt1 ? '#e9d5ff' : '#fed7aa';
+                              const noteLower = String(cell.note || '').toLowerCase();
+                              if (noteLower.includes('lt 1') || noteLower.includes('lantai 1')) bg = '#f0abfc';
+                              else if (cell.note) bg = '#fde047';
+                              if (missingFloor) bg = '#fecaca';
+                              title = missingFloor
+                                ? `${base} ⚠️`
+                                : isLt1
+                                  ? `${base} (Lt. 1)`
+                                  : isLt3
+                                    ? `${base} (Lt. 3)`
+                                    : base;
+                              sub = missingFloor ? 'Pilih Lt.1/3' : (cell.note || '');
+                            }
+
+                            return (
+                              <td
+                                key={d.date}
+                                onClick={() => {
+                                  if (isLocked) {
+                                    showToast(`Terkunci: ${leaveLbl} sudah di-ACC Manager.`, 'warning');
+                                    return;
+                                  }
+                                  setEditingCell({ staff: st, dateObj: d });
+                                }}
+                                style={{ background: bg }}
+                                className={`border border-slate-300 py-2 px-1 leading-tight text-slate-950 transition select-none ${
+                                  isLocked ? 'cursor-not-allowed opacity-90' : 'cursor-pointer active:scale-95 hover:ring-2 hover:ring-inset hover:ring-slate-900/40'
                                 }`}
                               >
-                                <div className="text-[11px] font-black">OFF</div>
-                                <div className="text-[9px] opacity-80">Libur</div>
-                              </button>
-                            </div>
-                            {cell && !cell.isOff && isLuckyCatFloorDivision(targetSt.venue, targetSt.division) && (cell.startTime && parseInt(String(cell.startTime).slice(0, 2), 10) >= 18) && !String(cell.floor || '').trim() && (
-                              <div className="text-[10px] font-black text-amber-300 bg-rose-500/15 border border-rose-500/40 rounded-lg px-2 py-1">
-                                ⚠️ Wajib pilih Lt. 1 atau Lt. 3 untuk Shift Malam sebelum simpan!
-                              </div>
-                            )}
-                            <div className="flex flex-wrap items-center gap-1 pt-1 border-t border-slate-800/80">
-                              {getNotePresetsForCell(targetSt, cell).map((preset) => {
-                                const activeNote = cell?.note === preset.label;
-                                return (
-                                  <button
-                                    key={preset.label}
-                                    type="button"
-                                    onClick={() => handleCaptainSetNote(targetSt, d.date, preset.label)}
-                                    className={`px-2 py-1 rounded-lg text-[10px] font-black border cursor-pointer ${
-                                      activeNote
-                                        ? 'bg-teal-500 text-slate-950 border-teal-300'
-                                        : 'bg-[#11151d] text-slate-400 border-slate-800 hover:text-teal-300'
-                                    }`}
-                                  >
-                                    {preset.icon} {preset.label}
-                                  </button>
-                                );
-                              })}
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  const custom = window.prompt(`Catatan untuk ${targetSt.name} (${d.date}):`, cell?.note || '');
-                                  if (custom !== null) handleCaptainSetNote(targetSt, d.date, custom);
-                                }}
-                                className="px-2 py-1 rounded-lg text-[10px] font-bold bg-[#11151d] text-slate-300 border border-slate-800 cursor-pointer"
-                              >
-                                ✏️ {cell?.note && !getNotePresetsForCell(targetSt, cell).some(p => p.label === cell.note) ? cell.note : 'Note'}
-                              </button>
-                            </div>
-                            </>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                </>
-              )}
+                                <div className="font-black text-[10px] sm:text-[11px]">{title}</div>
+                                {sub && (
+                                  <div className="text-[8.5px] font-bold text-slate-900/90 mt-0.5 truncate max-w-[85px] mx-auto">{sub}</div>
+                                )}
+                              </td>
+                            );
+                          })}
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
             </div>
           )}
         </div>
+
+        {/* Interactive Cell Dropdown / Action Sheet (Captain) */}
+        {editingCell && (() => {
+          const targetSt = editingCell.staff;
+          const d = editingCell.dateObj;
+          const cell = entriesByStaff[String(targetSt.id)]?.[d.date];
+          const staffScheds = getSchedulesForTargetStaff(targetSt);
+          const lcFloorDiv = isLuckyCatFloorDivision(targetSt.venue, targetSt.division);
+          const notePresets = getNotePresetsForCell(targetSt, cell);
+          return (
+            <div
+              className="fixed inset-0 z-50 bg-black/75 flex items-end sm:items-center justify-center p-0 sm:p-4"
+              onClick={() => setEditingCell(null)}
+            >
+              <div
+                className="bg-[#161b24] border border-slate-700 rounded-t-3xl sm:rounded-3xl w-full max-w-md p-5 space-y-4 shadow-2xl"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+                  <div>
+                    <div className="text-sm font-black text-white">{targetSt.name}</div>
+                    <div className="text-[11px] text-slate-400 font-bold">{d.dayName}, {d.date} • {targetSt.division}</div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setEditingCell(null)}
+                    className="p-1.5 rounded-xl bg-slate-800 text-slate-300 hover:text-white cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <div className="space-y-1.5">
+                  <div className="text-[10px] font-black uppercase tracking-wider text-slate-400">1. Pilih Shift & Lantai</div>
+                  <div className="grid grid-cols-2 gap-2">
+                    {staffScheds.map((sc) => {
+                      const isLt1 = String(sc.floor || '').toLowerCase().includes('1');
+                      const startH = sc.start_time ? parseInt(String(sc.start_time).slice(0, 2), 10) : 10;
+                      const isNight = !Number.isNaN(startH) && startH >= 18;
+                      const active = cell && !cell.isOff && String(cell.scheduleId) === String(sc.id)
+                        && (!sc.floor || String(cell.floor || '').toLowerCase() === String(sc.floor).toLowerCase()
+                          || (lcFloorDiv && !isNight && sc.floor === 'Lt. 3' && !cell.floor));
+                      return (
+                        <button
+                          key={sc.optionKey || sc.id}
+                          type="button"
+                          onClick={() => handleCaptainSetCell(targetSt, d.date, sc)}
+                          className={`py-2.5 px-3 rounded-2xl border text-left leading-tight cursor-pointer transition ${
+                            active
+                              ? isLt1
+                                ? 'bg-purple-600 text-white border-purple-300 ring-2 ring-purple-400/40 font-black'
+                                : 'bg-blue-600 text-white border-blue-400 ring-2 ring-blue-400/40 font-black'
+                              : isLt1
+                                ? 'bg-[#11151d] border-purple-500/40 text-purple-300 hover:border-purple-400'
+                                : 'bg-[#11151d] border-slate-700 text-slate-300 hover:border-slate-500'
+                          }`}
+                        >
+                          <div className="text-xs font-black">{sc.floor ? `${sc.floor} • ` : ''}{sc.name}</div>
+                          <div className="text-[10px] opacity-80 font-mono">{sc.start_time} - {sc.end_time}</div>
+                        </button>
+                      );
+                    })}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        handleCaptainSetCell(targetSt, d.date, { isOff: true });
+                        setEditingCell(null);
+                      }}
+                      className={`py-2.5 px-3 rounded-2xl border text-left cursor-pointer transition ${
+                        !cell || cell.isOff
+                          ? 'bg-emerald-600 text-white border-emerald-400 font-black'
+                          : 'bg-[#11151d] border-slate-700 text-slate-300 hover:border-slate-500'
+                      }`}
+                    >
+                      <div className="text-xs font-black">OFF (Libur)</div>
+                      <div className="text-[10px] opacity-80">Tidak masuk kerja</div>
+                    </button>
+                  </div>
+                </div>
+
+                {cell && !cell.isOff && (
+                  <div className="space-y-1.5 pt-2 border-t border-slate-800">
+                    <div className="text-[10px] font-black uppercase tracking-wider text-slate-400">2. Piket & Catatan</div>
+                    <div className="flex flex-wrap gap-2">
+                      {notePresets.map((preset) => {
+                        const activeNote = cell?.note === preset.label;
+                        return (
+                          <button
+                            key={preset.label}
+                            type="button"
+                            onClick={() => handleCaptainSetNote(targetSt, d.date, preset.label)}
+                            className={`px-3 py-2 rounded-xl text-xs font-black border cursor-pointer transition ${
+                              activeNote
+                                ? 'bg-amber-400 text-slate-950 border-amber-200 ring-2 ring-amber-300/40'
+                                : 'bg-[#11151d] text-slate-300 border-slate-700 hover:border-amber-400/60'
+                            }`}
+                          >
+                            {preset.icon} {preset.label} {activeNote ? '✓' : ''}
+                          </button>
+                        );
+                      })}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const custom = window.prompt(`Catatan untuk ${targetSt.name} (${d.date}):`, cell?.note || '');
+                          if (custom !== null) handleCaptainSetNote(targetSt, d.date, custom);
+                        }}
+                        className="px-3 py-2 rounded-xl text-xs font-bold bg-[#11151d] text-slate-300 border border-slate-700 hover:border-slate-500 cursor-pointer"
+                      >
+                        ✏️ {cell?.note && !notePresets.some((p) => p.label === cell.note) ? cell.note : 'Catatan Lain'}
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => setEditingCell(null)}
+                  className="w-full py-2.5 rounded-2xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-black cursor-pointer"
+                >
+                  ✓ Selesai
+                </button>
+              </div>
+            </div>
+          );
+        })()}
 
         {/* Swap Request Form Overlay */}
         {swapTargetDate && (() => {
