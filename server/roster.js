@@ -236,7 +236,8 @@ export function overlayApprovedLeavesOnRosterWeek(weekData, leaves = [], staffLi
               startTime: null,
               endTime: null,
               isOff: true,
-              note: leaveLabel
+              lockedByLeave: true,
+              note: `${leaveLabel} ACC Manager`
             }
           };
         }
@@ -251,14 +252,39 @@ export function overlayApprovedLeavesOnRosterWeek(weekData, leaves = [], staffLi
   };
 }
 
-export async function saveRosterEntriesBulk({ weekStart, entries = [], updatedBy = 'Captain' }) {
+export async function saveRosterEntriesBulk({ weekStart, entries = [], updatedBy = 'Captain', approvedLeaves = [], staffList = [] }) {
   const all = await getAllRosterWeeks();
   const nowIso = new Date().toISOString();
+
+  // Build set of locked (staffId:date) from approved Cuti/Izin/Sakit
+  const lockedLeaveKeys = new Set();
+  if (Array.isArray(approvedLeaves) && approvedLeaves.length > 0) {
+    const aliasMap = new Map();
+    for (const st of staffList || []) {
+      const keys = [st.id, st.uuid, st.legacy_code].filter(Boolean).map(String);
+      for (const k of keys) aliasMap.set(k, keys);
+    }
+    for (const lv of approvedLeaves) {
+      const stStatus = String(lv?.status || '').toUpperCase();
+      if (stStatus !== 'APPROVED' && stStatus !== 'ADJUSTED') continue;
+      if (String(lv?.category || lv?.type || '').toUpperCase() === 'IZIN_PULANG_AWAL') continue;
+      const sDate = String(lv.approved_start_date || lv.start_date || lv.date || '').slice(0, 10);
+      const eDate = String(lv.approved_end_date || lv.end_date || sDate).slice(0, 10);
+      if (!sDate) continue;
+      const ids = aliasMap.get(String(lv.staff_id)) || [String(lv.staff_id)];
+      let cur = sDate;
+      for (let i = 0; i < 60 && cur <= eDate; i++) {
+        for (const id of ids) lockedLeaveKeys.add(`${id}:${cur}`);
+        cur = addDaysYMD(cur, 1);
+      }
+    }
+  }
 
   for (const item of entries) {
     if (!item?.staffId || !item?.date) continue;
     const sid = String(item.staffId);
     const dStr = String(item.date);
+    if (lockedLeaveKeys.has(`${sid}:${dStr}`)) continue; // Locked by Manager-approved Cuti/Izin/Sakit
     const mon = getMondayOfWeekYMD(dStr);
     if (!all[mon] || typeof all[mon] !== 'object') all[mon] = {};
     if (!all[mon][sid] || typeof all[mon][sid] !== 'object') all[mon][sid] = {};

@@ -139,9 +139,22 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
     return exact.length > 0 ? exact : divisionSchedules;
   };
 
+  const isCellLockedByLeave = (cell) => {
+    if (!cell) return false;
+    return Boolean(
+      cell.lockedByLeave ||
+      cell.leaveType ||
+      ['CUTI', 'IZIN', 'SAKIT'].includes(String(cell.label || '').toUpperCase())
+    );
+  };
+
   const handleCaptainSetCell = (targetStaff, date, option) => {
     const sid = String(targetStaff.id);
     const prevEntry = entriesByStaff[sid]?.[date] || {};
+    if (isCellLockedByLeave(prevEntry)) {
+      showToast('Terkunci: Cuti/Izin sudah di-ACC Manager.', 'warning');
+      return;
+    }
     let keptNote = prevEntry.note || '';
     const nextFloor = option?.isOff ? '' : String(option.floor || '');
     if (option?.isOff && keptNote.toLowerCase().includes('toilet')) {
@@ -249,6 +262,8 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
       if (pool.length === 0) return;
       const base = pool[idx % pool.length];
       dates.forEach((d, dIdx) => {
+        const existingCell = entriesByStaff[String(st.id)]?.[d.date];
+        if (isCellLockedByLeave(existingCell)) return; // Skip Manager-locked leave days
         const isOff = (dIdx + idx) % 7 === 6;
         handleCaptainSetCell(st, d.date, isOff ? { isOff: true } : base);
       });
@@ -988,6 +1003,8 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                     {divisionStaff.map((st) => {
                       const cell = activeDay ? entriesByStaff[String(st.id)]?.[activeDay.date] : null;
                       const staffScheds = getSchedulesForTargetStaff(st);
+                      const isLocked = isCellLockedByLeave(cell);
+                      const leaveLbl = cell?.leaveType || cell?.label || 'CUTI';
                       return (
                         <div key={st.id} className="bg-[#161b24] border border-slate-800 rounded-2xl p-3 space-y-2">
                           <div className="flex items-center justify-between">
@@ -996,6 +1013,13 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                               {isCleaningCaptain ? `${st.venue} • ` : ''}{st.role}
                             </span>
                           </div>
+                          {isLocked ? (
+                            <div className="py-2.5 px-3 rounded-xl bg-sky-950/60 border border-sky-500/40 text-sky-200 text-xs font-black flex items-center justify-between">
+                              <span>🔒 {leaveLbl} ACC Manager</span>
+                              <span className="text-[10px] text-sky-300/80 font-bold">Terkunci</span>
+                            </div>
+                          ) : (
+                          <>
                           <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
                             {staffScheds.map((sc) => {
                               const active = cell && !cell.isOff && String(cell.scheduleId) === String(sc.id);
@@ -1060,6 +1084,8 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                               ✏️ {cell?.note && !getNotePresetsForCell(st, cell).some(p => p.label === cell.note) ? cell.note : 'Note'}
                             </button>
                           </div>
+                          </>
+                          )}
                         </div>
                       );
                     })}
@@ -1085,9 +1111,18 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                         const targetSt = divisionStaff[selectedStaffIdx];
                         const cell = entriesByStaff[String(targetSt.id)]?.[d.date];
                         const staffScheds = getSchedulesForTargetStaff(targetSt);
+                        const isLocked = isCellLockedByLeave(cell);
+                        const leaveLbl = cell?.leaveType || cell?.label || 'CUTI';
                         return (
                           <div key={d.date} className="bg-[#161b24] border border-slate-800 rounded-2xl p-3 space-y-2">
                             <div className="text-xs font-black text-white">{d.dayName}, {d.date}</div>
+                            {isLocked ? (
+                              <div className="py-2.5 px-3 rounded-xl bg-sky-950/60 border border-sky-500/40 text-sky-200 text-xs font-black flex items-center justify-between">
+                                <span>🔒 {leaveLbl} ACC Manager</span>
+                                <span className="text-[10px] text-sky-300/80 font-bold">Terkunci</span>
+                              </div>
+                            ) : (
+                            <>
                             <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
                               {staffScheds.map((sc) => {
                                 const active = cell && !cell.isOff && String(cell.scheduleId) === String(sc.id);
@@ -1143,6 +1178,8 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                                 ✏️ {cell?.note && !getNotePresetsForCell(targetSt, cell).some(p => p.label === cell.note) ? cell.note : 'Note'}
                               </button>
                             </div>
+                            </>
+                            )}
                           </div>
                         );
                       })}

@@ -9132,11 +9132,18 @@ router.post('/roster/bulk', async (req, res) => {
     if (!Array.isArray(entries)) {
       return res.status(400).json({ error: 'entries harus berupa array.' });
     }
-    const result = await saveRosterEntriesBulk({
+    const [leaves, allStaff] = await Promise.all([
+      loadAllLeaveRequestsSafe(),
+      loadAllActiveStaffBasic()
+    ]);
+    const rawResult = await saveRosterEntriesBulk({
       weekStart: weekStart || getDefaultRosterStartYMD(getWitaDateYMD()),
       entries,
-      updatedBy: updatedBy || 'Captain'
+      updatedBy: updatedBy || 'Captain',
+      approvedLeaves: leaves,
+      staffList: allStaff
     });
+    const result = overlayApprovedLeavesOnRosterWeek(rawResult, leaves, allStaff);
     broadcastEvent('ROSTER_UPDATE', { weekStart: result.weekStart });
     res.json({ success: true, ...result });
   } catch (err) {
