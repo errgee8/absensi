@@ -1118,10 +1118,18 @@ export function computeExecutiveAnalytics({
       total++;
       const flags = parseShiftFlags(sh.flags);
       const notes = parseShiftNotesObj(sh.notes);
-      const hasLateFlag = flags.some((f) => String(f).includes('FLAG_LATE_CHECKIN') || String(f).toLowerCase().includes('late check-in'));
-      const isWaived = flags.includes('FLAG_LATE_EXCUSED') || notes.late_review_status === 'WAIVED' || notes.late_review_status === 'EXCUSED' || Boolean(notes.late_waived);
+      const hasLateFlag = flags.some((f) => {
+        const fl = String(f).toLowerCase();
+        return fl.includes('flag_late_checkin') || fl.includes('late check-in') || fl.includes('flag_late_partial');
+      });
+      const isWaived = flags.includes('FLAG_LATE_EXCUSED')
+        || notes.late_review_status === 'WAIVED'
+        || notes.late_review_status === 'EXCUSED'
+        || notes.late_status === 'WAIVED'
+        || notes.late_status === 'EXCUSED'
+        || Boolean(notes.late_waived);
       const isLate = hasLateFlag && !isWaived;
-      const lm = Number(notes.late_minutes || sh.late_minutes || 0);
+      const lm = Number(notes.late_remaining_minutes ?? notes.late_minutes ?? notes.late_original_minutes ?? sh.late_minutes ?? 0);
       if (isLate) {
         lateCount++;
         lateMins += lm;
