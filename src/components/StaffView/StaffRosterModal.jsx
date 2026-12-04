@@ -627,7 +627,7 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                       const img = new Image();
                       img.onload = () => resolve(img);
                       img.onerror = () => resolve(null);
-                      img.src = '/staff-portal-logo.jpg';
+                      img.src = '/staff-portal-logo.png';
                     });
                   } catch {}
 
@@ -673,8 +673,9 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
 
                   // Right Staff Portal Logo
                   if (logoImg) {
-                    const logoSize = 52;
-                    ctx.drawImage(logoImg, totalW - pad - logoSize, pad, logoSize, logoSize);
+                    const logoH = 48;
+                    const logoW = Math.round(logoH * (logoImg.width / Math.max(1, logoImg.height)));
+                    ctx.drawImage(logoImg, totalW - pad - logoW, pad, logoW, logoH);
                   } else {
                     const badgeW = 136;
                     const badgeH = 38;
@@ -810,9 +811,9 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                       </h4>
                     </div>
                     <img
-                      src="/staff-portal-logo.jpg"
+                      src="/staff-portal-logo.png"
                       alt="Staff Portal by RyanGerrit"
-                      className="w-12 h-12 rounded-xl object-cover border border-slate-300 bg-white shadow-sm shrink-0"
+                      className="h-11 w-auto object-contain shrink-0"
                     />
                   </div>
 

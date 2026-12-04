@@ -92,13 +92,10 @@ export default function KioskLoginScreen({
       {/* Header Banner - Elegant Dark Theme */}
       <div className="text-center mb-5">
         <img
-          src="/staff-portal-logo.jpg"
+          src="/staff-portal-logo-light.png"
           alt="Staff Portal by RyanGerrit"
-          className="w-20 h-20 mx-auto rounded-3xl object-cover shadow-xl mb-3 border-2 border-slate-700 bg-white"
+          className="w-44 sm:w-52 h-auto mx-auto mb-3 drop-shadow-[0_10px_28px_rgba(37,99,235,0.3)] select-none"
         />
-        <h2 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
-          Staff Portal
-        </h2>
         <p className="text-sm sm:text-base text-blue-400 font-semibold mt-0.5">
           Lucky Cat &amp; JP Executive Karaoke
         </p>

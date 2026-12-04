@@ -1505,10 +1505,10 @@ export async function exportMonthlyPayrollReport({
   let logoId = null;
   if (typeof window !== 'undefined' && typeof fetch === 'function') {
     try {
-      const logoRes = await fetch('/staff-portal-logo.jpg');
+      const logoRes = await fetch('/staff-portal-logo.png');
       if (logoRes.ok) {
         const buf = await logoRes.arrayBuffer();
-        logoId = workbook.addImage({ buffer: buf, extension: 'jpeg' });
+        logoId = workbook.addImage({ buffer: buf, extension: 'png' });
       }
     } catch {}
   }

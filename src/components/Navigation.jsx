@@ -28,9 +28,9 @@ export default function Navigation({
           {/* Logo & Venue Name */}
           <div className="flex items-center space-x-3">
             <img
-              src="/staff-portal-logo.jpg"
+              src="/staff-portal-logo-light.png"
               alt="Staff Portal by RyanGerrit"
-              className="w-10 h-10 rounded-2xl object-cover shadow-md border border-slate-700 bg-white"
+              className="h-10 w-auto object-contain"
             />
             <div>
               <div className="flex items-center space-x-2">
