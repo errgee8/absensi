@@ -25,6 +25,7 @@ import {
   isLuckyCatFloorDivision,
   expandScheduleOptionsWithFloors,
   validateAndNormalizeServerFloors,
+  validateLuckyCatServerPiketPerShift,
   getRosterApprovalKey,
   submitRosterForApproval
 } from '../../utils/api';
@@ -268,6 +269,11 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
       showToast(weekErr, 'error');
       return;
     }
+    const piketErrs = validateLuckyCatServerPiketPerShift(dates, divisionStaff, entriesByStaff);
+    if (piketErrs.length > 0) {
+      showToast(`Piket Toilet wajib tepat 1 orang per shift! ${piketErrs[0]}`, 'error');
+      return;
+    }
     setSaving(true);
     try {
       await saveRosterBulk({
@@ -309,6 +315,11 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
     const weekErr = validateAndNormalizeServerFloors(weekEntries, divisionStaff);
     if (weekErr) {
       showToast(weekErr, 'error');
+      return;
+    }
+    const piketErrs = validateLuckyCatServerPiketPerShift(dates, divisionStaff, entriesByStaff);
+    if (piketErrs.length > 0) {
+      showToast(`Piket Toilet wajib tepat 1 orang per shift! ${piketErrs[0]}`, 'error');
       return;
     }
     setSaving(true);
@@ -1045,6 +1056,22 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                   ))}
                 </div>
               )}
+              {(() => {
+              const piketWarnings = validateLuckyCatServerPiketPerShift(dates, divisionStaff, entriesByStaff);
+              return piketWarnings.length > 0 && !isRosterPublished ? (
+                <div className="bg-amber-950/50 border border-amber-500/50 rounded-2xl p-3 space-y-1">
+                  <div className="text-[11px] font-black text-amber-300 uppercase flex items-center gap-1.5">
+                    <AlertTriangle className="w-3.5 h-3.5" />
+                    <span>Flag Piket Toilet (Wajib Tepat 1 Orang / Shift — {piketWarnings.length} temuan)</span>
+                  </div>
+                  <div className="max-h-28 overflow-y-auto space-y-0.5">
+                    {piketWarnings.map((w, idx) => (
+                      <div key={idx} className="text-[11px] text-amber-100 font-semibold">• {w}</div>
+                    ))}
+                  </div>
+                </div>
+              ) : null;
+            })()}
               {/* Approval Status Banner */}
               <div className={`rounded-2xl p-3 border text-xs font-bold flex flex-wrap items-center justify-between gap-2 ${
                 captainApproval.status === 'PUBLISHED'

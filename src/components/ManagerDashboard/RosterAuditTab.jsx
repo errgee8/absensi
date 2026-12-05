@@ -28,6 +28,7 @@ import {
   isLuckyCatFloorDivision,
   expandScheduleOptionsWithFloors,
   validateAndNormalizeServerFloors,
+  validateLuckyCatServerPiketPerShift,
   getRosterApprovalKey,
   reviewRosterApproval,
   getDailyShiftBriefing
@@ -1058,6 +1059,22 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, initia
       {/* SUBTAB 1: INTERACTIVE EXCEL-STYLE ROSTER TABLE + DROPDOWN */}
       {subTab === 'ROSTER' && (
         <div className="space-y-3">
+          {(() => {
+            const piketWarnings = validateLuckyCatServerPiketPerShift(dates, filteredStaff, entriesByStaff);
+            return piketWarnings.length > 0 ? (
+              <div className="bg-amber-950/50 border border-amber-500/50 rounded-2xl p-3 space-y-1">
+                <div className="text-[11px] font-black text-amber-300 uppercase flex items-center gap-1.5">
+                  <AlertTriangle className="w-3.5 h-3.5" />
+                  <span>Flag Piket Toilet Server LC (Wajib Tepat 1 Orang / Shift — {piketWarnings.length} temuan)</span>
+                </div>
+                <div className="max-h-28 overflow-y-auto space-y-0.5">
+                  {piketWarnings.map((w, idx) => (
+                    <div key={idx} className="text-[11px] text-amber-100 font-semibold">• {w}</div>
+                  ))}
+                </div>
+              </div>
+            ) : null;
+          })()}
           <div className="bg-[#161b24] border border-slate-800 rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2">
             <div className="text-xs font-bold text-slate-300">
               👆 Tap sel jadwal staff mana saja untuk memilih <strong className="text-white">Shift, Lantai, & Piket</strong> lewat dropdown

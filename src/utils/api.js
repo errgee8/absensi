@@ -1564,3 +1564,41 @@ export function validateAndNormalizeServerFloors(entries = [], staffList = []) {
   }
   return null;
 }
+
+export function validateLuckyCatServerPiketPerShift(dates = [], staffList = [], entriesByStaff = {}) {
+  const lcServers = (staffList || []).filter((s) => isLuckyCatServer(s.venue, s.division));
+  if (lcServers.length === 0) return [];
+
+  const warnings = [];
+  for (const d of dates || []) {
+    const slots = {
+      'Morning (Lt. 3)': { total: 0, piket: 0 },
+      'Night (Lt. 3)': { total: 0, piket: 0 },
+      'Night (Lt. 1)': { total: 0, piket: 0 }
+    };
+    for (const st of lcServers) {
+      const cell = entriesByStaff[String(st.id)]?.[d.date];
+      if (!cell || cell.isOff) continue;
+      if (cell.leaveType || ['CUTI', 'IZIN', 'SAKIT'].includes(String(cell.label || '').toUpperCase())) continue;
+      const startH = cell.startTime ? parseInt(String(cell.startTime).slice(0, 2), 10) : 10;
+      const isNight = !Number.isNaN(startH) && startH >= 18;
+      const fl = String(cell.floor || (!isNight ? 'Lt. 3' : ''));
+      const isLt1 = fl.includes('1');
+      const slotKey = !isNight ? 'Morning (Lt. 3)' : isLt1 ? 'Night (Lt. 1)' : 'Night (Lt. 3)';
+      slots[slotKey].total += 1;
+      const noteLow = String(cell.note || '').toLowerCase();
+      if (noteLow.includes('piket toilet')) {
+        slots[slotKey].piket += 1;
+      }
+    }
+    for (const [slotName, info] of Object.entries(slots)) {
+      if (info.total === 0) continue;
+      if (info.piket === 0) {
+        warnings.push(`${d.dayName || d.shortName || ''} ${d.dayNum || d.date}: Belum ada Piket Toilet ${slotName}`);
+      } else if (info.piket > 1) {
+        warnings.push(`${d.dayName || d.shortName || ''} ${d.dayNum || d.date}: Piket Toilet ${slotName} ada ${info.piket} orang (wajib tepat 1 orang)`);
+      }
+    }
+  }
+  return warnings;
+}
