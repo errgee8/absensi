@@ -42,7 +42,8 @@ import {
   updateFlexible9hEligibleStaff,
   getManagerOvertimeLogs,
   reviewManagerOvertime,
-  deleteManagerOvertime
+  deleteManagerOvertime,
+  getStaffBiodata
 } from '../../utils/api';
 import { showToast } from '../Common/Toast';
 import PointDeletionLogsModal from './PointDeletionLogsModal';
@@ -90,6 +91,9 @@ export default function StaffDetailManagementModal({
         );
       })
       .catch(() => {});
+    if (staff?.id) {
+      getStaffBiodata(staff.id).then((b) => { if (mounted) setStaffBiodata(b); }).catch(() => {});
+    }
     return () => {
       mounted = false;
     };
@@ -128,6 +132,7 @@ export default function StaffDetailManagementModal({
   const [pointsList, setPointsList] = useState([]);
   const [auditLogs, setAuditLogs] = useState([]);
   const [overtimeLogs, setOvertimeLogs] = useState([]);
+  const [staffBiodata, setStaffBiodata] = useState(null);
   const [otBusyId, setOtBusyId] = useState(null);
   const [otEditItem, setOtEditItem] = useState(null);
   const [otEditMode, setOtEditMode] = useState('PARTIAL');
@@ -607,6 +612,20 @@ export default function StaffDetailManagementModal({
             <span className="ml-1 px-1.5 py-0.2 rounded-md font-mono text-[10px] bg-slate-700 text-slate-300">
               {auditLogs.length}
             </span>
+          </button>
+
+          {/* Tab 6: Biodata / Data Diri Karyawan */}
+          <button
+            type="button"
+            onClick={() => setActiveTab('BIODATA')}
+            className={`px-3.5 py-2 rounded-xl text-xs font-black transition flex items-center space-x-1.5 whitespace-nowrap cursor-pointer ${
+              activeTab === 'BIODATA'
+                ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shadow-xs'
+                : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/50'
+            }`}
+          >
+            <FileText className="w-3.5 h-3.5 text-emerald-400" />
+            <span>Data Diri &amp; KTP</span>
           </button>
         </div>
 
@@ -1663,6 +1682,57 @@ export default function StaffDetailManagementModal({
                           )}
                         </div>
                       ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {activeTab === 'BIODATA' && (
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between text-xs font-black text-slate-400 px-1">
+                    <span>Data Diri &amp; Rekening Karyawan</span>
+                    {staffBiodata?.updated_at && (
+                      <span className="text-[10px] text-slate-500">Diperbarui: {formatWitaDateTime(staffBiodata.updated_at)}</span>
+                    )}
+                  </div>
+                  {!staffBiodata ? (
+                    <div className="p-8 bg-[#12161f] border border-slate-800 rounded-2xl text-center text-slate-400">
+                      <FileText className="w-8 h-8 text-slate-500 mx-auto mb-2" />
+                      <p className="font-bold text-sm text-slate-300">Belum ada Data Diri</p>
+                      <p className="text-xs text-slate-500 mt-0.5">Karyawan belum mengisi form Data Diri &amp; KTP dari dashboard staff.</p>
+                    </div>
+                  ) : (
+                    <div className="bg-[#12161f] border border-slate-800 rounded-2xl p-4 space-y-3 text-xs">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                          <div className="text-[10px] font-black text-slate-400 uppercase">No. KTP</div>
+                          <div className="font-mono font-black text-white mt-0.5">{staffBiodata.no_ktp}</div>
+                        </div>
+                        <div>
+                          <div className="text-[10px] font-black text-slate-400 uppercase">Nama Lengkap</div>
+                          <div className="font-black text-white mt-0.5">{staffBiodata.nama_lengkap}</div>
+                        </div>
+                        <div className="sm:col-span-2">
+                          <div className="text-[10px] font-black text-slate-400 uppercase">Alamat Sekarang</div>
+                          <div className="font-semibold text-slate-200 mt-0.5">{staffBiodata.alamat_sekarang}</div>
+                        </div>
+                        <div>
+                          <div className="text-[10px] font-black text-slate-400 uppercase">No. Telp Darurat</div>
+                          <div className="font-mono font-black text-amber-300 mt-0.5">{staffBiodata.telp_darurat}</div>
+                        </div>
+                        <div>
+                          <div className="text-[10px] font-black text-slate-400 uppercase">Rekening Aktif</div>
+                          <div className="font-black text-emerald-300 mt-0.5">{staffBiodata.nama_rekening} • {staffBiodata.nomor_rekening}</div>
+                        </div>
+                      </div>
+                      {staffBiodata.foto_ktp_url && (
+                        <div className="pt-2 border-t border-slate-800">
+                          <div className="text-[10px] font-black text-slate-400 uppercase mb-1.5">Foto KTP</div>
+                          <a href={staffBiodata.foto_ktp_url} target="_blank" rel="noreferrer" className="block rounded-xl overflow-hidden border border-slate-700 bg-black/40 max-h-64">
+                            <img src={staffBiodata.foto_ktp_url} alt="Foto KTP" className="max-h-64 w-auto mx-auto object-contain" />
+                          </a>
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>

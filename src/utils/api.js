@@ -1514,6 +1514,31 @@ export async function getDailyShiftBriefing({ date, venue = 'ALL' } = {}) {
   return data;
 }
 
+export async function getStaffBiodata(staffId) {
+  const res = await fetch(`${API_BASE}/staff/${encodeURIComponent(staffId)}/biodata`);
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Gagal memuat data diri');
+  return data.biodata || null;
+}
+
+export async function saveStaffBiodata(staffId, payload) {
+  const res = await fetch(`${API_BASE}/staff/${encodeURIComponent(staffId)}/biodata`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Gagal menyimpan data diri');
+  return data.biodata;
+}
+
+export async function getManagerStaffBiodata() {
+  const res = await fetch(`${API_BASE}/manager/staff-biodata`);
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Gagal memuat data diri karyawan');
+  return data.biodataMap || {};
+}
+
 export function isLuckyCatServer(venue, division) {
   const v = String(venue || '').replace(/\s+/g, '').toLowerCase();
   const d = String(division || '').trim().toLowerCase();

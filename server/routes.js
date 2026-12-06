@@ -1916,9 +1916,6 @@ router.post('/staff', async (req, res) => {
     }
 
     broadcastEvent('STAFF_UPDATE', { action: 'CREATED', staffId: assignedId });
-    if (division) {
-      await setStaffRosterDivision(id, '').catch(() => {});
-    }
 
     staffPinCache.clear();
     cloudDb.syncStaffToToiletDb(db).catch(() => {});
@@ -2071,6 +2068,129 @@ router.post('/staff/:id/profile-photo', async (req, res) => {
   } catch (err) {
     console.error('Error saving profile photo:', err);
     return res.status(500).json({ error: 'Gagal menyimpan foto profil: ' + err.message });
+  }
+});
+
+// 9d-2. Staff Personal Biodata / HR Details (KTP, Emergency Contact, Active Bank Account)
+async function readStaffBiodataMap() {
+  let map = null;
+  if (isSupabaseConfigured) {
+    try { map = await cloudDb.getSetting('staff_biodata'); } catch {}
+  }
+  if (!map || typeof map !== 'object') {
+    map = getSetting('staff_biodata') || {};
+  }
+  return map && typeof map === 'object' && !Array.isArray(map) ? map : {};
+}
+
+async function writeStaffBiodataMap(map) {
+  setSetting('staff_biodata', map);
+  if (isSupabaseConfigured) {
+    try { await cloudDb.saveSetting('staff_biodata', map, 'Data Pribadi Karyawan (KTP, Darurat, Rekening)'); } catch {}
+  }
+}
+
+router.get('/staff/:id/biodata', async (req, res) => {
+  try {
+    const { id } = req.params;
+    let staff = null;
+    if (isSupabaseConfigured) {
+      const supa = await findStaffInSupabase(id);
+      if (supa) staff = { ...supa, id: supa.legacy_code || supa.id, uuid: supa.id };
+    }
+    if (!staff) staff = db.prepare('SELECT id, uuid FROM staff WHERE id = ? OR uuid = ?').get(id, id);
+    const map = await readStaffBiodataMap();
+    const keys = [String(id), staff?.id, staff?.uuid].filter(Boolean).map(String);
+    let rec = null;
+    for (const k of keys) {
+      if (map[k]) { rec = { ...map[k] }; break; }
+    }
+    if (rec?.foto_ktp_url) {
+      await resolveAttendancePhotoUrls([rec], ['foto_ktp_url']).catch(() => {});
+    }
+    return res.json({ biodata: rec });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+router.put('/staff/:id/biodata', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const {
+      no_ktp,
+      nama_lengkap,
+      alamat_sekarang,
+      telp_darurat,
+      nama_rekening,
+      nomor_rekening,
+      foto_ktp_base64
+    } = req.body || {};
+
+    if (!no_ktp || !nama_lengkap || !alamat_sekarang || !telp_darurat || !nama_rekening || !nomor_rekening) {
+      return res.status(400).json({ error: 'Semua kolom data diri (No. KTP, Nama Lengkap, Alamat, Telp Darurat, Nama & Nomor Rekening) wajib diisi.' });
+    }
+
+    let staff = null;
+    if (isSupabaseConfigured) {
+      const supa = await findStaffInSupabase(id);
+      if (supa) staff = { ...supa, id: supa.legacy_code || supa.id, uuid: supa.id };
+    }
+    if (!staff) staff = db.prepare('SELECT * FROM staff WHERE id = ? OR uuid = ?').get(id, id);
+    if (!staff) return res.status(404).json({ error: 'Staff tidak ditemukan.' });
+
+    const map = await readStaffBiodataMap();
+    const keys = [String(id), staff.id, staff.uuid].filter(Boolean).map(String);
+    const existing = keys.map((k) => map[k]).find(Boolean) || {};
+
+    let fotoKtpRawUrl = existing.foto_ktp_raw_url || existing.foto_ktp_url || '';
+    if (foto_ktp_base64 && typeof foto_ktp_base64 === 'string' && foto_ktp_base64.startsWith('data:image/')) {
+      const saved = await savePhoto(foto_ktp_base64, `ktp_${staff.id}`);
+      if (!saved) return res.status(400).json({ error: 'Gagal memproses foto KTP.' });
+      fotoKtpRawUrl = saved;
+    }
+    if (!fotoKtpRawUrl) {
+      return res.status(400).json({ error: 'Foto KTP wajib diunggah (kamera/galeri).' });
+    }
+
+    const record = {
+      staff_id: String(staff.id),
+      staff_name: staff.name,
+      no_ktp: String(no_ktp).trim(),
+      nama_lengkap: String(nama_lengkap).trim(),
+      alamat_sekarang: String(alamat_sekarang).trim(),
+      telp_darurat: String(telp_darurat).trim(),
+      nama_rekening: String(nama_rekening).trim(),
+      nomor_rekening: String(nomor_rekening).trim(),
+      foto_ktp_raw_url: fotoKtpRawUrl,
+      foto_ktp_url: fotoKtpRawUrl,
+      updated_at: new Date().toISOString()
+    };
+
+    const nextMap = { ...map };
+    for (const k of keys) nextMap[k] = record;
+    await writeStaffBiodataMap(nextMap);
+
+    const out = { ...record };
+    await resolveAttendancePhotoUrls([out], ['foto_ktp_url']).catch(() => {});
+    return res.json({ success: true, biodata: out });
+  } catch (err) {
+    console.error('Error saving staff biodata:', err);
+    return res.status(500).json({ error: 'Gagal menyimpan data diri: ' + err.message });
+  }
+});
+
+router.get('/manager/staff-biodata', async (req, res) => {
+  try {
+    const map = await readStaffBiodataMap();
+    const entries = Object.entries(map);
+    const list = entries.map(([, v]) => v).filter(Boolean);
+    if (list.length > 0) {
+      await resolveAttendancePhotoUrls(list, ['foto_ktp_url']).catch(() => {});
+    }
+    return res.json({ biodataMap: map });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
   }
 });
 

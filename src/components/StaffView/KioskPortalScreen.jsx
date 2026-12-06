@@ -40,7 +40,9 @@ import {
   updateStaffProfilePhoto,
   updateStaffMood,
   saveStaffThemeRemote,
-  getMyRoster
+  getMyRoster,
+  getStaffBiodata,
+  saveStaffBiodata
 } from '../../utils/api';
 import DevicePermissionModal from './DevicePermissionModal';
 import StaffThemeModal, { getStaffTheme, saveStaffTheme } from './StaffThemeModal';
@@ -134,6 +136,21 @@ export default function KioskPortalScreen({
   const [savingPhoto, setSavingPhoto] = useState(false);
   const fileInputRef = useRef(null);
 
+  const [biodataModalOpen, setBiodataModalOpen] = useState(false);
+  const [biodataComplete, setBiodataComplete] = useState(false);
+  const [savingBiodata, setSavingBiodata] = useState(false);
+  const [biodataForm, setBiodataForm] = useState({
+    no_ktp: '',
+    nama_lengkap: '',
+    alamat_sekarang: '',
+    telp_darurat: '',
+    nama_rekening: '',
+    nomor_rekening: '',
+    foto_ktp_url: '',
+    foto_ktp_base64: ''
+  });
+  const ktpInputRef = useRef(null);
+
   const [shiftModalOpen, setShiftModalOpen] = useState(false);
   const [selectedShiftChoice, setSelectedShiftChoice] = useState(null);
   const [todayRosterEntry, setTodayRosterEntry] = useState(null);
@@ -180,6 +197,26 @@ export default function KioskPortalScreen({
           setTodayRosterEntry(entry);
         })
         .catch(() => setTodayRosterEntry(null));
+
+      getStaffBiodata(staff.id)
+        .then((bio) => {
+          if (bio) {
+            setBiodataForm({
+              no_ktp: bio.no_ktp || '',
+              nama_lengkap: bio.nama_lengkap || '',
+              alamat_sekarang: bio.alamat_sekarang || '',
+              telp_darurat: bio.telp_darurat || '',
+              nama_rekening: bio.nama_rekening || '',
+              nomor_rekening: bio.nomor_rekening || '',
+              foto_ktp_url: bio.foto_ktp_url || '',
+              foto_ktp_base64: ''
+            });
+            setBiodataComplete(Boolean(bio.no_ktp && bio.nama_lengkap && bio.nomor_rekening && bio.foto_ktp_url));
+          } else {
+            setBiodataComplete(false);
+          }
+        })
+        .catch(() => {});
     }
   }, [staff]);
 
@@ -345,6 +382,65 @@ export default function KioskPortalScreen({
       setPhotoError(err?.message || 'Gagal menyimpan foto profil.');
     } finally {
       setSavingPhoto(false);
+    }
+  };
+
+  const handleKtpFileChange = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const maxW = 1000;
+        const scale = img.width > maxW ? maxW / img.width : 1;
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        const compressed = canvas.toDataURL('image/jpeg', 0.82);
+        setBiodataForm((prev) => ({ ...prev, foto_ktp_base64: compressed, foto_ktp_url: compressed }));
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleSaveBiodata = async (e) => {
+    e.preventDefault();
+    const { no_ktp, nama_lengkap, alamat_sekarang, telp_darurat, nama_rekening, nomor_rekening, foto_ktp_base64, foto_ktp_url } = biodataForm;
+    if (!no_ktp.trim() || !nama_lengkap.trim() || !alamat_sekarang.trim() || !telp_darurat.trim() || !nama_rekening.trim() || !nomor_rekening.trim()) {
+      setToastMessage('Mohon lengkapi semua kolom data diri.');
+      return;
+    }
+    if (!foto_ktp_base64 && !foto_ktp_url) {
+      setToastMessage('Foto KTP wajib diunggah.');
+      return;
+    }
+    setSavingBiodata(true);
+    try {
+      const saved = await saveStaffBiodata(staff.id, {
+        no_ktp: no_ktp.trim(),
+        nama_lengkap: nama_lengkap.trim(),
+        alamat_sekarang: alamat_sekarang.trim(),
+        telp_darurat: telp_darurat.trim(),
+        nama_rekening: nama_rekening.trim(),
+        nomor_rekening: nomor_rekening.trim(),
+        foto_ktp_base64: foto_ktp_base64 || undefined
+      });
+      setBiodataForm((prev) => ({
+        ...prev,
+        foto_ktp_url: saved?.foto_ktp_url || prev.foto_ktp_url,
+        foto_ktp_base64: ''
+      }));
+      setBiodataComplete(true);
+      setBiodataModalOpen(false);
+      setToastMessage('Data diri karyawan berhasil disimpan!');
+    } catch (err) {
+      setToastMessage(err.message || 'Gagal menyimpan data diri.');
+    } finally {
+      setSavingBiodata(false);
     }
   };
 
@@ -585,6 +681,20 @@ export default function KioskPortalScreen({
                   <span>{streakTier.badge || '🔥'}</span>
                   <span>{currentStreak} Hari Streak</span>
                 </span>
+                {/* Biodata / Data Diri Button next to profile */}
+                <button
+                  type="button"
+                  onClick={() => setBiodataModalOpen(true)}
+                  className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black border shadow-sm cursor-pointer transition ${
+                    biodataComplete
+                      ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40 hover:bg-emerald-500/25'
+                      : 'bg-amber-500/20 text-amber-200 border-amber-400/50 hover:bg-amber-500/30 animate-pulse'
+                  }`}
+                  title="Isi / Perbarui Data Diri Karyawan (KTP, Rekening, Kontak Darurat)"
+                >
+                  <span>{biodataComplete ? '✅' : '🪪'}</span>
+                  <span>{biodataComplete ? 'Data Diri' : 'Isi Data Diri'}</span>
+                </button>
               </div>
               <div className="text-xs text-slate-400 font-medium flex items-center gap-1.5 mt-0.5 truncate">
                 {isVip ? (
@@ -1544,6 +1654,148 @@ export default function KioskPortalScreen({
               </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* STAFF BIODATA / DATA DIRI MODAL */}
+      {biodataModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <form
+            onSubmit={handleSaveBiodata}
+            className="bg-[#191d26] border border-white/15 rounded-t-3xl sm:rounded-3xl w-full max-w-md max-h-[90vh] flex flex-col overflow-hidden shadow-2xl"
+          >
+            <div className="p-4 border-b border-white/10 flex items-center justify-between bg-[#131720]">
+              <div>
+                <h3 className="text-sm font-black text-white">🪪 Data Diri Karyawan</h3>
+                <p className="text-[11px] text-slate-400">Lengkapi data KTP, kontak darurat, dan rekening aktif</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setBiodataModalOpen(false)}
+                className="text-slate-400 hover:text-white cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-4 overflow-y-auto space-y-3 text-xs">
+              <div>
+                <label className="text-[10px] font-black uppercase text-slate-400 block mb-1">No. KTP (NIK) *</label>
+                <input
+                  type="text"
+                  required
+                  value={biodataForm.no_ktp}
+                  onChange={(e) => setBiodataForm((p) => ({ ...p, no_ktp: e.target.value }))}
+                  placeholder="Contoh: 5171012345670001"
+                  className="w-full bg-[#11151d] border border-slate-700 rounded-xl px-3 py-2 text-white font-semibold"
+                />
+              </div>
+
+              <div>
+                <label className="text-[10px] font-black uppercase text-slate-400 block mb-1">Nama Lengkap (Sesuai KTP) *</label>
+                <input
+                  type="text"
+                  required
+                  value={biodataForm.nama_lengkap}
+                  onChange={(e) => setBiodataForm((p) => ({ ...p, nama_lengkap: e.target.value }))}
+                  placeholder="Nama lengkap sesuai KTP"
+                  className="w-full bg-[#11151d] border border-slate-700 rounded-xl px-3 py-2 text-white font-semibold"
+                />
+              </div>
+
+              <div>
+                <label className="text-[10px] font-black uppercase text-slate-400 block mb-1">Alamat Sekarang (Domisili) *</label>
+                <textarea
+                  rows={2}
+                  required
+                  value={biodataForm.alamat_sekarang}
+                  onChange={(e) => setBiodataForm((p) => ({ ...p, alamat_sekarang: e.target.value }))}
+                  placeholder="Alamat tempat tinggal saat ini..."
+                  className="w-full bg-[#11151d] border border-slate-700 rounded-xl px-3 py-2 text-white font-semibold"
+                />
+              </div>
+
+              <div>
+                <label className="text-[10px] font-black uppercase text-slate-400 block mb-1">
+                  No. Telp Darurat (Orangtua / Saudara / Pasangan / Teman) *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={biodataForm.telp_darurat}
+                  onChange={(e) => setBiodataForm((p) => ({ ...p, telp_darurat: e.target.value }))}
+                  placeholder="Contoh: 08123456789 (Ibu / Pasangan)"
+                  className="w-full bg-[#11151d] border border-slate-700 rounded-xl px-3 py-2 text-white font-semibold"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label className="text-[10px] font-black uppercase text-slate-400 block mb-1">Nama Rekening (Wajib Aktif) *</label>
+                  <input
+                    type="text"
+                    required
+                    value={biodataForm.nama_rekening}
+                    onChange={(e) => setBiodataForm((p) => ({ ...p, nama_rekening: e.target.value }))}
+                    placeholder="Atas nama rekening"
+                    className="w-full bg-[#11151d] border border-slate-700 rounded-xl px-3 py-2 text-white font-semibold"
+                  />
+                </div>
+                <div>
+                  <label className="text-[10px] font-black uppercase text-slate-400 block mb-1">Nomor Rekening (Wajib Aktif) *</label>
+                  <input
+                    type="text"
+                    required
+                    value={biodataForm.nomor_rekening}
+                    onChange={(e) => setBiodataForm((p) => ({ ...p, nomor_rekening: e.target.value }))}
+                    placeholder="Contoh: BCA 1234567890"
+                    className="w-full bg-[#11151d] border border-slate-700 rounded-xl px-3 py-2 text-white font-semibold"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="text-[10px] font-black uppercase text-slate-400 block mb-1">Foto KTP (Kamera / Galeri) *</label>
+                <input
+                  ref={ktpInputRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={handleKtpFileChange}
+                  className="hidden"
+                />
+                {biodataForm.foto_ktp_url && (
+                  <div className="mb-2 rounded-xl overflow-hidden border border-slate-700 bg-black/40 max-h-44 flex items-center justify-center">
+                    <img src={biodataForm.foto_ktp_url} alt="Foto KTP" className="max-h-44 w-auto object-contain" />
+                  </div>
+                )}
+                <button
+                  type="button"
+                  onClick={() => ktpInputRef.current?.click()}
+                  className="w-full py-2.5 px-4 rounded-xl bg-[#232938] hover:bg-[#2c3345] border border-white/15 text-slate-100 text-xs font-bold flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <Camera className="w-4 h-4 text-emerald-400" />
+                  <span>{biodataForm.foto_ktp_url ? 'Ganti Foto KTP (Kamera / Galeri)' : 'Ambil / Pilih Foto KTP'}</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="p-4 border-t border-white/10 flex gap-2 bg-[#131720]">
+              <button
+                type="button"
+                onClick={() => setBiodataModalOpen(false)}
+                className="flex-1 py-2.5 rounded-xl bg-[#232938] text-slate-300 text-xs font-bold cursor-pointer"
+              >
+                Tutup
+              </button>
+              <button
+                type="submit"
+                disabled={savingBiodata}
+                className="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-black cursor-pointer"
+              >
+                {savingBiodata ? 'Menyimpan...' : 'Simpan Data Diri'}
+              </button>
+            </div>
+          </form>
         </div>
       )}
 
