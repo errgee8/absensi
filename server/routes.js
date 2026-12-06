@@ -2885,10 +2885,10 @@ router.post('/checkin', async (req, res) => {
   );
 
   const isFlex9h = (
+    isEligibleFlexible ||
     scheduledStart === 'FLEXIBLE' ||
     (shiftName && shiftName.toLowerCase().includes('fleksibel 9')) ||
-    staff.shift_start === 'FLEXIBLE' ||
-    (isEligibleFlexible && (!confirmedShift || confirmedShift.shift_number === 99 || confirmedShift.start_time === 'FLEXIBLE' || confirmedShift.name?.toLowerCase().includes('fleksibel')))
+    staff.shift_start === 'FLEXIBLE'
   );
 
   if (isFlex9h) {
@@ -3809,9 +3809,26 @@ router.get('/shifts', async (req, res) => {
   // Primary: Supabase Cloud (authoritative & persistent across serverless containers)
   if (isSupabaseConfigured) {
     try {
-      const cloudShifts = await cloudDb.getShifts(req.query);
+      const [cloudShifts, eligibleFlexIds] = await Promise.all([
+        cloudDb.getShifts(req.query),
+        getEligibleFlexible9hStaff().catch(() => [])
+      ]);
       if (cloudShifts !== null) {
-        return res.json(cloudShifts);
+        const flexSet = new Set((eligibleFlexIds || []).map(String));
+        const normalized = cloudShifts.map((s) => {
+          const isFlexStaff = flexSet.has(String(s.staff_id)) || (s.staff_uuid && flexSet.has(String(s.staff_uuid))) || (s.legacy_code && flexSet.has(String(s.legacy_code)));
+          if (!isFlexStaff) return s;
+          const cleanFlags = (Array.isArray(s.flags) ? s.flags : []).filter((f) => !String(f).toLowerCase().includes('late'));
+          return {
+            ...s,
+            scheduled_start: 'FLEXIBLE',
+            shift_number: 99,
+            shift_name: 'Shift Fleksibel 9 Jam (HOD)',
+            flags: cleanFlags,
+            late_status: null
+          };
+        });
+        return res.json(normalized);
       }
     } catch (e) {
       console.warn('Supabase cloud shifts fetch note, falling back to SQLite:', e.message);

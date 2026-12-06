@@ -87,6 +87,12 @@ export default function LatenessReviewTab({
   const lateItems = useMemo(() => {
     const items = [];
     (shifts || []).forEach((s) => {
+      const isFlex9h =
+        s.scheduled_start === 'FLEXIBLE' ||
+        s.shift_number === 99 ||
+        String(s.shift_name || '').toLowerCase().includes('fleksibel 9') ||
+        String(s.scheduled_end || '').toLowerCase().includes('9 jam');
+      if (isFlex9h) return;
       const flags = Array.isArray(s.flags) ? s.flags : [];
       const info = resolveShift(s, schedules);
       const resolvedMins = computeEffectiveLateMinutes(s, schedules, info);
