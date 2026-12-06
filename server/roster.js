@@ -435,6 +435,43 @@ export async function applyApprovedLeaveToRoster(leaveRecord, reviewerName = 'Ma
   return { leaveLabel, sDate, eDate, targetIds };
 }
 
+export async function removeLeaveFromRoster(leaveRecord) {
+  if (!leaveRecord || !leaveRecord.staff_id) return;
+  const sDate = String(leaveRecord.approved_start_date || leaveRecord.start_date || leaveRecord.date || '').slice(0, 10);
+  const eDate = String(leaveRecord.approved_end_date || leaveRecord.end_date || sDate).slice(0, 10);
+  if (!sDate) return;
+
+  let targetIds = [String(leaveRecord.staff_id)];
+  try {
+    const row = db.prepare('SELECT id, uuid FROM staff WHERE id = ? OR uuid = ? LIMIT 1').get(leaveRecord.staff_id, leaveRecord.staff_id);
+    if (row) targetIds = Array.from(new Set([String(leaveRecord.staff_id), String(row.id), row.uuid ? String(row.uuid) : null].filter(Boolean)));
+    else if (isSupabaseConfigured) {
+      const { data: sRow } = await supabase.from('staff').select('id, legacy_code').or(`id.eq.${leaveRecord.staff_id},legacy_code.eq.${leaveRecord.staff_id}`).limit(1).maybeSingle();
+      if (sRow) targetIds = Array.from(new Set([String(leaveRecord.staff_id), String(sRow.id), sRow.legacy_code ? String(sRow.legacy_code) : null].filter(Boolean)));
+    }
+  } catch {}
+
+  const all = await getAllRosterWeeks();
+  let changed = false;
+  let cur = sDate;
+  for (let i = 0; i < 60 && cur <= eDate; i++) {
+    const mon = getMondayOfWeekYMD(cur);
+    if (all[mon]) {
+      for (const sid of targetIds) {
+        const cell = all[mon][sid]?.[cur];
+        if (cell && (cell.leaveType || cell.lockedByLeave || ['CUTI', 'IZIN', 'SAKIT'].includes(String(cell.label || '').toUpperCase()))) {
+          delete all[mon][sid][cur];
+          changed = true;
+        }
+      }
+    }
+    cur = addDaysYMD(cur, 1);
+  }
+  if (changed) {
+    await writeAppSetting(APP_SETTINGS_KEYS.ROSTER_WEEKLY_DATA, all, 'Weekly staff roster schedules');
+  }
+}
+
 export async function copyPreviousWeekRoster({ weekStart, staffIds = [], updatedBy = 'Captain' }) {
   const start = weekStart || getDefaultRosterStartYMD();
   const dates = getWeekDates(start);

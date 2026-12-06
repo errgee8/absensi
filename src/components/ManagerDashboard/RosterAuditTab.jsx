@@ -343,13 +343,16 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, initia
   const handleManagerApproval = async (venue, division, decision) => {
     setSaving(true);
     try {
-      await reviewRosterApproval({
+      const res = await reviewRosterApproval({
         weekStart,
         venue,
         division,
         decision,
         approvedBy: adminAuth?.label || 'Manager'
       });
+      if (res?.divKey && res?.approval) {
+        setApprovals((prev) => ({ ...prev, [res.divKey]: res.approval }));
+      }
       await loadRoster();
       showToast(
         decision === 'PUBLISH'
@@ -1146,7 +1149,7 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, initia
                             const cell = staffDays[d.date];
                             const leaveLbl = cell?.leaveType || (['CUTI', 'IZIN', 'SAKIT'].includes(String(cell?.label || '').toUpperCase()) ? String(cell.label).toUpperCase() : '');
                             const isFlexLocked = Boolean(cell?.lockedByFlexible || cell?.startTime === 'FLEXIBLE');
-                            const isLocked = Boolean(cell?.lockedByLeave || leaveLbl || isFlexLocked);
+                            const isLocked = isFlexLocked;
                             const isOff = Boolean(cell?.isOff);
                             const startH = cell?.startTime ? parseInt(String(cell.startTime).slice(0, 2), 10) : 10;
                             const isMorning = !Number.isNaN(startH) && startH < 14;

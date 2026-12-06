@@ -25,6 +25,7 @@ import {
   overlayApprovedLeavesOnRosterWeek,
   saveRosterEntriesBulk,
   applyApprovedLeaveToRoster,
+  removeLeaveFromRoster,
   copyPreviousWeekRoster,
   getSwapRequests,
   createSwapRequest,
@@ -6372,6 +6373,14 @@ router.delete('/leave-requests/:id', async (req, res) => {
       return res.status(404).json({ error: 'Riwayat izin/cuti tidak ditemukan.' });
     }
 
+    try {
+      const localLeaves = getSetting('leave_requests');
+      if (Array.isArray(localLeaves)) {
+        setSetting('leave_requests', localLeaves.filter((r) => String(r.id) !== String(id)));
+      }
+    } catch {}
+    await removeLeaveFromRoster(deletedItem).catch(() => {});
+
     // Record audit log for staff transparency
     if (isSupabaseConfigured) {
       try {
@@ -6388,6 +6397,7 @@ router.delete('/leave-requests/:id', async (req, res) => {
     }
 
     broadcastEvent('LEAVE_UPDATE', { action: 'DELETED', id });
+    broadcastEvent('ROSTER_UPDATE', {});
     broadcastEvent('LEADERBOARD_UPDATE');
     return res.json({
       success: true,
