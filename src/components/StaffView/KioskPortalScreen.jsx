@@ -607,7 +607,7 @@ export default function KioskPortalScreen({
               )}
               <span className="text-[11px] text-slate-400 font-mono flex items-center gap-1 shrink-0">
                 <Clock className="w-3 h-3 text-slate-500" />
-                <span>{formatWitaTimeOnly(now)} WITA</span>
+                <span>{formatWitaTimeOnly(now)}</span>
               </span>
             </div>
 
@@ -687,20 +687,6 @@ export default function KioskPortalScreen({
                   <span>{streakTier.badge || '🔥'}</span>
                   <span>{currentStreak} Hari Streak</span>
                 </span>
-                {/* Biodata / Data Diri Button next to profile */}
-                <button
-                  type="button"
-                  onClick={() => setBiodataModalOpen(true)}
-                  className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black border shadow-sm cursor-pointer transition ${
-                    biodataComplete
-                      ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40 hover:bg-emerald-500/25'
-                      : 'bg-amber-500/20 text-amber-200 border-amber-400/50 hover:bg-amber-500/30 animate-pulse'
-                  }`}
-                  title="Isi / Perbarui Data Diri Karyawan (KTP, Rekening, Kontak Darurat)"
-                >
-                  <span>{biodataComplete ? '✅' : '🪪'}</span>
-                  <span>{biodataComplete ? 'Data Diri' : 'Isi Data Diri'}</span>
-                </button>
               </div>
               <div className="text-xs text-slate-400 font-medium flex items-center gap-1.5 mt-0.5 truncate">
                 {isVip ? (
@@ -745,147 +731,154 @@ export default function KioskPortalScreen({
                 </button>
               )}
 
-              {/* Action Pills Row: Ganti Foto, Update Wajah, Mood, Bintang Apresiasi, Theme */}
-              <div className="flex flex-wrap items-center gap-1.5 mt-2">
-                <button
-                  type="button"
-                  onClick={handleOpenPhotoModal}
-                  className={`inline-flex items-center gap-1 text-[10.5px] font-bold rounded-full px-2 py-0.5 transition cursor-pointer shadow-sm active:scale-95 border ${
-                    staffTheme?.pillBorder || 'bg-[#232938] hover:bg-[#2c3345] border-white/10 text-slate-300'
-                  }`}
-                >
-                  <Camera className="w-3 h-3 text-indigo-400" />
-                  <span>Foto</span>
-                </button>
-
-                {hasRegisteredBiometrics && (
-                  <button
-                    type="button"
-                    onClick={onOpenFaceRegistration}
-                    className={`inline-flex items-center gap-1 text-[10.5px] font-bold rounded-full px-2 py-0.5 transition cursor-pointer shadow-sm active:scale-95 border ${
-                      staffTheme?.pillBorder || 'bg-emerald-950/70 hover:bg-emerald-900/80 border-emerald-500/40 text-emerald-300'
-                    }`}
-                    title="Perbarui master biometrik wajah Anda"
-                  >
-                    <Smile className="w-3 h-3 text-emerald-400 shrink-0" />
-                    <span>Wajah</span>
-                  </button>
-                )}
-
-                {/* Mood Dropdown */}
-                <div className="relative" ref={moodContainerRef}>
-                  <button
-                    type="button"
-                    onClick={() => setMoodDropdownOpen((prev) => !prev)}
-                    disabled={savingMood}
-                    className={`inline-flex items-center gap-1 text-[10.5px] font-bold rounded-full px-2 py-0.5 transition cursor-pointer shadow-sm border ${
-                      staffTheme?.pillBorder || 'bg-[#232938] hover:bg-[#2c3345] border-white/10 text-slate-200'
-                    }`}
-                  >
-                    <span className="opacity-75">Mood:</span>
-                    {currentMood ? (
-                      <span className="text-xs leading-none">{currentMood}</span>
-                    ) : (
-                      <span className="text-[9.5px] text-slate-400 italic">pilih</span>
-                    )}
-                    <ChevronDown className="w-2.5 h-2.5 text-slate-400" />
-                  </button>
-
-                  {moodDropdownOpen && (
-                    <div className="absolute right-0 sm:left-0 top-full mt-1.5 z-40 bg-[#1e2431] border border-white/15 rounded-2xl p-2 shadow-2xl grid grid-cols-4 gap-1.5 w-44">
-                      {MOOD_EMOJIS.map((emoji) => (
-                        <button
-                          key={emoji}
-                          type="button"
-                          onClick={() => handleSelectMood(emoji)}
-                          className={`h-9 rounded-xl text-lg flex items-center justify-center transition cursor-pointer ${
-                            currentMood === emoji
-                              ? 'bg-indigo-500/30 border border-indigo-400/60 scale-105'
-                              : 'bg-[#262d3d] hover:bg-[#313a4e] border border-transparent'
-                          }`}
-                        >
-                          {emoji}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                {/* Peer Kudos Star Button */}
-                <button
-                  type="button"
-                  onClick={() => setKudosModalOpen(true)}
-                  className={`inline-flex items-center gap-1 text-[10.5px] font-bold rounded-full px-2.5 py-0.5 transition cursor-pointer active:scale-95 border shadow-sm bg-gradient-to-r from-amber-500/20 to-yellow-500/15 hover:from-amber-500/30 hover:to-yellow-500/25 border-amber-400/40 text-amber-200`}
-                  title="Kirim 1 Bintang Apresiasi (Kudos) ke rekan kerja minggu ini"
-                >
-                  <span>⭐</span>
-                  <span className="font-extrabold">Apresiasi</span>
-                </button>
-
-                {/* Theme Customization Button */}
-                <button
-                  type="button"
-                  onClick={() => setThemeModalOpen(true)}
-                  className={`inline-flex items-center gap-1.5 text-[10.5px] font-bold rounded-full px-2.5 py-0.5 transition cursor-pointer active:scale-95 border shadow-sm ${
-                    staffTheme?.pillBorder || 'border-indigo-400/40 text-indigo-200 bg-indigo-950/60'
-                  }`}
-                  title="Kustomisasi Tema & Nuansa Dashboard"
-                >
-                  <span className="text-[9.5px] opacity-75 font-bold">Theme :</span>
-                  <span>{staffTheme?.icon || '🎨'}</span>
-                  <span className="font-black">{staffTheme?.shortName || staffTheme?.name || 'Custom'}</span>
-                </button>
-
-                {/* Staff Bio Button */}
-                <button
-                  type="button"
-                  onClick={() => setBioModalOpen(true)}
-                  className={`inline-flex items-center gap-1 text-[10.5px] font-bold rounded-full px-2 py-0.5 transition cursor-pointer active:scale-95 border shadow-sm ${
-                    staffTheme?.pillBorder || 'bg-[#232938] hover:bg-[#2c3345] border-white/10 text-slate-300'
-                  }`}
-                  title="Tulis atau perbarui bio singkat profil kamu (maks 150 kata)"
-                >
-                  <Quote className="w-3 h-3 text-indigo-400" />
-                  <span>Bio</span>
-                </button>
-
-                {/* Tombol Mampir (Cari & Visit Profil Rekan Kerja) */}
-                <button
-                  type="button"
-                  onClick={() => setMampirModalOpen(true)}
-                  className={`inline-flex items-center gap-1.5 text-[10.5px] font-black rounded-full px-2.5 py-0.5 transition cursor-pointer active:scale-95 border shadow-sm ${
-                    staffTheme?.pillBorder || 'bg-[#232938] hover:bg-[#2c3345] border-white/10 text-slate-200'
-                  }`}
-                  title="Mampir & jelajahi dashboard profil rekan kerja mana saja"
-                >
-                  <span>🏠</span>
-                  <span>Mampir</span>
-                </button>
-
-                {/* Tombol Room Chat (mIRC Style - Terbuka Sebelum/Setelah Shift, Terkunci Saat On Duty) */}
-                {isVip || !activeShift || Boolean(activeShift?.check_out_time) ? (
-                  <button
-                    type="button"
-                    onClick={() => setChatModalOpen(true)}
-                    className="inline-flex items-center gap-1.5 text-[10.5px] font-black rounded-full px-2.5 py-0.5 transition cursor-pointer active:scale-95 border shadow-sm bg-gradient-to-r from-cyan-500/25 via-sky-500/20 to-cyan-500/25 hover:from-cyan-500/35 hover:to-sky-500/30 border-cyan-400/50 text-cyan-200"
-                    title="Buka Room Chat Lounge Seluruh Staf (Realtime mIRC Style)"
-                  >
-                    <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse" />
-                    <span>💬 Chat</span>
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => setToastMessage('Fokus bertugas & melayani tamu dulu ya! Room Chat otomatis terbuka setelah absen pulang 🔒')}
-                    className="inline-flex items-center gap-1.5 text-[10.5px] font-bold rounded-full px-2.5 py-0.5 transition cursor-not-allowed border bg-black/40 border-white/10 text-slate-500"
-                    title="Room Chat terkunci saat sedang On Duty (otomatis terbuka setelah shift selesai)"
-                  >
-                    <Lock className="w-3 h-3 text-slate-500" />
-                    <span>Chat 🔒</span>
-                  </button>
-                )}
-              </div>
             </div>
+          </div>
+
+          {/* Primary Profile & HR Actions (Clear, Touch-Friendly Buttons) */}
+          <div className="grid grid-cols-3 gap-2">
+            <button
+              type="button"
+              onClick={() => setBiodataModalOpen(true)}
+              className={`py-2 px-2.5 rounded-2xl border text-left transition cursor-pointer active:scale-95 flex items-center gap-2 ${
+                biodataComplete
+                  ? 'bg-emerald-500/10 border-emerald-500/35 text-emerald-200 hover:bg-emerald-500/20'
+                  : 'bg-amber-500/20 border-amber-400/60 text-amber-100 hover:bg-amber-500/30 shadow-md shadow-amber-500/10'
+              }`}
+            >
+              <span className="text-base shrink-0">{biodataComplete ? '✅' : '🪪'}</span>
+              <div className="min-w-0">
+                <div className="text-[11px] font-black leading-tight truncate">
+                  {biodataComplete ? 'Data Diri' : 'Isi Data Diri'}
+                </div>
+                <div className="text-[9px] opacity-80 truncate">
+                  {biodataComplete ? 'KTP & Rek' : 'Wajib Diisi'}
+                </div>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleOpenPhotoModal}
+              className="py-2 px-2.5 rounded-2xl border border-white/10 bg-[#141822] hover:bg-[#1b2130] text-slate-200 text-left transition cursor-pointer active:scale-95 flex items-center gap-2"
+            >
+              <Camera className="w-4 h-4 text-indigo-400 shrink-0" />
+              <div className="min-w-0">
+                <div className="text-[11px] font-black leading-tight truncate">Foto Profil</div>
+                <div className="text-[9px] text-slate-400 truncate">Ganti Foto</div>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={onOpenFaceRegistration}
+              className={`py-2 px-2.5 rounded-2xl border text-left transition cursor-pointer active:scale-95 flex items-center gap-2 ${
+                hasRegisteredBiometrics
+                  ? 'bg-emerald-950/50 border-emerald-500/35 text-emerald-200 hover:bg-emerald-900/50'
+                  : 'bg-rose-500/20 border-rose-400/60 text-rose-100 hover:bg-rose-500/30'
+              }`}
+              title="Daftar / Perbarui master biometrik wajah Anda"
+            >
+              <Smile className={`w-4 h-4 shrink-0 ${hasRegisteredBiometrics ? 'text-emerald-400' : 'text-rose-300'}`} />
+              <div className="min-w-0">
+                <div className="text-[11px] font-black leading-tight truncate">
+                  {hasRegisteredBiometrics ? 'Wajah' : 'Daftar Wajah'}
+                </div>
+                <div className="text-[9px] opacity-80 truncate">
+                  {hasRegisteredBiometrics ? 'Terdaftar ✓' : 'Wajib 1x'}
+                </div>
+              </div>
+            </button>
+          </div>
+
+          {/* Clean 5-Column Social & Theme Dock */}
+          <div className="grid grid-cols-5 gap-1.5">
+            {/* Mood */}
+            <div className="relative" ref={moodContainerRef}>
+              <button
+                type="button"
+                onClick={() => setMoodDropdownOpen((prev) => !prev)}
+                disabled={savingMood}
+                className="w-full py-1.5 px-1 rounded-xl border border-white/10 bg-[#121620] hover:bg-[#1a202e] text-slate-200 flex flex-col items-center justify-center gap-0.5 transition cursor-pointer active:scale-95"
+              >
+                <span className="text-sm leading-none">{currentMood || '😶'}</span>
+                <span className="text-[9.5px] font-bold text-slate-400">Mood</span>
+              </button>
+
+              {moodDropdownOpen && (
+                <div className="absolute left-0 top-full mt-1.5 z-40 bg-[#1e2431] border border-white/15 rounded-2xl p-2 shadow-2xl grid grid-cols-4 gap-1.5 w-44">
+                  {MOOD_EMOJIS.map((emoji) => (
+                    <button
+                      key={emoji}
+                      type="button"
+                      onClick={() => handleSelectMood(emoji)}
+                      className={`h-9 rounded-xl text-lg flex items-center justify-center transition cursor-pointer ${
+                        currentMood === emoji
+                          ? 'bg-indigo-500/30 border border-indigo-400/60 scale-105'
+                          : 'bg-[#262d3d] hover:bg-[#313a4e] border border-transparent'
+                      }`}
+                    >
+                      {emoji}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Apresiasi */}
+            <button
+              type="button"
+              onClick={() => setKudosModalOpen(true)}
+              className="py-1.5 px-1 rounded-xl border border-amber-400/30 bg-amber-500/10 hover:bg-amber-500/20 text-amber-200 flex flex-col items-center justify-center gap-0.5 transition cursor-pointer active:scale-95"
+              title="Kirim 1 Bintang Apresiasi (Kudos) ke rekan kerja minggu ini"
+            >
+              <span className="text-sm leading-none">⭐</span>
+              <span className="text-[9.5px] font-bold">Apresiasi</span>
+            </button>
+
+            {/* Theme */}
+            <button
+              type="button"
+              onClick={() => setThemeModalOpen(true)}
+              className="py-1.5 px-1 rounded-xl border border-indigo-400/30 bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-200 flex flex-col items-center justify-center gap-0.5 transition cursor-pointer active:scale-95"
+              title="Kustomisasi Tema & Nuansa Dashboard"
+            >
+              <span className="text-sm leading-none">{staffTheme?.icon || '🎨'}</span>
+              <span className="text-[9.5px] font-bold">Tema</span>
+            </button>
+
+            {/* Mampir */}
+            <button
+              type="button"
+              onClick={() => setMampirModalOpen(true)}
+              className="py-1.5 px-1 rounded-xl border border-white/10 bg-[#121620] hover:bg-[#1a202e] text-slate-200 flex flex-col items-center justify-center gap-0.5 transition cursor-pointer active:scale-95"
+              title="Mampir & jelajahi dashboard profil rekan kerja mana saja"
+            >
+              <span className="text-sm leading-none">🏠</span>
+              <span className="text-[9.5px] font-bold text-slate-300">Mampir</span>
+            </button>
+
+            {/* Chat */}
+            {isVip || !activeShift || Boolean(activeShift?.check_out_time) ? (
+              <button
+                type="button"
+                onClick={() => setChatModalOpen(true)}
+                className="py-1.5 px-1 rounded-xl border border-cyan-400/40 bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200 flex flex-col items-center justify-center gap-0.5 transition cursor-pointer active:scale-95"
+                title="Buka Room Chat Lounge Seluruh Staf (Realtime mIRC Style)"
+              >
+                <span className="text-sm leading-none">💬</span>
+                <span className="text-[9.5px] font-bold">Chat</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setToastMessage('Fokus bertugas & melayani tamu dulu ya! Room Chat otomatis terbuka setelah absen pulang 🔒')}
+                className="py-1.5 px-1 rounded-xl border border-white/10 bg-black/30 text-slate-500 flex flex-col items-center justify-center gap-0.5 transition cursor-not-allowed"
+                title="Room Chat terkunci saat sedang On Duty (otomatis terbuka setelah shift selesai)"
+              >
+                <span className="text-sm leading-none">🔒</span>
+                <span className="text-[9.5px] font-bold">Chat</span>
+              </button>
+            )}
           </div>
 
           {/* 3 Metric Pills */}
