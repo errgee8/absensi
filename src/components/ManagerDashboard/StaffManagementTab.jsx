@@ -61,6 +61,7 @@ export default function StaffManagementTab({ onStaffUpdated, adminAuth }) {
   const [staffRoster, setStaffRoster] = useState([]);
   const [staffSubTab, setStaffSubTab] = useState('LIST'); // 'LIST' | 'CAPTAINS'
   const [captainIds, setCaptainIds] = useState([]);
+  const [biodataMap, setBiodataMap] = useState({});
   const [savingCaptainId, setSavingCaptainId] = useState(null);
   const [savingDivId, setSavingDivId] = useState(null);
   const ROSTER_DIV_OPTIONS = ['Cashier', 'Server', 'Bar', 'Kitchen', 'Cleaning Service', 'Storage Staff', 'Sound / Operator', 'Management'];
@@ -299,13 +300,15 @@ export default function StaffManagementTab({ onStaffUpdated, adminAuth }) {
   const loadRoster = async () => {
     setLoading(true);
     try {
-      const [data, flex, caps] = await Promise.all([
+      const [data, flex, caps, bioMap] = await Promise.all([
         getAdminStaffList(),
         getFlexible9hSettings().catch(() => null),
-        getRosterCaptains().catch(() => [])
+        getRosterCaptains().catch(() => []),
+        getManagerStaffBiodata().catch(() => ({}))
       ]);
       setStaffRoster(data);
       setCaptainIds(Array.isArray(caps) ? caps : []);
+      setBiodataMap(bioMap && typeof bioMap === 'object' ? bioMap : {});
       if (flex?.eligibleStaffIds) {
         setFlexibleStaffIds(flex.eligibleStaffIds);
       }
@@ -609,6 +612,24 @@ export default function StaffManagementTab({ onStaffUpdated, adminAuth }) {
             {captainIds.length}
           </span>
         </button>
+        <button
+          onClick={() => setStaffSubTab('BIODATA')}
+          className={`px-4 py-2 rounded-xl text-xs font-black transition cursor-pointer flex items-center gap-2 ${
+            staffSubTab === 'BIODATA'
+              ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/30'
+              : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
+          }`}
+        >
+          <span>🪪 Rangkuman Data Diri</span>
+          <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
+            staffSubTab === 'BIODATA' ? 'bg-white text-emerald-700' : 'bg-emerald-500/20 text-emerald-300'
+          }`}>
+            {staffRoster.filter((s) => {
+              const b = biodataMap[String(s.id)] || (s.uuid ? biodataMap[String(s.uuid)] : null);
+              return Boolean(b?.no_ktp && b?.nama_lengkap && b?.nomor_rekening && b?.foto_ktp_url);
+            }).length}/{staffRoster.length}
+          </span>
+        </button>
       </div>
 
       {/* Filter and Search */}
@@ -730,6 +751,88 @@ export default function StaffManagementTab({ onStaffUpdated, adminAuth }) {
                         >
                           {isCap ? '⭐ Captain Aktif (Klik Cabut)' : '+ Jadikan Captain Roster'}
                         </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ) : staffSubTab === 'BIODATA' ? (
+        <div className="bg-[#161b24] border border-slate-800 rounded-2xl overflow-hidden shadow-md">
+          <div className="p-4 border-b border-slate-800 bg-[#12161f] flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h4 className="text-sm font-black text-white">🪪 Rangkuman Data Diri, KTP &amp; Rekening Karyawan</h4>
+              <p className="text-xs text-slate-400 mt-0.5">
+                Rekap lengkap data pribadi yang diisi staff. Gunakan tombol <strong>Export Detail Excel</strong> di atas untuk mengunduh file `.xlsx`.
+              </p>
+            </div>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs text-slate-300">
+              <thead className="bg-[#12161f] text-slate-300 uppercase text-[10px] tracking-wider font-black border-b border-slate-800">
+                <tr>
+                  <th className="py-3 px-3">Nama Staff</th>
+                  <th className="py-3 px-3">Outlet &amp; Tgl Gabung</th>
+                  <th className="py-3 px-3">No. KTP &amp; Nama KTP</th>
+                  <th className="py-3 px-3">Alamat Sekarang</th>
+                  <th className="py-3 px-3">Telp Darurat</th>
+                  <th className="py-3 px-3">Rekening Aktif</th>
+                  <th className="py-3 px-3 text-center">Foto KTP</th>
+                  <th className="py-3 px-3 text-center">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-800/80">
+                {filteredStaff.map((st) => {
+                  const bio = biodataMap[String(st.id)] || (st.uuid ? biodataMap[String(st.uuid)] : null) || {};
+                  const isComplete = Boolean(bio.no_ktp && bio.nama_lengkap && bio.nomor_rekening && bio.foto_ktp_url);
+                  return (
+                    <tr key={`bio-${st.id}`} className="hover:bg-[#1c2330]/40">
+                      <td className="py-2.5 px-3">
+                        <div className="font-black text-white">{st.name}</div>
+                        <div className="text-[10px] text-slate-400">{st.division}</div>
+                      </td>
+                      <td className="py-2.5 px-3">
+                        <div className="font-bold text-blue-300">{bio.outlet || st.venue || '-'}</div>
+                        <div className="text-[10px] font-mono text-slate-400">{bio.tanggal_bergabung || '-'}</div>
+                      </td>
+                      <td className="py-2.5 px-3">
+                        <div className="font-mono font-bold text-white">{bio.no_ktp || '-'}</div>
+                        <div className="text-[10px] text-slate-300">{bio.nama_lengkap || '-'}</div>
+                      </td>
+                      <td className="py-2.5 px-3 max-w-[200px]">
+                        <div className="text-[11px] text-slate-300 line-clamp-2">{bio.alamat_sekarang || '-'}</div>
+                      </td>
+                      <td className="py-2.5 px-3 font-mono text-amber-300 font-bold">
+                        {bio.telp_darurat || '-'}
+                      </td>
+                      <td className="py-2.5 px-3">
+                        <div className="font-bold text-emerald-300">{bio.nama_rekening || '-'}</div>
+                        <div className="text-[10px] font-mono text-slate-300">{bio.nomor_rekening || '-'}</div>
+                      </td>
+                      <td className="py-2.5 px-3 text-center">
+                        {bio.foto_ktp_url ? (
+                          <a
+                            href={bio.foto_ktp_url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-block px-2.5 py-1 rounded-lg bg-blue-600/20 border border-blue-500/40 text-blue-300 text-[10px] font-black hover:bg-blue-600/35"
+                          >
+                            📷 Lihat KTP
+                          </a>
+                        ) : (
+                          <span className="text-[10px] text-slate-500">-</span>
+                        )}
+                      </td>
+                      <td className="py-2.5 px-3 text-center">
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-black border ${
+                          isComplete
+                            ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
+                            : 'bg-amber-500/15 text-amber-300 border-amber-500/40'
+                        }`}>
+                          {isComplete ? '✅ Lengkap' : '⏳ Belum'}
+                        </span>
                       </td>
                     </tr>
                   );
