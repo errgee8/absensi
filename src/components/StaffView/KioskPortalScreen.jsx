@@ -46,11 +46,9 @@ import {
 } from '../../utils/api';
 import DevicePermissionModal from './DevicePermissionModal';
 import StaffThemeModal, { getStaffTheme, saveStaffTheme } from './StaffThemeModal';
-import StaffKudosModal from './StaffKudosModal';
 import StaffBioModal from './StaffBioModal';
 import StaffPublicProfileModal from './StaffPublicProfileModal';
 import StaffMampirModal from './StaffMampirModal';
-import LoungeChatModal from './LoungeChatModal';
 import StreakAvatar from '../Common/StreakAvatar';
 import { getStreakTier, isVipStaff } from '../../utils/streakFrames';
 
@@ -160,13 +158,10 @@ export default function KioskPortalScreen({
 
   const isVip = isVipStaff(staff);
   const [themeModalOpen, setThemeModalOpen] = useState(false);
-  const [kudosModalOpen, setKudosModalOpen] = useState(false);
   const [bioModalOpen, setBioModalOpen] = useState(false);
   const [staffBio, setStaffBio] = useState(staff?.bio || '');
   const [visitedStaffId, setVisitedStaffId] = useState(null);
-  const [targetKudosStaff, setTargetKudosStaff] = useState(null);
   const [mampirModalOpen, setMampirModalOpen] = useState(false);
-  const [chatModalOpen, setChatModalOpen] = useState(false);
   const [staffTheme, setStaffTheme] = useState(() => getStaffTheme(staff?.id, staff));
 
   const currentStreak = isVip ? 888 : (staff?.streak || activeShift?.streak || 0);
@@ -790,18 +785,18 @@ export default function KioskPortalScreen({
             </button>
           </div>
 
-          {/* Clean 5-Column Social & Theme Dock */}
-          <div className="grid grid-cols-5 gap-1.5">
+          {/* Clean 3-Column Social & Theme Dock */}
+          <div className="grid grid-cols-3 gap-2">
             {/* Mood */}
             <div className="relative" ref={moodContainerRef}>
               <button
                 type="button"
                 onClick={() => setMoodDropdownOpen((prev) => !prev)}
                 disabled={savingMood}
-                className="w-full py-1.5 px-1 rounded-xl border border-white/10 bg-[#121620] hover:bg-[#1a202e] text-slate-200 flex flex-col items-center justify-center gap-0.5 transition cursor-pointer active:scale-95"
+                className="w-full py-1.5 px-2 rounded-xl border border-white/10 bg-[#121620] hover:bg-[#1a202e] text-slate-200 flex items-center justify-center gap-1.5 transition cursor-pointer active:scale-95"
               >
                 <span className="text-sm leading-none">{currentMood || '😶'}</span>
-                <span className="text-[9.5px] font-bold text-slate-400">Mood</span>
+                <span className="text-[10.5px] font-bold text-slate-300">Mood</span>
               </button>
 
               {moodDropdownOpen && (
@@ -824,61 +819,27 @@ export default function KioskPortalScreen({
               )}
             </div>
 
-            {/* Apresiasi */}
-            <button
-              type="button"
-              onClick={() => setKudosModalOpen(true)}
-              className="py-1.5 px-1 rounded-xl border border-amber-400/30 bg-amber-500/10 hover:bg-amber-500/20 text-amber-200 flex flex-col items-center justify-center gap-0.5 transition cursor-pointer active:scale-95"
-              title="Kirim 1 Bintang Apresiasi (Kudos) ke rekan kerja minggu ini"
-            >
-              <span className="text-sm leading-none">⭐</span>
-              <span className="text-[9.5px] font-bold">Apresiasi</span>
-            </button>
-
             {/* Theme */}
             <button
               type="button"
               onClick={() => setThemeModalOpen(true)}
-              className="py-1.5 px-1 rounded-xl border border-indigo-400/30 bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-200 flex flex-col items-center justify-center gap-0.5 transition cursor-pointer active:scale-95"
+              className="py-1.5 px-2 rounded-xl border border-indigo-400/30 bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-200 flex items-center justify-center gap-1.5 transition cursor-pointer active:scale-95"
               title="Kustomisasi Tema & Nuansa Dashboard"
             >
               <span className="text-sm leading-none">{staffTheme?.icon || '🎨'}</span>
-              <span className="text-[9.5px] font-bold">Tema</span>
+              <span className="text-[10.5px] font-bold">Tema</span>
             </button>
 
             {/* Mampir */}
             <button
               type="button"
               onClick={() => setMampirModalOpen(true)}
-              className="py-1.5 px-1 rounded-xl border border-white/10 bg-[#121620] hover:bg-[#1a202e] text-slate-200 flex flex-col items-center justify-center gap-0.5 transition cursor-pointer active:scale-95"
+              className="py-1.5 px-2 rounded-xl border border-white/10 bg-[#121620] hover:bg-[#1a202e] text-slate-200 flex items-center justify-center gap-1.5 transition cursor-pointer active:scale-95"
               title="Mampir & jelajahi dashboard profil rekan kerja mana saja"
             >
               <span className="text-sm leading-none">🏠</span>
-              <span className="text-[9.5px] font-bold text-slate-300">Mampir</span>
+              <span className="text-[10.5px] font-bold text-slate-300">Mampir</span>
             </button>
-
-            {/* Chat */}
-            {isVip || !activeShift || Boolean(activeShift?.check_out_time) ? (
-              <button
-                type="button"
-                onClick={() => setChatModalOpen(true)}
-                className="py-1.5 px-1 rounded-xl border border-cyan-400/40 bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200 flex flex-col items-center justify-center gap-0.5 transition cursor-pointer active:scale-95"
-                title="Buka Room Chat Lounge Seluruh Staf (Realtime mIRC Style)"
-              >
-                <span className="text-sm leading-none">💬</span>
-                <span className="text-[9.5px] font-bold">Chat</span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setToastMessage('Fokus bertugas & melayani tamu dulu ya! Room Chat otomatis terbuka setelah absen pulang 🔒')}
-                className="py-1.5 px-1 rounded-xl border border-white/10 bg-black/30 text-slate-500 flex flex-col items-center justify-center gap-0.5 transition cursor-not-allowed"
-                title="Room Chat terkunci saat sedang On Duty (otomatis terbuka setelah shift selesai)"
-              >
-                <span className="text-sm leading-none">🔒</span>
-                <span className="text-[9.5px] font-bold">Chat</span>
-              </button>
-            )}
           </div>
 
           {/* 3 Metric Pills */}
@@ -1841,26 +1802,6 @@ export default function KioskPortalScreen({
         }}
       />
 
-      {/* Staff Peer Kudos (Bintang Apresiasi) Modal */}
-      {kudosModalOpen && (
-        <StaffKudosModal
-          staff={staff}
-          targetStaff={targetKudosStaff}
-          onVisitStaff={(c) => {
-            setKudosModalOpen(false);
-            setVisitedStaffId(c.id || c.uuid);
-          }}
-          onClose={() => {
-            setKudosModalOpen(false);
-            setTargetKudosStaff(null);
-          }}
-          onSuccess={() => {
-            setToastMessage('Bintang Apresiasi berhasil dikirimkan! ⭐');
-            setTargetKudosStaff(null);
-          }}
-        />
-      )}
-
       {/* Staff Bio Customization Modal */}
       <StaffBioModal
         isOpen={bioModalOpen}
@@ -1881,11 +1822,6 @@ export default function KioskPortalScreen({
         visitorStaff={staff}
         isManager={false}
         onClose={() => setVisitedStaffId(null)}
-        onGiveStar={(target) => {
-          setVisitedStaffId(null);
-          setTargetKudosStaff(target);
-          setKudosModalOpen(true);
-        }}
       />
 
       {/* Staff Mampir Modal (Explore & Visit Any Colleague Profile) */}
@@ -1894,18 +1830,6 @@ export default function KioskPortalScreen({
         currentStaff={staff}
         onClose={() => setMampirModalOpen(false)}
         onSelectStaff={(target) => {
-          setVisitedStaffId(target.id || target.uuid);
-        }}
-      />
-
-      {/* Lounge Room Chat Modal (Retro mIRC Style Lounge) */}
-      <LoungeChatModal
-        isOpen={chatModalOpen}
-        currentStaff={staff}
-        isManager={false}
-        onClose={() => setChatModalOpen(false)}
-        onVisitStaff={(target) => {
-          setChatModalOpen(false);
           setVisitedStaffId(target.id || target.uuid);
         }}
       />

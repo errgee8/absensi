@@ -21,8 +21,6 @@ import QuizLeaderboardTab from './QuizLeaderboardTab';
 import SendMessageTab from './SendMessageTab';
 import OvertimeManagementTab from './OvertimeManagementTab';
 import StaffPublicProfileModal from '../StaffView/StaffPublicProfileModal';
-import LoungeChatModal from '../StaffView/LoungeChatModal';
-import KudosAuditLogsModal from './KudosAuditLogsModal';
 import HodAuditSummaryTable from './HodAuditSummaryTable';
 import { EditShiftModal, ManualShiftModal } from './ShiftEditModals';
 import LatenessReviewTab from './LatenessReviewTab';
@@ -42,7 +40,6 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
   const [activeTab, setActiveTab] = useState('AUDIT');
   const [visitedTabs, setVisitedTabs] = useState(() => new Set(['AUDIT', 'LATE_REVIEW']));
   const [pendingSwapsCount, setPendingSwapsCount] = useState(0);
-  const [kudosModalOpen, setKudosModalOpen] = useState(false);
 
   useEffect(() => {
     setVisitedTabs((prev) => {
@@ -98,7 +95,6 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
   const [selectedStaffHistory, setSelectedStaffHistory] = useState(null);
   const [staffModalInitialTab, setStaffModalInitialTab] = useState('POINTS');
   const [visitedStaffId, setVisitedStaffId] = useState(null);
-  const [chatModalOpen, setChatModalOpen] = useState(false);
 
   // Early checkout authorization modal state
   const [earlyCheckoutShift, setEarlyCheckoutShift] = useState(null);
@@ -729,24 +725,6 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                       <span>Leaderboard Bonus</span>
                     </button>
                   )}
-                  <button
-                    type="button"
-                    onClick={() => setKudosModalOpen(true)}
-                    className="flex items-center space-x-2 px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-950/80 to-slate-900 border border-amber-500/40 text-amber-300 hover:text-amber-100 hover:border-amber-400 text-xs font-bold transition shadow-sm cursor-pointer active:scale-95"
-                    title="Buka Log Audit Pengiriman Bintang Apresiasi (Peer Kudos). Identitas pengirim anonim tetap terlihat untuk Manager."
-                  >
-                    <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-                    <span>Log Bintang</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setChatModalOpen(true)}
-                    className="flex items-center space-x-2 px-3.5 py-2 rounded-xl bg-gradient-to-r from-cyan-950/80 to-slate-900 border border-cyan-500/40 text-cyan-300 hover:text-cyan-100 hover:border-cyan-400 text-xs font-bold transition shadow-sm cursor-pointer active:scale-95"
-                    title="Buka Lounge Room Chat (Ghost Mode: Nama Manager tidak akan muncul di daftar online staff)"
-                  >
-                    <span className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse" />
-                    <span>Room Chat</span>
-                  </button>
                   <div className="flex items-center space-x-2 px-3 py-2 rounded-xl bg-[#161b24] border border-slate-800 shadow-sm text-[11px] font-mono font-bold text-emerald-400">
                     <span className="flex h-2 w-2 rounded-full bg-emerald-500 animate-ping" />
                     <Radio className="w-3.5 h-3.5 text-emerald-400 stroke-[2.2]" />
@@ -1542,32 +1520,6 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
           staffId={visitedStaffId}
           isManager={true}
           onClose={() => setVisitedStaffId(null)}
-        />
-
-        {/* Lounge Room Chat Modal (Manager Ghost Mode View, Founder Highlight for PIN 8894) */}
-        <LoungeChatModal
-          isOpen={chatModalOpen}
-          currentStaff={{
-            id: adminAuth?.pin === '8894' ? 'ed5f6cd5-9564-490a-b2b0-bfae2cc21379' : (adminAuth?.staffId || 'manager'),
-            name: adminAuth?.pin === '8894' ? 'Ryan Gerrit' : (adminAuth?.staffName || 'Operational Manager'),
-            role: adminAuth?.pin === '8894' ? 'Founder & Owner' : (adminAuth?.role || 'Manager'),
-            venue: 'Management',
-            pin: adminAuth?.pin || '',
-            isVip: adminAuth?.pin === '8894' || Boolean(adminAuth?.isVip),
-            isFounder: adminAuth?.pin === '8894' || String(adminAuth?.staffName || '').toLowerCase().includes('ryan gerrit')
-          }}
-          isManager={true}
-          onClose={() => setChatModalOpen(false)}
-          onVisitStaff={(target) => {
-            setChatModalOpen(false);
-            setVisitedStaffId(target.id || target.uuid);
-          }}
-        />
-
-        {/* Peer Kudos Star Audit Trail Modal */}
-        <KudosAuditLogsModal
-          isOpen={kudosModalOpen}
-          onClose={() => setKudosModalOpen(false)}
         />
 
         {/* Grant Overtime ("Memberi Lembur") Modal */}
