@@ -2124,11 +2124,13 @@ router.put('/staff/:id/biodata', async (req, res) => {
       telp_darurat,
       nama_rekening,
       nomor_rekening,
+      tanggal_bergabung,
+      outlet,
       foto_ktp_base64
     } = req.body || {};
 
-    if (!no_ktp || !nama_lengkap || !alamat_sekarang || !telp_darurat || !nama_rekening || !nomor_rekening) {
-      return res.status(400).json({ error: 'Semua kolom data diri (No. KTP, Nama Lengkap, Alamat, Telp Darurat, Nama & Nomor Rekening) wajib diisi.' });
+    if (!no_ktp || !nama_lengkap || !alamat_sekarang || !telp_darurat || !nama_rekening || !nomor_rekening || !tanggal_bergabung || !outlet) {
+      return res.status(400).json({ error: 'Semua kolom data diri (No. KTP, Nama Lengkap, Alamat, Telp Darurat, Rekening, Tanggal Bergabung, Outlet) wajib diisi.' });
     }
 
     let staff = null;
@@ -2162,6 +2164,8 @@ router.put('/staff/:id/biodata', async (req, res) => {
       telp_darurat: String(telp_darurat).trim(),
       nama_rekening: String(nama_rekening).trim(),
       nomor_rekening: String(nomor_rekening).trim(),
+      tanggal_bergabung: String(tanggal_bergabung).trim(),
+      outlet: String(outlet).trim(),
       foto_ktp_raw_url: fotoKtpRawUrl,
       foto_ktp_url: fotoKtpRawUrl,
       updated_at: new Date().toISOString()

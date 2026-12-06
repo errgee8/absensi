@@ -27,7 +27,8 @@ import {
   Edit3,
   Lock,
   ChevronRight,
-  Zap
+  Zap,
+  Download
 } from 'lucide-react';
 import {
   getAdminStaffList,
@@ -48,8 +49,10 @@ import {
   getRosterCaptains,
   setRosterCaptainStatus,
   setStaffRosterDivisionApi,
-  updateStaffAssignmentApi
+  updateStaffAssignmentApi,
+  getManagerStaffBiodata
 } from '../../utils/api';
+import { exportStaffBiodataExcel } from '../../utils/excelExport';
 import { showToast } from '../Common/Toast';
 import { formatWitaDateTime, formatWitaDateOnly, formatWitaTimeOnly, formatDuration } from '../../utils/time';
 import StaffDetailManagementModal from './StaffDetailManagementModal';
@@ -639,6 +642,23 @@ export default function StaffManagementTab({ onStaffUpdated, adminAuth }) {
           <span className="text-emerald-400 font-black">
             {filteredStaff.filter((s) => s.is_active === 1).length} aktif
           </span>
+          <button
+            type="button"
+            onClick={async () => {
+              try {
+                const biodataMap = await getManagerStaffBiodata();
+                await exportStaffBiodataExcel({ staffList: staffRoster, biodataMap, venueFilter });
+                showToast('Data detail karyawan berhasil diexport ke Excel!', 'success');
+              } catch (err) {
+                showToast(err.message || 'Gagal export Excel', 'error');
+              }
+            }}
+            className="px-3 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/35 text-emerald-300 border border-emerald-500/40 text-[11px] font-black flex items-center gap-1.5 transition ml-2 cursor-pointer"
+            title="Export Data Diri, KTP, Rekening & Kontak Darurat Karyawan ke Excel"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>Export Detail Excel</span>
+          </button>
           <button
             onClick={loadRoster}
             disabled={loading}

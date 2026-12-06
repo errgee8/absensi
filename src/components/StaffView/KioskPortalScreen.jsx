@@ -146,6 +146,8 @@ export default function KioskPortalScreen({
     telp_darurat: '',
     nama_rekening: '',
     nomor_rekening: '',
+    tanggal_bergabung: '',
+    outlet: staff?.venue || 'JP Karaoke',
     foto_ktp_url: '',
     foto_ktp_base64: ''
   });
@@ -208,10 +210,12 @@ export default function KioskPortalScreen({
               telp_darurat: bio.telp_darurat || '',
               nama_rekening: bio.nama_rekening || '',
               nomor_rekening: bio.nomor_rekening || '',
+              tanggal_bergabung: bio.tanggal_bergabung || '',
+              outlet: bio.outlet || staff?.venue || 'JP Karaoke',
               foto_ktp_url: bio.foto_ktp_url || '',
               foto_ktp_base64: ''
             });
-            setBiodataComplete(Boolean(bio.no_ktp && bio.nama_lengkap && bio.nomor_rekening && bio.foto_ktp_url));
+            setBiodataComplete(Boolean(bio.no_ktp && bio.nama_lengkap && bio.nomor_rekening && bio.tanggal_bergabung && bio.outlet && bio.foto_ktp_url));
           } else {
             setBiodataComplete(false);
           }
@@ -409,8 +413,8 @@ export default function KioskPortalScreen({
 
   const handleSaveBiodata = async (e) => {
     e.preventDefault();
-    const { no_ktp, nama_lengkap, alamat_sekarang, telp_darurat, nama_rekening, nomor_rekening, foto_ktp_base64, foto_ktp_url } = biodataForm;
-    if (!no_ktp.trim() || !nama_lengkap.trim() || !alamat_sekarang.trim() || !telp_darurat.trim() || !nama_rekening.trim() || !nomor_rekening.trim()) {
+    const { no_ktp, nama_lengkap, alamat_sekarang, telp_darurat, nama_rekening, nomor_rekening, tanggal_bergabung, outlet, foto_ktp_base64, foto_ktp_url } = biodataForm;
+    if (!no_ktp.trim() || !nama_lengkap.trim() || !alamat_sekarang.trim() || !telp_darurat.trim() || !nama_rekening.trim() || !nomor_rekening.trim() || !tanggal_bergabung.trim() || !outlet.trim()) {
       setToastMessage('Mohon lengkapi semua kolom data diri.');
       return;
     }
@@ -427,6 +431,8 @@ export default function KioskPortalScreen({
         telp_darurat: telp_darurat.trim(),
         nama_rekening: nama_rekening.trim(),
         nomor_rekening: nomor_rekening.trim(),
+        tanggal_bergabung: tanggal_bergabung.trim(),
+        outlet: outlet.trim(),
         foto_ktp_base64: foto_ktp_base64 || undefined
       });
       setBiodataForm((prev) => ({
@@ -1727,6 +1733,31 @@ export default function KioskPortalScreen({
                   placeholder="Contoh: 08123456789 (Ibu / Pasangan)"
                   className="w-full bg-[#11151d] border border-slate-700 rounded-xl px-3 py-2 text-white font-semibold"
                 />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label className="text-[10px] font-black uppercase text-slate-400 block mb-1">Tanggal Mulai Bergabung *</label>
+                  <input
+                    type="date"
+                    required
+                    value={biodataForm.tanggal_bergabung}
+                    onChange={(e) => setBiodataForm((p) => ({ ...p, tanggal_bergabung: e.target.value }))}
+                    className="w-full bg-[#11151d] border border-slate-700 rounded-xl px-3 py-2 text-white font-semibold"
+                  />
+                </div>
+                <div>
+                  <label className="text-[10px] font-black uppercase text-slate-400 block mb-1">Outlet *</label>
+                  <select
+                    required
+                    value={biodataForm.outlet}
+                    onChange={(e) => setBiodataForm((p) => ({ ...p, outlet: e.target.value }))}
+                    className="w-full bg-[#11151d] border border-slate-700 rounded-xl px-3 py-2 text-white font-semibold"
+                  >
+                    <option value="JP Karaoke">JP (JP Karaoke)</option>
+                    <option value="LuckyCat">LC (LuckyCat)</option>
+                  </select>
+                </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">

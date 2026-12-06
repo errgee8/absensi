@@ -1668,3 +1668,75 @@ export async function exportTimesheetToExcel({ shifts = [], venueName = 'JP Kara
     exportTimestamp: formatWitaDateTime(new Date().toISOString())
   });
 }
+
+export async function exportStaffBiodataExcel({ staffList = [], biodataMap = {}, venueFilter = 'ALL' }) {
+  const workbook = new ExcelJS.Workbook();
+  workbook.creator = 'Staff Portal - HR Management';
+  const sheet = workbook.addWorksheet('Data Detail Karyawan');
+
+  sheet.columns = [
+    { header: 'No', key: 'no', width: 5 },
+    { header: 'ID Staff', key: 'staffId', width: 18 },
+    { header: 'Nama Akun', key: 'staffName', width: 20 },
+    { header: 'Outlet', key: 'outlet', width: 15 },
+    { header: 'Divisi / Jabatan', key: 'division', width: 22 },
+    { header: 'Tgl Mulai Bergabung', key: 'joinDate', width: 18 },
+    { header: 'No. KTP (NIK)', key: 'noKtp', width: 22 },
+    { header: 'Nama Lengkap (KTP)', key: 'fullName', width: 26 },
+    { header: 'Alamat Sekarang', key: 'alamat', width: 38 },
+    { header: 'No. Telp Darurat', key: 'telpDarurat', width: 22 },
+    { header: 'Nama Rekening (Aktif)', key: 'namaRek', width: 24 },
+    { header: 'Nomor Rekening (Aktif)', key: 'noRek', width: 24 },
+    { header: 'Link Foto KTP', key: 'fotoKtp', width: 40 },
+    { header: 'Status Data', key: 'status', width: 15 }
+  ];
+
+  const headerRow = sheet.getRow(1);
+  headerRow.eachCell((cell) => {
+    cell.font = { bold: true, color: { argb: 'FFFFFFFF' }, size: 11 };
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E293B' } };
+    cell.alignment = { vertical: 'middle', horizontal: 'center' };
+  });
+  headerRow.height = 24;
+
+  const filtered = (staffList || []).filter((s) => venueFilter === 'ALL' || s.venue === venueFilter);
+  filtered.forEach((st, idx) => {
+    const bio = biodataMap[String(st.id)] || (st.uuid ? biodataMap[String(st.uuid)] : null) || {};
+    const isComplete = Boolean(bio.no_ktp && bio.nama_lengkap && bio.nomor_rekening && bio.foto_ktp_url);
+    const row = sheet.addRow({
+      no: idx + 1,
+      staffId: String(st.id || ''),
+      staffName: st.name || '',
+      outlet: bio.outlet || st.venue || '',
+      division: `${st.division || ''}${st.role && st.role !== st.division ? ` (${st.role})` : ''}`,
+      joinDate: bio.tanggal_bergabung || '-',
+      noKtp: bio.no_ktp ? String(bio.no_ktp) : '-',
+      fullName: bio.nama_lengkap || '-',
+      alamat: bio.alamat_sekarang || '-',
+      telpDarurat: bio.telp_darurat ? String(bio.telp_darurat) : '-',
+      namaRek: bio.nama_rekening || '-',
+      noRek: bio.nomor_rekening ? String(bio.nomor_rekening) : '-',
+      fotoKtp: bio.foto_ktp_url || '-',
+      status: isComplete ? 'Lengkap' : 'Belum Diisi'
+    });
+    // Force text format for NIK, phone, and bank account so Excel never uses scientific notation
+    row.getCell('noKtp').numFmt = '@';
+    row.getCell('telpDarurat').numFmt = '@';
+    row.getCell('noRek').numFmt = '@';
+    if (bio.foto_ktp_url && String(bio.foto_ktp_url).startsWith('http')) {
+      row.getCell('fotoKtp').value = { text: 'Lihat Foto KTP', hyperlink: bio.foto_ktp_url };
+      row.getCell('fotoKtp').font = { color: { argb: 'FF2563EB' }, underline: true };
+    }
+  });
+
+  const buffer = await workbook.xlsx.writeBuffer();
+  const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  const dateTag = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Makassar' }).format(new Date());
+  const url = window.URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = `Data_Detail_Karyawan_${venueFilter === 'ALL' ? 'Semua_Outlet' : venueFilter.replace(/\s+/g, '_')}_${dateTag}.xlsx`;
+  anchor.click();
+  window.URL.revokeObjectURL(url);
+  return buffer;
+}

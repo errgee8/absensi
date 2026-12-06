@@ -1705,6 +1705,14 @@ export default function StaffDetailManagementModal({
                     <div className="bg-[#12161f] border border-slate-800 rounded-2xl p-4 space-y-3 text-xs">
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
+                          <div className="text-[10px] font-black text-slate-400 uppercase">Outlet</div>
+                          <div className="font-black text-blue-300 mt-0.5">{staffBiodata.outlet || staff.venue || '-'}</div>
+                        </div>
+                        <div>
+                          <div className="text-[10px] font-black text-slate-400 uppercase">Tanggal Mulai Bergabung</div>
+                          <div className="font-mono font-black text-white mt-0.5">{staffBiodata.tanggal_bergabung || '-'}</div>
+                        </div>
+                        <div>
                           <div className="text-[10px] font-black text-slate-400 uppercase">No. KTP</div>
                           <div className="font-mono font-black text-white mt-0.5">{staffBiodata.no_ktp}</div>
                         </div>
