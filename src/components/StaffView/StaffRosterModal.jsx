@@ -68,6 +68,7 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
 
   // Captain Mode state
   const [editingCell, setEditingCell] = useState(null); // { staff, dateObj }
+  const [lcCaptainDiv, setLcCaptainDiv] = useState('Server'); // 'Server' | 'Cashier' (for LuckyCat Server Captain)
   const [entriesByStaff, setEntriesByStaff] = useState({});
   const [divisionStaff, setDivisionStaff] = useState([]);
   const [dirtyEntries, setDirtyEntries] = useState({});
@@ -109,11 +110,12 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
 
       const myRosterDiv = getEffectiveRosterDivision(staff);
       const isCS = isCleaningServiceDiv(myRosterDiv);
+      const isLCServerCap = isLuckyCatServer(staff.venue, myRosterDiv);
       const sameDiv = (Array.isArray(allStaff) ? allStaff : []).filter((s) => {
         const targetDiv = getEffectiveRosterDivision(s);
-        return isCS
-          ? isCleaningServiceDiv(targetDiv)
-          : (s.venue === staff.venue && targetDiv === myRosterDiv);
+        if (isCS) return isCleaningServiceDiv(targetDiv);
+        if (isLCServerCap) return s.venue === staff.venue && (targetDiv === 'Server' || targetDiv === 'Cashier');
+        return s.venue === staff.venue && targetDiv === myRosterDiv;
       });
       setDivisionStaff(sameDiv);
       setDirtyEntries({});
@@ -128,17 +130,24 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
     if (isOpen) loadData();
   }, [isOpen, weekStart, staff?.id]);
 
-  // Live schedules for this staff's venue & division (Cleaning Service exception: cross-outlet JP & LuckyCat)
+  // Live schedules for this staff's venue & division (Cleaning Service & LuckyCat Server-Cashier exceptions)
   const isCleaningCaptain = isCleaningServiceDiv(getEffectiveRosterDivision(staff));
+  const isLCServerCaptain = isLuckyCatServer(staff?.venue, getEffectiveRosterDivision(staff));
+  const activeEditDivision = isLCServerCaptain ? lcCaptainDiv : getEffectiveRosterDivision(staff);
+  const activeEditStaff = useMemo(() => {
+    if (!isLCServerCaptain) return divisionStaff;
+    return divisionStaff.filter((s) => getEffectiveRosterDivision(s) === lcCaptainDiv);
+  }, [divisionStaff, isLCServerCaptain, lcCaptainDiv]);
+
   const divisionSchedules = useMemo(() => {
     const myDiv = getEffectiveRosterDivision(staff);
-    const filtered = (schedules || []).filter((sc) =>
-      isCleaningCaptain
-        ? isCleaningServiceDiv(sc.division)
-        : (sc.venue === staff?.venue && (sc.division === myDiv || sc.division === staff?.division))
-    );
+    const filtered = (schedules || []).filter((sc) => {
+      if (isCleaningCaptain) return isCleaningServiceDiv(sc.division);
+      if (isLCServerCaptain) return sc.venue === staff?.venue && (sc.division === 'Server' || sc.division === 'Cashier');
+      return sc.venue === staff?.venue && (sc.division === myDiv || sc.division === staff?.division);
+    });
     return expandScheduleOptionsWithFloors(filtered);
-  }, [schedules, staff?.venue, staff?.division, staff?.roster_division, isCleaningCaptain]);
+  }, [schedules, staff?.venue, staff?.division, staff?.roster_division, isCleaningCaptain, isLCServerCaptain]);
 
   const getSchedulesForTargetStaff = (targetStaff) => {
     if (!targetStaff) return divisionSchedules;
@@ -160,7 +169,7 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
     );
   };
 
-  const captainDivKey = getRosterApprovalKey(staff?.venue, getEffectiveRosterDivision(staff));
+  const captainDivKey = getRosterApprovalKey(staff?.venue, activeEditDivision);
   const captainApproval = approvals[captainDivKey] || { status: 'DRAFT' };
   const isRosterPublished = captainApproval.status === 'PUBLISHED';
 
@@ -251,20 +260,20 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
       showToast('Tidak ada perubahan untuk disimpan.', 'info');
       return;
     }
-    const errMsg = validateAndNormalizeServerFloors(list, divisionStaff);
+    const errMsg = validateAndNormalizeServerFloors(list, activeEditStaff);
     if (errMsg) {
       showToast(errMsg, 'error');
       return;
     }
     const weekEntries = [];
-    for (const st of divisionStaff) {
+    for (const st of activeEditStaff) {
       if (!isLuckyCatFloorDivision(st.venue, st.division)) continue;
       for (const d of dates) {
         const c = entriesByStaff[String(st.id)]?.[d.date];
         if (c) weekEntries.push(c);
       }
     }
-    const weekErr = validateAndNormalizeServerFloors(weekEntries, divisionStaff);
+    const weekErr = validateAndNormalizeServerFloors(weekEntries, activeEditStaff);
     if (weekErr) {
       showToast(weekErr, 'error');
       return;
@@ -295,7 +304,7 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
       showToast('Roster minggu ini sudah di-ACC & Terpublish.', 'info');
       return;
     }
-    for (const st of divisionStaff) {
+    for (const st of activeEditStaff) {
       for (const d of dates) {
         const c = entriesByStaff[String(st.id)]?.[d.date];
         if (!c) {
@@ -305,19 +314,19 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
       }
     }
     const weekEntries = [];
-    for (const st of divisionStaff) {
+    for (const st of activeEditStaff) {
       if (!isLuckyCatFloorDivision(st.venue, st.division)) continue;
       for (const d of dates) {
         const c = entriesByStaff[String(st.id)]?.[d.date];
         if (c) weekEntries.push(c);
       }
     }
-    const weekErr = validateAndNormalizeServerFloors(weekEntries, divisionStaff);
+    const weekErr = validateAndNormalizeServerFloors(weekEntries, activeEditStaff);
     if (weekErr) {
       showToast(weekErr, 'error');
       return;
     }
-    const piketErrs = validateLuckyCatServerPiketPerShift(dates, divisionStaff, entriesByStaff);
+    const piketErrs = validateLuckyCatServerPiketPerShift(dates, activeEditStaff, entriesByStaff);
     if (piketErrs.length > 0) {
       showToast(`Piket Toilet wajib tepat 1 orang per shift! ${piketErrs[0]}`, 'error');
       return;
@@ -336,7 +345,7 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
       await submitRosterForApproval({
         weekStart,
         venue: staff.venue,
-        division: getEffectiveRosterDivision(staff),
+        division: activeEditDivision,
         submittedBy: `Captain ${staff.name}`
       });
       await loadData();
@@ -353,7 +362,7 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
     try {
       const res = await copyPreviousWeekRoster({
         weekStart,
-        staffIds: divisionStaff.map((s) => String(s.id)),
+        staffIds: activeEditStaff.map((s) => String(s.id)),
         updatedBy: `Captain ${staff.name}`
       });
       await loadData();
@@ -370,7 +379,7 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
       showToast('Belum ada jadwal shift dari Manager untuk divisi ini.', 'error');
       return;
     }
-    divisionStaff.forEach((st, idx) => {
+    activeEditStaff.forEach((st, idx) => {
       const pool = getSchedulesForTargetStaff(st);
       if (pool.length === 0) return;
       const base = pool[idx % pool.length];
@@ -690,7 +699,8 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
           ) : tab === 'SUMMARY' ? (
             /* VISUAL DIVISION SCHEDULE SUMMARY CARD (Auto-highlights logged-in staff) */
             (() => {
-              const myDiv = getEffectiveRosterDivision(staff);
+              const myDiv = activeEditDivision;
+              const sumStaffList = tab === 'SUMMARY' ? activeEditStaff : divisionStaff;
               const isJP = String(staff?.venue || '').toLowerCase().includes('jp');
               const sheetTitle = `${myDiv.toUpperCase()} ${isJP ? 'JP' : 'LC'}`;
               const isServerLC = !isJP && myDiv.toLowerCase().includes('server');
@@ -772,7 +782,7 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                   const legendRowH = 28;
                   const tableW = nameColW + dates.length * dayColW;
                   const totalW = Math.max(720, tableW + pad * 2);
-                  const tableH = theadH + divisionStaff.length * rowH;
+                  const tableH = theadH + sumStaffList.length * rowH;
                   const legendH = legends.length * legendRowH;
                   const totalH = pad + headerH + tableH + 20 + legendH + pad;
 
@@ -862,7 +872,7 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                   });
 
                   // Staff Rows
-                  divisionStaff.forEach((st, rIdx) => {
+                  sumStaffList.forEach((st, rIdx) => {
                     const y = ty + theadH + rIdx * rowH;
                     const isMe = myIds.includes(String(st.id)) || (st.uuid && myIds.includes(String(st.uuid)));
 
@@ -991,7 +1001,7 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                         </tr>
                       </thead>
                       <tbody>
-                        {divisionStaff.map((st) => {
+                        {sumStaffList.map((st) => {
                           const isMe = myIds.includes(String(st.id)) || (st.uuid && myIds.includes(String(st.uuid)));
                           return (
                             <tr key={st.id} className={isMe ? 'ring-2 ring-inset ring-blue-600' : ''}>
@@ -1056,8 +1066,24 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                   ))}
                 </div>
               )}
+              {isLCServerCaptain && (
+                <div className="bg-[#161b24] border border-slate-800 rounded-2xl p-1 grid grid-cols-2 gap-1">
+                  {['Server', 'Cashier'].map((dv) => (
+                    <button
+                      key={dv}
+                      type="button"
+                      onClick={() => setLcCaptainDiv(dv)}
+                      className={`py-1.5 rounded-xl text-xs font-black cursor-pointer transition ${
+                        lcCaptainDiv === dv ? 'bg-blue-600 text-white shadow' : 'text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      {dv === 'Server' ? '🍽️ Server LC' : '💳 Cashier LC'}
+                    </button>
+                  ))}
+                </div>
+              )}
               {(() => {
-              const piketWarnings = validateLuckyCatServerPiketPerShift(dates, divisionStaff, entriesByStaff);
+              const piketWarnings = validateLuckyCatServerPiketPerShift(dates, activeEditStaff, entriesByStaff);
               return piketWarnings.length > 0 && !isRosterPublished ? (
                 <div className="bg-amber-950/50 border border-amber-500/50 rounded-2xl p-3 space-y-1">
                   <div className="text-[11px] font-black text-amber-300 uppercase flex items-center gap-1.5">
@@ -1151,7 +1177,7 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                     </tr>
                   </thead>
                   <tbody>
-                    {divisionStaff.map((st) => {
+                    {activeEditStaff.map((st) => {
                       const isMe = String(st.id) === String(staff?.id);
                       const lcFloorDiv = isLuckyCatFloorDivision(st.venue, st.division);
                       return (
