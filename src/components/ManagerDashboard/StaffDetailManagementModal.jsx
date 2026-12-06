@@ -1730,7 +1730,10 @@ export default function StaffDetailManagementModal({
                         </div>
                         <div>
                           <div className="text-[10px] font-black text-slate-400 uppercase">Rekening Aktif</div>
-                          <div className="font-black text-emerald-300 mt-0.5">{staffBiodata.nama_rekening} • {staffBiodata.nomor_rekening}</div>
+                          <div className="font-black text-emerald-300 mt-0.5">
+                            {staffBiodata.nama_bank ? `${staffBiodata.nama_bank} • ` : ''}{staffBiodata.nomor_rekening}
+                          </div>
+                          <div className="text-[11px] text-slate-300">a.n. {staffBiodata.nama_rekening}</div>
                         </div>
                       </div>
                       {staffBiodata.foto_ktp_url && (

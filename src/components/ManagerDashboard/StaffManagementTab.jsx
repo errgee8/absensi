@@ -808,8 +808,10 @@ export default function StaffManagementTab({ onStaffUpdated, adminAuth }) {
                         {bio.telp_darurat || '-'}
                       </td>
                       <td className="py-2.5 px-3">
-                        <div className="font-bold text-emerald-300">{bio.nama_rekening || '-'}</div>
-                        <div className="text-[10px] font-mono text-slate-300">{bio.nomor_rekening || '-'}</div>
+                        <div className="font-bold text-emerald-300">
+                          {bio.nama_bank ? `${bio.nama_bank} • ` : ''}{bio.nomor_rekening || '-'}
+                        </div>
+                        <div className="text-[10px] text-slate-300">{bio.nama_rekening || '-'}</div>
                       </td>
                       <td className="py-2.5 px-3 text-center">
                         {bio.foto_ktp_url ? (
