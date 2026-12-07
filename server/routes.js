@@ -9394,6 +9394,36 @@ router.post('/roster/approve', async (req, res) => {
   }
 });
 
+// 19c4. List ALL Pending Weekly Roster Submissions across all weeks (for Manager notification badge & quick ACC queue)
+router.get('/roster/pending-approvals', async (req, res) => {
+  try {
+    const approvalsMap = await getRosterWeekApprovals();
+    const pending = [];
+    for (const [fullKey, rec] of Object.entries(approvalsMap || {})) {
+      if (rec?.status !== 'PENDING_MANAGER') continue;
+      const parts = fullKey.split('::');
+      if (parts.length < 3) continue;
+      const [weekStart, venue, division] = parts;
+      const dEnd = new Date(`${weekStart}T12:00:00Z`);
+      dEnd.setUTCDate(dEnd.getUTCDate() + 6);
+      const weekEnd = !isNaN(dEnd.getTime()) ? dEnd.toISOString().slice(0, 10) : weekStart;
+      pending.push({
+        fullKey,
+        weekStart,
+        weekEnd,
+        venue,
+        division,
+        submittedBy: rec.submittedBy || 'Captain',
+        submittedAt: rec.submittedAt || null
+      });
+    }
+    pending.sort((a, b) => a.weekStart.localeCompare(b.weekStart) || a.division.localeCompare(b.division));
+    res.json({ pendingApprovals: pending });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // 19d. Copy Previous Week Roster
 router.post('/roster/copy-prev', async (req, res) => {
   try {

@@ -31,7 +31,8 @@ import {
   validateLuckyCatServerPiketPerShift,
   getRosterApprovalKey,
   reviewRosterApproval,
-  getDailyShiftBriefing
+  getDailyShiftBriefing,
+  getPendingRosterApprovals
 } from '../../utils/api';
 import { showToast } from '../Common/Toast';
 
@@ -52,7 +53,7 @@ function getDefaultRosterStartWita() {
   return base.toISOString().slice(0, 10);
 }
 
-export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, initialSubTab = 'ROSTER', hideSubNav = false, initialVenueFilter = 'LuckyCat' }) {
+export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPendingApprovalsChange, initialSubTab = 'ROSTER', hideSubNav = false, initialVenueFilter = 'LuckyCat' }) {
   const [subTab, setSubTab] = useState(initialSubTab); // 'SUMMARY' | 'ROSTER' | 'AUDIT' | 'SWAPS'
   const [weekStart, setWeekStart] = useState(() => getDefaultRosterStartWita());
   const [dates, setDates] = useState([]);
@@ -89,19 +90,24 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, initia
   });
   const [briefingData, setBriefingData] = useState(null);
   const [briefingLoading, setBriefingLoading] = useState(false);
+  const [pendingApprovals, setPendingApprovals] = useState([]);
 
   const loadRoster = async () => {
     setLoading(true);
     try {
-      const [rosterRes, allStaff] = await Promise.all([
+      const [rosterRes, allStaff, pendingList] = await Promise.all([
         getRosterWeek(weekStart),
-        getAdminStaffList().catch(() => [])
+        getAdminStaffList().catch(() => []),
+        getPendingRosterApprovals().catch(() => [])
       ]);
       setDates(rosterRes.dates || []);
       setEntriesByStaff(rosterRes.entriesByStaff || {});
       setSchedules(rosterRes.schedules || []);
       setSwaps(rosterRes.swaps || []);
       setApprovals(rosterRes.approvals || {});
+      const pendingArr = Array.isArray(pendingList) ? pendingList : [];
+      setPendingApprovals(pendingArr);
+      if (onPendingApprovalsChange) onPendingApprovalsChange(pendingArr.length);
       const activeStaff = (Array.isArray(allStaff) ? allStaff : []).filter((s) => s.is_active);
       setStaffList(activeStaff);
       setDirtyEntries({});
@@ -340,19 +346,24 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, initia
     }
   };
 
-  const handleManagerApproval = async (venue, division, decision) => {
+  const handleManagerApproval = async (venue, division, decision, targetWeekStart = weekStart) => {
     setSaving(true);
     try {
       const res = await reviewRosterApproval({
-        weekStart,
+        weekStart: targetWeekStart,
         venue,
         division,
         decision,
         approvedBy: adminAuth?.label || 'Manager'
       });
-      if (res?.divKey && res?.approval) {
+      if (res?.divKey && res?.approval && targetWeekStart === weekStart) {
         setApprovals((prev) => ({ ...prev, [res.divKey]: res.approval }));
       }
+      const nextPending = pendingApprovals.filter(
+        (p) => !(p.weekStart === targetWeekStart && getRosterApprovalKey(p.venue, p.division) === getRosterApprovalKey(venue, division))
+      );
+      setPendingApprovals(nextPending);
+      if (onPendingApprovalsChange) onPendingApprovalsChange(nextPending.length);
       await loadRoster();
       showToast(
         decision === 'PUBLISH'
@@ -435,6 +446,19 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, initia
       {!hideSubNav && (
       <div className="bg-[#161b24] border border-slate-800 rounded-3xl p-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            onClick={() => setSubTab('PENDING_APPROVALS')}
+            className={`px-4 py-2 rounded-xl text-xs font-black transition cursor-pointer flex items-center gap-1.5 ${
+              subTab === 'PENDING_APPROVALS' ? 'bg-amber-500 text-slate-950 shadow-md' : 'bg-[#11151d] text-slate-300 hover:text-white border border-slate-800'
+            }`}
+          >
+            <span>📥 ACC Pengajuan Roster</span>
+            {pendingApprovals.length > 0 && (
+              <span className="px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-black animate-pulse">
+                {pendingApprovals.length}
+              </span>
+            )}
+          </button>
           <button
             onClick={() => setSubTab('BRIEFING')}
             className={`px-4 py-2 rounded-xl text-xs font-black transition cursor-pointer ${
@@ -581,6 +605,97 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, initia
               >
                 Refresh Audit
               </button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* SUBTAB -1: DEDICATED PENDING ROSTER APPROVALS QUEUE (ALL WEEKS) */}
+      {subTab === 'PENDING_APPROVALS' && (
+        <div className="bg-[#161b24] border border-slate-800 rounded-3xl p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+            <div>
+              <h3 className="text-sm font-black text-white">📥 Antrean ACC Pengajuan Roster Mingguan ({pendingApprovals.length})</h3>
+              <p className="text-xs text-slate-400 mt-0.5">
+                Semua pengajuan roster dari Captain di seluruh minggu terkumpul di sini — tidak perlu scroll tanggal satu per satu.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={loadRoster}
+              className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+              <span>Refresh</span>
+            </button>
+          </div>
+
+          {pendingApprovals.length === 0 ? (
+            <div className="py-10 text-center space-y-1">
+              <div className="text-2xl">✅</div>
+              <div className="text-xs font-black text-emerald-300">Semua pengajuan roster sudah di-ACC!</div>
+              <div className="text-[11px] text-slate-500">Belum ada roster baru yang menunggu persetujuan Manager.</div>
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              {pendingApprovals.map((item) => {
+                const shortVenue = item.venue === 'ALL' ? 'JP & LC' : item.venue;
+                return (
+                  <div
+                    key={item.fullKey}
+                    className="bg-[#11151d] border border-amber-500/40 rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-3"
+                  >
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="px-2 py-0.5 rounded-lg bg-amber-500/20 border border-amber-400/40 text-amber-300 text-[10px] font-black">
+                          ⏳ MENUNGGU ACC
+                        </span>
+                        <span className="text-sm font-black text-white">
+                          {item.division} • {shortVenue}
+                        </span>
+                      </div>
+                      <div className="text-xs font-bold text-blue-300 font-mono">
+                        📅 Periode: {item.weekStart} s/d {item.weekEnd}
+                      </div>
+                      <div className="text-[11px] text-slate-400">
+                        Diajukan oleh <strong className="text-slate-200">{item.submittedBy}</strong>
+                        {item.submittedAt ? ` • ${new Date(item.submittedAt).toLocaleString('id-ID', { timeZone: 'Asia/Makassar' })} WITA` : ''}
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setWeekStart(item.weekStart);
+                          if (item.venue !== 'ALL') setVenueFilter(item.venue);
+                          setDivisionFilter(item.division);
+                          setSubTab('SUMMARY');
+                        }}
+                        className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold cursor-pointer"
+                      >
+                        👁️ Lihat Jadwal
+                      </button>
+                      <button
+                        type="button"
+                        disabled={saving}
+                        onClick={() => handleManagerApproval(item.venue, item.division, 'PUBLISH', item.weekStart)}
+                        className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black cursor-pointer shadow"
+                      >
+                        ✓ ACC &amp; Publish
+                      </button>
+                      <button
+                        type="button"
+                        disabled={saving}
+                        onClick={() => handleManagerApproval(item.venue, item.division, 'REVISION', item.weekStart)}
+                        className="px-3 py-2 rounded-xl bg-rose-600/20 border border-rose-500/40 text-rose-300 hover:bg-rose-600/30 text-xs font-bold cursor-pointer"
+                      >
+                        ↩️ Revisi
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           )}
         </div>

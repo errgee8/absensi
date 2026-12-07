@@ -1386,6 +1386,13 @@ export async function reviewRosterApproval({ weekStart, venue, division, decisio
   return data;
 }
 
+export async function getPendingRosterApprovals() {
+  const res = await fetch(`${API_BASE}/roster/pending-approvals`);
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Gagal memuat antrean ACC Roster');
+  return data.pendingApprovals || [];
+}
+
 export async function copyPreviousWeekRoster({ weekStart, staffIds, updatedBy }) {
   const res = await fetch(`${API_BASE}/roster/copy-prev`, {
     method: 'POST',

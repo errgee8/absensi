@@ -28,7 +28,7 @@ import StaffAuditTab from './StaffAuditTab';
 import RosterAuditTab from './RosterAuditTab';
 import ExecutiveAnalyticsTab from './ExecutiveAnalyticsTab';
 import { exportMonthlyPayrollReport, exportTimesheetToExcel } from '../../utils/excelExport';
-import { getShifts, getStats, getShiftSchedules, getStaffList, getLeaveRequests, getAnnouncements, getAnnouncementReaders, getPoints, getStaffDayAdjustments, subscribeRealtimeEvents, sendPresenceHeartbeat, authorizeEarlyCheckout, getManagerOvertimeLogs, createManagerOvertimeLog, getRosterSwaps, getRosterAudit } from '../../utils/api';
+import { getShifts, getStats, getShiftSchedules, getStaffList, getLeaveRequests, getAnnouncements, getAnnouncementReaders, getPoints, getStaffDayAdjustments, subscribeRealtimeEvents, sendPresenceHeartbeat, authorizeEarlyCheckout, getManagerOvertimeLogs, createManagerOvertimeLog, getRosterSwaps, getPendingRosterApprovals, getRosterAudit } from '../../utils/api';
 import { getOperationalDateYMD, getOperationalYesterdayYMD, getWitaDateYMD, getAppNow, formatWitaDateTime, formatWitaTimeOnly, formatDuration } from '../../utils/time';
 import { resolveShift, computeShiftLateMinutes } from '../../utils/shiftResolver';
 import { showToast } from '../Common/Toast';
@@ -40,6 +40,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
   const [activeTab, setActiveTab] = useState('AUDIT');
   const [visitedTabs, setVisitedTabs] = useState(() => new Set(['AUDIT', 'LATE_REVIEW']));
   const [pendingSwapsCount, setPendingSwapsCount] = useState(0);
+  const [pendingRosterCount, setPendingRosterCount] = useState(0);
 
   useEffect(() => {
     setVisitedTabs((prev) => {
@@ -245,6 +246,9 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
         ).length;
         setPendingSwapsCount(pending);
       })
+      .catch(() => {});
+    getPendingRosterApprovals()
+      .then((list) => setPendingRosterCount(Array.isArray(list) ? list.length : 0))
       .catch(() => {});
   }, []);
 
@@ -632,12 +636,12 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
             {
               key: 'OPS',
               label: '📋 Operasional & Roster',
-              badge: pendingSwapsCount,
+              badge: pendingSwapsCount + pendingRosterCount,
               items: [
                 { id: 'AUDIT', icon: LayoutDashboard, label: 'Riwayat & Audit Shift' },
                 ...(!isReadOnly && !isStrictViewOnly ? [{ id: 'ANALYTICS', icon: TrendingUp, label: 'Executive Analytics' }] : []),
                 { id: 'ROSTER_SUMMARY', icon: FileSpreadsheet, label: 'Rangkuman Roster (1-Klik)' },
-                { id: 'ROSTER', icon: Calendar, label: 'Roster & Auto-Audit' },
+                { id: 'ROSTER', icon: Calendar, label: 'Roster & Auto-Audit', badge: pendingRosterCount, badgeCls: 'bg-amber-400 text-slate-950 animate-pulse' },
                 { id: 'SWAPS', icon: ArrowLeftRight, label: 'Tukar Shift', badge: pendingSwapsCount, badgeCls: 'bg-amber-400 text-slate-950 animate-pulse' },
                 { id: 'STAFF_AUDIT', icon: Users, label: 'Audit Staff' }
               ]
@@ -1268,6 +1272,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
             <RosterAuditTab
               adminAuth={adminAuth}
               onPendingSwapsChange={setPendingSwapsCount}
+              onPendingApprovalsChange={setPendingRosterCount}
             />
           </div>
         )}
