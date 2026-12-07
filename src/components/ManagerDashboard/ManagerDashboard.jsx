@@ -171,10 +171,11 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
   };
 
   const departments = [
-    'Server and Cashier',
+    'Server',
+    'Cashier',
+    'Bar',
     'Cleaning Service',
     'Storage Staff',
-    'Bar, Cashier, and Server',
     'Kitchen',
     'Management'
   ];

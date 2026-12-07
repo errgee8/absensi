@@ -1620,7 +1620,7 @@ export async function exportMonthlyPayrollReport({
   const lcStaff = (allStaff || []).filter((s) => !(s.venue || '').toLowerCase().includes('jp'));
 
   // Sort staff within division
-  const divisionOrderJP = ['Server and Cashier', 'Cleaning Service', 'Storage Staff', 'Management'];
+  const divisionOrderJP = ['Server', 'Cashier', 'Cleaning Service', 'Storage Staff', 'Management'];
   const divisionOrderLC = ['Bar', 'Server', 'Cashier', 'Bar, Cashier, and Server', 'Kitchen', 'Cleaning Service', 'Management'];
 
   const sortStaffByDivision = (staffList, orderList) => {

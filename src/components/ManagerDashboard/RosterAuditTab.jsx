@@ -185,7 +185,7 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
     const set = new Set(
       staffList
         .filter((s) => !isExcludedFromRoster(s) && (venueFilter === 'ALL' || s.venue === venueFilter))
-        .map((s) => s.division)
+        .map((s) => s.roster_division || s.division)
         .filter(Boolean)
     );
     return Array.from(set);
@@ -194,10 +194,11 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
   const filteredStaff = useMemo(() => {
     return staffList.filter((s) => {
       if (isExcludedFromRoster(s)) return false;
-      const isCS = String(s.roster_division || s.division || '').toLowerCase().includes('cleaning');
+      const effDiv = s.roster_division || s.division || '';
+      const isCS = String(effDiv).toLowerCase().includes('cleaning');
       if (isCS && divisionFilter.toLowerCase().includes('cleaning')) return true;
       if (venueFilter !== 'ALL' && s.venue !== venueFilter) return false;
-      if (divisionFilter !== 'ALL' && s.division !== divisionFilter) return false;
+      if (divisionFilter !== 'ALL' && effDiv !== divisionFilter && s.division !== divisionFilter) return false;
       return true;
     });
   }, [staffList, venueFilter, divisionFilter]);
@@ -242,8 +243,9 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
     let prevNote = entriesByStaff[sid]?.[date]?.note || '';
     let resolvedOpt = option;
     if (option && !option.isOff) {
+      const effDiv = staff.roster_division || staff.division;
       const match = schedules.find(
-        (sc) => sc.venue === staff.venue && sc.division === staff.division && sc.start_time === option.start_time
+        (sc) => sc.venue === staff.venue && (sc.division === effDiv || sc.division === staff.division) && sc.start_time === option.start_time
       );
       if (match) {
         resolvedOpt = { ...match, floor: option.floor || '' };
@@ -401,7 +403,8 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
       return;
     }
     filteredStaff.forEach((st, idx) => {
-      const staffShifts = availableShifts.filter((sc) => sc.division === st.division);
+      const effDiv = st.roster_division || st.division;
+      const staffShifts = availableShifts.filter((sc) => sc.division === effDiv || sc.division === st.division);
       const pool = staffShifts.length > 0 ? staffShifts : availableShifts;
       const baseShift = pool[idx % pool.length];
       dates.forEach((d, dIdx) => {

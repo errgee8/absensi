@@ -66,7 +66,7 @@ export default function StaffManagementTab({ onStaffUpdated, adminAuth }) {
   const [savingDivId, setSavingDivId] = useState(null);
   const ROSTER_DIV_OPTIONS = ['Cashier', 'Server', 'Bar', 'Kitchen', 'Cleaning Service', 'Storage Staff', 'Sound / Operator', 'Management'];
   const VENUE_OPTIONS = ['LuckyCat', 'JP Karaoke'];
-  const DIVISION_OPTIONS = ['Server', 'Cashier', 'Bar', 'Kitchen', 'Cleaning Service', 'Storage Staff', 'Sound / Operator', 'Server and Cashier', 'Management'];
+  const DIVISION_OPTIONS = ['Server', 'Cashier', 'Bar', 'Kitchen', 'Cleaning Service', 'Storage Staff', 'Sound / Operator', 'Management'];
 
   const handleUpdateStaffAssignment = async (staff, patch) => {
     setSavingDivId(staff.id);
@@ -221,7 +221,7 @@ export default function StaffManagementTab({ onStaffUpdated, adminAuth }) {
     'JP Karaoke': [
       {
         role: 'Cashier',
-        division: 'Server and Cashier',
+        division: 'Cashier',
         label: 'Cashier (2 Shift)',
         description: 'Shift 1: 13:30 - 22:00 | Shift 2: 18:30 - 03:00 (Tanpa Istirahat)',
         start_time: '13:30',
@@ -230,7 +230,7 @@ export default function StaffManagementTab({ onStaffUpdated, adminAuth }) {
       },
       {
         role: 'Server',
-        division: 'Server and Cashier',
+        division: 'Server',
         label: 'Server (2 Shift)',
         description: 'Shift 1: 13:30 - 22:00 | Shift 2: 18:30 - 03:00 (Tanpa Istirahat)',
         start_time: '13:30',

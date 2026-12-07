@@ -5,9 +5,11 @@
  */
 
 export const DEFAULT_SHIFT_SCHEDULES = [
-  // JP Karaoke - Server and Cashier
-  { venue: 'JP Karaoke', division: 'Server and Cashier', shift_number: 1, name: 'Shift 1', start_time: '13:00', end_time: '22:00' },
-  { venue: 'JP Karaoke', division: 'Server and Cashier', shift_number: 2, name: 'Shift 2', start_time: '18:30', end_time: '03:00' },
+  // JP Karaoke - Server & Cashier (Terpisah)
+  { venue: 'JP Karaoke', division: 'Server', shift_number: 1, name: 'Shift 1', start_time: '13:30', end_time: '22:00' },
+  { venue: 'JP Karaoke', division: 'Server', shift_number: 2, name: 'Shift 2', start_time: '18:30', end_time: '03:00' },
+  { venue: 'JP Karaoke', division: 'Cashier', shift_number: 1, name: 'Shift 1', start_time: '13:30', end_time: '22:00' },
+  { venue: 'JP Karaoke', division: 'Cashier', shift_number: 2, name: 'Shift 2', start_time: '18:30', end_time: '03:00' },
 
   // JP Karaoke - Cleaning Service
   { venue: 'JP Karaoke', division: 'Cleaning Service', shift_number: 1, name: 'Shift 1', start_time: '10:00', end_time: '19:00' },

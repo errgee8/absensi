@@ -57,7 +57,8 @@ export default function ShiftSchedulesTab() {
       'Lainnya (Ketik Manual)'
     ],
     'JP Karaoke': [
-      'Server and Cashier',
+      'Server',
+      'Cashier',
       'Cleaning Service',
       'Storage Staff',
       'Management',
