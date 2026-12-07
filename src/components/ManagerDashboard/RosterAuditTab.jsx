@@ -828,14 +828,15 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, initia
           const isMorning = !Number.isNaN(startH) && startH < 14;
           const lcFloorDiv = st && isLuckyCatFloorDivision(st.venue, st.division);
           const isNight = !Number.isNaN(startH) && startH >= 18;
+          const isMiddle = !isMorning && !isNight;
           const effectiveFloor = cell.floor || (lcFloorDiv && !isNight ? 'Lt. 3' : '');
           const isLt1 = String(effectiveFloor).toLowerCase().includes('1');
           const isLt3 = String(effectiveFloor).toLowerCase().includes('3');
-          let bg = isMorning ? (isLt1 ? '#ddd6fe' : '#7dd3fc') : (isLt1 ? '#e9d5ff' : '#fed7aa');
+          let bg = isMorning ? (isLt1 ? '#ddd6fe' : '#7dd3fc') : isMiddle ? '#99f6e4' : (isLt1 ? '#e9d5ff' : '#fed7aa');
           const noteLower = String(cell.note || '').toLowerCase();
           if (noteLower.includes('lt 1') || noteLower.includes('lantai 1')) bg = '#f0abfc';
           else if (cell.note) bg = '#fde047';
-          const baseLabel = isMorning ? 'Morning' : 'Night';
+          const baseLabel = isMorning ? 'Morning' : isMiddle ? 'Middle' : 'Night';
           const title = isLt1
             ? `${baseLabel} (Lt. 1)`
             : isLt3

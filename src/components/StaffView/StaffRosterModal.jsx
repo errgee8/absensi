@@ -714,16 +714,17 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                 if (cell.isOff) return { bg: '#86efac', title: 'Off', sub: '' };
                 const startH = cell.startTime ? parseInt(String(cell.startTime).slice(0, 2), 10) : 10;
                 const isMorning = !Number.isNaN(startH) && startH < 14;
-                const lcFloorDiv = isLuckyCatFloorDivision(staff?.venue, myDiv);
                 const isNight = !Number.isNaN(startH) && startH >= 18;
+                const isMiddle = !isMorning && !isNight;
+                const lcFloorDiv = isLuckyCatFloorDivision(staff?.venue, myDiv);
                 const effectiveFloor = cell.floor || (lcFloorDiv && !isNight ? 'Lt. 3' : '');
                 const isLt1 = String(effectiveFloor).toLowerCase().includes('1');
                 const isLt3 = String(effectiveFloor).toLowerCase().includes('3');
-                let bg = isMorning ? (isLt1 ? '#ddd6fe' : '#7dd3fc') : (isLt1 ? '#e9d5ff' : '#fed7aa');
+                let bg = isMorning ? (isLt1 ? '#ddd6fe' : '#7dd3fc') : isMiddle ? '#99f6e4' : (isLt1 ? '#e9d5ff' : '#fed7aa');
                 const noteLower = String(cell.note || '').toLowerCase();
                 if (noteLower.includes('lt 1') || noteLower.includes('lantai 1')) bg = '#f0abfc';
                 else if (cell.note) bg = '#fde047';
-                const baseLabel = isMorning ? 'Morning' : 'Night';
+                const baseLabel = isMorning ? 'Morning' : isMiddle ? 'Middle' : 'Night';
                 const title = isLt1
                   ? `${baseLabel} (Lt. 1)`
                   : isLt3
@@ -736,14 +737,18 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
               };
 
               const legends = [
-                ...divisionSchedules.map((sc) => {
+                ...divisionSchedules
+                  .filter((sc) => !isLCServerCaptain || sc.division === myDiv)
+                  .map((sc) => {
                   const h = sc.start_time ? parseInt(String(sc.start_time).slice(0, 2), 10) : 10;
                   const isM = !Number.isNaN(h) && h < 14;
+                  const isN = !Number.isNaN(h) && h >= 18;
+                  const isMid = !isM && !isN;
                   const isLt1 = String(sc.floor || '').toLowerCase().includes('1');
                   return {
-                    label: `${sc.floor ? sc.floor + ' • ' : ''}${isM ? 'Morning' : 'Night'} (${sc.name})`,
+                    label: `${sc.floor ? sc.floor + ' • ' : ''}${isM ? 'Morning' : isMid ? 'Middle' : 'Night'} (${sc.name})`,
                     desc: `${sc.start_time} - ${sc.end_time}`,
-                    bg: isM ? '#7dd3fc' : isLt1 ? '#e9d5ff' : '#fed7aa'
+                    bg: isM ? '#7dd3fc' : isMid ? '#99f6e4' : isLt1 ? '#e9d5ff' : '#fed7aa'
                   };
                 }),
                 { label: 'Off', desc: 'Libur', bg: '#86efac' },
