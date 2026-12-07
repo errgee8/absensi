@@ -60,6 +60,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
   const [pendingPointsCount, setPendingPointsCount] = useState(0);
   const [pendingOvertimeCount, setPendingOvertimeCount] = useState(0);
   const [pendingLateCount, setPendingLateCount] = useState(0);
+  const [mangkirAlerts, setMangkirAlerts] = useState([]);
   const [overtimeSummaryByStaff, setOvertimeSummaryByStaff] = useState({});
   const [auditViewMode, setAuditViewMode] = useState('SHIFT_LOGS'); // 'SHIFT_LOGS' | 'HOD_SUMMARY'
   const [editingShift, setEditingShift] = useState(null);
@@ -304,7 +305,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
         adjMonthKeys.push(currentMonthKey);
       }
 
-      const [shiftsData, statsData, staffListData, leaveData, otRes, ptData, adjResults] = await Promise.all([
+      const [shiftsData, statsData, staffListData, leaveData, otRes, ptData, auditTodayRes, adjResults] = await Promise.all([
         getShifts({
           startDate,
           endDate,
@@ -318,8 +319,49 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
         getLeaveRequests({}).catch(() => []),
         getManagerOvertimeLogs().catch(() => ({ logs: [] })),
         getPoints({ cycleKey: 'ALL' }).catch(() => ({ staffTotals: [] })),
+        getRosterAudit({ startDate: currentOpToday, endDate: currentOpToday, venue: venue || 'ALL' }).catch(() => null),
         Promise.all(adjMonthKeys.map((ym) => getStaffDayAdjustments(ym).catch(() => ({ adjustments: [] }))))
       ]);
+
+      const nowWitaParts = (() => {
+        const parts = new Intl.DateTimeFormat('en-CA', {
+          timeZone: 'Asia/Makassar',
+          year: 'numeric', month: '2-digit', day: '2-digit',
+          hour: '2-digit', minute: '2-digit', hour12: false
+        }).formatToParts(now);
+        const m = {};
+        for (const p of parts) m[p.type] = p.value;
+        const h = Number(m.hour === '24' ? 0 : m.hour);
+        return { ymd: `${m.year}-${m.month}-${m.day}`, mins: h * 60 + Number(m.minute) };
+      })();
+      const isAlpaPastGrace = (dateYmd, startTimeStr) => {
+        if (!dateYmd) return false;
+        if (dateYmd < nowWitaParts.ymd) return true;
+        if (dateYmd > nowWitaParts.ymd) return false;
+        if (!startTimeStr || !/^\d{1,2}:\d{2}/.test(String(startTimeStr))) return false;
+        const [hh, mm] = String(startTimeStr).split(':').map(Number);
+        return nowWitaParts.mins >= (hh * 60 + mm + 30);
+      };
+      const detectedMangkir = [];
+      for (const row of auditTodayRes?.rows || []) {
+        if (!row.alpaDays) continue;
+        for (const f of row.findings || []) {
+          if (f.type !== 'ALPA') continue;
+          const dm = row.dailyMatrix?.[f.date];
+          if (isAlpaPastGrace(f.date, dm?.startTime)) {
+            detectedMangkir.push({
+              staffId: row.staffId,
+              name: row.name,
+              venue: row.venue,
+              division: row.division,
+              date: f.date,
+              rosterLabel: f.rosterLabel,
+              startTime: dm?.startTime || ''
+            });
+          }
+        }
+      }
+      setMangkirAlerts(detectedMangkir);
 
       const rawLeave = Array.isArray(leaveData) ? leaveData : [];
       const cleanLeave = rawLeave.filter((lr) => {
@@ -902,6 +944,48 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                 </div>
               </div>
             </div>
+
+            {mangkirAlerts.length > 0 && (
+              <div className="bg-rose-950/40 border border-rose-500/50 rounded-2xl p-4 shadow-lg space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="px-2.5 py-1 rounded-xl bg-rose-600 text-white text-[11px] font-black tracking-wide animate-pulse">
+                      🚨 FLAG MANGKIR / ALPA ({mangkirAlerts.length})
+                    </span>
+                    <span className="text-xs font-bold text-rose-200">
+                      Staff terjadwal masuk hari ini tetapi belum check-in dan tidak ada izin disetujui
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('ROSTER')}
+                    className="px-3 py-1.5 rounded-xl bg-rose-600/30 hover:bg-rose-600/50 border border-rose-400/40 text-rose-100 text-[11px] font-black transition cursor-pointer"
+                  >
+                    Buka Roster & Auto-Audit →
+                  </button>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                  {mangkirAlerts.map((item) => (
+                    <div
+                      key={`${item.staffId}-${item.date}`}
+                      className="bg-[#161b24]/90 border border-rose-500/40 rounded-xl px-3 py-2 flex items-center justify-between gap-2"
+                    >
+                      <div className="min-w-0">
+                        <div className="text-xs font-black text-white truncate">
+                          ❌ {item.name} <span className="text-[10px] font-mono text-slate-400">({item.staffId})</span>
+                        </div>
+                        <div className="text-[10px] text-rose-300 font-bold truncate">
+                          {item.venue} • {item.division} • {item.rosterLabel}
+                        </div>
+                      </div>
+                      <span className="shrink-0 px-2 py-0.5 rounded-lg bg-rose-600 text-white text-[10px] font-black">
+                        MANGKIR
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
             <FilterBar
               dateRange={dateRange}

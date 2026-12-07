@@ -812,24 +812,48 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
                                 <span className="text-emerald-300 font-mono">{r.staff.length} orang</span>
                               </div>
                               <div className="flex flex-wrap gap-1.5">
-                                {r.staff.map((st) => (
-                                  <span
-                                    key={st.name}
-                                    className={`px-2.5 py-1 rounded-xl text-[11px] font-black border inline-flex items-center gap-1 ${
-                                      st.status === 'MATCH'
-                                        ? 'bg-emerald-500/15 text-emerald-200 border-emerald-500/40'
-                                        : st.status === 'MISMATCH'
-                                          ? 'bg-amber-500/15 text-amber-200 border-amber-500/40'
-                                          : 'bg-rose-500/15 text-rose-200 border-rose-500/40'
-                                    }`}
-                                  >
-                                    <span>{st.status === 'MATCH' ? '✅' : st.status === 'MISMATCH' ? '⚠️' : '❌'}</span>
-                                    <span>{st.name}</span>
-                                    {st.checkInTime && (
-                                      <span className="text-[9px] opacity-80 font-mono">({st.checkInTime}{st.isLate ? ' Telat' : ''})</span>
-                                    )}
-                                  </span>
-                                ))}
+                                {r.staff.map((st) => {
+                                  const isMangkir = (() => {
+                                    if (st.status !== 'ABSENT') return false;
+                                    const parts = new Intl.DateTimeFormat('en-CA', {
+                                      timeZone: 'Asia/Makassar',
+                                      year: 'numeric', month: '2-digit', day: '2-digit',
+                                      hour: '2-digit', minute: '2-digit', hour12: false
+                                    }).formatToParts(new Date());
+                                    const pm = {};
+                                    for (const p of parts) pm[p.type] = p.value;
+                                    const todayYmd = `${pm.year}-${pm.month}-${pm.day}`;
+                                    if (briefingDate < todayYmd) return true;
+                                    if (briefingDate > todayYmd) return false;
+                                    if (!r.startTime || !/^\d{1,2}:\d{2}/.test(String(r.startTime))) return false;
+                                    const [hh, mm] = String(r.startTime).split(':').map(Number);
+                                    const nowMins = (Number(pm.hour === '24' ? 0 : pm.hour) * 60) + Number(pm.minute);
+                                    return nowMins >= (hh * 60 + mm + 30);
+                                  })();
+                                  return (
+                                    <span
+                                      key={st.name}
+                                      className={`px-2.5 py-1 rounded-xl text-[11px] font-black border inline-flex items-center gap-1 ${
+                                        st.status === 'MATCH'
+                                          ? 'bg-emerald-500/15 text-emerald-200 border-emerald-500/40'
+                                          : st.status === 'MISMATCH'
+                                            ? 'bg-amber-500/15 text-amber-200 border-amber-500/40'
+                                            : 'bg-rose-500/15 text-rose-200 border-rose-500/40'
+                                      }`}
+                                    >
+                                      <span>{st.status === 'MATCH' ? '✅' : st.status === 'MISMATCH' ? '⚠️' : '❌'}</span>
+                                      <span>{st.name}</span>
+                                      {isMangkir && (
+                                        <span className="text-[9px] px-1.5 py-0.5 rounded bg-rose-600 text-white font-black tracking-wide">
+                                          MANGKIR
+                                        </span>
+                                      )}
+                                      {st.checkInTime && (
+                                        <span className="text-[9px] opacity-80 font-mono">({st.checkInTime}{st.isLate ? ' Telat' : ''})</span>
+                                      )}
+                                    </span>
+                                  );
+                                })}
                               </div>
                             </div>
                           ))}
