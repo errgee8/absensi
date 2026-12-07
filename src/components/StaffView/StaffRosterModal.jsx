@@ -21,6 +21,7 @@ import {
   respondPeerRosterSwap,
   getStaffList,
   getRosterToiletAlerts,
+  getCaptainDivisionLeaves,
   isLuckyCatServer,
   isLuckyCatFloorDivision,
   expandScheduleOptionsWithFloors,
@@ -73,6 +74,8 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
   const [divisionStaff, setDivisionStaff] = useState([]);
   const [dirtyEntries, setDirtyEntries] = useState({});
   const [toiletAlerts, setToiletAlerts] = useState([]);
+  const [captainLeaves, setCaptainLeaves] = useState([]);
+  const [leaveFilterStatus, setLeaveFilterStatus] = useState('ALL');
   const [approvals, setApprovals] = useState({});
   const [myApprovalStatus, setMyApprovalStatus] = useState('PUBLISHED');
   const [saving, setSaving] = useState(false);
@@ -93,13 +96,15 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
     if (!staff?.id) return;
     setLoading(true);
     try {
-      const [myRes, weekRes, allStaff, toiletAlertsRes] = await Promise.all([
+      const [myRes, weekRes, allStaff, toiletAlertsRes, capLeavesList] = await Promise.all([
         getMyRoster(staff.id, weekStart),
         getRosterWeek(weekStart).catch(() => ({ entriesByStaff: {} })),
         getStaffList('ALL').catch(() => []),
-        isCaptain ? getRosterToiletAlerts().catch(() => ({ alerts: [] })) : Promise.resolve({ alerts: [] })
+        isCaptain ? getRosterToiletAlerts().catch(() => ({ alerts: [] })) : Promise.resolve({ alerts: [] }),
+        isCaptain ? getCaptainDivisionLeaves(staff.id).catch(() => []) : Promise.resolve([])
       ]);
       setToiletAlerts(Array.isArray(toiletAlertsRes?.alerts) ? toiletAlertsRes.alerts : []);
+      setCaptainLeaves(Array.isArray(capLeavesList) ? capLeavesList : []);
       setDates(myRes.dates || []);
       setMyDays(myRes.myDays || {});
       setMySwaps(myRes.swaps || []);
@@ -514,7 +519,7 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
             <h3 className="text-sm font-black text-white flex items-center gap-2">
               <Calendar className="w-4 h-4 text-blue-400" />
               <span>
-                {tab === 'CAPTAIN' ? 'Atur Roster Divisi (Captain)' : tab === 'SUMMARY' ? 'Rangkuman Jadwal Divisi' : 'Jadwal Roster Saya'}
+                {tab === 'CAPTAIN' ? 'Atur Roster Divisi (Captain)' : tab === 'SUMMARY' ? 'Rangkuman Jadwal Divisi' : tab === 'LEAVES' ? 'Daftar Izin Staff Divisi' : 'Jadwal Roster Saya'}
               </span>
             </h3>
             <p className="text-[11px] text-slate-400 font-bold">{staff?.venue} • {getEffectiveRosterDivision(staff)}</p>
@@ -526,33 +531,48 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
 
         {/* Mode Switcher (All Staff: Jadwal Saya & Rangkuman Divisi; Captain adds Atur Roster) */}
         <div className="px-4 pt-3">
-          <div className={`bg-[#161b24] border border-slate-800 rounded-2xl p-1 grid ${isCaptain ? 'grid-cols-3' : 'grid-cols-2'} gap-1`}>
+          <div className={`bg-[#161b24] border border-slate-800 rounded-2xl p-1 grid ${isCaptain ? 'grid-cols-4' : 'grid-cols-2'} gap-1`}>
             <button
               onClick={() => setTab('MY')}
-              className={`py-2 rounded-xl text-[11px] sm:text-xs font-black cursor-pointer ${
+              className={`py-2 rounded-xl text-[10.5px] sm:text-xs font-black cursor-pointer ${
                 tab === 'MY' ? 'bg-blue-600 text-white' : 'text-slate-400'
               }`}
             >
-              📅 Jadwal Saya
+              📅 Jadwal
             </button>
             <button
               onClick={() => setTab('SUMMARY')}
-              className={`py-2 rounded-xl text-[11px] sm:text-xs font-black cursor-pointer ${
+              className={`py-2 rounded-xl text-[10.5px] sm:text-xs font-black cursor-pointer ${
                 tab === 'SUMMARY' ? 'bg-blue-600 text-white' : 'text-slate-400'
               }`}
             >
               📊 Rangkuman
             </button>
             {isCaptain && (
-              <button
-                onClick={() => setTab('CAPTAIN')}
-                className={`py-2 rounded-xl text-[11px] sm:text-xs font-black cursor-pointer flex items-center justify-center gap-1 ${
-                  tab === 'CAPTAIN' ? 'bg-blue-600 text-white' : 'text-slate-400'
-                }`}
-              >
-                <Star className="w-3.5 h-3.5" />
-                <span>Atur Roster</span>
-              </button>
+              <>
+                <button
+                  onClick={() => setTab('CAPTAIN')}
+                  className={`py-2 rounded-xl text-[10.5px] sm:text-xs font-black cursor-pointer flex items-center justify-center gap-1 ${
+                    tab === 'CAPTAIN' ? 'bg-blue-600 text-white' : 'text-slate-400'
+                  }`}
+                >
+                  <Star className="w-3 h-3 shrink-0" />
+                  <span>Atur Roster</span>
+                </button>
+                <button
+                  onClick={() => setTab('LEAVES')}
+                  className={`py-2 rounded-xl text-[10.5px] sm:text-xs font-black cursor-pointer flex items-center justify-center gap-1 ${
+                    tab === 'LEAVES' ? 'bg-amber-500 text-slate-950' : 'text-slate-400'
+                  }`}
+                >
+                  <span>📋 Izin</span>
+                  {captainLeaves.filter((l) => l.status === 'PENDING').length > 0 && (
+                    <span className="px-1.5 py-0.2 rounded-full bg-rose-500 text-white text-[9px] font-black">
+                      {captainLeaves.filter((l) => l.status === 'PENDING').length}
+                    </span>
+                  )}
+                </button>
+              </>
             )}
           </div>
         </div>
@@ -1055,6 +1075,87 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                 </div>
               );
             })()
+          ) : tab === 'LEAVES' ? (
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="text-xs font-black text-white">📋 Daftar Pengajuan Izin / Cuti / Sakit Staff</div>
+                <div className="flex gap-1">
+                  {[
+                    { id: 'ALL', label: 'Semua' },
+                    { id: 'PENDING', label: 'Menunggu ACC' },
+                    { id: 'APPROVED', label: 'Di-ACC' },
+                    { id: 'REJECTED', label: 'Ditolak' }
+                  ].map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => setLeaveFilterStatus(f.id)}
+                      className={`px-2.5 py-1 rounded-lg text-[10px] font-black border cursor-pointer ${
+                        leaveFilterStatus === f.id
+                          ? 'bg-blue-600 text-white border-blue-400'
+                          : 'bg-[#161b24] text-slate-400 border-slate-800'
+                      }`}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {(() => {
+                const list = captainLeaves.filter((lv) => {
+                  if (leaveFilterStatus === 'ALL') return true;
+                  if (leaveFilterStatus === 'APPROVED') return lv.status === 'APPROVED' || lv.status === 'ADJUSTED';
+                  return lv.status === leaveFilterStatus;
+                });
+                if (list.length === 0) {
+                  return (
+                    <div className="py-10 text-center text-xs text-slate-400 bg-[#161b24] border border-slate-800 rounded-2xl">
+                      Belum ada pengajuan izin/cuti pada filter ini.
+                    </div>
+                  );
+                }
+                return (
+                  <div className="space-y-2">
+                    {list.map((lv) => {
+                      const isApp = lv.status === 'APPROVED' || lv.status === 'ADJUSTED';
+                      const isRej = lv.status === 'REJECTED';
+                      return (
+                        <div key={lv.id} className="bg-[#161b24] border border-slate-800 rounded-2xl p-3 space-y-1.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <div>
+                              <span className="text-xs font-black text-white">{lv.staff_name}</span>
+                              {lv.staff_division && (
+                                <span className="ml-1.5 text-[10px] text-slate-400 font-bold">({lv.staff_division})</span>
+                              )}
+                            </div>
+                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-black border ${
+                              isApp
+                                ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
+                                : isRej
+                                  ? 'bg-rose-500/15 text-rose-300 border-rose-500/40'
+                                  : 'bg-amber-500/15 text-amber-300 border-amber-500/40'
+                            }`}>
+                              {isApp ? '✅ Di-ACC Manager' : isRej ? '❌ Ditolak' : '⏳ Menunggu ACC'}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-2 text-[11px] font-bold text-blue-300">
+                            <span className="px-1.5 py-0.5 rounded bg-blue-500/15 border border-blue-500/30 text-[10px]">{lv.type}</span>
+                            <span className="font-mono">
+                              {lv.start_date}{lv.end_date && lv.end_date !== lv.start_date ? ` s/d ${lv.end_date}` : ''}
+                            </span>
+                          </div>
+                          <div className="text-[11px] text-slate-300 bg-[#11151d] border border-slate-800/80 rounded-xl px-2.5 py-1.5">
+                            <span className="text-[10px] font-black text-slate-400 uppercase mr-1">Alasan:</span>
+                            <span>{lv.reason || '-'}</span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })()}
+            </div>
           ) : (
             /* CAPTAIN PORTRAIT 1-THUMB ROSTER */
             <div className="space-y-3">

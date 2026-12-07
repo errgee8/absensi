@@ -9496,6 +9496,61 @@ router.get('/roster/my', async (req, res) => {
   }
 });
 
+// 19e2. Captain View: Division Leave Requests (Who, Status, Reason)
+router.get('/roster/captain-leaves', async (req, res) => {
+  try {
+    const { staffId } = req.query;
+    if (!staffId) return res.status(400).json({ error: 'staffId wajib diisi.' });
+    const [allStaff, leaves, divMap] = await Promise.all([
+      loadAllActiveStaffBasic(),
+      loadAllLeaveRequestsSafe(),
+      getRosterDivisionsMap().catch(() => ({}))
+    ]);
+    const cap = allStaff.find(
+      (s) => String(s.id) === String(staffId) || String(s.uuid) === String(staffId) || String(s.legacy_code) === String(staffId)
+    );
+    if (!cap) return res.json({ leaves: [] });
+    const capDiv = resolveEffectiveRosterDivision(cap, divMap);
+    const isCS = String(capDiv || '').toLowerCase().includes('cleaning');
+    const isLCServerCap = String(cap.venue || '').replace(/\s+/g, '').toLowerCase() === 'luckycat' && String(capDiv || '').trim().toLowerCase() === 'server';
+
+    const allowedIds = new Set();
+    for (const s of allStaff) {
+      const tDiv = resolveEffectiveRosterDivision(s, divMap);
+      const match = isCS
+        ? String(tDiv || '').toLowerCase().includes('cleaning')
+        : isLCServerCap
+          ? (s.venue === cap.venue && (tDiv === 'Server' || tDiv === 'Cashier'))
+          : (s.venue === cap.venue && tDiv === capDiv);
+      if (match) {
+        [s.id, s.uuid, s.legacy_code].filter(Boolean).forEach((k) => allowedIds.add(String(k)));
+      }
+    }
+
+    const filtered = (leaves || [])
+      .filter((lv) => allowedIds.has(String(lv.staff_id)))
+      .map((lv) => ({
+        id: lv.id,
+        staff_id: lv.staff_id,
+        staff_name: lv.staff_name || 'Staff',
+        staff_division: lv.staff_division || '',
+        type: lv.type || lv.category || 'IZIN',
+        category: lv.category || '',
+        start_date: lv.approved_start_date || lv.start_date || lv.date || '',
+        end_date: lv.approved_end_date || lv.end_date || lv.start_date || lv.date || '',
+        status: String(lv.status || 'PENDING').toUpperCase(),
+        reason: lv.reason || '-',
+        reviewed_by: lv.reviewed_by || '',
+        created_at: lv.created_at || ''
+      }))
+      .sort((a, b) => String(b.start_date || b.created_at).localeCompare(String(a.start_date || a.created_at)));
+
+    res.json({ leaves: filtered });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // 19f. Sudden Shift Swap Requests (Mandatory Reason + Manager ACC)
 router.get('/roster/swaps', async (req, res) => {
   try {

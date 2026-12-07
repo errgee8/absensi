@@ -1413,6 +1413,13 @@ export async function getMyRoster(staffId, weekStart) {
   return data;
 }
 
+export async function getCaptainDivisionLeaves(staffId) {
+  const res = await fetch(`${API_BASE}/roster/captain-leaves?staffId=${encodeURIComponent(staffId)}`);
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Gagal memuat daftar izin staff');
+  return data.leaves || [];
+}
+
 export async function getRosterSwaps() {
   const res = await fetch(`${API_BASE}/roster/swaps`);
   const data = await res.json();
