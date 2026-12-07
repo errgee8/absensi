@@ -292,9 +292,10 @@ function buildVenuePayrollSheet({
       overtimeDetails.push(`• ${shortDate} (${timeRange}) [${accLabel}]${reasonTxt}`);
     });
 
-    // 5. Total Points (0 if none)
+    // 5. Total Points (0 if none) & Service Charge Deduction (-Rp 5.000 per minus point, 0 if >= 0)
     const ptEntry = (staffPointTotals || []).find((p) => matchesStaff(p));
     const totalPoints = Number(ptEntry?.total_points ?? 0);
+    const serviceChargeDeduction = totalPoints < 0 ? totalPoints * 5000 : 0;
 
     // Notes / Attention Flag indicator (CLEAR if no heavy lateness, heavy leave, heavy minus points, or special anomalies)
     const attentionFlags = [];
@@ -340,6 +341,7 @@ function buildVenuePayrollSheet({
       totalOvertimeMinutes,
       overtimeDetails,
       totalPoints,
+      serviceChargeDeduction,
       statusLabel,
       statusBg,
       statusText
@@ -354,7 +356,7 @@ function buildVenuePayrollSheet({
   const venueTotalIzin = staffMetrics.reduce((sum, s) => sum + s.totalIzinDays, 0);
 
   // 1. BANNER TITLE ROW (Row 1)
-  worksheet.mergeCells('A1:M1');
+  worksheet.mergeCells('A1:N1');
   const titleCell = worksheet.getCell('A1');
   titleCell.value = `${venueTitle} — REKAPITULASI ABSENSI & PERHITUNGAN GAJI`;
   titleCell.font = { name: 'Segoe UI', size: 14, bold: true, color: { argb: 'FFFFFFFF' } };
@@ -363,12 +365,12 @@ function buildVenuePayrollSheet({
   worksheet.getRow(1).height = 36;
 
   // 2. SUBTITLE & METADATA (Row 2)
-  worksheet.mergeCells('A2:M2');
+  worksheet.mergeCells('A2:N2');
   const subCell = worksheet.getCell('A2');
   const startFmt = periodStart ? formatWitaDateOnly(periodStart) : '-';
   const endFmt = periodEnd ? formatWitaDateOnly(periodEnd) : '-';
   const cleanExportTime = String(exportTimestamp || '').replace(/\s*WITA\s*$/i, '') + ' WITA';
-  subCell.value = `Periode: ${startFmt} s/d ${endFmt}  |  Exported: ${cleanExportTime}  |  Termasuk: Hari Kerja, Menit Telat, Izin, Lembur ACC (+Alasan), & Total Poin`;
+  subCell.value = `Periode: ${startFmt} s/d ${endFmt}  |  Exported: ${cleanExportTime}  |  Termasuk: Hari Kerja, Telat, Izin, Lembur ACC, Poin & Potongan Service Charge (-Rp 5.000/poin minus)`;
   subCell.font = { name: 'Segoe UI', size: 10, italic: true, color: { argb: 'FFCBD5E1' } };
   subCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: theme.secondaryArgb } };
   subCell.alignment = { horizontal: 'center', vertical: 'middle' };
@@ -396,7 +398,7 @@ function buildVenuePayrollSheet({
   worksheet.mergeCells('H4:I4');
   formatKpiCard(worksheet, 'H4', 'TOTAL IZIN / CUTI', `${venueTotalIzin} Hari`, 'FFE0F2FE', 'FF075985');
 
-  worksheet.mergeCells('J4:M4');
+  worksheet.mergeCells('J4:N4');
   formatKpiCard(
     worksheet,
     'J4',
@@ -423,6 +425,7 @@ function buildVenuePayrollSheet({
     { key: 'ot_total', header: 'Total Lembur (ACC)', width: 19 },
     { key: 'ot_detail', header: 'Detail Lembur & Alasan Staff', width: 48 },
     { key: 'points', header: 'Total Poin', width: 13 },
+    { key: 'sc_deduction', header: 'Potongan Service Charge (Rp)', width: 22 },
     { key: 'status', header: 'Notes', width: 28 }
   ];
 
@@ -453,10 +456,12 @@ function buildVenuePayrollSheet({
 
   let currentRowIdx = 7;
   let globalStaffNumber = 1;
+  const divPointSubtotalRefs = [];
+  const divDeductSubtotalRefs = [];
 
   for (const [divisionName, divStaffList] of divisionMap.entries()) {
     // 5. DIVISION GROUP BANNER ROW
-    worksheet.mergeCells(`A${currentRowIdx}:M${currentRowIdx}`);
+    worksheet.mergeCells(`A${currentRowIdx}:N${currentRowIdx}`);
     const divBanner = worksheet.getCell(`A${currentRowIdx}`);
     divBanner.value = `📁 DIVISI: ${divisionName.toUpperCase()} (${divStaffList.length} Karyawan)`;
     divBanner.font = { name: 'Segoe UI', size: 10.5, bold: true, color: { argb: 'FFFFFFFF' } };
@@ -470,6 +475,8 @@ function buildVenuePayrollSheet({
     let divTotalIzin = 0;
     let divTotalOvertimeMins = 0;
     let divTotalPoints = 0;
+    let divTotalDeduction = 0;
+    const divStartRow = currentRowIdx;
 
     divStaffList.forEach((metric, sIdx) => {
       const row = worksheet.getRow(currentRowIdx);
@@ -481,6 +488,7 @@ function buildVenuePayrollSheet({
       divTotalIzin += metric.totalIzinDays;
       divTotalOvertimeMins += metric.totalOvertimeMinutes;
       divTotalPoints += metric.totalPoints;
+      divTotalDeduction += metric.serviceChargeDeduction;
 
       const lateText = metric.lateOccurrences.length > 0
         ? metric.lateOccurrences.map((o) => o.text).join('\n')
@@ -523,10 +531,11 @@ function buildVenuePayrollSheet({
         otTotalText,
         otText,
         metric.totalPoints,
+        { formula: `IF(L${currentRowIdx}<0,L${currentRowIdx}*5000,0)`, result: metric.serviceChargeDeduction },
         metric.statusLabel
       ];
 
-      for (let c = 1; c <= 13; c++) {
+      for (let c = 1; c <= 14; c++) {
         const cell = row.getCell(c);
         cell.font = { name: 'Segoe UI', size: 9.5, color: { argb: 'FF1E293B' } };
         cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: baseBgColor } };
@@ -592,12 +601,12 @@ function buildVenuePayrollSheet({
             cell.font = { name: 'Segoe UI', size: 9, color: { argb: 'FF4C1D95' } };
           }
         }
-        // Col 12: Total Poin Color Code (0 = Green, 1-49 = Orange, >=50 = Red)
+        // Col 12: Total Poin Color Code (>=0 Green, -1..-19 Orange, <=-20 Red)
         if (c === 12) {
-          if (metric.totalPoints === 0) {
+          if (metric.totalPoints >= 0) {
             cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFDCFCE7' } };
             cell.font = { name: 'Segoe UI', size: 9.5, bold: true, color: { argb: 'FF166534' } };
-          } else if (metric.totalPoints < 50) {
+          } else if (metric.totalPoints > -20) {
             cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFEDD5' } };
             cell.font = { name: 'Segoe UI', size: 9.5, bold: true, color: { argb: 'FF9A3412' } };
           } else {
@@ -605,8 +614,19 @@ function buildVenuePayrollSheet({
             cell.font = { name: 'Segoe UI', size: 9.5, bold: true, color: { argb: 'FF991B1B' } };
           }
         }
-        // Col 13: Status Payroll
+        // Col 13: Potongan Service Charge (Rp)
         if (c === 13) {
+          cell.numFmt = '"Rp "#,##0;-"Rp "#,##0;"Rp 0"';
+          if (metric.serviceChargeDeduction < 0) {
+            cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEE2E2' } };
+            cell.font = { name: 'Segoe UI', size: 9.5, bold: true, color: { argb: 'FF991B1B' } };
+          } else {
+            cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFDCFCE7' } };
+            cell.font = { name: 'Segoe UI', size: 9.5, bold: true, color: { argb: 'FF166534' } };
+          }
+        }
+        // Col 14: Status Payroll
+        if (c === 14) {
           cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: metric.statusBg } };
           cell.font = { name: 'Segoe UI', size: 9, bold: true, color: { argb: metric.statusText } };
         }
@@ -614,6 +634,10 @@ function buildVenuePayrollSheet({
 
       currentRowIdx++;
     });
+
+    const divEndRow = currentRowIdx - 1;
+    divPointSubtotalRefs.push(`L${currentRowIdx}`);
+    divDeductSubtotalRefs.push(`M${currentRowIdx}`);
 
     // 6. DIVISION SUBTOTAL ROW
     worksheet.mergeCells(`A${currentRowIdx}:D${currentRowIdx}`);
@@ -633,16 +657,18 @@ function buildVenuePayrollSheet({
       9: '-',
       10: divTotalOvertimeMins > 0 ? formatMinutesShort(divTotalOvertimeMins) : '0',
       11: '-',
-      12: divTotalPoints,
-      13: '-'
+      12: { formula: `SUM(L${divStartRow}:L${divEndRow})`, result: divTotalPoints },
+      13: { formula: `SUM(M${divStartRow}:M${divEndRow})`, result: divTotalDeduction },
+      14: '-'
     };
 
-    for (let c = 1; c <= 13; c++) {
+    for (let c = 1; c <= 14; c++) {
       const cell = subtotalRow.getCell(c);
       if (c >= 5 && subtotalValues[c] !== undefined) {
         cell.value = subtotalValues[c];
         cell.alignment = { horizontal: 'center', vertical: 'middle' };
         cell.font = { name: 'Segoe UI', size: 9.5, bold: true, color: { argb: 'FF0F172A' } };
+        if (c === 13) cell.numFmt = '"Rp "#,##0;-"Rp "#,##0;"Rp 0"';
       }
       cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
       cell.border = {
@@ -667,6 +693,7 @@ function buildVenuePayrollSheet({
   grandRow.height = 28;
 
   const venueTotalPoints = staffMetrics.reduce((s, m) => s + m.totalPoints, 0);
+  const venueTotalDeduction = staffMetrics.reduce((s, m) => s + m.serviceChargeDeduction, 0);
   const grandValues = {
     5: `${venueTotalHariKerja} Hari`,
     6: `${venueTotalLateMinutes} mnt`,
@@ -675,16 +702,18 @@ function buildVenuePayrollSheet({
     9: '-',
     10: venueTotalOvertimeMinutes > 0 ? formatMinutesShort(venueTotalOvertimeMinutes) : '0',
     11: '-',
-    12: venueTotalPoints,
-    13: '-'
+    12: divPointSubtotalRefs.length > 0 ? { formula: `SUM(${divPointSubtotalRefs.join(',')})`, result: venueTotalPoints } : venueTotalPoints,
+    13: divDeductSubtotalRefs.length > 0 ? { formula: `SUM(${divDeductSubtotalRefs.join(',')})`, result: venueTotalDeduction } : venueTotalDeduction,
+    14: '-'
   };
 
-  for (let c = 1; c <= 13; c++) {
+  for (let c = 1; c <= 14; c++) {
     const cell = grandRow.getCell(c);
     if (c >= 5 && grandValues[c] !== undefined) {
       cell.value = grandValues[c];
       cell.alignment = { horizontal: 'center', vertical: 'middle' };
       cell.font = { name: 'Segoe UI', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
+      if (c === 13) cell.numFmt = '"Rp "#,##0;-"Rp "#,##0;"Rp 0"';
     }
     cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: theme.primaryArgb } };
     cell.border = {

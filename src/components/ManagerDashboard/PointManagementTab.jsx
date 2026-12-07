@@ -416,6 +416,7 @@ export default function PointManagementTab({ adminAuth, isReadOnly = false, onPo
         'Divisi / Role',
         'Jumlah Pelanggaran',
         'Total Poin Akumulasi',
+        'Potongan Service Charge (Rp)',
         'Sudah Disetujui Staff',
         'Belum Disetujui Staff'
       ]);
@@ -424,21 +425,51 @@ export default function PointManagementTab({ adminAuth, isReadOnly = false, onPo
       headerRow.font = { bold: true, color: { argb: 'FFFFFFFF' } };
       headerRow.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E293B' } };
 
+      let totalAccumPts = 0;
+      let totalScDeduction = 0;
       filteredRecap.forEach((row, idx) => {
-        wsRecap.addRow([
+        const pts = Number(row.total_points || 0);
+        const deduction = pts < 0 ? pts * 5000 : 0;
+        totalAccumPts += pts;
+        totalScDeduction += deduction;
+        const rIdx = 5 + idx;
+        const addedRow = wsRecap.addRow([
           idx + 1,
           row.staff_name,
           row.staff_venue,
           row.staff_division || row.staff_role,
           row.violation_count,
-          row.total_points,
+          pts,
+          { formula: `IF(F${rIdx}<0,F${rIdx}*5000,0)`, result: deduction },
           row.acknowledged_count,
           row.pending_count
         ]);
+        const dedCell = addedRow.getCell(7);
+        dedCell.numFmt = '"Rp "#,##0;-"Rp "#,##0;"Rp 0"';
+        dedCell.font = { bold: true, color: { argb: deduction < 0 ? 'FFB91C1C' : 'FF15803D' } };
       });
 
+      if (filteredRecap.length > 0) {
+        const lastRow = 4 + filteredRecap.length;
+        const totalRow = wsRecap.addRow([
+          '',
+          'TOTAL POTONGAN SERVICE CHARGE',
+          '',
+          '',
+          '',
+          { formula: `SUM(F5:F${lastRow})`, result: totalAccumPts },
+          { formula: `SUM(G5:G${lastRow})`, result: totalScDeduction },
+          '',
+          ''
+        ]);
+        totalRow.font = { bold: true };
+        totalRow.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
+        totalRow.getCell(7).numFmt = '"Rp "#,##0;-"Rp "#,##0;"Rp 0"';
+        totalRow.getCell(7).font = { bold: true, color: { argb: totalScDeduction < 0 ? 'FFB91C1C' : 'FF15803D' } };
+      }
+
       wsRecap.columns.forEach((col, idx) => {
-        col.width = idx === 1 ? 26 : idx === 3 ? 24 : 18;
+        col.width = idx === 1 ? 26 : idx === 3 || idx === 6 ? 24 : 18;
       });
 
       // Sheet 2: Log Riwayat Detail
@@ -1204,6 +1235,7 @@ export default function PointManagementTab({ adminAuth, isReadOnly = false, onPo
                   <th className="py-3 px-3">Outlet &amp; Divisi</th>
                   <th className="py-3 px-3 text-center">Pelanggaran</th>
                   <th className="py-3 px-3 text-center">Total Poin Bersih</th>
+                  <th className="py-3 px-3 text-center">Potongan Service Charge</th>
                   <th className="py-3 px-3">Status Persetujuan</th>
                   <th className="py-3 px-4 text-right">Aksi Cepat</th>
                 </tr>
@@ -1211,7 +1243,7 @@ export default function PointManagementTab({ adminAuth, isReadOnly = false, onPo
               <tbody className="divide-y divide-slate-800/80">
                 {filteredRecap.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="py-10 text-center text-slate-500">
+                    <td colSpan={8} className="py-10 text-center text-slate-500">
                       Tidak ada data staff sesuai filter.
                     </td>
                   </tr>
@@ -1252,6 +1284,17 @@ export default function PointManagementTab({ adminAuth, isReadOnly = false, onPo
                             {row.plus_points > 0 && row.violation_points > 0 && <span>/</span>}
                             {row.violation_points > 0 && <span className="text-rose-400">-{row.violation_points}</span>}
                           </div>
+                        )}
+                      </td>
+                      <td className="py-3 px-3 text-center font-mono">
+                        {Number(row.total_points || 0) < 0 ? (
+                          <span className="inline-block px-2.5 py-1 rounded-xl bg-rose-950/80 text-rose-300 border border-rose-500/40 font-black text-xs">
+                            -Rp {Math.abs(Number(row.total_points || 0) * 5000).toLocaleString('id-ID')}
+                          </span>
+                        ) : (
+                          <span className="inline-block px-2.5 py-1 rounded-xl bg-emerald-950/50 text-emerald-300 border border-emerald-500/30 font-bold text-xs">
+                            Rp 0
+                          </span>
                         )}
                       </td>
                       <td className="py-3 px-3">
