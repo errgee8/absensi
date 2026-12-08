@@ -3,7 +3,7 @@ import cors from 'cors';
 import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
-import routes from './routes.js';
+import routes, { triggerShiftRemindersCycle } from './routes.js';
 import { auditOpenShifts } from './flags.js';
 import { uploadsDir } from './db.js';
 import { cloudDb } from './supabase.js';
@@ -26,13 +26,16 @@ app.use('/uploads', express.static(uploadsDir));
 // API routes
 app.use('/api', routes);
 
-// Periodic audit scanner every 10 minutes
+// Periodic audit scanner & push reminder scheduler every 10 minutes
 setInterval(() => {
   try {
     auditOpenShifts();
   } catch (err) {
     console.error('Audit scanner error:', err);
   }
+  triggerShiftRemindersCycle().catch((err) => {
+    console.warn('Shift reminders cycle error:', err.message);
+  });
 }, 10 * 60 * 1000);
 
 // Production static file serving for built React PWA

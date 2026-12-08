@@ -1098,46 +1098,69 @@ export async function runShiftRemindersCycle({ allStaff = [], schedules = [], sh
     }
   }
 
-  // 4. Thu - Sun Next-Week Roster Reminder per Captain (until their division's next-week roster is created)
-  if (['Thu', 'Fri', 'Sat', 'Sun'].includes(nowParts.weekday) && nowParts.hour >= 10 && nowParts.hour <= 21 && captains.length > 0) {
+  // 4. Roster Reminders per Captain (This Week Missing Roster + Thu-Sun Next Week Reminder)
+  if (nowParts.hour >= 10 && nowParts.hour <= 21 && captains.length > 0) {
     const nextMon = addDaysYMD(mon, 7);
     const nextWeekMap = allWeeks[nextMon] || {};
     const divisionsMap = await getRosterDivisionsMap().catch(() => ({}));
     const captainSet = new Set(captains.map(String));
+    const isNextWeekWindow = ['Thu', 'Fri', 'Sat', 'Sun'].includes(nowParts.weekday);
 
     for (const cap of allStaff || []) {
       if (!cap.is_active) continue;
       const capIds = [cap.id, cap.uuid, cap.legacy_code].filter(Boolean).map(String);
       if (!capIds.some((id) => captainSet.has(id))) continue;
 
-      const capKey = `${todayYMD}:CAPTAIN_NEXT_WEEK:${cap.id}`;
-      if (logs[capKey]) continue;
-
       const capDiv = resolveEffectiveRosterDivision(cap, divisionsMap);
       const isCS = String(capDiv || '').toLowerCase().includes('cleaning');
+      const isLCServerCap = String(cap.venue || '').replace(/\s+/g, '').toLowerCase() === 'luckycat' && String(capDiv || '').trim().toLowerCase() === 'server';
       const scopeStaff = (allStaff || []).filter((s) => {
         if (!s.is_active) return false;
         const sDiv = resolveEffectiveRosterDivision(s, divisionsMap);
-        return isCS
-          ? String(sDiv || '').toLowerCase().includes('cleaning')
-          : (s.venue === cap.venue && sDiv === capDiv);
+        if (isCS) return String(sDiv || '').toLowerCase().includes('cleaning');
+        if (isLCServerCap) return s.venue === cap.venue && (sDiv === 'Server' || sDiv === 'Cashier');
+        return s.venue === cap.venue && sDiv === capDiv;
       });
 
-      const hasCreatedNextWeek = scopeStaff.some((s) => {
-        const sIds = [s.id, s.uuid, s.legacy_code].filter(Boolean).map(String);
-        return sIds.some((id) => nextWeekMap[id] && Object.keys(nextWeekMap[id]).length > 0);
-      });
+      // 4a. Current-week missing roster alert (every day 10:00-21:00 WITA until created)
+      const thisWeekKey = `${todayYMD}:CAPTAIN_THIS_WEEK:${cap.id}`;
+      if (!logs[thisWeekKey]) {
+        const hasCreatedThisWeek = scopeStaff.some((s) => {
+          const sIds = [s.id, s.uuid, s.legacy_code].filter(Boolean).map(String);
+          return sIds.some((id) => weekMap[id] && Object.keys(weekMap[id]).length > 0);
+        });
+        if (!hasCreatedThisWeek && scopeStaff.length > 0) {
+          await sendPushNotification({
+            staffIds: capIds,
+            title: `🚨 Roster Minggu Ini Belum Dibuat!`,
+            body: `Halo ${cap.name}, divisi ${capDiv} (${cap.venue}) belum memiliki jadwal roster untuk minggu ini (${mon}). Segera isi sekarang!`,
+            url: '/',
+            tag: `captain-this-week-${mon}-${cap.id}`
+          }).catch(() => {});
+          logs[thisWeekKey] = new Date().toISOString();
+          sentCount++;
+        }
+      }
 
-      if (!hasCreatedNextWeek) {
-        await sendPushNotification({
-          staffIds: capIds,
-          title: `📅 Jangan Lupa Buat Roster Minggu Depan`,
-          body: `Halo ${cap.name}, jangan lupa buat roster untuk minggu depan (${nextMon}) divisi ${capDiv}!`,
-          url: '/',
-          tag: `captain-next-week-${nextMon}-${cap.id}`
-        }).catch(() => {});
-        logs[capKey] = new Date().toISOString();
-        sentCount++;
+      // 4b. Thu - Sun Next-Week Roster Reminder
+      const capKey = `${todayYMD}:CAPTAIN_NEXT_WEEK:${cap.id}`;
+      if (isNextWeekWindow && !logs[capKey]) {
+        const hasCreatedNextWeek = scopeStaff.some((s) => {
+          const sIds = [s.id, s.uuid, s.legacy_code].filter(Boolean).map(String);
+          return sIds.some((id) => nextWeekMap[id] && Object.keys(nextWeekMap[id]).length > 0);
+        });
+
+        if (!hasCreatedNextWeek && scopeStaff.length > 0) {
+          await sendPushNotification({
+            staffIds: capIds,
+            title: `📅 Jangan Lupa Buat Roster Minggu Depan`,
+            body: `Halo ${cap.name}, jangan lupa buat roster untuk minggu depan (${nextMon}) divisi ${capDiv}!`,
+            url: '/',
+            tag: `captain-next-week-${nextMon}-${cap.id}`
+          }).catch(() => {});
+          logs[capKey] = new Date().toISOString();
+          sentCount++;
+        }
       }
     }
   }

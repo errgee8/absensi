@@ -19,6 +19,7 @@ export default function KioskActionScreen({
   const availableSchedules = staff?.availableSchedules || [];
   const detectedShift = staff?.detectedShift || (availableSchedules.length > 0 ? availableSchedules[0] : null);
   const [selectedShift, setSelectedShift] = useState(detectedShift);
+  const [showManualShiftPicker, setShowManualShiftPicker] = useState(false);
   const [confirmModalOpen, setConfirmModalOpen] = useState(false);
 
   useEffect(() => {
@@ -410,6 +411,10 @@ export default function KioskActionScreen({
                 <span className="inline-block mt-2 text-[11px] font-black text-blue-300 bg-blue-500/15 px-3 py-1 rounded-full border border-blue-500/30">
                   ⚡ Bebas Masuk Jam Berapapun (Target 9 Jam)
                 </span>
+              ) : selectedShift?.fromRoster ? (
+                <span className="inline-block mt-2 text-[11px] font-black text-emerald-300 bg-emerald-500/15 px-3 py-1 rounded-full border border-emerald-500/30">
+                  ✓ Otomatis Sesuai Jadwal Roster Hari Ini
+                </span>
               ) : selectedShift?.autoDetected ? (
                 <span className="inline-block mt-2 text-[11px] font-black text-emerald-300 bg-emerald-500/15 px-3 py-1 rounded-full border border-emerald-500/30">
                   ✓ Otomatis Terdeteksi (±30 Menit dari Jam Shift)
@@ -421,8 +426,20 @@ export default function KioskActionScreen({
               )}
             </div>
 
-            {/* Selector if multiple shifts exist in division */}
-            {availableSchedules.length > 1 && (
+            {/* Selector if multiple shifts exist in division (collapsed if auto-detected from roster) */}
+            {availableSchedules.length > 1 && selectedShift?.fromRoster && !showManualShiftPicker && (
+              <div className="mb-3 text-center">
+                <button
+                  type="button"
+                  onClick={() => setShowManualShiftPicker(true)}
+                  className="text-[11px] font-bold text-slate-400 hover:text-blue-300 underline cursor-pointer"
+                >
+                  Ada perubahan mendadak? Pilih shift manual
+                </button>
+              </div>
+            )}
+
+            {availableSchedules.length > 1 && (!selectedShift?.fromRoster || showManualShiftPicker) && (
               <div className="mb-4 text-left">
                 <label className="text-xs text-slate-300 block mb-1.5 font-black">
                   Bukan shift ini? Pilih shift Anda:

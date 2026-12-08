@@ -1726,7 +1726,37 @@ router.post('/staff/verify-pin', async (req, res) => {
     if (isEligibleFlexible || staff.shift_start === 'FLEXIBLE') {
       detectedShift = flex9hSchedule;
     } else {
-      detectedShift = detectShiftSchedule(schedules, new Date());
+      // Auto-detect directly from today's saved Roster first
+      let rosterShift = null;
+      try {
+        const weekData = await getRosterWeek(currentOpDate);
+        const idsToCheck = [staff.id, staff.uuid, staff.legacy_code].filter(Boolean).map(String);
+        let rosterEntry = null;
+        for (const idVal of idsToCheck) {
+          if (weekData?.entriesByStaff?.[idVal]?.[currentOpDate]) {
+            rosterEntry = weekData.entriesByStaff[idVal][currentOpDate];
+            break;
+          }
+        }
+        if (rosterEntry && !rosterEntry.isOff && !rosterEntry.leaveType && rosterEntry.startTime) {
+          const matchedSched =
+            (rosterEntry.scheduleId && schedules.find((s) => String(s.id) === String(rosterEntry.scheduleId))) ||
+            schedules.find((s) => s.start_time === rosterEntry.startTime) ||
+            (rosterEntry.shiftNumber != null && schedules.find((s) => Number(s.shift_number) === Number(rosterEntry.shiftNumber)));
+          rosterShift = {
+            ...(matchedSched || {}),
+            id: matchedSched?.id || rosterEntry.scheduleId || `roster_${currentOpDate}`,
+            shift_number: matchedSched?.shift_number ?? rosterEntry.shiftNumber ?? 1,
+            name: matchedSched?.name || rosterEntry.label || 'Shift Roster',
+            start_time: matchedSched?.start_time || rosterEntry.startTime,
+            end_time: matchedSched?.end_time || rosterEntry.endTime || '22:00',
+            floor: rosterEntry.floor || matchedSched?.floor || '',
+            autoDetected: true,
+            fromRoster: true
+          };
+        }
+      } catch {}
+      detectedShift = rosterShift || detectShiftSchedule(schedules, new Date());
     }
   }
 
@@ -9752,7 +9782,38 @@ router.get('/roster/audit', async (req, res) => {
   }
 });
 
-// 19h. Push Notification Shift Reminders (Vercel Free Plan Safe Endpoint)
+// 19h. Push Notification Shift Reminders (Cron endpoint + internal 10m scheduler)
+export async function triggerShiftRemindersCycle() {
+  const todayYMD = getWitaDateYMD();
+  const [allStaff, schedules] = await Promise.all([
+    loadAllActiveStaffBasic(),
+    loadLiveSchedulesWithFloors()
+  ]);
+
+  let shiftsToday = [];
+  if (isSupabaseConfigured) {
+    try {
+      const { data } = await supabase
+        .from('attendance_logs')
+        .select('id, staff_id, shift_date, status')
+        .eq('shift_date', todayYMD);
+      if (Array.isArray(data)) shiftsToday = data;
+    } catch {}
+  } else {
+    shiftsToday = db.prepare('SELECT id, staff_id, date, status FROM shifts WHERE date = ?').all(todayYMD);
+  }
+
+  let leaves = [];
+  if (isSupabaseConfigured) {
+    try { leaves = (await cloudDb.getSetting('leave_requests')) || []; } catch {}
+  }
+  if (!Array.isArray(leaves) || leaves.length === 0) {
+    leaves = getSetting('leave_requests') || [];
+  }
+
+  return runShiftRemindersCycle({ allStaff, schedules, shiftsToday, leaves });
+}
+
 async function handleShiftRemindersTrigger(req, res) {
   try {
     const cronSecret = process.env.CRON_SECRET;
@@ -9763,34 +9824,7 @@ async function handleShiftRemindersTrigger(req, res) {
       }
     }
 
-    const todayYMD = getWitaDateYMD();
-    const [allStaff, schedules] = await Promise.all([
-      loadAllActiveStaffBasic(),
-      loadLiveSchedulesWithFloors()
-    ]);
-
-    let shiftsToday = [];
-    if (isSupabaseConfigured) {
-      try {
-        const { data } = await supabase
-          .from('attendance_logs')
-          .select('id, staff_id, shift_date, status')
-          .eq('shift_date', todayYMD);
-        if (Array.isArray(data)) shiftsToday = data;
-      } catch {}
-    } else {
-      shiftsToday = db.prepare('SELECT id, staff_id, date, status FROM shifts WHERE date = ?').all(todayYMD);
-    }
-
-    let leaves = [];
-    if (isSupabaseConfigured) {
-      try { leaves = (await cloudDb.getSetting('leave_requests')) || []; } catch {}
-    }
-    if (!Array.isArray(leaves) || leaves.length === 0) {
-      leaves = getSetting('leave_requests') || [];
-    }
-
-    const result = await runShiftRemindersCycle({ allStaff, schedules, shiftsToday, leaves });
+    const result = await triggerShiftRemindersCycle();
     res.json(result);
   } catch (err) {
     res.status(500).json({ error: err.message });
