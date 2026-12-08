@@ -112,21 +112,33 @@ export function resolveShift(shift, schedules = []) {
   });
 
   const divisionPool = venuePool.filter((s) => {
-    return (s.division || '').toLowerCase() === division.toLowerCase();
+    const sd = (s.division || '').toLowerCase();
+    const d = division.toLowerCase();
+    if (sd === d) return true;
+    if ((d === 'server' || d === 'cashier') && sd === 'server and cashier') return true;
+    if (d === 'server and cashier' && (sd === 'server' || sd === 'cashier')) return true;
+    return false;
   });
 
   const activePool = divisionPool.length > 0 ? divisionPool : (venuePool.length > 0 ? venuePool : pool);
 
   let matchedSchedule = null;
 
-  // 1. Try matching by explicit shift_number first (e.g. Shift 3 -> 18:30)
-  if (rawShiftNumber != null && !Number.isNaN(rawShiftNumber)) {
-    matchedSchedule = activePool.find((s) => Number(s.shift_number) === rawShiftNumber);
+  // 1. If both shift_number and scheduled_start are present, match both together first
+  if (rawShiftNumber != null && !Number.isNaN(rawShiftNumber) && shift.scheduled_start && shift.scheduled_start !== '-') {
+    matchedSchedule = activePool.find(
+      (s) => Number(s.shift_number) === rawShiftNumber && s.start_time === shift.scheduled_start
+    );
   }
 
-  // 2. Try matching by scheduled_start
-  if (!matchedSchedule && shift.scheduled_start) {
+  // 2. Try matching by explicit scheduled_start
+  if (!matchedSchedule && shift.scheduled_start && shift.scheduled_start !== '-') {
     matchedSchedule = activePool.find((s) => s.start_time === shift.scheduled_start);
+  }
+
+  // 3. Try matching by explicit shift_number (only within divisionPool or when start_time is missing)
+  if (!matchedSchedule && rawShiftNumber != null && !Number.isNaN(rawShiftNumber)) {
+    matchedSchedule = activePool.find((s) => Number(s.shift_number) === rawShiftNumber);
   }
 
   // Fallback: match by checkin_time in WITA
@@ -157,10 +169,12 @@ export function resolveShift(shift, schedules = []) {
     } catch {}
   }
 
+  const hasExplicitStart = Boolean(shift.scheduled_start && shift.scheduled_start !== '-');
+  const hasExplicitEnd = Boolean(shift.scheduled_end && shift.scheduled_end !== '-');
   const shiftNum = rawShiftNumber || matchedSchedule?.shift_number || 1;
   const shiftName = rawShiftName || matchedSchedule?.name || `Shift ${shiftNum}`;
-  const startTime = (rawShiftNumber && matchedSchedule?.start_time) || shift.scheduled_start || matchedSchedule?.start_time || '-';
-  const endTime = (rawShiftNumber && matchedSchedule?.end_time) || shift.scheduled_end || matchedSchedule?.end_time || '-';
+  const startTime = (hasExplicitStart ? shift.scheduled_start : null) || matchedSchedule?.start_time || '-';
+  const endTime = (hasExplicitEnd ? shift.scheduled_end : null) || matchedSchedule?.end_time || '-';
   const timeRange = startTime !== '-' && endTime !== '-' ? `${startTime} - ${endTime}` : '-';
 
   // Format badge label nicely
