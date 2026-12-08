@@ -89,227 +89,238 @@ export default function KioskLoginScreen({
   };
 
   return (
-    <div className="max-w-md mx-auto pt-3 pb-8">
-      {/* Header Banner - Elegant Dark Theme */}
-      <div className="text-center mb-5">
-        <img
-          src="/staff-portal-logo-light.png"
-          alt="Staff Portal by RyanGerrit"
-          className="w-44 sm:w-52 h-auto mx-auto mb-3 drop-shadow-[0_10px_28px_rgba(37,99,235,0.3)] select-none"
-        />
-        <p className="text-sm sm:text-base text-blue-400 font-semibold mt-0.5">
-          Lucky Cat &amp; JP Executive Karaoke
-        </p>
-        <p className="text-xs text-slate-400 font-medium mt-1">
-          Sistem Terintegrasi: Absensi Digital &amp; Checklist Toilet
-        </p>
-      </div>
+    <div className="relative max-w-5xl mx-auto px-2 sm:px-4 pt-2 sm:pt-6 pb-8">
+      {/* Subtle ambient background glow */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-x-0 top-20 mx-auto w-[480px] h-[320px] rounded-full bg-blue-600/[0.07] blur-[120px] -z-10"
+      />
 
-      {/* Prominent Minimalist Guide & Install Button (Above Live Clock) */}
-      <div className="mb-3 flex items-center justify-center">
-        <button
-          type="button"
-          onClick={() => {
-            setGuideTab('guide');
-            setGuideModalOpen(true);
-          }}
-          className="inline-flex items-center space-x-2 px-4 py-2 rounded-full bg-gradient-to-r from-blue-500/15 via-indigo-500/20 to-blue-500/15 hover:from-blue-500/25 hover:to-indigo-500/30 border border-blue-400/50 hover:border-blue-400 text-blue-300 hover:text-white text-xs font-bold transition-all shadow-lg shadow-blue-950/40 active:scale-95 cursor-pointer backdrop-blur-sm"
-        >
-          <BookOpen className="w-3.5 h-3.5 text-blue-400 shrink-0" />
-          <span>Cara menggunakan / Install aplikasi</span>
-          <ChevronRight className="w-3.5 h-3.5 text-blue-400/80" />
-        </button>
-      </div>
-
-      {/* Live WITA Digital Clock Banner */}
-      <div className="mb-4 flex items-center justify-center">
-        <div className="inline-flex items-center space-x-2.5 px-4 py-2.5 rounded-2xl bg-[#141822] text-white shadow-md border border-slate-800">
-          <Clock className="w-4 h-4 text-emerald-400 animate-pulse" />
-          <span className="font-mono text-base sm:text-lg font-bold tracking-widest text-emerald-400">
-            {timeStr} <span className="text-xs font-semibold text-slate-400">WITA</span>
-          </span>
-          <span className="text-[11px] font-medium text-slate-400 border-l border-slate-700/80 pl-2.5 hidden sm:inline">
-            {dateStr}
-          </span>
-        </div>
-      </div>
-
-      {/* Active Management Announcement Banner (Public Bulletin) */}
-      {publicAnnouncements && publicAnnouncements.length > 0 && (
-        <div
-          onClick={() => onOpenAnnouncement && onOpenAnnouncement(publicAnnouncements[0])}
-          className="w-full mb-4 p-3.5 rounded-3xl bg-gradient-to-r from-rose-500/25 via-amber-500/20 to-rose-500/25 hover:from-rose-500/35 hover:to-amber-500/30 border-2 border-amber-400/60 shadow-xl shadow-amber-950/30 cursor-pointer transition-all active:scale-[0.98] group animate-fade-in"
-        >
-          <div className="flex items-center justify-between gap-2.5">
-            <div className="flex items-center space-x-3 text-left min-w-0">
-              <div className="w-10 h-10 rounded-2xl bg-amber-400 text-slate-950 flex items-center justify-center shrink-0 shadow-md shadow-amber-400/40 animate-pulse">
-                <Megaphone className="w-5 h-5 stroke-[2.5]" />
-              </div>
-              <div className="min-w-0">
-                <div className="flex items-center space-x-1.5 flex-wrap">
-                  <span className={`px-2 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider ${
-                    publicAnnouncements[0].urgency === 'URGENT'
-                      ? 'bg-rose-500 text-white animate-pulse'
-                      : 'bg-amber-400 text-slate-950'
-                  }`}>
-                    {publicAnnouncements[0].urgency === 'URGENT' ? '🚨 PENTING / URGENT' : '📢 PENGUMUMAN MANAJEMEN'}
-                  </span>
-                  {publicAnnouncements.length > 1 && (
-                    <span className="text-[10px] text-amber-300 font-bold">
-                      +{publicAnnouncements.length - 1} lainnya
-                    </span>
-                  )}
-                </div>
-                <div className="text-xs font-black text-white truncate mt-1 group-hover:text-amber-300 transition">
-                  {publicAnnouncements[0].title}
-                </div>
-                <div className="text-[10.5px] text-slate-300 line-clamp-1 mt-0.5">
-                  {publicAnnouncements[0].content}
-                </div>
-              </div>
-            </div>
-            <span className="px-3 py-1.5 rounded-xl bg-amber-400 group-hover:bg-amber-300 text-slate-950 text-xs font-black shrink-0 transition shadow-md shadow-amber-400/20">
-              Baca →
-            </span>
-          </div>
-        </div>
-      )}
-
-      {/* Luxurious Real-time Leaderboard Teaser Banner */}
-      {onOpenLeaderboard && (
-        <button
-          type="button"
-          onClick={onOpenLeaderboard}
-          className="w-full mb-4 p-3.5 rounded-3xl bg-gradient-to-r from-amber-500/20 via-yellow-500/15 to-amber-500/20 hover:from-amber-500/30 hover:to-yellow-500/25 text-amber-200 border border-amber-400/30 transition-all active:scale-[0.98] flex items-center justify-between group shadow-lg shadow-black/20"
-        >
-          <div className="flex items-center space-x-3 text-left">
-            <div className="w-10 h-10 rounded-2xl bg-[#10141d] text-amber-300 flex items-center justify-center shrink-0 border border-amber-400/30 shadow-inner">
-              <Trophy className="w-5 h-5 stroke-[2.2]" />
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-center min-h-[calc(100vh-11rem)]">
+        {/* LEFT COLUMN: Brand, Live Clock, Announcements, Leaderboard, Guide */}
+        <div className="lg:col-span-6 flex flex-col items-center lg:items-start text-center lg:text-left space-y-4">
+          {/* Brand Lockup */}
+          <div className="flex items-center gap-3.5">
+            <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-br from-blue-600/25 to-indigo-600/15 border border-blue-400/30 flex items-center justify-center p-2 shadow-lg shadow-blue-950/50">
+              <img
+                src="/staff-portal-logo-light.png"
+                alt="Staff Portal by RyanGerrit"
+                className="w-full h-full object-contain select-none"
+              />
             </div>
             <div>
-              <span className="text-[10px] uppercase font-bold tracking-wider text-amber-300/90 block leading-tight">
-                🏆 Papan Peringkat Prestasi
-              </span>
-              <span className="text-xs sm:text-sm font-bold text-white leading-tight block">
-                Leaderboard Staf Terajin (Bonus Bulanan) →
-              </span>
+              <h1 className="text-xl sm:text-2xl font-black tracking-tight text-white leading-tight">
+                Staff Portal
+              </h1>
+              <p className="text-xs sm:text-sm text-blue-300/80 font-medium">
+                Lucky Cat &amp; JP Executive Karaoke
+              </p>
             </div>
           </div>
-          <span className="px-2.5 py-1 rounded-full bg-[#10141d] text-amber-300 text-[10px] font-bold shrink-0 hidden sm:inline border border-amber-400/30">
-            Live Top 5
-          </span>
-        </button>
-      )}
 
-      <div className="bg-[#161b24] border border-slate-800/90 rounded-3xl p-6 sm:p-7 shadow-2xl shadow-black/40 space-y-6">
-        {/* Direct Toilet Scan Notice */}
-        {directToiletLocation && (
-          <div className="p-3.5 bg-teal-950/50 border border-teal-500/40 rounded-2xl flex items-center space-x-3 text-xs animate-fade-in">
-            <div className="w-8 h-8 rounded-xl bg-teal-500/20 text-teal-300 flex items-center justify-center shrink-0">
-              <QrCode className="w-4 h-4" />
+          {/* Crisp Tabular Live WITA Clock */}
+          <div className="py-1">
+            <div className="font-mono text-4xl sm:text-5xl font-black tracking-tight text-white tabular-nums flex items-baseline justify-center lg:justify-start gap-2">
+              <span>{timeStr}</span>
+              <span className="text-sm sm:text-base font-bold tracking-widest text-blue-400">WITA</span>
             </div>
-            <div className="min-w-0">
-              <div className="text-teal-300 font-bold">Checklist {directToiletLocation.name}</div>
-              <div className="text-slate-400 text-[11px] truncate">
-                Ketik PIN Anda untuk otomatis mengisi checklist atas nama Anda
+            <p className="text-xs sm:text-sm text-slate-400 font-medium mt-1">
+              {dateStr}
+            </p>
+          </div>
+
+          {/* Glassmorphic Announcement Card */}
+          {publicAnnouncements && publicAnnouncements.length > 0 && (
+            <button
+              type="button"
+              onClick={() => onOpenAnnouncement && onOpenAnnouncement(publicAnnouncements[0])}
+              className="w-full max-w-md p-3.5 rounded-2xl bg-amber-500/[0.06] hover:bg-amber-500/[0.11] border border-amber-400/30 hover:border-amber-400/50 transition-all active:scale-[0.99] flex items-center justify-between gap-3 text-left group cursor-pointer shadow-lg shadow-black/20"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-amber-400/15 border border-amber-400/30 text-amber-300 flex items-center justify-center shrink-0">
+                  <Megaphone className="w-4 h-4 stroke-[2.2]" />
+                </div>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className={`px-1.5 py-0.5 rounded text-[9px] font-black uppercase tracking-wider ${
+                      publicAnnouncements[0].urgency === 'URGENT'
+                        ? 'bg-rose-500 text-white'
+                        : 'bg-amber-400/20 text-amber-300 border border-amber-400/30'
+                    }`}>
+                      {publicAnnouncements[0].urgency === 'URGENT' ? 'URGENT' : 'PENGUMUMAN'}
+                    </span>
+                    {publicAnnouncements.length > 1 && (
+                      <span className="text-[10px] text-amber-300/80 font-semibold">
+                        +{publicAnnouncements.length - 1} lainnya
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-xs sm:text-sm font-bold text-white truncate mt-0.5 group-hover:text-amber-200 transition">
+                    {publicAnnouncements[0].title}
+                  </div>
+                </div>
+              </div>
+              <span className="px-3 py-1 rounded-full bg-white/[0.06] group-hover:bg-amber-400 group-hover:text-slate-950 border border-white/10 text-slate-200 text-[11px] font-bold shrink-0 transition">
+                Baca →
+              </span>
+            </button>
+          )}
+
+          {/* Glassmorphic Leaderboard Card */}
+          {onOpenLeaderboard && (
+            <button
+              type="button"
+              onClick={onOpenLeaderboard}
+              className="w-full max-w-md p-3.5 rounded-2xl bg-emerald-500/[0.06] hover:bg-emerald-500/[0.11] border border-emerald-400/25 hover:border-emerald-400/45 transition-all active:scale-[0.99] flex items-center justify-between gap-3 text-left group cursor-pointer shadow-lg shadow-black/20"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-emerald-400/15 border border-emerald-400/25 text-emerald-300 flex items-center justify-center shrink-0">
+                  <Trophy className="w-4 h-4 stroke-[2.2]" />
+                </div>
+                <div className="min-w-0">
+                  <span className="text-xs sm:text-sm font-bold text-white block truncate group-hover:text-emerald-200 transition">
+                    Leaderboard Staf Terajin
+                  </span>
+                  <span className="text-[11px] text-slate-400 block">
+                    Papan peringkat &amp; bonus bulanan
+                  </span>
+                </div>
+              </div>
+              <span className="px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-[11px] font-bold shrink-0">
+                Live Top 5 →
+              </span>
+            </button>
+          )}
+
+          {/* Subtle Guide & PWA Install Link */}
+          <button
+            type="button"
+            onClick={() => {
+              setGuideTab('guide');
+              setGuideModalOpen(true);
+            }}
+            className="inline-flex items-center gap-2 text-xs font-semibold text-slate-400 hover:text-blue-300 transition cursor-pointer pt-1"
+          >
+            <BookOpen className="w-3.5 h-3.5 text-blue-400/80" />
+            <span>Panduan Penggunaan &amp; Install PWA</span>
+            <ChevronRight className="w-3.5 h-3.5 opacity-70" />
+          </button>
+        </div>
+
+        {/* RIGHT COLUMN: Elevated Frosted-Glass PIN Card with Circular Keys */}
+        <div className="lg:col-span-6 flex justify-center lg:justify-end">
+          <div className="w-full max-w-[360px] sm:max-w-[390px] bg-[#10141f]/90 backdrop-blur-xl border border-white/[0.09] rounded-[2rem] p-6 sm:p-7 shadow-[0_24px_70px_-15px_rgba(0,0,0,0.85)] space-y-5 relative overflow-hidden">
+            {/* Subtle top hairline shimmer */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-10 top-0 h-[1px] bg-gradient-to-r from-transparent via-blue-400/50 to-transparent"
+            />
+
+            {/* Direct Toilet Scan Notice */}
+            {directToiletLocation && (
+              <div className="p-3 bg-teal-950/50 border border-teal-500/40 rounded-2xl flex items-center space-x-3 text-xs animate-fade-in">
+                <div className="w-8 h-8 rounded-xl bg-teal-500/20 text-teal-300 flex items-center justify-center shrink-0">
+                  <QrCode className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-teal-300 font-bold">Checklist {directToiletLocation.name}</div>
+                  <div className="text-slate-400 text-[11px] truncate">
+                    Ketik PIN untuk mengisi checklist otomatis
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* PIN Prompt & Glowing Circular Dots */}
+            <div className="text-center space-y-3">
+              <label className="text-[11px] font-bold text-slate-400 uppercase tracking-[0.2em] block">
+                Masukkan PIN Staf (4 Digit)
+              </label>
+
+              <div className="flex justify-center items-center space-x-4 py-1.5">
+                {[0, 1, 2, 3].map((idx) => {
+                  const isFilled = pin.length > idx;
+                  return (
+                    <div
+                      key={idx}
+                      className={`w-3.5 h-3.5 rounded-full transition-all duration-200 border ${
+                        isFilled
+                          ? 'bg-blue-400 border-blue-300 scale-125 shadow-[0_0_14px_rgba(96,165,250,0.85)]'
+                          : 'bg-white/[0.03] border-white/20'
+                      }`}
+                    />
+                  );
+                })}
               </div>
             </div>
-          </div>
-        )}
 
-        {/* PIN Prompt & Visual Indicator Dots */}
-        <div className="text-center space-y-3">
-          <label className="text-xs font-semibold text-slate-300 uppercase tracking-wider block">
-            Masukkan PIN Staf (4 Digit)
-          </label>
+            {/* Error Alert */}
+            {error && (
+              <div className="bg-rose-950/60 border border-rose-500/40 rounded-2xl p-3 text-rose-200 text-xs flex items-center space-x-2 animate-shake">
+                <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
+                <span className="font-semibold">{error}</span>
+              </div>
+            )}
 
-          {/* 4 PIN Dots */}
-          <div className="flex justify-center items-center space-x-3.5 py-2">
-            {[0, 1, 2, 3].map((idx) => {
-              const isFilled = pin.length > idx;
-              return (
-                <div
-                  key={idx}
-                  className={`w-4 h-4 rounded-full transition-all duration-200 border ${
-                    isFilled
-                      ? 'bg-blue-500 border-blue-400 scale-125 shadow-md shadow-blue-500/50'
-                      : 'bg-[#0f131a] border-slate-700'
-                  }`}
-                />
-              );
-            })}
-          </div>
+            {/* Circular iOS / Fintech Keypad 3x4 Grid */}
+            <div className="grid grid-cols-3 gap-y-3 gap-x-3 justify-items-center pt-1">
+              {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((num) => (
+                <button
+                  key={num}
+                  type="button"
+                  disabled={loading}
+                  onClick={() => handleNumClick(String(num))}
+                  className="w-[4.25rem] h-[4.25rem] sm:w-[4.65rem] sm:h-[4.65rem] rounded-full bg-white/[0.045] hover:bg-blue-500/20 border border-white/[0.1] hover:border-blue-400/60 text-2xl font-normal text-white tabular-nums transition-all duration-150 flex items-center justify-center shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] hover:shadow-[0_0_22px_rgba(59,130,246,0.28)] active:scale-90 active:bg-blue-500/35 focus:outline-none cursor-pointer select-none"
+                >
+                  {num}
+                </button>
+              ))}
 
-          <div className="h-4">
-            <span className="text-xs text-slate-400 font-mono font-medium tracking-widest">
-              {pin ? '●'.repeat(pin.length) : 'Ketik 4 digit PIN Anda di tombol bawah'}
-            </span>
+              {/* Clear Button */}
+              <button
+                type="button"
+                disabled={loading}
+                onClick={handleClear}
+                className="w-[4.25rem] h-[4.25rem] sm:w-[4.65rem] sm:h-[4.65rem] rounded-full bg-white/[0.02] hover:bg-white/[0.08] border border-white/[0.06] text-slate-400 hover:text-white active:scale-90 transition-all duration-150 flex items-center justify-center text-[11px] font-bold tracking-wider cursor-pointer select-none"
+              >
+                Hapus
+              </button>
+
+              {/* Number 0 */}
+              <button
+                type="button"
+                disabled={loading}
+                onClick={() => handleNumClick('0')}
+                className="w-[4.25rem] h-[4.25rem] sm:w-[4.65rem] sm:h-[4.65rem] rounded-full bg-white/[0.045] hover:bg-blue-500/20 border border-white/[0.1] hover:border-blue-400/60 text-2xl font-normal text-white tabular-nums transition-all duration-150 flex items-center justify-center shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] hover:shadow-[0_0_22px_rgba(59,130,246,0.28)] active:scale-90 active:bg-blue-500/35 focus:outline-none cursor-pointer select-none"
+              >
+                0
+              </button>
+
+              {/* Backspace Button */}
+              <button
+                type="button"
+                disabled={loading}
+                onClick={handleBackspace}
+                className="w-[4.25rem] h-[4.25rem] sm:w-[4.65rem] sm:h-[4.65rem] rounded-full bg-white/[0.02] hover:bg-white/[0.08] border border-white/[0.06] text-slate-400 hover:text-white active:scale-90 transition-all duration-150 flex items-center justify-center cursor-pointer select-none"
+                title="Hapus Satu Angka"
+              >
+                <Delete className="w-5 h-5 stroke-[1.8]" />
+              </button>
+            </div>
+
+            <p className="text-center text-[11px] text-slate-500 font-medium pt-1">
+              Otomatis masuk setelah 4 digit
+            </p>
           </div>
         </div>
-
-        {/* Error Alert */}
-        {error && (
-          <div className="bg-rose-950/60 border border-rose-500/40 rounded-2xl p-3 text-rose-200 text-xs flex items-center space-x-2 animate-shake">
-            <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
-            <span className="font-semibold">{error}</span>
-          </div>
-        )}
-
-        {/* Numpad 3x4 Grid - Dark Grey Keys with Crisp Numbers */}
-        <div className="grid grid-cols-3 gap-2.5">
-          {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((num) => (
-            <button
-              key={num}
-              type="button"
-              disabled={loading}
-              onClick={() => handleNumClick(String(num))}
-              className="h-16 rounded-2xl bg-[#1e2533] border border-slate-700/70 text-2xl font-bold text-white hover:bg-blue-600 hover:border-blue-500 active:bg-blue-700 active:scale-95 transition flex items-center justify-center shadow-xs focus:outline-none"
-            >
-              {num}
-            </button>
-          ))}
-
-          {/* Reset / Clear Button */}
-          <button
-            type="button"
-            disabled={loading}
-            onClick={handleClear}
-            className="h-16 rounded-2xl bg-[#12161f] border border-slate-800 text-slate-400 hover:text-white hover:bg-slate-800/80 active:scale-95 transition flex items-center justify-center text-xs font-bold uppercase tracking-wider"
-          >
-            Hapus
-          </button>
-
-          {/* Number 0 */}
-          <button
-            type="button"
-            disabled={loading}
-            onClick={() => handleNumClick('0')}
-            className="h-16 rounded-2xl bg-[#1e2533] border border-slate-700/70 text-2xl font-bold text-white hover:bg-blue-600 hover:border-blue-500 active:bg-blue-700 active:scale-95 transition flex items-center justify-center shadow-xs focus:outline-none"
-          >
-            0
-          </button>
-
-          {/* Backspace Button */}
-          <button
-            type="button"
-            disabled={loading}
-            onClick={handleBackspace}
-            className="h-16 rounded-2xl bg-[#12161f] border border-slate-800 text-slate-400 hover:text-white hover:bg-slate-800/80 active:scale-95 transition flex items-center justify-center"
-            title="Hapus Satu Angka"
-          >
-            <Delete className="w-6 h-6 stroke-[2]" />
-          </button>
-        </div>
-
-        {/* Auto-verifying Loading Overlay (Pure CSS, zero login delay) */}
-        {loading && (
-          <div className="fixed inset-0 z-50 bg-[#0e121a]/95 backdrop-blur-md flex flex-col items-center justify-center p-6 pointer-events-auto">
-            <StaffPortalLoader label="Memverifikasi PIN..." />
-          </div>
-        )}
-
-
       </div>
+
+      {/* Auto-verifying Loading Overlay */}
+      {loading && (
+        <div className="fixed inset-0 z-50 bg-[#0e121a]/95 backdrop-blur-md flex flex-col items-center justify-center p-6 pointer-events-auto">
+          <StaffPortalLoader label="Memverifikasi PIN..." />
+        </div>
+      )}
 
       {/* Panduan Penggunaan & Download Aplikasi Modal */}
       {guideModalOpen && (

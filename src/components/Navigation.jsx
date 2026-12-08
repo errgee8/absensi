@@ -45,13 +45,14 @@ export default function Navigation({
             </div>
           </div>
 
-          {/* Right Controls: Realtime Clock, Wi-Fi Badge & Secure Access */}
+          {/* Right Controls: Realtime Clock (Manager view only to keep Staff login clean) & Secure Access */}
           <div className="flex items-center space-x-2 sm:space-x-3">
-            {/* WITA Live Clock */}
-            <div className="flex items-center space-x-1.5 px-3 py-1.5 bg-[#1b212d] rounded-xl border border-slate-700/80 text-xs font-mono font-bold text-blue-300 shadow-xs">
-              <Clock className="w-3.5 h-3.5 text-blue-400 stroke-[2.5]" />
-              <span>{timeStr || 'Memuat...'}</span>
-            </div>
+            {currentView === 'manager' && (
+              <div className="flex items-center space-x-1.5 px-3 py-1.5 bg-[#1b212d] rounded-xl border border-slate-700/80 text-xs font-mono font-bold text-blue-300 shadow-xs">
+                <Clock className="w-3.5 h-3.5 text-blue-400 stroke-[2.5]" />
+                <span>{timeStr || 'Memuat...'}</span>
+              </div>
+            )}
 
             {/* In Manager View: Show Switcher to Return to Kiosk or Lock */}
             {currentView === 'manager' ? (
