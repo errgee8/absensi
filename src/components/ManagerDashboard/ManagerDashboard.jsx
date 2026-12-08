@@ -675,6 +675,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
 
         {/* Navigation Tabs Bar - Categorized 2-Level Polished Dark Theme */}
         {(() => {
+          const UNIFORM_BADGE_CLS = 'bg-rose-500/20 text-rose-200 border border-rose-400/45 shadow-[0_0_12px_rgba(244,63,94,0.28)]';
           const tabGroups = [
             {
               key: 'OPS',
@@ -684,8 +685,8 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                 { id: 'AUDIT', icon: LayoutDashboard, label: 'Riwayat & Audit Shift' },
                 ...(!isReadOnly && !isStrictViewOnly ? [{ id: 'ANALYTICS', icon: TrendingUp, label: 'Executive Analytics' }] : []),
                 { id: 'ROSTER_SUMMARY', icon: FileSpreadsheet, label: 'Rangkuman Roster (1-Klik)' },
-                { id: 'ROSTER', icon: Calendar, label: 'Roster & Auto-Audit', badge: pendingRosterCount, badgeCls: 'bg-amber-400 text-slate-950 animate-pulse' },
-                { id: 'SWAPS', icon: ArrowLeftRight, label: 'Tukar Shift', badge: pendingSwapsCount, badgeCls: 'bg-amber-400 text-slate-950 animate-pulse' },
+                { id: 'ROSTER', icon: Calendar, label: 'Roster & Auto-Audit', badge: pendingRosterCount, badgeCls: UNIFORM_BADGE_CLS },
+                { id: 'SWAPS', icon: ArrowLeftRight, label: 'Tukar Shift', badge: pendingSwapsCount, badgeCls: UNIFORM_BADGE_CLS },
                 { id: 'STAFF_AUDIT', icon: Users, label: 'Audit Staff' }
               ]
             },
@@ -694,9 +695,9 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
               label: '⚠️ Review & Perizinan',
               badge: pendingLateCount + pendingLeaveCount + pendingOvertimeCount,
               items: [
-                { id: 'LATE_REVIEW', icon: AlertCircle, label: 'Review Telat', badge: pendingLateCount, badgeCls: 'bg-amber-500 text-slate-950 animate-pulse' },
-                { id: 'LEAVE', icon: FileText, label: 'Perizinan & Cuti', badge: pendingLeaveCount, badgeCls: 'bg-rose-600 text-white animate-pulse' },
-                { id: 'OVERTIME', icon: Timer, label: 'Lembur', badge: pendingOvertimeCount, badgeCls: 'bg-amber-400 text-slate-950 animate-pulse' }
+                { id: 'LATE_REVIEW', icon: AlertCircle, label: 'Review Telat', badge: pendingLateCount, badgeCls: UNIFORM_BADGE_CLS },
+                { id: 'LEAVE', icon: FileText, label: 'Perizinan & Cuti', badge: pendingLeaveCount, badgeCls: UNIFORM_BADGE_CLS },
+                { id: 'OVERTIME', icon: Timer, label: 'Lembur', badge: pendingOvertimeCount, badgeCls: UNIFORM_BADGE_CLS }
               ]
             },
             {
@@ -705,7 +706,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
               badge: pendingPointsCount,
               items: [
                 { id: 'TOILET', icon: Sparkles, label: 'Kebersihan Toilet (QR)' },
-                { id: 'POINT', icon: Award, label: 'Point', badge: pendingPointsCount, badgeCls: 'bg-amber-500 text-slate-950' },
+                { id: 'POINT', icon: Award, label: 'Point', badge: pendingPointsCount, badgeCls: UNIFORM_BADGE_CLS },
                 { id: 'REPORTS', icon: ShieldAlert, label: 'Laporan Aduan' },
                 { id: 'QUIZ', icon: Trophy, label: 'History Kuis (LC)' }
               ]
@@ -743,13 +744,8 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
 
                 {tabGroups.map((grp) => (
                   <div key={grp.key} className="space-y-1">
-                    <div className="px-2.5 py-1 flex items-center justify-between text-[10.5px] font-black uppercase tracking-wider text-slate-400">
+                    <div className="px-2.5 py-1 text-[10.5px] font-black uppercase tracking-wider text-slate-400">
                       <span>{grp.label}</span>
-                      {grp.badge > 0 && (
-                        <span className="px-1.5 py-0.2 rounded-full bg-amber-400 text-slate-950 text-[9.5px] font-black">
-                          {grp.badge}
-                        </span>
-                      )}
                     </div>
                     <div className="space-y-0.5">
                       {grp.items.map((tab) => {
@@ -771,10 +767,11 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                               <span className="truncate">{tab.label}</span>
                             </span>
                             {tab.badge > 0 && (
-                              <span className={`ml-1.5 px-1.5 py-0.5 rounded-full text-[9.5px] font-black shrink-0 ${
-                                isActive ? 'bg-white text-blue-700' : tab.badgeCls
+                              <span className={`ml-1.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9.5px] font-black shrink-0 transition ${
+                                isActive ? 'bg-white text-blue-700 shadow-sm' : UNIFORM_BADGE_CLS
                               }`}>
-                                {tab.badge}
+                                <span className={`w-1.5 h-1.5 rounded-full animate-pulse ${isActive ? 'bg-blue-600' : 'bg-rose-400'}`} />
+                                <span>{tab.badge}</span>
                               </span>
                             )}
                           </button>
