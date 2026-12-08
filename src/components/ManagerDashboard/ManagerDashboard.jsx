@@ -728,10 +728,66 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
           const currentGroup = tabGroups.find((g) => g.items.some((t) => t.id === activeTab)) || tabGroups[0];
 
           return (
-            <div className="space-y-3 border-b border-white/[0.08] pb-4">
-              {/* Row 1: 4 Category Pills + Quick Action Buttons */}
-              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
-                <div className="flex flex-wrap bg-[#101522]/85 backdrop-blur-xl p-1.5 rounded-2xl border border-white/[0.09] shadow-lg shadow-black/30 gap-1.5">
+            <div className="flex flex-col lg:flex-row gap-6 items-start">
+              {/* LEFT SIDEBAR (Desktop) */}
+              <aside className="hidden lg:flex flex-col w-64 shrink-0 sticky top-20 bg-[#0e1320]/85 backdrop-blur-xl border border-white/[0.08] rounded-3xl p-3.5 shadow-[0_20px_50px_-12px_rgba(0,0,0,0.75)] space-y-4">
+                <div className="flex items-center justify-between px-2 pt-1 pb-2 border-b border-white/[0.07]">
+                  <span className="text-[11px] font-black uppercase tracking-[0.18em] text-slate-400">
+                    Menu Navigasi
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-400/25 text-[10px] font-mono font-bold text-emerald-300">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                    Live
+                  </span>
+                </div>
+
+                {tabGroups.map((grp) => (
+                  <div key={grp.key} className="space-y-1">
+                    <div className="px-2.5 py-1 flex items-center justify-between text-[10.5px] font-black uppercase tracking-wider text-slate-400">
+                      <span>{grp.label}</span>
+                      {grp.badge > 0 && (
+                        <span className="px-1.5 py-0.2 rounded-full bg-amber-400 text-slate-950 text-[9.5px] font-black">
+                          {grp.badge}
+                        </span>
+                      )}
+                    </div>
+                    <div className="space-y-0.5">
+                      {grp.items.map((tab) => {
+                        const Icon = tab.icon;
+                        const isActive = activeTab === tab.id;
+                        return (
+                          <button
+                            key={tab.id}
+                            type="button"
+                            onClick={() => setActiveTab(tab.id)}
+                            className={`w-full flex items-center justify-between px-3 py-2.5 rounded-2xl text-xs font-bold transition-all cursor-pointer ${
+                              isActive
+                                ? 'bg-gradient-to-r from-blue-600/30 to-indigo-600/20 text-white border border-blue-400/40 shadow-[inset_0_1px_0_rgba(255,255,255,0.15)]'
+                                : 'text-slate-400 hover:text-white hover:bg-white/[0.05] border border-transparent'
+                            }`}
+                          >
+                            <span className="flex items-center gap-2.5 min-w-0">
+                              <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-blue-300' : 'text-slate-400'}`} />
+                              <span className="truncate">{tab.label}</span>
+                            </span>
+                            {tab.badge > 0 && (
+                              <span className={`ml-1.5 px-1.5 py-0.5 rounded-full text-[9.5px] font-black shrink-0 ${
+                                isActive ? 'bg-white text-blue-700' : tab.badgeCls
+                              }`}>
+                                {tab.badge}
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
+              </aside>
+
+              {/* MOBILE COMPACT NAV (< lg) */}
+              <div className="lg:hidden w-full space-y-2">
+                <div className="flex overflow-x-auto gap-1.5 pb-1 no-scrollbar">
                   {tabGroups.map((grp) => {
                     const isGrpActive = grp.key === currentGroup.key;
                     return (
@@ -743,15 +799,15 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                             setActiveTab(grp.items[0].id);
                           }
                         }}
-                        className={`flex items-center space-x-2 px-3.5 py-2 rounded-xl text-xs font-black transition-all cursor-pointer ${
+                        className={`shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border transition cursor-pointer ${
                           isGrpActive
-                            ? 'bg-gradient-to-r from-blue-600/30 to-indigo-600/25 text-white border border-blue-400/45 shadow-md shadow-blue-950/40'
-                            : 'text-slate-400 hover:text-white hover:bg-white/[0.05]'
+                            ? 'bg-blue-600/25 text-white border-blue-400/45'
+                            : 'bg-white/[0.03] text-slate-400 border-white/[0.08]'
                         }`}
                       >
                         <span>{grp.label}</span>
                         {grp.badge > 0 && (
-                          <span className="px-1.5 py-0.5 rounded-full text-[10px] font-black bg-amber-400 text-slate-950">
+                          <span className="px-1.5 py-0.2 rounded-full bg-amber-400 text-slate-950 text-[9.5px] font-black">
                             {grp.badge}
                           </span>
                         )}
@@ -759,59 +815,38 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                     );
                   })}
                 </div>
-
-                <div className="flex items-center flex-wrap gap-2">
-                  {onOpenLeaderboard && (
-                    <button
-                      type="button"
-                      onClick={onOpenLeaderboard}
-                      className="flex items-center space-x-2 px-3.5 py-2 rounded-xl text-xs font-bold bg-[#101522]/85 backdrop-blur-xl border border-amber-400/30 text-amber-300 hover:text-white hover:border-amber-400/60 transition cursor-pointer shadow-md"
-                      title="Buka Peringkat Kinerja Staf Terajin & Bonus Bulanan"
-                    >
-                      <Trophy className="w-4 h-4 text-amber-400 stroke-[2.2]" />
-                      <span>Leaderboard Bonus</span>
-                    </button>
-                  )}
-                  <div className="flex items-center space-x-2 px-3 py-2 rounded-xl bg-[#101522]/85 backdrop-blur-xl border border-white/[0.09] shadow-sm text-[11px] font-mono font-bold text-emerald-400">
-                    <span className="flex h-2 w-2 rounded-full bg-emerald-500 animate-ping" />
-                    <Radio className="w-3.5 h-3.5 text-emerald-400 stroke-[2.2]" />
-                    <span>Live</span>
-                  </div>
+                <div className="flex overflow-x-auto gap-1.5 pb-1 no-scrollbar">
+                  {currentGroup.items.map((tab) => {
+                    const Icon = tab.icon;
+                    const isActive = activeTab === tab.id;
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => setActiveTab(tab.id)}
+                        className={`shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition cursor-pointer ${
+                          isActive
+                            ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
+                            : 'bg-white/[0.04] text-slate-400 hover:text-white'
+                        }`}
+                      >
+                        <Icon className="w-3.5 h-3.5" />
+                        <span>{tab.label}</span>
+                        {tab.badge > 0 && (
+                          <span className={`px-1.5 py-0.2 rounded-full text-[9.5px] font-black ${
+                            isActive ? 'bg-white text-blue-700' : tab.badgeCls
+                          }`}>
+                            {tab.badge}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
-              {/* Row 2: Sub-tabs inside active category */}
-              <div className="flex flex-wrap items-center gap-1.5 bg-[#0c101a]/80 backdrop-blur-xl p-1.5 rounded-2xl border border-white/[0.07]">
-                {currentGroup.items.map((tab) => {
-                  const Icon = tab.icon;
-                  const isActive = activeTab === tab.id;
-                  return (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      onClick={() => setActiveTab(tab.id)}
-                      className={`flex items-center space-x-2 px-3.5 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
-                        isActive
-                          ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
-                          : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
-                      }`}
-                    >
-                      <Icon className="w-4 h-4 stroke-[2.2]" />
-                      <span>{tab.label}</span>
-                      {tab.badge > 0 && (
-                        <span className={`ml-1 px-2 py-0.5 rounded-full text-[10px] font-black ${
-                          isActive ? 'bg-white text-blue-700' : tab.badgeCls
-                        }`}>
-                          {tab.badge}
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          );
-        })()}
+              {/* MAIN CONTENT COLUMN */}
+              <div className="flex-1 min-w-0 w-full space-y-6">
 
         {/* Tab 1: AUDIT (Preserved in DOM for instant 0ms switching) */}
         <div className={activeTab === 'AUDIT' ? 'space-y-6 block' : 'hidden'}>
@@ -823,6 +858,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
               onOpenSettings={() => setSettingsOpen(true)}
               onOpenResetLeaderboard={() => setWipeModalOpen(true)}
               onOpenRecovery={() => setRecoveryModalOpen(true)}
+              onOpenLeaderboard={onOpenLeaderboard}
               isReadOnly={isReadOnly}
               isStrictViewOnly={isStrictViewOnly}
               onRefresh={loadData}
@@ -1418,6 +1454,10 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
             />
           </div>
         )}
+              </div>
+            </div>
+          );
+        })()}
 
         {/* Modal: High-Res Photo & Break Inspection */}
         {inspectData && (
@@ -1831,6 +1871,8 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
             </div>
           );
         })()}
+
+        {/* Modal: High-Res Photo & Break Inspection */}
       </div>
 
       {/* Printable Timesheet Layout (Active only on Print) */}

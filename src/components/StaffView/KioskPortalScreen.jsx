@@ -571,10 +571,10 @@ export default function KioskPortalScreen({
         </>
       )}
 
-      <div className="max-w-md mx-auto space-y-3 relative z-10">
+      <div className="max-w-md lg:max-w-5xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-5 items-start relative z-10">
         {/* Toast feedback banner */}
         {toastMessage && (
-          <div className="bg-[#1f2634] border border-amber-500/40 text-amber-100 text-xs font-medium px-3.5 py-2.5 rounded-2xl shadow-lg flex items-center justify-between gap-2 animate-fade-in">
+          <div className="lg:col-span-12 bg-[#141a29]/95 backdrop-blur-xl border border-amber-500/40 text-amber-100 text-xs font-medium px-4 py-3 rounded-2xl shadow-lg flex items-center justify-between gap-2 animate-fade-in">
             <span className="leading-snug">{toastMessage}</span>
             <button
               type="button"
@@ -585,6 +585,9 @@ export default function KioskPortalScreen({
             </button>
           </div>
         )}
+
+        {/* LEFT COLUMN (Desktop): Profile, Stats & Announcements */}
+        <div className="lg:col-span-5 lg:sticky lg:top-20 space-y-3">
 
         {/* =========================================================
             1. UNIFIED PROFILE & IDENTITY CARD (Mobile Optimized)
@@ -1024,10 +1027,10 @@ export default function KioskPortalScreen({
             </button>
           ) : null}
         </section>
+        </div>
 
-        {/* =========================================================
-            2. HERO ABSENSI SHIFT (Top Priority - Immediately Accessible)
-           ========================================================= */}
+        {/* RIGHT COLUMN (Desktop): Hero Attendance & Bento Menu */}
+        <div className="lg:col-span-7 space-y-3.5">
         <section className={`${staffTheme?.cardBg || 'bg-[#121725]/85 backdrop-blur-xl'} ${staffTheme?.cardBorder || 'border-white/[0.09]'} border rounded-3xl p-3.5 sm:p-4 shadow-[0_18px_45px_-12px_rgba(0,0,0,0.75)] space-y-2.5 transition-all duration-300`}>
           <div className="flex items-center justify-between border-b border-white/[0.06] pb-2">
             <span className="text-xs font-black uppercase tracking-wider text-slate-200 flex items-center gap-1.5">
@@ -1471,6 +1474,7 @@ export default function KioskPortalScreen({
             <Smartphone className="w-3.5 h-3.5 text-blue-400" />
             <span>Kamera atau GPS bermasalah? <strong>Cek Izin Perangkat HP</strong></span>
           </button>
+        </div>
         </div>
       </div>
 
