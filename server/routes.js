@@ -1497,10 +1497,7 @@ router.post('/staff/verify-pin', async (req, res) => {
   if (staff.id) staffPinCache.set(`id:${staff.id}`, pinCacheEntry);
   if (staff.uuid) staffPinCache.set(`id:${staff.uuid}`, pinCacheEntry);
 
-  // Auto-close forgotten shifts in background (non-blocking for instant login)
-  if (isSupabaseConfigured) {
-    cloudDb.autoCloseCutoffShifts(staff.uuid || staff.id).catch(() => {});
-  }
+  // Auto-close forgotten local SQLite shifts before reading activeShift
   try {
     const curOpDate = getOperationalDateYMD(new Date());
     db.prepare(`
@@ -1567,10 +1564,11 @@ router.post('/staff/verify-pin', async (req, res) => {
     monthlyStats = { workDays: workDates.size, lateCount, monthKey: currentYearMonth };
   } catch {}
 
-  // Fetch Cloud active shift helper (parallelized)
+  // Fetch Cloud active shift helper (parallelized, awaits cutoff auto-close first to prevent stale yesterday shift)
   const fetchCloudShift = async () => {
     if (!isSupabaseConfigured || !supabase) return null;
     try {
+      await cloudDb.autoCloseCutoffShifts(staff.uuid || staff.id).catch(() => {});
       const { data: supaShift } = await supabase
         .from('attendance_logs')
         .select('*')
@@ -1581,6 +1579,13 @@ router.post('/staff/verify-pin', async (req, res) => {
         .maybeSingle();
 
       if (!supaShift) return null;
+
+      // Safety guard: never return an unclosed shift from a previous operational day past cutoff
+      const cinDate = supaShift.check_in_time ? new Date(supaShift.check_in_time) : new Date(supaShift.created_at);
+      const elapsedHours = (Date.now() - cinDate.getTime()) / (1000 * 3600);
+      if ((supaShift.shift_date && supaShift.shift_date < currentOpDate && elapsedHours >= 8) || elapsedHours >= 18) {
+        return null;
+      }
 
       let supaBreak = null;
       try {
