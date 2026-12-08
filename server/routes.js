@@ -3705,7 +3705,7 @@ router.post('/checkout', async (req, res) => {
   ) {
     const [sH, sM] = String(scheduledStart || '13:00').split(':').map((n) => parseInt(n, 10) || 0);
     const [eH, eM] = String(scheduledEnd).split(':').map((n) => parseInt(n, 10) || 0);
-    const opDateStr = shift.shift_date || shift.date || getOperationalDate(shift.checkin_time || new Date());
+    const opDateStr = shift.shift_date || shift.date || getOperationalDateYMD(shift.checkin_time || new Date());
     if (opDateStr && /^\d{4}-\d{2}-\d{2}$/.test(opDateStr)) {
       const [y, m, d] = opDateStr.split('-').map(Number);
       const endDateObj = new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
