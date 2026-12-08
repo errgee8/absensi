@@ -223,7 +223,7 @@ export function getPointCycleInfo(date = getAppNow()) {
 }
 
 /**
- * Evaluates whether Absen Pulang (Check-Out) is locked until 30 minutes before shift end.
+ * Evaluates whether Absen Pulang (Check-Out) is locked until exact shift end (or 9 full hours for Flexible 9h).
  */
 export function computeCheckoutLockState({ activeShift, staff, now = getAppNow(), isManagement = false, hasApprovedEarlyLeave = false }) {
   if (!activeShift) {
@@ -252,10 +252,13 @@ export function computeCheckoutLockState({ activeShift, staff, now = getAppNow()
   }
 
   // Flexible 9-Hour Shift Lock:
-  // Staff can check in anytime, but clock-out is locked until 30 minutes before 9 hours of work are completed (8.5 hours).
+  // Staff can check in anytime, but clock-out is locked until full 9 hours of work are completed.
   const isFlex9h = (
     activeShift.shift_number === 99 ||
     activeShift.scheduled_start === 'FLEXIBLE' ||
+    activeShift.is_flexible_9h === true ||
+    parsedNotes?.is_flexible_9h === true ||
+    staff?.is_flexible_9h === true ||
     staff?.shift_start === 'FLEXIBLE' ||
     String(activeShift.name || '').toLowerCase().includes('fleksibel 9') ||
     String(activeShift.shift_name || '').toLowerCase().includes('fleksibel 9') ||
@@ -322,7 +325,7 @@ export function computeCheckoutLockState({ activeShift, staff, now = getAppNow()
     return { locked: false, unlockLabel: 'Foto →', reason: null };
   }
 
-  const unlockMs = shiftEndMs - 30 * 60 * 1000;
+  const unlockMs = shiftEndMs;
   const unlockTimeStr = new Intl.DateTimeFormat('en-GB', {
     timeZone: 'Asia/Makassar',
     hour: '2-digit',
@@ -339,6 +342,6 @@ export function computeCheckoutLockState({ activeShift, staff, now = getAppNow()
     locked: true,
     unlockTimeStr,
     unlockLabel: `🔒 ${unlockTimeStr}`,
-    reason: `Absen Pulang terkunci hingga ${unlockTimeStr} WITA (30 menit sebelum jam shift berakhir). Gunakan Pengajuan → Izin Pulang Awal jika perlu pulang lebih awal.`
+    reason: `Absen Pulang terkunci hingga ${unlockTimeStr} WITA (tepat jam pulang shift). Gunakan Pengajuan → Izin Pulang Awal jika perlu pulang lebih awal.`
   };
 }

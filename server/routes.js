@@ -3645,10 +3645,16 @@ router.post('/checkout', async (req, res) => {
     isFlexible = 1;
   }
 
-  // 9-Hour Flexible Shift Lock Protection (Clock-out locked until 30 minutes before 9 hours)
+  // 9-Hour Flexible Shift Lock Protection (Clock-out locked until full 9 hours)
+  const eligibleFlex9hIds = await getEligibleFlexible9hStaffIds().catch(() => []);
+  const isStaffInFlex9hList = [shift.staff_id, staff?.id, staff?.uuid, staff?.legacy_code]
+    .filter(Boolean)
+    .some((idVal) => eligibleFlex9hIds.includes(String(idVal)));
   const isShiftFlex9h = (
     shift.shift_number === 99 ||
     shift.scheduled_start === 'FLEXIBLE' ||
+    isStaffInFlex9hList ||
+    staff?.shift_start === 'FLEXIBLE' ||
     String(shift.name || '').toLowerCase().includes('fleksibel 9') ||
     String(shift.shift_name || '').toLowerCase().includes('fleksibel 9') ||
     String(shift.scheduled_end || '').toLowerCase().includes('9 jam')
@@ -3678,6 +3684,41 @@ router.post('/checkout', async (req, res) => {
         }).format(new Date(unlockMs));
         return res.status(403).json({
           error: `Check-Out masih terkunci hingga 9 jam kerja terpenuhi (Pukul ${unlockTimeStr} WITA). Hubungi Manager jika ada izin pulang awal darurat.`
+        });
+      }
+    }
+  }
+
+  // Regular shift checkout lock: only allowed once exact shift end time is reached
+  const staffRoleLower = String(staff?.role || '').toLowerCase();
+  const isMgmtOrViewer =
+    shift.division === 'Management' ||
+    staffRoleLower.includes('management') ||
+    staffRoleLower.includes('view only');
+  if (
+    !isShiftFlex9h &&
+    !isEarlyAuthorized &&
+    !isMgmtOrViewer &&
+    scheduledEnd &&
+    scheduledEnd !== 'FLEXIBLE' &&
+    !(scheduledStart === '00:00' && scheduledEnd === '23:59')
+  ) {
+    const [sH, sM] = String(scheduledStart || '13:00').split(':').map((n) => parseInt(n, 10) || 0);
+    const [eH, eM] = String(scheduledEnd).split(':').map((n) => parseInt(n, 10) || 0);
+    const opDateStr = shift.shift_date || shift.date || getOperationalDate(shift.checkin_time || new Date());
+    if (opDateStr && /^\d{4}-\d{2}-\d{2}$/.test(opDateStr)) {
+      const [y, m, d] = opDateStr.split('-').map(Number);
+      const endDateObj = new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
+      if (eH * 60 + eM <= sH * 60 + sM) {
+        endDateObj.setUTCDate(endDateObj.getUTCDate() + 1);
+      }
+      const endY = endDateObj.getUTCFullYear();
+      const endM = String(endDateObj.getUTCMonth() + 1).padStart(2, '0');
+      const endD = String(endDateObj.getUTCDate()).padStart(2, '0');
+      const shiftEndMs = new Date(`${endY}-${endM}-${endD}T${String(eH).padStart(2, '0')}:${String(eM).padStart(2, '0')}:00+08:00`).getTime();
+      if (!isNaN(shiftEndMs) && Date.now() < (shiftEndMs - 60 * 1000)) {
+        return res.status(403).json({
+          error: `Absen Pulang terkunci hingga ${scheduledEnd} WITA (tepat jam pulang shift). Gunakan Pengajuan → Izin Pulang Awal jika perlu pulang lebih awal.`
         });
       }
     }
