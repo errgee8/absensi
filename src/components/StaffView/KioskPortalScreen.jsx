@@ -28,7 +28,8 @@ import {
   Palette,
   Zap,
   Mail,
-  Calendar
+  Calendar,
+  Star
 } from 'lucide-react';
 import {
   getAppNow,
@@ -113,6 +114,7 @@ export default function KioskPortalScreen({
   onOpenPointHistory,
   onOpenPendingPoints,
   onOpenAttendanceHistory,
+  onOpenKudosModal,
   onProfilePhotoUpdated,
   onMoodUpdated,
   onOpenFaceRegistration,
@@ -1329,6 +1331,28 @@ export default function KioskPortalScreen({
               </div>
             </div>
           </button>
+
+          {/* D2. APRESIASI TIM (BINTANG / KUDOS) */}
+          {onOpenKudosModal && (
+            <button
+              type="button"
+              onClick={onOpenKudosModal}
+              className={`${staffTheme?.bentoCard || 'bg-[#121725]/85 hover:bg-amber-500/[0.08] border border-amber-400/35'} rounded-2xl p-3 flex flex-col justify-between text-left shadow-lg transition active:scale-[0.98] cursor-pointer min-h-[110px]`}
+            >
+              <div className="flex items-center justify-between w-full">
+                <div className="w-8 h-8 rounded-xl flex items-center justify-center bg-amber-500/20 text-amber-300 border border-amber-400/35">
+                  <Star className="w-4 h-4 fill-amber-300/60" />
+                </div>
+                <span className="text-[10.5px] font-bold text-amber-300">Kirim ★ →</span>
+              </div>
+              <div className="mt-2.5">
+                <div className="text-xs font-black text-white">Apresiasi Tim ★</div>
+                <div className="text-[10.5px] text-amber-200/75 mt-0.5 line-clamp-1">
+                  Beri bintang ke rekan kerja
+                </div>
+              </div>
+            </button>
+          )}
 
           {/* E. PENGAJUAN & ABSEN LEMBUR */}
           <button

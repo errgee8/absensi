@@ -17,6 +17,7 @@ import StaffQuizModal from './StaffQuizModal';
 import StaffDirectMessageModal from './StaffDirectMessageModal';
 import StaffOvertimeModal from './StaffOvertimeModal';
 import StaffRosterModal from './StaffRosterModal';
+import StaffKudosModal from './StaffKudosModal';
 import ShiftClearedModal from './ShiftClearedModal';
 import { getNotificationPermission } from '../../utils/pushNotifications';
 import { verifyStaffPin, getAnnouncements, acknowledgeAnnouncement, getLeaveRequests, getPoints, acknowledgeStaffPoint, subscribeRealtimeEvents, sendPresenceHeartbeat, getWeeklyQuiz, getStaffDirectMessages, markStaffDirectMessagesRead, getStaffOvertimeLogs } from '../../utils/api';
@@ -33,6 +34,7 @@ export default function StaffView({
   // Navigation step in Shared Kiosk: 'LOGIN' | 'PORTAL' | 'ATTENDANCE'
   const [step, setStep] = useState('LOGIN');
   const [rosterModalOpen, setRosterModalOpen] = useState(false);
+  const [kudosModalOpen, setKudosModalOpen] = useState(false);
   const [rosterModalInitialTab, setRosterModalInitialTab] = useState('MY');
 
   // Staff & PIN state
@@ -528,6 +530,7 @@ export default function StaffView({
           onOpenDirectMessages={() => setDirectMessageModalOpen(true)}
           activeOvertime={activeOvertime}
           onOpenOvertimeModal={() => setOvertimeModalOpen(true)}
+          onOpenKudosModal={() => setKudosModalOpen(true)}
         />
       )}
 
@@ -784,6 +787,14 @@ export default function StaffView({
           onClose={() => setOvertimeModalOpen(false)}
           staff={loggedInStaff}
           onOvertimeUpdated={(nextActive) => setActiveOvertime(nextActive)}
+        />
+      )}
+
+      {/* Peer Kudos / Bintang Apresiasi Modal */}
+      {kudosModalOpen && loggedInStaff && (
+        <StaffKudosModal
+          staff={loggedInStaff}
+          onClose={() => setKudosModalOpen(false)}
         />
       )}
     </div>

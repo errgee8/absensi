@@ -295,22 +295,20 @@ export default function ShiftTable({
   const cellPy = isCompact ? 'py-2.5' : 'py-3.5';
 
   return (
-    <div className="bg-[#161b24] border border-slate-800 rounded-2xl overflow-hidden shadow-xl">
-      <div className="overflow-x-auto">
+    <div className="bg-[#101522]/85 backdrop-blur-xl border border-white/[0.08] rounded-2xl overflow-hidden shadow-xl">
+      <div className="overflow-x-auto lg:overflow-x-visible">
         <table className="w-full text-left text-xs text-slate-200 border-collapse table-auto">
-          <thead className="bg-[#12161f] text-slate-300 uppercase text-[9.5px] tracking-wider font-black border-b border-slate-800">
+          <thead className="bg-[#0b0f19]/90 text-slate-300 uppercase text-[9.5px] tracking-wider font-black border-b border-white/[0.08]">
             <tr>
               <th className="py-2.5 px-1 w-6 text-center"></th>
               <th className="py-2.5 px-1.5 whitespace-nowrap">Tgl</th>
-              <th className="py-2.5 px-1.5">Staff &amp; Aksi</th>
-              <th className="py-2.5 px-1.5">Outlet/Divisi</th>
-              <th className="py-2.5 px-1.5 whitespace-nowrap">Shift</th>
+              <th className="py-2.5 px-1.5">Staff</th>
+              <th className="py-2.5 px-1.5">Outlet &amp; Shift</th>
               <th className="py-2.5 px-1.5">Masuk</th>
               <th className="py-2.5 px-1.5">Istirahat</th>
               <th className="py-2.5 px-1.5">Pulang</th>
-              <th className="py-2.5 px-1 whitespace-nowrap">Durasi/GPS</th>
-              <th className="py-2.5 px-1.5 whitespace-nowrap">Review</th>
-              <th className="py-2.5 px-1.5">Anomali</th>
+              <th className="py-2.5 px-1 whitespace-nowrap">Durasi</th>
+              <th className="py-2.5 px-1.5">Review &amp; Anomali</th>
             </tr>
           </thead>
 
@@ -417,23 +415,19 @@ export default function ShiftTable({
                       </div>
                     </td>
 
-                    {/* Outlet & Division */}
+                    {/* Outlet, Division & Shift (Combined so table fits cleanly without horizontal scroll) */}
                     <td className={`${cellPy} px-1.5 leading-snug`}>
-                      <div className="font-black text-slate-200 text-[10.5px] whitespace-nowrap">
-                        {shift.staff_venue === 'JP Karaoke' ? '🎤 JP' : '🐱 LuckyCat'}
+                      <div className="font-black text-slate-200 text-[10px] whitespace-nowrap">
+                        {shift.staff_venue === 'JP Karaoke' ? '🎤 JP' : '🐱 LC'}
+                        <span className="text-blue-400 font-bold ml-1 truncate max-w-[80px] inline-block align-bottom" title={shift.staff_division || shift.staff_role}>
+                          • {shift.staff_division || shift.staff_role}
+                        </span>
                       </div>
-                      <div className="text-[9px] text-blue-400 font-bold truncate max-w-[95px]" title={shift.staff_division || shift.staff_role}>
-                        {shift.staff_division || shift.staff_role}
-                      </div>
-                    </td>
-
-                    {/* Shift Indicator & Schedule */}
-                    <td className={`${cellPy} px-1.5 leading-snug whitespace-nowrap`}>
-                      <div className="flex flex-col gap-0.5 items-start">
-                        <span className={`inline-flex items-center px-1.5 py-0.5 rounded-md text-[9px] font-black border ${shiftInfo.badgeClass}`}>
+                      <div className="flex items-center gap-1 mt-0.5 flex-wrap">
+                        <span className={`inline-flex items-center px-1.5 py-0.2 rounded text-[8.5px] font-black border ${shiftInfo.badgeClass}`}>
                           {shiftInfo.badgeLabel}
                         </span>
-                        <span className="text-[9px] font-mono text-slate-400">
+                        <span className="text-[8.5px] font-mono text-slate-400 whitespace-nowrap">
                           {shiftInfo.timeRange}
                         </span>
                       </div>
@@ -441,12 +435,12 @@ export default function ShiftTable({
 
                     {/* Masuk & Face Recog Status */}
                     <td className={`${cellPy} px-1.5 leading-snug`}>
-                      <div className="flex items-center space-x-1.5">
+                      <div className="flex items-center gap-1.5 min-w-0">
                         {shift.checkin_photo ? (
                           <button
                             type="button"
                             onClick={() => onInspectPhoto(shift, 'in')}
-                            className="group relative rounded-xl overflow-hidden border border-slate-700 hover:border-emerald-500 transition shadow-xs bg-slate-900 shrink-0 cursor-pointer"
+                            className="group relative w-7 h-7 rounded-lg overflow-hidden border border-slate-700 hover:border-emerald-500 transition shadow-xs bg-slate-900 shrink-0 cursor-pointer"
                             title="Lihat Foto Selfie Masuk"
                           >
                             <img
@@ -455,19 +449,19 @@ export default function ShiftTable({
                               loading="lazy"
                               decoding="async"
                               onError={(e) => { e.currentTarget.style.display = 'none'; }}
-                              className="w-8 h-8 object-cover group-hover:scale-110 transition duration-200"
+                              className="w-7 h-7 object-cover group-hover:scale-110 transition duration-200"
                             />
                             <div className="absolute inset-0 bg-emerald-950/60 opacity-0 group-hover:opacity-100 flex items-center justify-center transition">
                               <Eye className="w-3 h-3 text-white" />
                             </div>
                           </button>
                         ) : (
-                          <div className="w-8 h-8 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-center text-[9px] text-slate-500 font-mono shrink-0">
+                          <div className="w-7 h-7 rounded-lg bg-slate-900 border border-slate-800 flex items-center justify-center text-[9px] text-slate-500 font-mono shrink-0">
                             -
                           </div>
                         )}
-                        <div className="flex flex-col gap-0.5">
-                          <span className="font-mono text-emerald-400 font-black text-[11px]">
+                        <div className="flex flex-col gap-0.5 min-w-0">
+                          <span className="font-mono text-emerald-400 font-black text-[10.5px] whitespace-nowrap">
                             {formatWitaTimeOnly(shift.checkin_time)}
                           </span>
                           {renderFaceRecogBadge(shift)}
@@ -503,12 +497,12 @@ export default function ShiftTable({
                           )}
 
                           {(shift.break_start_photo || shift.break_end_photo) && (
-                            <div className="flex items-center space-x-1 pt-0.5">
+                            <div className="flex items-center gap-1 pt-0.5 shrink-0">
                               {shift.break_start_photo && (
                                 <button
                                   type="button"
                                   onClick={() => onInspectPhoto(shift, 'break_start')}
-                                  className="rounded-lg overflow-hidden border border-slate-700 hover:border-sky-500 bg-slate-900 cursor-pointer shadow-2xs"
+                                  className="w-6 h-6 rounded-md overflow-hidden border border-slate-700 hover:border-sky-500 bg-slate-900 cursor-pointer shadow-2xs shrink-0"
                                   title="Foto Mulai Istirahat"
                                 >
                                   <img
@@ -525,7 +519,7 @@ export default function ShiftTable({
                                 <button
                                   type="button"
                                   onClick={() => onInspectPhoto(shift, 'break_end')}
-                                  className="rounded-lg overflow-hidden border border-slate-700 hover:border-sky-500 bg-slate-900 cursor-pointer shadow-2xs"
+                                  className="w-6 h-6 rounded-md overflow-hidden border border-slate-700 hover:border-sky-500 bg-slate-900 cursor-pointer shadow-2xs shrink-0"
                                   title="Foto Selesai Istirahat"
                                 >
                                   <img
@@ -546,12 +540,12 @@ export default function ShiftTable({
 
                     {/* Pulang */}
                     <td className={`${cellPy} px-1.5 leading-snug`}>
-                      <div className="flex items-center space-x-1.5">
+                      <div className="flex items-center gap-1.5 min-w-0">
                         {shift.checkout_photo ? (
                           <button
                             type="button"
                             onClick={() => onInspectPhoto(shift, 'out')}
-                            className="group relative rounded-xl overflow-hidden border border-slate-700 hover:border-indigo-500 transition shadow-xs bg-slate-900 shrink-0 cursor-pointer"
+                            className="group relative w-7 h-7 rounded-lg overflow-hidden border border-slate-700 hover:border-indigo-500 transition shadow-xs bg-slate-900 shrink-0 cursor-pointer"
                             title="Lihat Foto Selfie Pulang"
                           >
                             <img
@@ -560,25 +554,25 @@ export default function ShiftTable({
                               loading="lazy"
                               decoding="async"
                               onError={(e) => { e.currentTarget.style.display = 'none'; }}
-                              className="w-8 h-8 object-cover group-hover:scale-110 transition duration-200"
+                              className="w-7 h-7 object-cover group-hover:scale-110 transition duration-200"
                             />
                             <div className="absolute inset-0 bg-indigo-950/60 opacity-0 group-hover:opacity-100 flex items-center justify-center transition">
                               <Eye className="w-3 h-3 text-white" />
                             </div>
                           </button>
                         ) : (
-                          <div className="w-8 h-8 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-center text-[9px] text-slate-500 font-mono shrink-0">
+                          <div className="w-7 h-7 rounded-lg bg-slate-900 border border-slate-800 flex items-center justify-center text-[9px] text-slate-500 font-mono shrink-0">
                             -
                           </div>
                         )}
-                        <div>
+                        <div className="min-w-0">
                           {shift.checkout_time ? (
-                            <span className="text-indigo-300 font-mono font-black text-[11px]">
+                            <span className="text-indigo-300 font-mono font-black text-[10.5px] whitespace-nowrap">
                               {formatWitaTimeOnly(shift.checkout_time)}
                             </span>
                           ) : shift.early_checkout_authorized ? (
                             <span className="inline-block px-1.5 py-0.5 rounded text-[8px] font-black bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 whitespace-nowrap" title="Buka kunci checkout diizinkan oleh Manajer">
-                              Diizinkan Pulang
+                              Diizinkan
                             </span>
                           ) : (
                             <span className="inline-block px-1.5 py-0.5 rounded text-[8px] font-black bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 whitespace-nowrap">
@@ -603,21 +597,19 @@ export default function ShiftTable({
                       </div>
                     </td>
 
-                    {/* Late Review */}
-                    <td className={`${cellPy} px-1.5 whitespace-nowrap`}>
-                      {renderLateReviewBadge(shift)}
-                    </td>
-
-                    {/* Flags / Anomali */}
+                    {/* Late Review & Anomali (Combined cleanly) */}
                     <td className={`${cellPy} px-1.5`}>
-                      {renderFlagBadges(shift.flags, shift)}
+                      <div className="flex flex-col gap-1 items-start">
+                        {renderLateReviewBadge(shift)}
+                        {renderFlagBadges(shift.flags, shift)}
+                      </div>
                     </td>
                   </tr>
 
                   {/* EXPANDED ROW: Full Staff KPI Cards & Actions */}
                   {isExpanded && (
                     <tr className="bg-[#121620] border-y border-indigo-500/40 animate-fade-in">
-                      <td colSpan={11} className="p-3 sm:p-4">
+                      <td colSpan={9} className="p-3 sm:p-4">
                         <div className="space-y-2.5">
                           <div className="flex items-center justify-between pb-1.5 border-b border-slate-800">
                             <div className="flex items-center space-x-2">
