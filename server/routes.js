@@ -3646,7 +3646,7 @@ router.post('/checkout', async (req, res) => {
   }
 
   // 9-Hour Flexible Shift Lock Protection (Clock-out locked until full 9 hours)
-  const eligibleFlex9hIds = await getEligibleFlexible9hStaffIds().catch(() => []);
+  const eligibleFlex9hIds = await getEligibleFlexible9hStaff().catch(() => []);
   const isStaffInFlex9hList = [shift.staff_id, staff?.id, staff?.uuid, staff?.legacy_code]
     .filter(Boolean)
     .some((idVal) => eligibleFlex9hIds.includes(String(idVal)));

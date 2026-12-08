@@ -166,9 +166,10 @@ export function evaluateCheckoutFlags({
 
         // 3. Detect overnight shifts (e.g. 18:30 - 03:00)
         let isOvernight = false;
+        let schedStartTotalM = null;
         if (scheduledStart && scheduledStart.includes(':')) {
           const [startH, startM] = scheduledStart.split(':').map(Number);
-          const schedStartTotalM = startH * 60 + startM;
+          schedStartTotalM = startH * 60 + startM;
           if (schedEndTotalM < schedStartTotalM) {
             isOvernight = true;
           }
@@ -179,7 +180,7 @@ export function evaluateCheckoutFlags({
           // Daytime shift (e.g. 13:00 - 22:00 = 780m - 1320m)
           // If staff stayed past midnight (e.g. clocked out at 01:30 AM < schedStartTotalM):
           // they worked overtime past midnight, so adjust by +1440m
-          const effectiveOutM = (scheduledStart && outTotalM < schedStartTotalM) ? outTotalM + 1440 : outTotalM;
+          const effectiveOutM = (schedStartTotalM !== null && outTotalM < schedStartTotalM) ? outTotalM + 1440 : outTotalM;
           diffMinutes = effectiveOutM - schedEndTotalM;
         } else {
           // Overnight shift (e.g. 18:30 - 03:00 = 1110m - 180m)
