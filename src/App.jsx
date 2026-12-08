@@ -6,6 +6,7 @@ import StaffPublicProfileModal from './components/StaffView/StaffPublicProfileMo
 import ToastContainer, { showToast } from './components/Common/Toast';
 import ErrorBoundary from './components/Common/ErrorBoundary';
 import PetCompanionOverlay from './components/Common/PetCompanionOverlay';
+import StaffPortalLoader from './components/Common/StaffPortalLoader';
 import { getNetworkStatus, getStaffList, getSettings, getServerTime } from './utils/api';
 import { Smartphone, Download } from 'lucide-react';
 
@@ -19,6 +20,8 @@ export default function App() {
   const [venueSettings, setVenueSettings] = useState(null);
   const [installPrompt, setInstallPrompt] = useState(null);
   const [isInstalled, setIsInstalled] = useState(false);
+  const [isBooting, setIsBooting] = useState(true);
+  const [bootProgress, setBootProgress] = useState(25);
 
   // Admin PIN Protection State
   const [adminModalOpen, setAdminModalOpen] = useState(false);
@@ -45,8 +48,25 @@ export default function App() {
   };
 
   useEffect(() => {
-    loadAppData();
-    getServerTime();
+    let active = true;
+    const minDelay = new Promise((r) => setTimeout(r, 1100));
+    const maxCap = new Promise((r) => setTimeout(r, 2500));
+
+    const bootPromise = Promise.all([
+      loadAppData().then(() => { if (active) setBootProgress((p) => Math.max(p, 80)); }),
+      getServerTime().catch(() => {})
+    ]);
+
+    Promise.race([
+      Promise.all([bootPromise, minDelay]),
+      maxCap
+    ]).finally(() => {
+      if (!active) return;
+      setBootProgress(100);
+      setTimeout(() => {
+        if (active) setIsBooting(false);
+      }, 220);
+    });
 
     // Periodic server-time sync every 5 minutes to continuously neutralize clock skew
     const timeSyncInterval = setInterval(() => {
@@ -65,6 +85,7 @@ export default function App() {
 
     window.addEventListener('beforeinstallprompt', handleBeforeInstall);
     return () => {
+      active = false;
       clearInterval(timeSyncInterval);
       window.removeEventListener('beforeinstallprompt', handleBeforeInstall);
     };
@@ -109,6 +130,13 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-[#111318] text-slate-100 flex flex-col font-sans selection:bg-blue-600 selection:text-white">
+      {isBooting && (
+        <StaffPortalLoader
+          isStartup
+          progress={bootProgress}
+          label={bootProgress < 100 ? 'Menyiapkan data & sinkronisasi waktu...' : 'Siap digunakan'}
+        />
+      )}
       <PetCompanionOverlay />
       {/* PWA Home Screen Banner - Sleek Dark Indigo Accent */}
       {!isInstalled && (
@@ -155,9 +183,8 @@ export default function App() {
             />
           ) : (
             <Suspense fallback={
-              <div className="min-h-screen bg-[#0e121a] flex flex-col items-center justify-center gap-3 text-slate-400 font-bold">
-                <img src="/loading-head.png" alt="Loading" className="w-14 h-14 object-contain animate-spin" />
-                <span>Memuat Dashboard Manager...</span>
+              <div className="min-h-screen bg-[#0e121a] flex flex-col items-center justify-center">
+                <StaffPortalLoader label="Memuat Dashboard Manager..." />
               </div>
             }>
               <ManagerDashboard

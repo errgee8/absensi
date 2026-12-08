@@ -117,15 +117,29 @@ body, button, input, select, textarea, span, p, h1, h2, h3, h4, h5, h6, label, d
   }
 }
 
-/* Global Spinning Head Loader Replacement */
+/* Global Staff Portal Logo Loader Replacement (replaces legacy head spinner) */
+@keyframes sp-inline-pulse {
+  0%, 100% {
+    opacity: 0.72;
+    transform: scale(0.94);
+    filter: drop-shadow(0 0 4px rgba(59, 130, 246, 0.35));
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.06);
+    filter: drop-shadow(0 0 10px rgba(96, 165, 250, 0.65));
+  }
+}
+
 svg.animate-spin,
 .animate-spin.rounded-full {
-  background-image: url('/loading-head.png') !important;
+  background-image: url('/staff-portal-logo-light.png') !important;
   background-size: contain !important;
   background-position: center !important;
   background-repeat: no-repeat !important;
   border-color: transparent !important;
   background-color: transparent !important;
+  animation: sp-inline-pulse 1.5s ease-in-out infinite !important;
 }
 
 svg.animate-spin > * {
