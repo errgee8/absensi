@@ -129,7 +129,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#111318] text-slate-100 flex flex-col font-sans selection:bg-blue-600 selection:text-white">
+    <div className="min-h-screen bg-[#080b12] bg-[radial-gradient(ellipse_at_top,_rgba(37,99,235,0.14)_0%,_rgba(15,23,42,0.45)_45%,_#07090e_100%)] text-slate-100 flex flex-col font-sans selection:bg-blue-600 selection:text-white">
       {isBooting && (
         <StaffPortalLoader
           isStartup

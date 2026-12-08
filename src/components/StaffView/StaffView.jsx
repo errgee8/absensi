@@ -419,7 +419,7 @@ export default function StaffView({
   };
 
   return (
-    <div className={step === 'PORTAL' ? "w-full" : "max-w-xl mx-auto px-3.5 py-4"}>
+    <div className={step === 'PORTAL' ? "w-full" : "w-full max-w-6xl mx-auto px-4 sm:px-6 py-4"}>
       {/* Toast Notification for Biometric Registration Success */}
       {faceSuccessAlert && (
         <div className="mb-3 max-w-md mx-auto bg-emerald-950/90 border border-emerald-500/50 text-emerald-200 p-3.5 rounded-2xl flex items-center justify-between shadow-lg animate-fade-in">

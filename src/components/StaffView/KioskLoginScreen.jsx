@@ -209,7 +209,7 @@ export default function KioskLoginScreen({
 
         {/* RIGHT COLUMN: Elevated Frosted-Glass PIN Card with Circular Keys */}
         <div className="lg:col-span-6 flex justify-center lg:justify-end">
-          <div className="w-full max-w-[360px] sm:max-w-[390px] bg-[#10141f]/90 backdrop-blur-xl border border-white/[0.09] rounded-[2rem] p-6 sm:p-7 shadow-[0_24px_70px_-15px_rgba(0,0,0,0.85)] space-y-5 relative overflow-hidden">
+          <div className="w-full max-w-[360px] sm:max-w-[390px] min-w-[290px] bg-[#10141f]/90 backdrop-blur-xl border border-white/[0.09] rounded-[2rem] p-6 sm:p-7 shadow-[0_24px_70px_-15px_rgba(0,0,0,0.85)] space-y-5 relative overflow-hidden">
             {/* Subtle top hairline shimmer */}
             <div
               aria-hidden="true"
@@ -263,14 +263,14 @@ export default function KioskLoginScreen({
             )}
 
             {/* Circular iOS / Fintech Keypad 3x4 Grid */}
-            <div className="grid grid-cols-3 gap-y-3 gap-x-3 justify-items-center pt-1">
+            <div className="grid grid-cols-3 gap-3.5 justify-items-center pt-1">
               {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((num) => (
                 <button
                   key={num}
                   type="button"
                   disabled={loading}
                   onClick={() => handleNumClick(String(num))}
-                  className="w-[4.25rem] h-[4.25rem] sm:w-[4.65rem] sm:h-[4.65rem] rounded-full bg-white/[0.045] hover:bg-blue-500/20 border border-white/[0.1] hover:border-blue-400/60 text-2xl font-normal text-white tabular-nums transition-all duration-150 flex items-center justify-center shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] hover:shadow-[0_0_22px_rgba(59,130,246,0.28)] active:scale-90 active:bg-blue-500/35 focus:outline-none cursor-pointer select-none"
+                  className="w-16 h-16 sm:w-[4.5rem] sm:h-[4.5rem] rounded-full bg-white/[0.045] hover:bg-blue-500/20 border border-white/[0.1] hover:border-blue-400/60 text-2xl font-normal text-white tabular-nums transition-all duration-150 flex items-center justify-center shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] hover:shadow-[0_0_22px_rgba(59,130,246,0.28)] active:scale-90 active:bg-blue-500/35 focus:outline-none cursor-pointer select-none"
                 >
                   {num}
                 </button>
@@ -281,7 +281,7 @@ export default function KioskLoginScreen({
                 type="button"
                 disabled={loading}
                 onClick={handleClear}
-                className="w-[4.25rem] h-[4.25rem] sm:w-[4.65rem] sm:h-[4.65rem] rounded-full bg-white/[0.02] hover:bg-white/[0.08] border border-white/[0.06] text-slate-400 hover:text-white active:scale-90 transition-all duration-150 flex items-center justify-center text-[11px] font-bold tracking-wider cursor-pointer select-none"
+                className="w-16 h-16 sm:w-[4.5rem] sm:h-[4.5rem] rounded-full bg-white/[0.02] hover:bg-white/[0.08] border border-white/[0.06] text-slate-400 hover:text-white active:scale-90 transition-all duration-150 flex items-center justify-center text-[11px] font-bold tracking-wider cursor-pointer select-none"
               >
                 Hapus
               </button>
@@ -291,7 +291,7 @@ export default function KioskLoginScreen({
                 type="button"
                 disabled={loading}
                 onClick={() => handleNumClick('0')}
-                className="w-[4.25rem] h-[4.25rem] sm:w-[4.65rem] sm:h-[4.65rem] rounded-full bg-white/[0.045] hover:bg-blue-500/20 border border-white/[0.1] hover:border-blue-400/60 text-2xl font-normal text-white tabular-nums transition-all duration-150 flex items-center justify-center shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] hover:shadow-[0_0_22px_rgba(59,130,246,0.28)] active:scale-90 active:bg-blue-500/35 focus:outline-none cursor-pointer select-none"
+                className="w-16 h-16 sm:w-[4.5rem] sm:h-[4.5rem] rounded-full bg-white/[0.045] hover:bg-blue-500/20 border border-white/[0.1] hover:border-blue-400/60 text-2xl font-normal text-white tabular-nums transition-all duration-150 flex items-center justify-center shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] hover:shadow-[0_0_22px_rgba(59,130,246,0.28)] active:scale-90 active:bg-blue-500/35 focus:outline-none cursor-pointer select-none"
               >
                 0
               </button>
@@ -301,7 +301,7 @@ export default function KioskLoginScreen({
                 type="button"
                 disabled={loading}
                 onClick={handleBackspace}
-                className="w-[4.25rem] h-[4.25rem] sm:w-[4.65rem] sm:h-[4.65rem] rounded-full bg-white/[0.02] hover:bg-white/[0.08] border border-white/[0.06] text-slate-400 hover:text-white active:scale-90 transition-all duration-150 flex items-center justify-center cursor-pointer select-none"
+                className="w-16 h-16 sm:w-[4.5rem] sm:h-[4.5rem] rounded-full bg-white/[0.02] hover:bg-white/[0.08] border border-white/[0.06] text-slate-400 hover:text-white active:scale-90 transition-all duration-150 flex items-center justify-center cursor-pointer select-none"
                 title="Hapus Satu Angka"
               >
                 <Delete className="w-5 h-5 stroke-[1.8]" />

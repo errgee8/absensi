@@ -728,10 +728,10 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
           const currentGroup = tabGroups.find((g) => g.items.some((t) => t.id === activeTab)) || tabGroups[0];
 
           return (
-            <div className="space-y-2.5 border-b border-slate-800 pb-4">
+            <div className="space-y-3 border-b border-white/[0.08] pb-4">
               {/* Row 1: 4 Category Pills + Quick Action Buttons */}
               <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
-                <div className="flex flex-wrap bg-[#161b24] p-1.5 rounded-2xl border border-slate-800 shadow-md gap-1.5">
+                <div className="flex flex-wrap bg-[#101522]/85 backdrop-blur-xl p-1.5 rounded-2xl border border-white/[0.09] shadow-lg shadow-black/30 gap-1.5">
                   {tabGroups.map((grp) => {
                     const isGrpActive = grp.key === currentGroup.key;
                     return (
@@ -743,10 +743,10 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                             setActiveTab(grp.items[0].id);
                           }
                         }}
-                        className={`flex items-center space-x-2 px-3.5 py-2 rounded-xl text-xs font-black transition cursor-pointer ${
+                        className={`flex items-center space-x-2 px-3.5 py-2 rounded-xl text-xs font-black transition-all cursor-pointer ${
                           isGrpActive
-                            ? 'bg-slate-800 text-white border border-blue-500/40 shadow'
-                            : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
+                            ? 'bg-gradient-to-r from-blue-600/30 to-indigo-600/25 text-white border border-blue-400/45 shadow-md shadow-blue-950/40'
+                            : 'text-slate-400 hover:text-white hover:bg-white/[0.05]'
                         }`}
                       >
                         <span>{grp.label}</span>
@@ -765,14 +765,14 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                     <button
                       type="button"
                       onClick={onOpenLeaderboard}
-                      className="flex items-center space-x-2 px-3.5 py-2 rounded-xl text-xs font-bold bg-[#161b24] border border-slate-700 text-amber-300 hover:text-white hover:border-amber-400 transition cursor-pointer"
+                      className="flex items-center space-x-2 px-3.5 py-2 rounded-xl text-xs font-bold bg-[#101522]/85 backdrop-blur-xl border border-amber-400/30 text-amber-300 hover:text-white hover:border-amber-400/60 transition cursor-pointer shadow-md"
                       title="Buka Peringkat Kinerja Staf Terajin & Bonus Bulanan"
                     >
                       <Trophy className="w-4 h-4 text-amber-400 stroke-[2.2]" />
                       <span>Leaderboard Bonus</span>
                     </button>
                   )}
-                  <div className="flex items-center space-x-2 px-3 py-2 rounded-xl bg-[#161b24] border border-slate-800 shadow-sm text-[11px] font-mono font-bold text-emerald-400">
+                  <div className="flex items-center space-x-2 px-3 py-2 rounded-xl bg-[#101522]/85 backdrop-blur-xl border border-white/[0.09] shadow-sm text-[11px] font-mono font-bold text-emerald-400">
                     <span className="flex h-2 w-2 rounded-full bg-emerald-500 animate-ping" />
                     <Radio className="w-3.5 h-3.5 text-emerald-400 stroke-[2.2]" />
                     <span>Live</span>
@@ -781,7 +781,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
               </div>
 
               {/* Row 2: Sub-tabs inside active category */}
-              <div className="flex flex-wrap items-center gap-1.5 bg-[#12161f] p-1.5 rounded-2xl border border-slate-800/80">
+              <div className="flex flex-wrap items-center gap-1.5 bg-[#0c101a]/80 backdrop-blur-xl p-1.5 rounded-2xl border border-white/[0.07]">
                 {currentGroup.items.map((tab) => {
                   const Icon = tab.icon;
                   const isActive = activeTab === tab.id;

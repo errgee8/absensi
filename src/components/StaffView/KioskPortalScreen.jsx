@@ -556,7 +556,7 @@ export default function KioskPortalScreen({
     announcements?.[0]?.title || 'Lihat info operasional & jadwal terbaru';
 
   return (
-    <div className={`min-h-screen ${staffTheme?.wrapperBg || 'bg-[#111318]'} text-slate-100 pb-10 px-3 pt-3 sm:px-6 transition-all duration-500 relative overflow-hidden`}>
+    <div className={`min-h-screen ${staffTheme?.wrapperBg || 'bg-gradient-to-b from-[#0b1120] via-[#090c14] to-[#07090e]'} text-slate-100 pb-10 px-3 pt-3 sm:px-6 transition-all duration-500 relative overflow-hidden`}>
       {/* Dynamic ambient background glow */}
       {staffTheme?.ambientGlow && (
         <>
@@ -1028,7 +1028,7 @@ export default function KioskPortalScreen({
         {/* =========================================================
             2. HERO ABSENSI SHIFT (Top Priority - Immediately Accessible)
            ========================================================= */}
-        <section className={`${staffTheme?.cardBg || 'bg-[#181d26]'} ${staffTheme?.cardBorder || 'border-white/[0.08]'} border rounded-3xl p-3.5 sm:p-4 shadow-xl space-y-2.5 transition-all duration-300`}>
+        <section className={`${staffTheme?.cardBg || 'bg-[#121725]/85 backdrop-blur-xl'} ${staffTheme?.cardBorder || 'border-white/[0.09]'} border rounded-3xl p-3.5 sm:p-4 shadow-[0_18px_45px_-12px_rgba(0,0,0,0.75)] space-y-2.5 transition-all duration-300`}>
           <div className="flex items-center justify-between border-b border-white/[0.06] pb-2">
             <span className="text-xs font-black uppercase tracking-wider text-slate-200 flex items-center gap-1.5">
               <Sparkles className="w-3.5 h-3.5 text-amber-400" />
