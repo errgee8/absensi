@@ -8,7 +8,9 @@ import { getWitaDateYMD } from './shifts.js';
 
 export const MOMENTS_MAX_PHOTOS_PER_DAY = 3;
 export const MOMENTS_RETENTION_DAYS = 15;
+export const MOMENTS_STORY_TTL_HOURS = 24;
 const MOMENTS_RETENTION_MS = MOMENTS_RETENTION_DAYS * 24 * 60 * 60 * 1000;
+const MOMENTS_STORY_TTL_MS = MOMENTS_STORY_TTL_HOURS * 60 * 60 * 1000;
 
 export function isCloudinaryConfigured() {
   return Boolean(
@@ -188,11 +190,11 @@ export async function pruneExpiredMoments(posts = null) {
   return { active, removedCount: expired.length };
 }
 
-export function countStaffPhotoPostsToday(posts = [], staffIds = []) {
+export function countStaffPhotoPostsToday(posts = [], staffIds = [], stories = []) {
   const idSet = new Set((staffIds || []).filter(Boolean).map(String));
   const todayYMD = getWitaDateYMD(new Date());
   let count = 0;
-  for (const p of posts || []) {
+  for (const p of [...(posts || []), ...(stories || [])]) {
     if (!p.photo_url) continue;
     const pYmd = getWitaDateYMD(new Date(p.created_at || 0));
     if (pYmd !== todayYMD) continue;
@@ -200,4 +202,55 @@ export function countStaffPhotoPostsToday(posts = [], staffIds = []) {
     if (pIds.some((id) => idSet.has(id))) count += 1;
   }
   return count;
+}
+
+export async function readMomentsStories() {
+  if (isSupabaseConfigured) {
+    try {
+      const val = await cloudDb.getSetting(APP_SETTINGS_KEYS.TEAM_MOMENTS_STORIES);
+      if (Array.isArray(val)) return val;
+    } catch {}
+  }
+  const local = getSetting(APP_SETTINGS_KEYS.TEAM_MOMENTS_STORIES);
+  return Array.isArray(local) ? local : [];
+}
+
+export async function writeMomentsStories(stories) {
+  const clean = Array.isArray(stories) ? stories : [];
+  try {
+    setSetting(APP_SETTINGS_KEYS.TEAM_MOMENTS_STORIES, clean);
+  } catch {}
+  if (isSupabaseConfigured) {
+    await cloudDb.saveSetting(
+      APP_SETTINGS_KEYS.TEAM_MOMENTS_STORIES,
+      clean,
+      'Staff Team Moments 24-hour stories'
+    );
+  }
+  return clean;
+}
+
+export async function pruneExpiredStories(stories = null) {
+  const list = Array.isArray(stories) ? stories : await readMomentsStories();
+  const cutoffMs = Date.now() - MOMENTS_STORY_TTL_MS;
+  const active = [];
+  const expired = [];
+
+  for (const s of list) {
+    const ts = new Date(s.created_at || 0).getTime();
+    if (!Number.isNaN(ts) && ts >= cutoffMs) {
+      active.push(s);
+    } else {
+      expired.push(s);
+    }
+  }
+
+  if (expired.length > 0) {
+    for (const ex of expired) {
+      await deleteMomentPhoto(ex);
+    }
+    await writeMomentsStories(active);
+  }
+
+  return { active, removedCount: expired.length };
 }

@@ -59,7 +59,8 @@ export const APP_SETTINGS_KEYS = {
   SHIFT_SCHEDULE_FLOORS: 'shift_schedule_floors',
   SHIFT_SWAP_REQUESTS: 'shift_swap_requests',
   ROSTER_REMINDER_LOGS: 'roster_reminder_logs',
-  TEAM_MOMENTS_POSTS: 'team_moments_posts'
+  TEAM_MOMENTS_POSTS: 'team_moments_posts',
+  TEAM_MOMENTS_STORIES: 'team_moments_stories'
 };
 
 export function getCanonicalSettingKey(key) {

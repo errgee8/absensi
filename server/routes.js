@@ -21,7 +21,10 @@ import {
   uploadMomentPhoto,
   deleteMomentPhoto,
   pruneExpiredMoments,
-  countStaffPhotoPostsToday
+  countStaffPhotoPostsToday,
+  readMomentsStories,
+  writeMomentsStories,
+  pruneExpiredStories
 } from './teamMoments.js';
 import {
   getScheduleFloorsMap,
@@ -10020,8 +10023,9 @@ router.get('/moments', async (req, res) => {
     const offset = Math.max(0, parseInt(req.query.offset || '0', 10) || 0);
     const limit = Math.min(20, Math.max(1, parseInt(req.query.limit || '10', 10) || 10));
 
-    const [{ active: allPosts }, allStaff, cProfiles, cMoods, cKudos] = await Promise.all([
+    const [{ active: allPosts }, { active: activeStories }, allStaff, cProfiles, cMoods, cKudos] = await Promise.all([
       pruneExpiredMoments(),
+      pruneExpiredStories(),
       loadAllActiveStaffBasic().catch(() => []),
       isSupabaseConfigured ? cloudDb.getSetting('staff_profiles').catch(() => ({})) : Promise.resolve({}),
       isSupabaseConfigured ? cloudDb.getSetting('staff_moods').catch(() => ({})) : Promise.resolve({}),
@@ -10085,7 +10089,33 @@ router.get('/moments', async (req, res) => {
       (s) => s.id === staffId || s.uuid === staffId || s.legacy_code === staffId
     );
     const viewerIds = viewer ? [viewer.id, viewer.uuid, viewer.legacy_code] : [staffId];
-    const dailyPhotoUsed = staffId ? countStaffPhotoPostsToday(allPosts, viewerIds) : 0;
+    const dailyPhotoUsed = staffId ? countStaffPhotoPostsToday(allPosts, viewerIds, activeStories) : 0;
+
+    // Group active 24h stories by author
+    const storyGroupsMap = new Map();
+    for (const item of activeStories) {
+      const aKey = String(item.author_uuid || item.author_id);
+      if (!storyGroupsMap.has(aKey)) {
+        storyGroupsMap.set(aKey, {
+          author_id: item.author_id,
+          author_uuid: item.author_uuid,
+          author_name: item.author_name,
+          author_venue: item.author_venue,
+          author_division: item.author_division,
+          author_photo: item.author_photo,
+          items: [],
+          hasUnseen: false
+        });
+      }
+      const grp = storyGroupsMap.get(aKey);
+      const seen = (item.views || []).some((v) => viewerIds.includes(String(v.staffId)));
+      if (!seen) grp.hasUnseen = true;
+      grp.items.push(item);
+    }
+    const storyGroups = Array.from(storyGroupsMap.values()).map((g) => ({
+      ...g,
+      items: g.items.sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime())
+    }));
 
     const topMoments = [...allPosts]
       .sort((a, b) => ((b.likes?.length || 0) + (b.comments?.length || 0)) - ((a.likes?.length || 0) + (a.comments?.length || 0)))
@@ -10109,6 +10139,7 @@ router.get('/moments', async (req, res) => {
       hasMore,
       total: sorted.length,
       stories: stories.sort((a, b) => (b.mood_emoji ? 1 : 0) - (a.mood_emoji ? 1 : 0) || b.streak - a.streak),
+      storyGroups,
       topMoments,
       topKudos,
       dailyPhotoUsed,
@@ -10136,14 +10167,17 @@ router.post('/moments', async (req, res) => {
     );
     if (!author) return res.status(404).json({ error: 'Profil staff tidak ditemukan.' });
 
-    const { active: existingPosts } = await pruneExpiredMoments();
+    const [{ active: existingPosts }, { active: existingStories }] = await Promise.all([
+      pruneExpiredMoments(),
+      pruneExpiredStories()
+    ]);
     const authorIds = [author.id, author.uuid, author.legacy_code].filter(Boolean).map(String);
 
     if (photoBase64) {
-      const usedToday = countStaffPhotoPostsToday(existingPosts, authorIds);
+      const usedToday = countStaffPhotoPostsToday(existingPosts, authorIds, existingStories);
       if (usedToday >= MOMENTS_MAX_PHOTOS_PER_DAY) {
         return res.status(429).json({
-          error: `Batas upload foto hari ini (${MOMENTS_MAX_PHOTOS_PER_DAY} foto/hari) sudah tercapai. Anda tetap bisa membuat postingan teks!`
+          error: `Batas upload foto hari ini (${MOMENTS_MAX_PHOTOS_PER_DAY} foto/hari untuk Feed & Story) sudah tercapai. Anda tetap bisa membuat postingan teks!`
         });
       }
     }
@@ -10182,7 +10216,7 @@ router.post('/moments', async (req, res) => {
     const updated = [newPost, ...existingPosts];
     await writeMomentsPosts(updated);
 
-    const dailyPhotoUsed = countStaffPhotoPostsToday(updated, authorIds);
+    const dailyPhotoUsed = countStaffPhotoPostsToday(updated, authorIds, existingStories);
     res.json({ post: newPost, dailyPhotoUsed, dailyPhotoLimit: MOMENTS_MAX_PHOTOS_PER_DAY });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -10272,6 +10306,115 @@ router.delete('/moments/:id', async (req, res) => {
     await deleteMomentPhoto(target);
     const next = posts.filter((p) => p.id !== id);
     await writeMomentsPosts(next);
+    res.json({ ok: true, id });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// 20b. 24-Hour Stories Endpoints
+router.post('/moments/stories', async (req, res) => {
+  try {
+    const { staffId, photoBase64, caption = '' } = req.body || {};
+    if (!staffId || !photoBase64) {
+      return res.status(400).json({ error: 'staffId dan foto story wajib diisi.' });
+    }
+
+    const allStaff = await loadAllActiveStaffBasic().catch(() => []);
+    const author = allStaff.find(
+      (s) => String(s.id) === String(staffId) || String(s.uuid) === String(staffId) || String(s.legacy_code) === String(staffId)
+    );
+    if (!author) return res.status(404).json({ error: 'Profil staff tidak ditemukan.' });
+
+    const [{ active: existingPosts }, { active: existingStories }] = await Promise.all([
+      pruneExpiredMoments(),
+      pruneExpiredStories()
+    ]);
+    const authorIds = [author.id, author.uuid, author.legacy_code].filter(Boolean).map(String);
+    const usedToday = countStaffPhotoPostsToday(existingPosts, authorIds, existingStories);
+    if (usedToday >= MOMENTS_MAX_PHOTOS_PER_DAY) {
+      return res.status(429).json({
+        error: `Batas upload foto hari ini (${MOMENTS_MAX_PHOTOS_PER_DAY} foto/hari untuk Feed & Story) sudah tercapai.`
+      });
+    }
+
+    const uploaded = await uploadMomentPhoto(photoBase64, `story_${author.legacy_code || author.id}`);
+    let cProfiles = {};
+    if (isSupabaseConfigured) {
+      try { cProfiles = (await cloudDb.getSetting('staff_profiles')) || {}; } catch {}
+    }
+    const profilesMap = { ...(getSetting('staff_profiles') || {}), ...cProfiles };
+    const authorPhoto = profilesMap?.[author.uuid]?.photoUrl || profilesMap?.[author.id]?.photoUrl || author.profile_photo_url || null;
+
+    const newStory = {
+      id: `sty_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      author_id: author.id,
+      author_uuid: author.uuid || author.id,
+      author_legacy_code: author.legacy_code || author.id,
+      author_name: author.name,
+      author_venue: author.venue || 'LuckyCat',
+      author_division: author.division || author.role || '',
+      author_photo: authorPhoto,
+      caption: String(caption || '').trim().slice(0, 180),
+      photo_url: uploaded.url,
+      photo_public_id: uploaded.publicId || null,
+      photo_storage_path: uploaded.storagePath || null,
+      photo_provider: uploaded.provider || null,
+      views: [],
+      created_at: new Date().toISOString()
+    };
+
+    const updatedStories = [...existingStories, newStory];
+    await writeMomentsStories(updatedStories);
+
+    const dailyPhotoUsed = countStaffPhotoPostsToday(existingPosts, authorIds, updatedStories);
+    res.json({ story: newStory, dailyPhotoUsed, dailyPhotoLimit: MOMENTS_MAX_PHOTOS_PER_DAY });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.post('/moments/stories/:id/view', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { staffId, staffName } = req.body || {};
+    if (!staffId) return res.status(400).json({ error: 'staffId wajib diisi.' });
+
+    const stories = await readMomentsStories();
+    const idx = stories.findIndex((s) => s.id === id);
+    if (idx === -1) return res.status(404).json({ error: 'Story tidak ditemukan.' });
+
+    const st = { ...stories[idx] };
+    const views = Array.isArray(st.views) ? [...st.views] : [];
+    if (!views.some((v) => String(v.staffId) === String(staffId))) {
+      views.push({ staffId: String(staffId), staffName: staffName || 'Staff', at: new Date().toISOString() });
+      st.views = views;
+      stories[idx] = st;
+      await writeMomentsStories(stories);
+    }
+    res.json({ ok: true, views });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.delete('/moments/stories/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const staffId = String(req.query.staffId || req.body?.staffId || '');
+    const isManager = String(req.query.isManager || req.body?.isManager || '') === 'true';
+
+    const stories = await readMomentsStories();
+    const target = stories.find((s) => s.id === id);
+    if (!target) return res.status(404).json({ error: 'Story tidak ditemukan.' });
+
+    const ownerIds = [target.author_id, target.author_uuid, target.author_legacy_code].filter(Boolean).map(String);
+    if (!isManager && !ownerIds.includes(staffId)) {
+      return res.status(403).json({ error: 'Anda hanya dapat menghapus story sendiri.' });
+    }
+
+    await deleteMomentPhoto(target);
+    await writeMomentsStories(stories.filter((s) => s.id !== id));
     res.json({ ok: true, id });
   } catch (err) {
     res.status(500).json({ error: err.message });

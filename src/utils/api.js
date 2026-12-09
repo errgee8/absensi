@@ -1701,3 +1701,33 @@ export async function deleteTeamMoment(postId, { staffId, isManager = false } = 
   if (!res.ok) throw new Error(data.error || 'Gagal menghapus postingan');
   return data;
 }
+
+export async function createTeamStory({ staffId, photoBase64, caption = '' }) {
+  const res = await fetch(`${API_BASE}/moments/stories`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ staffId, photoBase64, caption })
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Gagal mengunggah story');
+  return data;
+}
+
+export async function markTeamStoryViewed(storyId, { staffId, staffName }) {
+  const res = await fetch(`${API_BASE}/moments/stories/${encodeURIComponent(storyId)}/view`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ staffId, staffName })
+  });
+  return res.json().catch(() => ({}));
+}
+
+export async function deleteTeamStory(storyId, { staffId, isManager = false } = {}) {
+  const q = new URLSearchParams({ staffId: String(staffId || ''), isManager: String(Boolean(isManager)) });
+  const res = await fetch(`${API_BASE}/moments/stories/${encodeURIComponent(storyId)}?${q.toString()}`, {
+    method: 'DELETE'
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Gagal menghapus story');
+  return data;
+}

@@ -4,7 +4,7 @@ import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
 import routes, { triggerShiftRemindersCycle } from './routes.js';
-import { pruneExpiredMoments } from './teamMoments.js';
+import { pruneExpiredMoments, pruneExpiredStories } from './teamMoments.js';
 import { auditOpenShifts } from './flags.js';
 import { uploadsDir } from './db.js';
 import { cloudDb } from './supabase.js';
@@ -39,6 +39,9 @@ setInterval(() => {
   });
   pruneExpiredMoments().catch((err) => {
     console.warn('Moments retention cleanup note:', err.message);
+  });
+  pruneExpiredStories().catch((err) => {
+    console.warn('Stories 24h cleanup note:', err.message);
   });
 }, 10 * 60 * 1000);
 

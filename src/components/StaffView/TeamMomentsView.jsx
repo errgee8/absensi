@@ -10,14 +10,21 @@ import {
   Sparkles,
   X,
   RefreshCw,
-  Clock
+  Clock,
+  Plus,
+  Eye,
+  ChevronLeft,
+  ChevronRight
 } from 'lucide-react';
 import {
   getTeamMoments,
   createTeamMoment,
   toggleTeamMomentLike,
   addTeamMomentComment,
-  deleteTeamMoment
+  deleteTeamMoment,
+  createTeamStory,
+  markTeamStoryViewed,
+  deleteTeamStory
 } from '../../utils/api';
 
 function formatRelativeTime(iso) {
@@ -96,6 +103,7 @@ export default function TeamMomentsView({
 }) {
   const [posts, setPosts] = useState([]);
   const [stories, setStories] = useState([]);
+  const [storyGroups, setStoryGroups] = useState([]);
   const [topMoments, setTopMoments] = useState([]);
   const [topKudos, setTopKudos] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -120,6 +128,17 @@ export default function TeamMomentsView({
   const [expandedComments, setExpandedComments] = useState({});
   const [lightboxUrl, setLightboxUrl] = useState(null);
 
+  // 24h Stories Upload & Viewer state
+  const [storyUploadOpen, setStoryUploadOpen] = useState(false);
+  const [storyPhotoPreview, setStoryPhotoPreview] = useState(null);
+  const [storyCaption, setStoryCaption] = useState('');
+  const [uploadingStory, setUploadingStory] = useState(false);
+  const [storyUploadErr, setStoryUploadErr] = useState(null);
+  const storyFileRef = useRef(null);
+
+  const [activeStoryGroupIdx, setActiveStoryGroupIdx] = useState(null);
+  const [activeStoryItemIdx, setActiveStoryItemIdx] = useState(0);
+
   const viewerIds = [staff?.id, staff?.uuid, staff?.legacy_code].filter(Boolean).map(String);
   const remainingPhotos = Math.max(0, dailyPhotoLimit - dailyPhotoUsed);
 
@@ -138,6 +157,7 @@ export default function TeamMomentsView({
       if (reset) {
         setPosts(res.posts || []);
         setStories(res.stories || []);
+        setStoryGroups(res.storyGroups || []);
         setTopMoments(res.topMoments || []);
         setTopKudos(res.topKudos || []);
       } else {
@@ -258,38 +278,178 @@ export default function TeamMomentsView({
     }
   };
 
+  const handlePickStoryPhoto = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setStoryUploadErr(null);
+    if (remainingPhotos <= 0) {
+      setStoryUploadErr(`Batas upload ${dailyPhotoLimit} foto/hari sudah tercapai.`);
+      return;
+    }
+    try {
+      const compressed = await compressImageForMoments(file);
+      setStoryPhotoPreview(compressed);
+    } catch (err) {
+      setStoryUploadErr(err.message);
+    } finally {
+      e.target.value = '';
+    }
+  };
+
+  const handleUploadStory = async (e) => {
+    e.preventDefault();
+    if (uploadingStory || !storyPhotoPreview) return;
+    setUploadingStory(true);
+    setStoryUploadErr(null);
+    try {
+      const res = await createTeamStory({
+        staffId: staff?.id || staff?.uuid,
+        photoBase64: storyPhotoPreview,
+        caption: storyCaption.trim()
+      });
+      setDailyPhotoUsed(Number(res.dailyPhotoUsed ?? dailyPhotoUsed + 1));
+      setStoryPhotoPreview(null);
+      setStoryCaption('');
+      setStoryUploadOpen(false);
+      await loadFeed(true);
+    } catch (err) {
+      setStoryUploadErr(err.message);
+    } finally {
+      setUploadingStory(false);
+    }
+  };
+
+  const currentStoryGroup = activeStoryGroupIdx !== null ? storyGroups[activeStoryGroupIdx] : null;
+  const currentStoryItem = currentStoryGroup ? currentStoryGroup.items?.[activeStoryItemIdx] : null;
+
+  useEffect(() => {
+    if (!currentStoryItem) return;
+    const myId = String(staff?.id || staff?.uuid || '');
+    markTeamStoryViewed(currentStoryItem.id, { staffId: myId, staffName: staff?.name }).catch(() => {});
+
+    const timer = setTimeout(() => {
+      if (activeStoryItemIdx + 1 < (currentStoryGroup?.items?.length || 0)) {
+        setActiveStoryItemIdx((i) => i + 1);
+      } else if (activeStoryGroupIdx + 1 < storyGroups.length) {
+        setActiveStoryGroupIdx((g) => g + 1);
+        setActiveStoryItemIdx(0);
+      } else {
+        setActiveStoryGroupIdx(null);
+        setActiveStoryItemIdx(0);
+      }
+    }, 5000);
+    return () => clearTimeout(timer);
+  }, [activeStoryGroupIdx, activeStoryItemIdx, currentStoryItem?.id]);
+
+  const handleDeleteStoryItem = async (storyId) => {
+    try {
+      await deleteTeamStory(storyId, {
+        staffId: staff?.id || staff?.uuid,
+        isManager: String(staff?.division || '').toLowerCase().includes('management')
+      });
+      setActiveStoryGroupIdx(null);
+      setActiveStoryItemIdx(0);
+      await loadFeed(true);
+    } catch {}
+  };
+
   return (
     <div className="max-w-5xl mx-auto px-3 sm:px-6 pb-12 pt-2">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* MAIN FEED COLUMN */}
         <div className="lg:col-span-8 space-y-4">
-          {/* 1. Stories / Mood Hari Ini Strip */}
-          {stories.length > 0 && (
-            <div className="bg-[#101522]/85 backdrop-blur-xl border border-white/[0.08] rounded-3xl p-3.5 shadow-lg">
-              <div className="flex items-center justify-between mb-2.5 px-1">
-                <span className="text-[11px] font-black uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5 text-blue-400" />
-                  <span>Mood &amp; Tim Aktif</span>
+          {/* 1. Stories (24h) & Mood Hari Ini Strip */}
+          <div className="bg-[#101522]/85 backdrop-blur-xl border border-white/[0.08] rounded-3xl p-3.5 shadow-lg">
+            <div className="flex items-center justify-between mb-2.5 px-1">
+              <span className="text-[11px] font-black uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5 text-blue-400" />
+                <span>Story 24 Jam &amp; Mood Tim</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => loadFeed(true)}
+                className="text-[11px] font-bold text-slate-400 hover:text-white flex items-center gap-1 cursor-pointer"
+              >
+                <RefreshCw className={`w-3 h-3 ${loading ? 'animate-spin text-blue-400' : ''}`} />
+                <span>Segarkan</span>
+              </button>
+            </div>
+            <div className="flex overflow-x-auto gap-3 pb-1 no-scrollbar">
+              {/* + Upload Story Kamu */}
+              <button
+                type="button"
+                onClick={() => {
+                  setStoryUploadErr(null);
+                  setStoryPhotoPreview(null);
+                  setStoryCaption('');
+                  setStoryUploadOpen(true);
+                }}
+                className="shrink-0 flex flex-col items-center gap-1.5 group cursor-pointer w-14"
+                title="Buat Story 24 Jam"
+              >
+                <div className="relative p-[2px] rounded-full border-2 border-dashed border-blue-400/60 group-hover:border-blue-400 group-hover:scale-105 transition-transform">
+                  <div className="w-11 h-11 rounded-full bg-[#0b0f19] overflow-hidden flex items-center justify-center">
+                    {staff?.profile_photo_url ? (
+                      <img src={staff.profile_photo_url} alt={staff.name} className="w-full h-full object-cover opacity-80" />
+                    ) : (
+                      <span className="text-xs font-black text-blue-200">{getInitials(staff?.name)}</span>
+                    )}
+                  </div>
+                  <span className="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full bg-blue-500 text-white border-2 border-[#101522] flex items-center justify-center shadow">
+                    <Plus className="w-3 h-3 stroke-[3]" />
+                  </span>
+                </div>
+                <span className="text-[10.5px] font-bold text-blue-300 truncate w-full text-center">
+                  Story +
                 </span>
+              </button>
+
+              {/* Active 24-hour Story Bubbles */}
+              {storyGroups.map((grp, gIdx) => (
                 <button
+                  key={`sg-${grp.author_uuid || grp.author_id}`}
                   type="button"
-                  onClick={() => loadFeed(true)}
-                  className="text-[11px] font-bold text-slate-400 hover:text-white flex items-center gap-1 cursor-pointer"
+                  onClick={() => {
+                    setActiveStoryGroupIdx(gIdx);
+                    setActiveStoryItemIdx(0);
+                  }}
+                  className="shrink-0 flex flex-col items-center gap-1.5 group cursor-pointer w-14"
+                  title={`Lihat Story ${grp.author_name} (${grp.items?.length || 1})`}
                 >
-                  <RefreshCw className={`w-3 h-3 ${loading ? 'animate-spin text-blue-400' : ''}`} />
-                  <span>Segarkan</span>
+                  <div
+                    className={`relative p-[2.5px] rounded-full group-hover:scale-105 transition-transform ${
+                      grp.hasUnseen
+                        ? 'bg-gradient-to-tr from-amber-400 via-rose-500 to-blue-500 shadow-[0_0_12px_rgba(244,63,94,0.45)]'
+                        : 'bg-slate-600'
+                    }`}
+                  >
+                    <div className="w-11 h-11 rounded-full bg-[#0b0f19] p-[2px] overflow-hidden flex items-center justify-center">
+                      {grp.author_photo ? (
+                        <img src={grp.author_photo} alt={grp.author_name} className="w-full h-full object-cover rounded-full" />
+                      ) : (
+                        <span className="text-xs font-black text-blue-200">{getInitials(grp.author_name)}</span>
+                      )}
+                    </div>
+                  </div>
+                  <span className="text-[10.5px] font-bold text-white truncate w-full text-center">
+                    {grp.author_name}
+                  </span>
                 </button>
-              </div>
-              <div className="flex overflow-x-auto gap-3 pb-1 no-scrollbar">
-                {stories.slice(0, 16).map((st) => (
+              ))}
+
+              {/* Colleague Mood / Profile Bubbles */}
+              {stories
+                .filter((st) => !storyGroups.some((g) => String(g.author_id) === String(st.id) || String(g.author_uuid) === String(st.uuid)))
+                .slice(0, 14)
+                .map((st) => (
                   <button
                     key={st.id}
                     type="button"
                     onClick={() => onVisitProfile && onVisitProfile(st.id)}
                     className="shrink-0 flex flex-col items-center gap-1.5 group cursor-pointer w-14"
-                    title={`${st.name} (${st.venue})`}
+                    title={`Lihat profil ${st.name} (${st.venue})`}
                   >
-                    <div className="relative p-[2px] rounded-full bg-gradient-to-tr from-blue-500 via-indigo-400 to-amber-400 group-hover:scale-105 transition-transform">
+                    <div className="relative p-[2px] rounded-full bg-white/15 group-hover:bg-blue-400/50 group-hover:scale-105 transition-transform">
                       <div className="w-11 h-11 rounded-full bg-[#0b0f19] p-[2px] overflow-hidden flex items-center justify-center">
                         {st.profile_photo_url ? (
                           <img
@@ -308,14 +468,13 @@ export default function TeamMomentsView({
                         </span>
                       )}
                     </div>
-                    <span className="text-[10.5px] font-bold text-slate-300 group-hover:text-white truncate w-full text-center">
+                    <span className="text-[10.5px] font-bold text-slate-400 group-hover:text-white truncate w-full text-center">
                       {st.name}
                     </span>
                   </button>
                 ))}
-              </div>
             </div>
-          )}
+          </div>
 
           {/* 2. Composer Card */}
           <form
@@ -696,6 +855,230 @@ export default function TeamMomentsView({
           className="fixed inset-0 z-[90] bg-black/90 backdrop-blur-md flex items-center justify-center p-4 cursor-pointer"
         >
           <img src={lightboxUrl} alt="Full Moment" className="max-w-full max-h-[88vh] rounded-2xl object-contain shadow-2xl" />
+        </div>
+      )}
+
+      {/* Upload Story (24h) Modal */}
+      {storyUploadOpen && (
+        <div className="fixed inset-0 z-[85] bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
+          <form
+            onSubmit={handleUploadStory}
+            className="w-full max-w-sm bg-[#101522] border border-white/15 rounded-3xl p-5 shadow-2xl space-y-4"
+          >
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-base font-black text-white">Buat Story (24 Jam)</h3>
+                <p className="text-[11px] text-slate-400">
+                  Sisa kuota foto hari ini: {remainingPhotos}/{dailyPhotoLimit} (Feed &amp; Story)
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setStoryUploadOpen(false)}
+                className="p-1.5 rounded-full bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <input
+              ref={storyFileRef}
+              type="file"
+              accept="image/*"
+              onChange={handlePickStoryPhoto}
+              className="hidden"
+            />
+
+            {storyPhotoPreview ? (
+              <div className="relative rounded-2xl overflow-hidden border border-white/10 bg-black/40 max-h-72">
+                <img src={storyPhotoPreview} alt="Story preview" className="w-full max-h-72 object-contain mx-auto" />
+                <button
+                  type="button"
+                  onClick={() => setStoryPhotoPreview(null)}
+                  className="absolute top-2 right-2 w-7 h-7 rounded-full bg-black/70 text-white flex items-center justify-center cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                disabled={remainingPhotos <= 0}
+                onClick={() => storyFileRef.current?.click()}
+                className="w-full py-10 rounded-2xl border-2 border-dashed border-blue-400/40 hover:border-blue-400 bg-blue-500/5 flex flex-col items-center justify-center gap-2 text-xs font-bold text-blue-300 cursor-pointer transition"
+              >
+                <ImageIcon className="w-7 h-7 text-blue-400" />
+                <span>{remainingPhotos > 0 ? 'Pilih Foto Story' : 'Kuota 3 Foto Hari Ini Habis'}</span>
+              </button>
+            )}
+
+            <input
+              type="text"
+              maxLength={180}
+              value={storyCaption}
+              onChange={(e) => setStoryCaption(e.target.value)}
+              placeholder="Tulis teks singkat (opsional)..."
+              className="w-full bg-[#090d16] border border-white/10 rounded-xl px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-400/50"
+            />
+
+            {storyUploadErr && (
+              <div className="text-[11px] font-bold text-rose-300 bg-rose-950/60 border border-rose-500/40 rounded-xl px-3 py-2">
+                {storyUploadErr}
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={uploadingStory || !storyPhotoPreview}
+              className="w-full py-2.5 rounded-full bg-gradient-to-r from-blue-600 to-indigo-500 hover:from-blue-500 hover:to-indigo-400 disabled:opacity-40 text-white text-xs font-extrabold shadow-lg cursor-pointer"
+            >
+              {uploadingStory ? 'Mengunggah Story...' : 'Bagikan ke Story (24 Jam)'}
+            </button>
+          </form>
+        </div>
+      )}
+
+      {/* Full-Screen 24h Story Viewer */}
+      {currentStoryGroup && currentStoryItem && (
+        <div className="fixed inset-0 z-[95] bg-black/95 backdrop-blur-lg flex items-center justify-center p-2 sm:p-4">
+          <div className="relative w-full max-w-md h-[86vh] max-h-[760px] bg-[#090d16] border border-white/15 rounded-3xl overflow-hidden flex flex-col shadow-2xl">
+            {/* Progress Bars */}
+            <div className="absolute top-3 inset-x-3 z-20 flex gap-1">
+              {(currentStoryGroup.items || []).map((it, idx) => (
+                <div key={it.id} className="flex-1 h-1 rounded-full bg-white/25 overflow-hidden">
+                  <div
+                    className={`h-full bg-white transition-all ${
+                      idx < activeStoryItemIdx ? 'w-full' : idx === activeStoryItemIdx ? 'w-full opacity-90' : 'w-0'
+                    }`}
+                  />
+                </div>
+              ))}
+            </div>
+
+            {/* Header */}
+            <div className="relative z-20 pt-6 px-4 pb-3 flex items-center justify-between bg-gradient-to-b from-black/80 to-transparent">
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveStoryGroupIdx(null);
+                  if (onVisitProfile) onVisitProfile(currentStoryGroup.author_id);
+                }}
+                className="flex items-center gap-2.5 text-left cursor-pointer"
+              >
+                <div className="w-9 h-9 rounded-full bg-blue-500/20 border border-white/30 overflow-hidden flex items-center justify-center">
+                  {currentStoryGroup.author_photo ? (
+                    <img src={currentStoryGroup.author_photo} alt="" className="w-full h-full object-cover" />
+                  ) : (
+                    <span className="text-xs font-black text-white">{getInitials(currentStoryGroup.author_name)}</span>
+                  )}
+                </div>
+                <div>
+                  <div className="text-xs font-black text-white">{currentStoryGroup.author_name}</div>
+                  <div className="text-[10px] text-slate-300">
+                    {currentStoryGroup.author_venue} • {formatRelativeTime(currentStoryItem.created_at)}
+                  </div>
+                </div>
+              </button>
+
+              <div className="flex items-center gap-1.5">
+                {([currentStoryItem.author_id, currentStoryItem.author_uuid, currentStoryItem.author_legacy_code]
+                  .filter(Boolean)
+                  .map(String)
+                  .some((id) => viewerIds.includes(id)) ||
+                  String(staff?.division || '').toLowerCase().includes('management')) && (
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteStoryItem(currentStoryItem.id)}
+                    className="p-2 rounded-full bg-black/50 hover:bg-rose-600 text-white cursor-pointer"
+                    title="Hapus Story"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setActiveStoryGroupIdx(null)}
+                  className="p-2 rounded-full bg-black/50 hover:bg-white/20 text-white cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            {/* Story Image + Tap Left/Right Navigation */}
+            <div className="relative flex-1 flex items-center justify-center bg-black overflow-hidden">
+              <img
+                src={currentStoryItem.photo_url}
+                alt="Story"
+                className="w-full h-full object-contain"
+              />
+              <button
+                type="button"
+                aria-label="Sebelumnya"
+                onClick={() => {
+                  if (activeStoryItemIdx > 0) setActiveStoryItemIdx((i) => i - 1);
+                  else if (activeStoryGroupIdx > 0) {
+                    setActiveStoryGroupIdx((g) => g - 1);
+                    setActiveStoryItemIdx(0);
+                  }
+                }}
+                className="absolute inset-y-0 left-0 w-1/3 cursor-pointer flex items-center justify-start pl-2 opacity-0 hover:opacity-100 transition"
+              >
+                <span className="p-1.5 rounded-full bg-black/50 text-white"><ChevronLeft className="w-5 h-5" /></span>
+              </button>
+              <button
+                type="button"
+                aria-label="Berikutnya"
+                onClick={() => {
+                  if (activeStoryItemIdx + 1 < (currentStoryGroup?.items?.length || 0)) {
+                    setActiveStoryItemIdx((i) => i + 1);
+                  } else if (activeStoryGroupIdx + 1 < storyGroups.length) {
+                    setActiveStoryGroupIdx((g) => g + 1);
+                    setActiveStoryItemIdx(0);
+                  } else {
+                    setActiveStoryGroupIdx(null);
+                  }
+                }}
+                className="absolute inset-y-0 right-0 w-2/3 cursor-pointer flex items-center justify-end pr-2 opacity-0 hover:opacity-100 transition"
+              >
+                <span className="p-1.5 rounded-full bg-black/50 text-white"><ChevronRight className="w-5 h-5" /></span>
+              </button>
+            </div>
+
+            {/* Bottom Caption + Views + Apresiasi */}
+            <div className="relative z-20 p-4 bg-gradient-to-t from-black via-black/80 to-transparent space-y-2.5">
+              {currentStoryItem.caption && (
+                <p className="text-xs sm:text-sm text-white font-medium text-center">{currentStoryItem.caption}</p>
+              )}
+              <div className="flex items-center justify-between text-[11px] text-slate-300">
+                <span className="flex items-center gap-1">
+                  <Eye className="w-3.5 h-3.5 text-blue-400" />
+                  <span>{currentStoryItem.views?.length || 0} dilihat</span>
+                </span>
+                {onGiveStar &&
+                  ![currentStoryItem.author_id, currentStoryItem.author_uuid, currentStoryItem.author_legacy_code]
+                    .filter(Boolean)
+                    .map(String)
+                    .some((id) => viewerIds.includes(id)) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveStoryGroupIdx(null);
+                        onGiveStar({
+                          id: currentStoryGroup.author_id,
+                          uuid: currentStoryGroup.author_uuid,
+                          name: currentStoryGroup.author_name
+                        });
+                      }}
+                      className="px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 font-bold flex items-center gap-1 cursor-pointer"
+                    >
+                      <Star className="w-3 h-3 fill-amber-300" />
+                      <span>Beri Bintang</span>
+                    </button>
+                  )}
+              </div>
+            </div>
+          </div>
         </div>
       )}
     </div>
