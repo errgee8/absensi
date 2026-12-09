@@ -860,9 +860,15 @@ export default function StaffView({
       {/* Colleague Public Profile Modal from Team Moments */}
       {visitedProfileId && (
         <StaffPublicProfileModal
+          isOpen={Boolean(visitedProfileId)}
           staffId={visitedProfileId}
-          viewerStaff={loggedInStaff}
+          visitorStaff={loggedInStaff}
           onClose={() => setVisitedProfileId(null)}
+          onGiveStar={(target) => {
+            setVisitedProfileId(null);
+            setKudosTargetStaff(target);
+            setKudosModalOpen(true);
+          }}
         />
       )}
     </div>
