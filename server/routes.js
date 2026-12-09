@@ -24,7 +24,8 @@ import {
   countStaffPhotoPostsToday,
   readMomentsStories,
   writeMomentsStories,
-  pruneExpiredStories
+  pruneExpiredStories,
+  resolveMomentPhotoUrl
 } from './teamMoments.js';
 import {
   getScheduleFloorsMap,
@@ -10108,7 +10109,8 @@ router.get('/moments', async (req, res) => {
       return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
     });
 
-    const paged = sorted.slice(offset, offset + limit);
+    const pagedRaw = sorted.slice(offset, offset + limit);
+    const paged = await Promise.all(pagedRaw.map((p) => resolveMomentPhotoUrl(p)));
     const hasMore = offset + paged.length < sorted.length;
 
     const viewer = stories.find(
@@ -10117,9 +10119,11 @@ router.get('/moments', async (req, res) => {
     const viewerIds = viewer ? [viewer.id, viewer.uuid, viewer.legacy_code] : [staffId];
     const dailyPhotoUsed = staffId ? countStaffPhotoPostsToday(allPosts, viewerIds, activeStories) : 0;
 
+    const resolvedActiveStories = await Promise.all(activeStories.map((s) => resolveMomentPhotoUrl(s)));
+
     // Group active 24h stories by author
     const storyGroupsMap = new Map();
-    for (const item of activeStories) {
+    for (const item of resolvedActiveStories) {
       const aKey = String(item.author_uuid || item.author_id);
       if (!storyGroupsMap.has(aKey)) {
         storyGroupsMap.set(aKey, {

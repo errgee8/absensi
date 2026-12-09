@@ -127,6 +127,21 @@ export async function uploadMomentPhoto(base64DataUrl, staffId) {
   };
 }
 
+export async function resolveMomentPhotoUrl(item) {
+  if (!item?.photo_url) return item;
+  if (item.photo_provider === 'supabase' && item.photo_storage_path && isSupabaseConfigured && supabase) {
+    try {
+      const { data } = await supabase.storage
+        .from('attendance-photos')
+        .createSignedUrl(item.photo_storage_path, 3600);
+      if (data?.signedUrl) {
+        return { ...item, photo_url: data.signedUrl };
+      }
+    } catch {}
+  }
+  return item;
+}
+
 export async function deleteMomentPhoto(post) {
   if (!post?.photo_url) return;
   try {
