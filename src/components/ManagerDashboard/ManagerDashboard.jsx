@@ -731,7 +731,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
           return (
             <div className="flex flex-col lg:flex-row gap-6 items-start">
               {/* LEFT SIDEBAR (Desktop) */}
-              <aside className="hidden lg:flex flex-col w-64 shrink-0 sticky top-20 bg-[#0e1320]/85 backdrop-blur-xl border border-white/[0.08] rounded-3xl p-3.5 shadow-[0_20px_50px_-12px_rgba(0,0,0,0.75)] space-y-4">
+              <aside className="hidden lg:flex flex-col w-64 shrink-0 sticky top-20 max-h-[calc(100vh-6rem)] overflow-y-auto overscroll-contain bg-[#0e1320]/85 backdrop-blur-xl border border-white/[0.08] rounded-3xl p-3.5 shadow-[0_20px_50px_-12px_rgba(0,0,0,0.75)] space-y-3.5">
                 <div className="flex items-center justify-between px-2 pt-1 pb-2 border-b border-white/[0.07]">
                   <span className="text-[11px] font-black uppercase tracking-[0.18em] text-slate-400">
                     Menu Navigasi
