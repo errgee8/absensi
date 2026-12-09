@@ -18,7 +18,6 @@ import PointManagementTab from './PointManagementTab';
 import StaffDetailManagementModal from './StaffDetailManagementModal';
 import StaffReportsTab from './StaffReportsTab';
 import QuizLeaderboardTab from './QuizLeaderboardTab';
-import SendMessageTab from './SendMessageTab';
 import OvertimeManagementTab from './OvertimeManagementTab';
 import StaffPublicProfileModal from '../StaffView/StaffPublicProfileModal';
 import HodAuditSummaryTable from './HodAuditSummaryTable';
@@ -32,7 +31,7 @@ import { getShifts, getStats, getShiftSchedules, getStaffList, getLeaveRequests,
 import { getOperationalDateYMD, getOperationalYesterdayYMD, getWitaDateYMD, getAppNow, formatWitaDateTime, formatWitaTimeOnly, formatDuration } from '../../utils/time';
 import { resolveShift, computeShiftLateMinutes } from '../../utils/shiftResolver';
 import { showToast } from '../Common/Toast';
-import { LayoutDashboard, Users, Clock, Radio, Building2, Sparkles, Eye, ShieldAlert, Trophy, FileText, Megaphone, Activity, Award, Unlock, AlertCircle, Star, RefreshCw, Mail, Timer, FileSpreadsheet, X, Calendar, ArrowLeftRight, TrendingUp } from 'lucide-react';
+import { LayoutDashboard, Users, Clock, Radio, Building2, Sparkles, Eye, ShieldAlert, Trophy, FileText, Megaphone, Activity, Award, Unlock, AlertCircle, Star, RefreshCw, Timer, FileSpreadsheet, X, Calendar, ArrowLeftRight, TrendingUp } from 'lucide-react';
 
 export default function ManagerDashboard({ venueSettings, refreshSettings, adminAuth, isReadOnly = false, onOpenLeaderboard }) {
   const isStrictViewOnly = Boolean(adminAuth?.strictViewOnly);
@@ -741,7 +740,6 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                   items: [
                     { id: 'SCHEDULES', icon: Clock, label: 'Divisi & Jam Kerja' },
                     { id: 'STAFF', icon: Users, label: 'Pengaturan Staff & Captain' },
-                    { id: 'SEND_MESSAGE', icon: Mail, label: 'Kirim Pesan' },
                     { id: 'MONITORING', icon: Activity, label: 'Monitoring' }
                   ]
                 }]
@@ -1453,13 +1451,6 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
         {!isReadOnly && visitedTabs.has('MONITORING') && (
           <div className={activeTab === 'MONITORING' ? 'block' : 'hidden'}>
             <MonitoringAuditTab adminAuth={adminAuth} isReadOnly={isStrictViewOnly || isReadOnly} />
-          </div>
-        )}
-
-        {/* Tab 10: SEND_MESSAGE (Kirim Pesan Langsung ke Karyawan) */}
-        {!isReadOnly && visitedTabs.has('SEND_MESSAGE') && (
-          <div className={activeTab === 'SEND_MESSAGE' ? 'block' : 'hidden'}>
-            <SendMessageTab adminAuth={adminAuth} />
           </div>
         )}
 

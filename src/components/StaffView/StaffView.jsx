@@ -17,7 +17,6 @@ import StaffAttendanceHistoryModal from './StaffAttendanceHistoryModal';
 import FaceRegistrationModal from './FaceRegistrationModal';
 import StaffReportModal from './StaffReportModal';
 import StaffQuizModal from './StaffQuizModal';
-import StaffDirectMessageModal from './StaffDirectMessageModal';
 import StaffOvertimeModal from './StaffOvertimeModal';
 import StaffRosterModal from './StaffRosterModal';
 import StaffKudosModal from './StaffKudosModal';
@@ -25,7 +24,7 @@ import StaffSuggestionModal from './StaffSuggestionModal';
 import ShiftClearedModal from './ShiftClearedModal';
 const TeamMomentsView = lazyWithRetry(() => import('./TeamMomentsView'));
 import { getNotificationPermission } from '../../utils/pushNotifications';
-import { verifyStaffPin, getAnnouncements, acknowledgeAnnouncement, getLeaveRequests, getPoints, acknowledgeStaffPoint, subscribeRealtimeEvents, sendPresenceHeartbeat, getWeeklyQuiz, getStaffDirectMessages, markStaffDirectMessagesRead, getStaffOvertimeLogs, getPortalgramUnreadCount } from '../../utils/api';
+import { verifyStaffPin, getAnnouncements, acknowledgeAnnouncement, getLeaveRequests, getPoints, acknowledgeStaffPoint, subscribeRealtimeEvents, sendPresenceHeartbeat, getWeeklyQuiz, getStaffOvertimeLogs, getPortalgramUnreadCount } from '../../utils/api';
 import { getOperationalDateYMD } from '../../utils/time';
 import { RESTROOM_LOCATIONS } from '../../utils/toiletService';
 import { CheckCircle2 } from 'lucide-react';
@@ -89,8 +88,6 @@ export default function StaffView({
   const [staffReportModalOpen, setStaffReportModalOpen] = useState(false);
   const [staffQuizModalOpen, setStaffQuizModalOpen] = useState(false);
   const [reportSuccessAlert, setReportSuccessAlert] = useState(null);
-  const [directMessages, setDirectMessages] = useState([]);
-  const [directMessageModalOpen, setDirectMessageModalOpen] = useState(false);
   const [overtimeModalOpen, setOvertimeModalOpen] = useState(false);
   const [activeOvertime, setActiveOvertime] = useState(null);
   const [suggestionModalOpen, setSuggestionModalOpen] = useState(false);
@@ -149,7 +146,7 @@ export default function StaffView({
   const loadStaffNotifications = async (staff) => {
     if (!staff?.id) return;
     try {
-      const [annData, leaveData, pointsRes, dmRes, otRes] = await Promise.all([
+      const [annData, leaveData, pointsRes, otRes] = await Promise.all([
         getAnnouncements({
           staffId: staff.id,
           staffUuid: staff.uuid || staff.id,
@@ -160,11 +157,6 @@ export default function StaffView({
         }),
         getLeaveRequests({ staffId: staff.id }),
         getPoints({ staffId: staff.id, staffUuid: staff.uuid || '', cycleKey: 'CURRENT' }).catch(() => null),
-        getStaffDirectMessages({
-          staffId: staff.id,
-          staffUuid: staff.uuid || '',
-          legacyCode: staff.legacy_code || ''
-        }).catch(() => null),
         getStaffOvertimeLogs({
           staffId: staff.id,
           staffUuid: staff.uuid || '',
@@ -172,12 +164,6 @@ export default function StaffView({
         }).catch(() => null)
       ]);
 
-      if (dmRes && Array.isArray(dmRes.messages)) {
-        setDirectMessages(dmRes.messages);
-        if (dmRes.messages.some((m) => !m.read_at)) {
-          setDirectMessageModalOpen(true);
-        }
-      }
       if (otRes) {
         setActiveOvertime(otRes.activeOvertime || null);
       }
@@ -311,13 +297,6 @@ export default function StaffView({
 
       setLoggedInStaff(data.staff);
       setActiveShift(data.activeShift);
-      const initialDms = Array.isArray(data.directMessages)
-        ? data.directMessages
-        : (Array.isArray(data.staff?.directMessages) ? data.staff.directMessages : []);
-      setDirectMessages(initialDms);
-      if (initialDms.some((m) => !m.read_at)) {
-        setDirectMessageModalOpen(true);
-      }
 
       // Check Mandatory Notification Permission
       const perm = getNotificationPermission();
@@ -433,8 +412,6 @@ export default function StaffView({
     setPendingPoints([]);
     setStaffPointTotal(0);
     setStaffPointCycleLabel('');
-    setDirectMessages([]);
-    setDirectMessageModalOpen(false);
     setOvertimeModalOpen(false);
     setActiveOvertime(null);
     setPointNoticeModalOpen(false);
@@ -602,8 +579,6 @@ export default function StaffView({
           }
           onOpenStaffReportModal={() => setStaffReportModalOpen(true)}
           onOpenStaffQuizModal={() => setStaffQuizModalOpen(true)}
-          directMessages={directMessages}
-          onOpenDirectMessages={() => setDirectMessageModalOpen(true)}
           activeOvertime={activeOvertime}
           onOpenOvertimeModal={() => setOvertimeModalOpen(true)}
           onOpenKudosModal={() => {
@@ -830,35 +805,6 @@ export default function StaffView({
           isOpen={staffQuizModalOpen}
           onClose={() => setStaffQuizModalOpen(false)}
           onQuizCompleted={handleQuizCompleted}
-        />
-      )}
-
-      {/* Direct Message from Manager Modal (Auto-opens on login if unread) */}
-      {directMessageModalOpen && loggedInStaff && (
-        <StaffDirectMessageModal
-          isOpen={directMessageModalOpen}
-          messages={directMessages}
-          onClose={() => setDirectMessageModalOpen(false)}
-          onMarkAsRead={async (messageIds) => {
-            try {
-              const res = await markStaffDirectMessagesRead({
-                staffId: loggedInStaff.id,
-                staffUuid: loggedInStaff.uuid || '',
-                legacyCode: loggedInStaff.legacy_code || '',
-                messageIds
-              });
-              if (res && Array.isArray(res.messages)) {
-                setDirectMessages(res.messages);
-              } else {
-                const nowIso = new Date().toISOString();
-                setDirectMessages((prev) =>
-                  prev.map((m) => (messageIds.includes(m.id) ? { ...m, read_at: nowIso } : m))
-                );
-              }
-            } catch (err) {
-              console.warn('markStaffDirectMessagesRead error:', err);
-            }
-          }}
         />
       )}
 
