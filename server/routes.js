@@ -6880,6 +6880,7 @@ router.post('/reports/:id/reward', async (req, res) => {
     } catch {}
 
     broadcastEvent('REPORT_UPDATED', { id, status: 'VALID_REWARDED', reward_points: bonusPoints });
+    broadcastEvent('POINT_UPDATE', { staffId: target.staff_id });
     broadcastEvent('POINTS_UPDATE', { staffId: target.staff_id });
     broadcastEvent('LEADERBOARD_UPDATE');
 

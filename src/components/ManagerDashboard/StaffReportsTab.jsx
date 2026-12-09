@@ -135,6 +135,7 @@ export default function StaffReportsTab({ adminAuth, isReadOnly = false, onCount
       await rewardStaffReport(targetReport.id, {
         points: finalPoints,
         note: rewardNote,
+        managerName: adminAuth?.staffName || 'Operational Manager',
         pin: (rewardPin || '8980').trim(),
         managerPin: (rewardPin || '8980').trim()
       });
@@ -716,16 +717,16 @@ export default function StaffReportsTab({ adminAuth, isReadOnly = false, onCount
                   </div>
                 </div>
 
-                {report.reward_points_awarded > 0 && (
+                {(report.reward_points > 0 || report.reward_points_awarded > 0) && (
                   <div className="px-3 py-1.5 rounded-xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-xs font-black flex items-center gap-1.5 self-start sm:self-center">
                     <Sparkles className="w-4 h-4 text-emerald-400" />
-                    <span>Reward Diberikan: +{report.reward_points_awarded} Poin</span>
+                    <span>Reward Diberikan: +{report.reward_points || report.reward_points_awarded} Poin</span>
                   </div>
                 )}
               </div>
 
               {/* Attached Photo Evidence */}
-              {report.photo_url && (
+              {(report.evidence_photo_url || report.photo_url) && (
                 <div className="space-y-1.5">
                   <span className="text-[11px] font-bold text-slate-400 flex items-center gap-1.5">
                     <ImageIcon className="w-3.5 h-3.5 text-slate-400" />
@@ -733,13 +734,13 @@ export default function StaffReportsTab({ adminAuth, isReadOnly = false, onCount
                   </span>
                   <div className="inline-block relative rounded-2xl overflow-hidden border border-slate-700 bg-black max-w-xs group cursor-pointer">
                     <img
-                      src={report.photo_url}
+                      src={report.evidence_photo_url || report.photo_url}
                       alt="Lampiran Bukti"
                       className="w-full max-h-48 object-cover group-hover:scale-105 transition"
-                      onClick={() => setSelectedPhoto(report.photo_url)}
+                      onClick={() => setSelectedPhoto(report.evidence_photo_url || report.photo_url)}
                     />
                     <div
-                      onClick={() => setSelectedPhoto(report.photo_url)}
+                      onClick={() => setSelectedPhoto(report.evidence_photo_url || report.photo_url)}
                       className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition flex items-center justify-center text-white text-xs font-bold gap-1.5"
                     >
                       <ExternalLink className="w-4 h-4" />
@@ -750,10 +751,10 @@ export default function StaffReportsTab({ adminAuth, isReadOnly = false, onCount
               )}
 
               {/* Management Notes if any */}
-              {report.management_note && (
+              {(report.manager_note || report.management_note) && (
                 <div className="bg-[#12161f] border border-slate-700/80 rounded-2xl p-3 text-xs text-slate-300">
                   <span className="font-bold text-amber-300">Catatan Tindak Lanjut Manajemen:</span>
-                  <p className="mt-0.5 italic">{report.management_note}</p>
+                  <p className="mt-0.5 italic">{report.manager_note || report.management_note}</p>
                 </div>
               )}
 
@@ -1152,7 +1153,6 @@ export default function StaffReportsTab({ adminAuth, isReadOnly = false, onCount
                   <option value="INVESTIGATING">Sedang Diinvestigasi</option>
                   <option value="NEED_MORE_PROOF">Butuh Bukti Lebih Lanjut</option>
                   <option value="RESOLVED">Sudah Terselesaikan</option>
-                  <option value="VALID_REWARDED">Valid &amp; Diberi Reward</option>
                   <option value="DISMISSED">Tidak Valid / Ditutup</option>
                 </select>
               </div>
