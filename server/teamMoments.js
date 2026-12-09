@@ -11,6 +11,49 @@ export const MOMENTS_RETENTION_DAYS = 15;
 export const MOMENTS_STORY_TTL_HOURS = 24;
 const MOMENTS_RETENTION_MS = MOMENTS_RETENTION_DAYS * 24 * 60 * 60 * 1000;
 const MOMENTS_STORY_TTL_MS = MOMENTS_STORY_TTL_HOURS * 60 * 60 * 1000;
+const PORTALGRAM_LAST_SEEN_KEY = 'portalgram_last_seen_map';
+
+export async function getPortalgramLastSeen(staffIds = []) {
+  let map = {};
+  if (isSupabaseConfigured) {
+    try {
+      const v = await cloudDb.getSetting(PORTALGRAM_LAST_SEEN_KEY);
+      if (v && typeof v === 'object') map = v;
+    } catch {}
+  } else {
+    const v = getSetting(PORTALGRAM_LAST_SEEN_KEY);
+    if (v && typeof v === 'object') map = v;
+  }
+  let latest = 0;
+  for (const id of staffIds || []) {
+    const val = Number(map[String(id)] || 0);
+    if (val > latest) latest = val;
+  }
+  return latest;
+}
+
+export async function markPortalgramSeen(staffIds = []) {
+  const cleanIds = (staffIds || []).filter(Boolean).map(String);
+  if (cleanIds.length === 0) return;
+  let map = {};
+  if (isSupabaseConfigured) {
+    try {
+      const v = await cloudDb.getSetting(PORTALGRAM_LAST_SEEN_KEY);
+      if (v && typeof v === 'object') map = { ...v };
+    } catch {}
+  } else {
+    const v = getSetting(PORTALGRAM_LAST_SEEN_KEY);
+    if (v && typeof v === 'object') map = { ...v };
+  }
+  const nowMs = Date.now();
+  for (const id of cleanIds) {
+    map[id] = nowMs;
+  }
+  try { setSetting(PORTALGRAM_LAST_SEEN_KEY, map); } catch {}
+  if (isSupabaseConfigured) {
+    await cloudDb.saveSetting(PORTALGRAM_LAST_SEEN_KEY, map, 'Portalgram per-staff last seen timestamp').catch(() => {});
+  }
+}
 
 export function isCloudinaryConfigured() {
   return Boolean(

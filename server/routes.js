@@ -25,7 +25,9 @@ import {
   readMomentsStories,
   writeMomentsStories,
   pruneExpiredStories,
-  resolveMomentPhotoUrl
+  resolveMomentPhotoUrl,
+  getPortalgramLastSeen,
+  markPortalgramSeen
 } from './teamMoments.js';
 import {
   getScheduleFloorsMap,
@@ -10020,19 +10022,27 @@ router.get('/moments/unread-count', async (req, res) => {
   try {
     const staffId = String(req.query.staffId || '').trim();
     const defaultSince = Date.now() - 24 * 60 * 60 * 1000;
-    const sinceMs = Math.max(defaultSince, parseInt(req.query.since || '0', 10) || defaultSince);
+    const clientSince = parseInt(req.query.since || '0', 10) || 0;
 
-    const [{ active: allPosts }, { active: activeStories }] = await Promise.all([
+    const [{ active: allPosts }, { active: activeStories }, allStaff] = await Promise.all([
       pruneExpiredMoments(),
-      pruneExpiredStories()
+      pruneExpiredStories(),
+      staffId ? loadAllActiveStaffBasic().catch(() => []) : Promise.resolve([])
     ]);
+
+    const viewer = (allStaff || []).find(
+      (s) => String(s.id) === staffId || String(s.uuid) === staffId || String(s.legacy_code) === staffId
+    );
+    const viewerIds = viewer ? [viewer.id, viewer.uuid, viewer.legacy_code].filter(Boolean).map(String) : [staffId];
+    const serverLastSeen = staffId ? await getPortalgramLastSeen(viewerIds) : 0;
+    const sinceMs = Math.max(defaultSince, clientSince, serverLastSeen);
 
     let unreadCount = 0;
     for (const item of [...allPosts, ...activeStories]) {
       const ts = new Date(item.created_at || 0).getTime();
       if (Number.isNaN(ts) || ts <= sinceMs) continue;
       const authorIds = [item.author_id, item.author_uuid, item.author_legacy_code].filter(Boolean).map(String);
-      if (staffId && authorIds.includes(staffId)) continue;
+      if (staffId && viewerIds.some((id) => authorIds.includes(id))) continue;
       unreadCount += 1;
     }
 
@@ -10116,8 +10126,11 @@ router.get('/moments', async (req, res) => {
     const viewer = stories.find(
       (s) => s.id === staffId || s.uuid === staffId || s.legacy_code === staffId
     );
-    const viewerIds = viewer ? [viewer.id, viewer.uuid, viewer.legacy_code] : [staffId];
+    const viewerIds = viewer ? [viewer.id, viewer.uuid, viewer.legacy_code].filter(Boolean).map(String) : [staffId];
     const dailyPhotoUsed = staffId ? countStaffPhotoPostsToday(allPosts, viewerIds, activeStories) : 0;
+    if (staffId && offset === 0) {
+      markPortalgramSeen(viewerIds).catch(() => {});
+    }
 
     const resolvedActiveStories = await Promise.all(activeStories.map((s) => resolveMomentPhotoUrl(s)));
 
