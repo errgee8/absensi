@@ -1645,6 +1645,14 @@ export function validateLuckyCatServerPiketPerShift(dates = [], staffList = [], 
 // =====================================================================
 // TEAM MOMENTS (ISOLATED STAFF SOCIAL FEED)
 // =====================================================================
+export async function getPortalgramUnreadCount({ staffId = '', sinceMs = 0 } = {}) {
+  const q = new URLSearchParams({ staffId: String(staffId || ''), since: String(sinceMs || 0) });
+  const res = await fetch(`${API_BASE}/moments/unread-count?${q.toString()}`);
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Gagal memuat notifikasi Portalgram');
+  return data;
+}
+
 export async function getTeamMoments({ staffId = '', venue = 'ALL', sort = 'latest', offset = 0, limit = 10 } = {}) {
   const q = new URLSearchParams({
     staffId: String(staffId || ''),

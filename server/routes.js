@@ -10015,6 +10015,32 @@ router.get('/manager/daily-shift-briefing', async (req, res) => {
 // 20. TEAM MOMENTS (ISOLATED STAFF SOCIAL FEED — 15-DAY AUTO-RETENTION)
 // =====================================================================
 
+router.get('/moments/unread-count', async (req, res) => {
+  try {
+    const staffId = String(req.query.staffId || '').trim();
+    const defaultSince = Date.now() - 24 * 60 * 60 * 1000;
+    const sinceMs = Math.max(defaultSince, parseInt(req.query.since || '0', 10) || defaultSince);
+
+    const [{ active: allPosts }, { active: activeStories }] = await Promise.all([
+      pruneExpiredMoments(),
+      pruneExpiredStories()
+    ]);
+
+    let unreadCount = 0;
+    for (const item of [...allPosts, ...activeStories]) {
+      const ts = new Date(item.created_at || 0).getTime();
+      if (Number.isNaN(ts) || ts <= sinceMs) continue;
+      const authorIds = [item.author_id, item.author_uuid, item.author_legacy_code].filter(Boolean).map(String);
+      if (staffId && authorIds.includes(staffId)) continue;
+      unreadCount += 1;
+    }
+
+    res.json({ unreadCount });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 router.get('/moments', async (req, res) => {
   try {
     const staffId = String(req.query.staffId || '').trim();
@@ -10215,6 +10241,29 @@ router.post('/moments', async (req, res) => {
 
     const updated = [newPost, ...existingPosts];
     await writeMomentsPosts(updated);
+
+    // Send push notification to any @mentioned staff (e.g. @Sherly)
+    if (cleanCaption.includes('@')) {
+      const captionLower = cleanCaption.toLowerCase();
+      const mentionedIds = [];
+      for (const st of allStaff || []) {
+        if (!st.name || String(st.id) === String(author.id)) continue;
+        const fullLow = st.name.toLowerCase().trim();
+        const firstLow = fullLow.split(/\s+/)[0];
+        if (captionLower.includes(`@${fullLow}`) || (firstLow.length >= 2 && captionLower.includes(`@${firstLow}`))) {
+          [st.id, st.uuid, st.legacy_code].filter(Boolean).forEach((k) => mentionedIds.push(String(k)));
+        }
+      }
+      if (mentionedIds.length > 0) {
+        sendPushNotification({
+          staffIds: Array.from(new Set(mentionedIds)),
+          title: `🏷️ ${author.name} menyebut kamu di Portalgram`,
+          body: cleanCaption.slice(0, 100),
+          url: '/',
+          tag: `portalgram-mention-${newPost.id}`
+        }).catch(() => {});
+      }
+    }
 
     const dailyPhotoUsed = countStaffPhotoPostsToday(updated, authorIds, existingStories);
     res.json({ post: newPost, dailyPhotoUsed, dailyPhotoLimit: MOMENTS_MAX_PHOTOS_PER_DAY });

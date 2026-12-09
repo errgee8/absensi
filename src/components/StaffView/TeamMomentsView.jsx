@@ -117,6 +117,7 @@ export default function TeamMomentsView({
 
   // Composer state
   const [caption, setCaption] = useState('');
+  const [mentionQuery, setMentionQuery] = useState(null); // string after '@' when active
   const [photoPreview, setPhotoPreview] = useState(null);
   const [posting, setPosting] = useState(false);
   const [composerErr, setComposerErr] = useState(null);
@@ -489,13 +490,60 @@ export default function TeamMomentsView({
                   <span className="text-xs font-black text-blue-200">{getInitials(staff?.name)}</span>
                 )}
               </div>
-              <textarea
-                rows={2}
-                value={caption}
-                onChange={(e) => setCaption(e.target.value)}
-                placeholder={`Ada momen seru apa di shift hari ini, ${staff?.name || 'Tim'}? (Bisa @mention teman)`}
-                className="w-full bg-[#090d16]/80 border border-white/[0.08] focus:border-blue-400/50 rounded-2xl px-3.5 py-2.5 text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none resize-none"
-              />
+              <div className="relative flex-1">
+                <textarea
+                  rows={2}
+                  value={caption}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setCaption(val);
+                    const match = val.slice(0, e.target.selectionStart || val.length).match(/@([a-zA-Z0-9_ ]{0,20})$/);
+                    setMentionQuery(match ? match[1].toLowerCase() : null);
+                  }}
+                  placeholder={`Ada momen seru apa di shift hari ini, ${staff?.name || 'Tim'}? (Ketik @nama untuk tag)`}
+                  className="w-full bg-[#090d16]/80 border border-white/[0.08] focus:border-blue-400/50 rounded-2xl px-3.5 py-2.5 text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none resize-none"
+                />
+
+                {mentionQuery !== null && (() => {
+                  const matches = stories
+                    .filter((st) => st.name && st.name.toLowerCase().includes(mentionQuery))
+                    .slice(0, 6);
+                  if (matches.length === 0) return null;
+                  return (
+                    <div className="absolute left-0 right-0 top-full mt-1 z-40 bg-[#0d1220]/95 backdrop-blur-xl border border-white/15 rounded-2xl shadow-2xl p-1.5 space-y-0.5 max-h-52 overflow-y-auto">
+                      <div className="px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-slate-400">
+                        Tag Rekan / Manager
+                      </div>
+                      {matches.map((st) => (
+                        <button
+                          key={`m-${st.id}`}
+                          type="button"
+                          onClick={() => {
+                            const updated = caption.replace(/@([a-zA-Z0-9_ ]{0,20})$/, `@${st.name} `);
+                            setCaption(updated);
+                            setMentionQuery(null);
+                          }}
+                          className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl hover:bg-blue-600/25 text-left transition cursor-pointer"
+                        >
+                          <span className="flex items-center gap-2 min-w-0">
+                            <span className="w-6 h-6 rounded-full bg-blue-500/20 border border-blue-400/30 overflow-hidden flex items-center justify-center shrink-0">
+                              {st.profile_photo_url ? (
+                                <img src={st.profile_photo_url} alt="" className="w-full h-full object-cover" />
+                              ) : (
+                                <span className="text-[9px] font-black text-blue-200">{getInitials(st.name)}</span>
+                              )}
+                            </span>
+                            <span className="text-xs font-bold text-white truncate">{st.name}</span>
+                          </span>
+                          <span className="text-[10px] text-slate-400 shrink-0 ml-2">
+                            {st.venue === 'JP Karaoke' ? 'JP' : 'LC'} • {st.division}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  );
+                })()}
+              </div>
             </div>
 
             {photoPreview && (

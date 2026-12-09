@@ -23,7 +23,7 @@ import StaffKudosModal from './StaffKudosModal';
 import ShiftClearedModal from './ShiftClearedModal';
 const TeamMomentsView = lazy(() => import('./TeamMomentsView'));
 import { getNotificationPermission } from '../../utils/pushNotifications';
-import { verifyStaffPin, getAnnouncements, acknowledgeAnnouncement, getLeaveRequests, getPoints, acknowledgeStaffPoint, subscribeRealtimeEvents, sendPresenceHeartbeat, getWeeklyQuiz, getStaffDirectMessages, markStaffDirectMessagesRead, getStaffOvertimeLogs } from '../../utils/api';
+import { verifyStaffPin, getAnnouncements, acknowledgeAnnouncement, getLeaveRequests, getPoints, acknowledgeStaffPoint, subscribeRealtimeEvents, sendPresenceHeartbeat, getWeeklyQuiz, getStaffDirectMessages, markStaffDirectMessagesRead, getStaffOvertimeLogs, getPortalgramUnreadCount } from '../../utils/api';
 import { getOperationalDateYMD } from '../../utils/time';
 import { RESTROOM_LOCATIONS } from '../../utils/toiletService';
 import { CheckCircle2 } from 'lucide-react';
@@ -41,6 +41,7 @@ export default function StaffView({
   const [kudosTargetStaff, setKudosTargetStaff] = useState(null);
   const [portalMode, setPortalMode] = useState('ABSENSI'); // 'ABSENSI' | 'MOMENTS'
   const [visitedProfileId, setVisitedProfileId] = useState(null);
+  const [portalgramUnread, setPortalgramUnread] = useState(0);
   const [rosterModalInitialTab, setRosterModalInitialTab] = useState('MY');
 
   // Staff & PIN state
@@ -330,6 +331,15 @@ export default function StaffView({
       }
       setStep('PORTAL');
 
+      // Load lightweight Portalgram unread badge count
+      try {
+        const sKey = data.staff?.id || data.staff?.uuid || '';
+        const lastSeen = Number(window.localStorage?.getItem(`portalgram_last_seen_${sKey}`) || '0');
+        getPortalgramUnreadCount({ staffId: sKey, sinceMs: lastSeen })
+          .then((r) => setPortalgramUnread(Number(r?.unreadCount || 0)))
+          .catch(() => {});
+      } catch {}
+
       // Check if staff has NEVER registered official face biometrics (separated from profile photos)
       const hasAnyFaceRef = Boolean(
         data.staff?.face_biometrics_registered ||
@@ -505,14 +515,27 @@ export default function StaffView({
               </button>
               <button
                 type="button"
-                onClick={() => setPortalMode('MOMENTS')}
-                className={`px-4 py-1.5 rounded-full text-xs font-extrabold transition-all cursor-pointer ${
+                onClick={() => {
+                  setPortalMode('MOMENTS');
+                  setPortalgramUnread(0);
+                  try {
+                    const sKey = loggedInStaff?.id || loggedInStaff?.uuid || '';
+                    if (sKey) window.localStorage?.setItem(`portalgram_last_seen_${sKey}`, String(Date.now()));
+                  } catch {}
+                }}
+                className={`px-4 py-1.5 rounded-full text-xs font-extrabold transition-all cursor-pointer inline-flex items-center gap-1.5 ${
                   portalMode === 'MOMENTS'
                     ? 'bg-gradient-to-r from-blue-600 to-indigo-500 text-white shadow-md shadow-blue-600/30'
                     : 'text-slate-400 hover:text-white'
                 }`}
               >
-                ✨ Portalgram
+                <span>✨ Portalgram</span>
+                {portalgramUnread > 0 && portalMode !== 'MOMENTS' && (
+                  <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded-full bg-rose-500/25 border border-rose-400/50 text-rose-200 text-[10px] font-black shadow-[0_0_10px_rgba(244,63,94,0.4)]">
+                    <span className="w-1.5 h-1.5 rounded-full bg-rose-400 animate-pulse" />
+                    <span>{portalgramUnread}</span>
+                  </span>
+                )}
               </button>
             </div>
           </div>
