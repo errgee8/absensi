@@ -593,7 +593,7 @@ export default function TeamMomentsView({
           {/* 4. Feed Posts */}
           {loading ? (
             <div className="bg-[#101522]/85 border border-white/[0.08] rounded-3xl p-8 text-center text-xs text-slate-400">
-              Memuat Team Moments...
+              Memuat Portalgram...
             </div>
           ) : posts.length === 0 ? (
             <div className="bg-[#101522]/85 border border-white/[0.08] rounded-3xl p-10 text-center space-y-2">

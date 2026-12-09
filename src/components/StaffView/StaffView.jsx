@@ -512,13 +512,13 @@ export default function StaffView({
                     : 'text-slate-400 hover:text-white'
                 }`}
               >
-                ✨ Team Moments
+                ✨ Portalgram
               </button>
             </div>
           </div>
 
           {portalMode === 'MOMENTS' ? (
-            <Suspense fallback={<StaffPortalLoader label="Memuat Team Moments..." />}>
+            <Suspense fallback={<StaffPortalLoader label="Memuat Portalgram..." />}>
               <TeamMomentsView
                 staff={loggedInStaff}
                 onGiveStar={(target) => {

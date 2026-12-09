@@ -1655,7 +1655,7 @@ export async function getTeamMoments({ staffId = '', venue = 'ALL', sort = 'late
   });
   const res = await fetch(`${API_BASE}/moments?${q.toString()}`);
   const data = await res.json();
-  if (!res.ok) throw new Error(data.error || 'Gagal memuat Team Moments');
+  if (!res.ok) throw new Error(data.error || 'Gagal memuat Portalgram');
   return data;
 }
 
