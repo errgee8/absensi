@@ -1,8 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, lazy, Suspense } from 'react';
 import KioskLoginScreen from './KioskLoginScreen';
 import KioskPortalScreen from './KioskPortalScreen';
 import KioskActionScreen from './KioskActionScreen';
 import KioskCameraModal from './KioskCameraModal';
+import StaffPortalLoader from '../Common/StaffPortalLoader';
+import StaffPublicProfileModal from './StaffPublicProfileModal';
 import ToiletScannerModal from '../ToiletChecklist/ToiletScannerModal';
 import ToiletChecklistForm from '../ToiletChecklist/ToiletChecklistForm';
 import StaffLeaveModal from './StaffLeaveModal';
@@ -19,6 +21,7 @@ import StaffOvertimeModal from './StaffOvertimeModal';
 import StaffRosterModal from './StaffRosterModal';
 import StaffKudosModal from './StaffKudosModal';
 import ShiftClearedModal from './ShiftClearedModal';
+const TeamMomentsView = lazy(() => import('./TeamMomentsView'));
 import { getNotificationPermission } from '../../utils/pushNotifications';
 import { verifyStaffPin, getAnnouncements, acknowledgeAnnouncement, getLeaveRequests, getPoints, acknowledgeStaffPoint, subscribeRealtimeEvents, sendPresenceHeartbeat, getWeeklyQuiz, getStaffDirectMessages, markStaffDirectMessagesRead, getStaffOvertimeLogs } from '../../utils/api';
 import { getOperationalDateYMD } from '../../utils/time';
@@ -35,6 +38,9 @@ export default function StaffView({
   const [step, setStep] = useState('LOGIN');
   const [rosterModalOpen, setRosterModalOpen] = useState(false);
   const [kudosModalOpen, setKudosModalOpen] = useState(false);
+  const [kudosTargetStaff, setKudosTargetStaff] = useState(null);
+  const [portalMode, setPortalMode] = useState('ABSENSI'); // 'ABSENSI' | 'MOMENTS'
+  const [visitedProfileId, setVisitedProfileId] = useState(null);
   const [rosterModalInitialTab, setRosterModalInitialTab] = useState('MY');
 
   // Staff & PIN state
@@ -402,6 +408,9 @@ export default function StaffView({
     setShowNotificationPrompt(false);
     setAnnouncementInitialView('AUTO');
     setStep('LOGIN');
+    setPortalMode('ABSENSI');
+    setKudosTargetStaff(null);
+    setVisitedProfileId(null);
     setLoggedInStaff(null);
     setPin('');
     setActiveShift(null);
@@ -477,9 +486,50 @@ export default function StaffView({
         />
       )}
 
-      {/* STEP 2: ONE-GATE PORTAL (Absensi Kerja OR Scan QR Toilet OR View Only Monitoring) */}
+      {/* STEP 2: ONE-GATE PORTAL (Isolated Tabs: Portal Absensi | Team Moments Social Feed) */}
       {step === 'PORTAL' && loggedInStaff && (
-        <KioskPortalScreen
+        <div className="w-full">
+          {/* Isolated Top Segmented Switcher */}
+          <div className="sticky top-16 z-30 py-2.5 px-3 flex justify-center bg-[#080b12]/70 backdrop-blur-xl border-b border-white/[0.06]">
+            <div className="inline-flex items-center p-1 rounded-full bg-[#101522]/90 border border-white/[0.09] shadow-lg">
+              <button
+                type="button"
+                onClick={() => setPortalMode('ABSENSI')}
+                className={`px-4 py-1.5 rounded-full text-xs font-extrabold transition-all cursor-pointer ${
+                  portalMode === 'ABSENSI'
+                    ? 'bg-gradient-to-r from-blue-600 to-indigo-500 text-white shadow-md shadow-blue-600/30'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                🏠 Portal Absensi
+              </button>
+              <button
+                type="button"
+                onClick={() => setPortalMode('MOMENTS')}
+                className={`px-4 py-1.5 rounded-full text-xs font-extrabold transition-all cursor-pointer ${
+                  portalMode === 'MOMENTS'
+                    ? 'bg-gradient-to-r from-blue-600 to-indigo-500 text-white shadow-md shadow-blue-600/30'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                ✨ Team Moments
+              </button>
+            </div>
+          </div>
+
+          {portalMode === 'MOMENTS' ? (
+            <Suspense fallback={<StaffPortalLoader label="Memuat Team Moments..." />}>
+              <TeamMomentsView
+                staff={loggedInStaff}
+                onGiveStar={(target) => {
+                  setKudosTargetStaff(target);
+                  setKudosModalOpen(true);
+                }}
+                onVisitProfile={(id) => setVisitedProfileId(id)}
+              />
+            </Suspense>
+          ) : (
+            <KioskPortalScreen
           staff={loggedInStaff}
           activeShift={activeShift}
           hasApprovedEarlyLeaveToday={hasApprovedEarlyLeaveToday}
@@ -530,8 +580,13 @@ export default function StaffView({
           onOpenDirectMessages={() => setDirectMessageModalOpen(true)}
           activeOvertime={activeOvertime}
           onOpenOvertimeModal={() => setOvertimeModalOpen(true)}
-          onOpenKudosModal={() => setKudosModalOpen(true)}
+          onOpenKudosModal={() => {
+            setKudosTargetStaff(null);
+            setKudosModalOpen(true);
+          }}
         />
+          )}
+        </div>
       )}
 
       {/* STEP 3: ATTENDANCE ACTIONS (Check-In / Break / Check-Out) */}
@@ -794,7 +849,20 @@ export default function StaffView({
       {kudosModalOpen && loggedInStaff && (
         <StaffKudosModal
           staff={loggedInStaff}
-          onClose={() => setKudosModalOpen(false)}
+          targetStaff={kudosTargetStaff}
+          onClose={() => {
+            setKudosModalOpen(false);
+            setKudosTargetStaff(null);
+          }}
+        />
+      )}
+
+      {/* Colleague Public Profile Modal from Team Moments */}
+      {visitedProfileId && (
+        <StaffPublicProfileModal
+          staffId={visitedProfileId}
+          viewerStaff={loggedInStaff}
+          onClose={() => setVisitedProfileId(null)}
         />
       )}
     </div>

@@ -13,6 +13,17 @@ import { createSystemSnapshot, listSystemBackups, restoreSystemSnapshot } from '
 import { verifyFaceMatch } from './faceBiometrics.js';
 import { LUCKYCAT_QUESTION_BANK, generateRandomWeeklyQuiz } from './quizBank.js';
 import {
+  MOMENTS_MAX_PHOTOS_PER_DAY,
+  MOMENTS_RETENTION_DAYS,
+  isCloudinaryConfigured,
+  readMomentsPosts,
+  writeMomentsPosts,
+  uploadMomentPhoto,
+  deleteMomentPhoto,
+  pruneExpiredMoments,
+  countStaffPhotoPostsToday
+} from './teamMoments.js';
+import {
   getScheduleFloorsMap,
   setScheduleFloor,
   getRosterCaptains,
@@ -9992,6 +10003,276 @@ router.get('/manager/daily-shift-briefing', async (req, res) => {
       schedules
     });
     res.json(result);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// =====================================================================
+// 20. TEAM MOMENTS (ISOLATED STAFF SOCIAL FEED — 15-DAY AUTO-RETENTION)
+// =====================================================================
+
+router.get('/moments', async (req, res) => {
+  try {
+    const staffId = String(req.query.staffId || '').trim();
+    const venueFilter = String(req.query.venue || 'ALL').trim();
+    const sort = String(req.query.sort || 'latest').trim();
+    const offset = Math.max(0, parseInt(req.query.offset || '0', 10) || 0);
+    const limit = Math.min(20, Math.max(1, parseInt(req.query.limit || '10', 10) || 10));
+
+    const [{ active: allPosts }, allStaff, cProfiles, cMoods, cKudos] = await Promise.all([
+      pruneExpiredMoments(),
+      loadAllActiveStaffBasic().catch(() => []),
+      isSupabaseConfigured ? cloudDb.getSetting('staff_profiles').catch(() => ({})) : Promise.resolve({}),
+      isSupabaseConfigured ? cloudDb.getSetting('staff_moods').catch(() => ({})) : Promise.resolve({}),
+      isSupabaseConfigured ? cloudDb.getSetting('staff_kudos_logs').catch(() => []) : Promise.resolve([])
+    ]);
+
+    const profilesMap = { ...(getSetting('staff_profiles') || {}), ...(cProfiles || {}) };
+    const moodsMap = { ...(getSetting('staff_moods') || {}), ...(cMoods || {}) };
+    const kudosArr = Array.isArray(cKudos) && cKudos.length > 0 ? cKudos : (getSetting('staff_kudos_logs') || []);
+
+    const kudosCountByStaff = new Map();
+    for (const k of kudosArr || []) {
+      const tk = String(k.to_staff_id || k.to_staff_uuid || '');
+      if (!tk) continue;
+      kudosCountByStaff.set(tk, (kudosCountByStaff.get(tk) || 0) + 1);
+    }
+
+    const stories = (allStaff || []).map((st) => {
+      const keys = [st.uuid, st.id, st.legacy_code].filter(Boolean).map(String);
+      let prof = null;
+      let mood = null;
+      let kCount = 0;
+      for (const k of keys) {
+        if (!prof && profilesMap?.[k]) prof = profilesMap[k];
+        if (!mood && moodsMap?.[k]) mood = moodsMap[k];
+        kCount = Math.max(kCount, kudosCountByStaff.get(k) || 0);
+      }
+      const streak = staffStreaksCache.get(st.uuid) || staffStreaksCache.get(st.id) || 0;
+      return {
+        id: st.id,
+        uuid: st.uuid || st.id,
+        legacy_code: st.legacy_code || st.id,
+        name: st.name,
+        venue: st.venue,
+        division: st.division,
+        profile_photo_url: prof?.photoUrl || st.profile_photo_url || null,
+        mood_emoji: mood?.emoji || st.mood_emoji || null,
+        streak,
+        kudos_count: kCount
+      };
+    });
+
+    const filtered = allPosts.filter((p) => {
+      if (venueFilter !== 'ALL' && p.venue !== venueFilter) return false;
+      return true;
+    });
+
+    const sorted = [...filtered].sort((a, b) => {
+      if (sort === 'popular') {
+        const sa = (a.likes?.length || 0) * 2 + (a.comments?.length || 0);
+        const sb = (b.likes?.length || 0) * 2 + (b.comments?.length || 0);
+        if (sb !== sa) return sb - sa;
+      }
+      return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+    });
+
+    const paged = sorted.slice(offset, offset + limit);
+    const hasMore = offset + paged.length < sorted.length;
+
+    const viewer = stories.find(
+      (s) => s.id === staffId || s.uuid === staffId || s.legacy_code === staffId
+    );
+    const viewerIds = viewer ? [viewer.id, viewer.uuid, viewer.legacy_code] : [staffId];
+    const dailyPhotoUsed = staffId ? countStaffPhotoPostsToday(allPosts, viewerIds) : 0;
+
+    const topMoments = [...allPosts]
+      .sort((a, b) => ((b.likes?.length || 0) + (b.comments?.length || 0)) - ((a.likes?.length || 0) + (a.comments?.length || 0)))
+      .slice(0, 3)
+      .map((p) => ({
+        id: p.id,
+        author_name: p.author_name,
+        caption: p.caption,
+        photo_url: p.photo_url || null,
+        likes_count: p.likes?.length || 0,
+        comments_count: p.comments?.length || 0
+      }));
+
+    const topKudos = [...stories]
+      .filter((s) => s.kudos_count > 0)
+      .sort((a, b) => b.kudos_count - a.kudos_count)
+      .slice(0, 5);
+
+    res.json({
+      posts: paged,
+      hasMore,
+      total: sorted.length,
+      stories: stories.sort((a, b) => (b.mood_emoji ? 1 : 0) - (a.mood_emoji ? 1 : 0) || b.streak - a.streak),
+      topMoments,
+      topKudos,
+      dailyPhotoUsed,
+      dailyPhotoLimit: MOMENTS_MAX_PHOTOS_PER_DAY,
+      retentionDays: MOMENTS_RETENTION_DAYS,
+      storageProvider: isCloudinaryConfigured() ? 'cloudinary' : 'supabase'
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.post('/moments', async (req, res) => {
+  try {
+    const { staffId, caption = '', photoBase64 = null, venue = '' } = req.body || {};
+    if (!staffId) return res.status(400).json({ error: 'staffId wajib diisi.' });
+    const cleanCaption = String(caption || '').trim().slice(0, 600);
+    if (!cleanCaption && !photoBase64) {
+      return res.status(400).json({ error: 'Tulis cerita atau pilih foto terlebih dahulu.' });
+    }
+
+    const allStaff = await loadAllActiveStaffBasic().catch(() => []);
+    const author = allStaff.find(
+      (s) => String(s.id) === String(staffId) || String(s.uuid) === String(staffId) || String(s.legacy_code) === String(staffId)
+    );
+    if (!author) return res.status(404).json({ error: 'Profil staff tidak ditemukan.' });
+
+    const { active: existingPosts } = await pruneExpiredMoments();
+    const authorIds = [author.id, author.uuid, author.legacy_code].filter(Boolean).map(String);
+
+    if (photoBase64) {
+      const usedToday = countStaffPhotoPostsToday(existingPosts, authorIds);
+      if (usedToday >= MOMENTS_MAX_PHOTOS_PER_DAY) {
+        return res.status(429).json({
+          error: `Batas upload foto hari ini (${MOMENTS_MAX_PHOTOS_PER_DAY} foto/hari) sudah tercapai. Anda tetap bisa membuat postingan teks!`
+        });
+      }
+    }
+
+    let uploaded = null;
+    if (photoBase64) {
+      uploaded = await uploadMomentPhoto(photoBase64, author.legacy_code || author.id);
+    }
+
+    let cProfiles = {};
+    if (isSupabaseConfigured) {
+      try { cProfiles = (await cloudDb.getSetting('staff_profiles')) || {}; } catch {}
+    }
+    const profilesMap = { ...(getSetting('staff_profiles') || {}), ...cProfiles };
+    const authorPhoto = profilesMap?.[author.uuid]?.photoUrl || profilesMap?.[author.id]?.photoUrl || author.profile_photo_url || null;
+
+    const newPost = {
+      id: `mom_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      author_id: author.id,
+      author_uuid: author.uuid || author.id,
+      author_legacy_code: author.legacy_code || author.id,
+      author_name: author.name,
+      author_division: author.division || author.role || '',
+      author_photo: authorPhoto,
+      venue: venue || author.venue || 'LuckyCat',
+      caption: cleanCaption,
+      photo_url: uploaded?.url || null,
+      photo_public_id: uploaded?.publicId || null,
+      photo_storage_path: uploaded?.storagePath || null,
+      photo_provider: uploaded?.provider || null,
+      likes: [],
+      comments: [],
+      created_at: new Date().toISOString()
+    };
+
+    const updated = [newPost, ...existingPosts];
+    await writeMomentsPosts(updated);
+
+    const dailyPhotoUsed = countStaffPhotoPostsToday(updated, authorIds);
+    res.json({ post: newPost, dailyPhotoUsed, dailyPhotoLimit: MOMENTS_MAX_PHOTOS_PER_DAY });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.post('/moments/:id/like', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { staffId, staffName } = req.body || {};
+    if (!staffId) return res.status(400).json({ error: 'staffId wajib diisi.' });
+
+    const posts = await readMomentsPosts();
+    const idx = posts.findIndex((p) => p.id === id);
+    if (idx === -1) return res.status(404).json({ error: 'Postingan tidak ditemukan.' });
+
+    const post = { ...posts[idx] };
+    const likes = Array.isArray(post.likes) ? [...post.likes] : [];
+    const existingIdx = likes.findIndex((l) => String(l.staffId) === String(staffId));
+    let liked = false;
+    if (existingIdx >= 0) {
+      likes.splice(existingIdx, 1);
+    } else {
+      likes.push({ staffId: String(staffId), staffName: staffName || 'Staff', at: new Date().toISOString() });
+      liked = true;
+    }
+    post.likes = likes;
+    posts[idx] = post;
+    await writeMomentsPosts(posts);
+    res.json({ id, likes, liked });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.post('/moments/:id/comment', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { staffId, text } = req.body || {};
+    const cleanText = String(text || '').trim().slice(0, 300);
+    if (!staffId || !cleanText) return res.status(400).json({ error: 'Komentar tidak boleh kosong.' });
+
+    const [posts, allStaff] = await Promise.all([
+      readMomentsPosts(),
+      loadAllActiveStaffBasic().catch(() => [])
+    ]);
+    const idx = posts.findIndex((p) => p.id === id);
+    if (idx === -1) return res.status(404).json({ error: 'Postingan tidak ditemukan.' });
+
+    const author = allStaff.find(
+      (s) => String(s.id) === String(staffId) || String(s.uuid) === String(staffId) || String(s.legacy_code) === String(staffId)
+    );
+    const comment = {
+      id: `cmt_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      staffId: String(staffId),
+      author_name: author?.name || 'Staff',
+      author_venue: author?.venue || '',
+      text: cleanText,
+      created_at: new Date().toISOString()
+    };
+
+    const post = { ...posts[idx] };
+    post.comments = [...(Array.isArray(post.comments) ? post.comments : []), comment];
+    posts[idx] = post;
+    await writeMomentsPosts(posts);
+    res.json({ id, comment, comments: post.comments });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.delete('/moments/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const staffId = String(req.query.staffId || req.body?.staffId || '');
+    const isManager = String(req.query.isManager || req.body?.isManager || '') === 'true';
+
+    const posts = await readMomentsPosts();
+    const target = posts.find((p) => p.id === id);
+    if (!target) return res.status(404).json({ error: 'Postingan tidak ditemukan.' });
+
+    const ownerIds = [target.author_id, target.author_uuid, target.author_legacy_code].filter(Boolean).map(String);
+    if (!isManager && !ownerIds.includes(staffId)) {
+      return res.status(403).json({ error: 'Anda hanya dapat menghapus postingan sendiri.' });
+    }
+
+    await deleteMomentPhoto(target);
+    const next = posts.filter((p) => p.id !== id);
+    await writeMomentsPosts(next);
+    res.json({ ok: true, id });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

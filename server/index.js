@@ -4,6 +4,7 @@ import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
 import routes, { triggerShiftRemindersCycle } from './routes.js';
+import { pruneExpiredMoments } from './teamMoments.js';
 import { auditOpenShifts } from './flags.js';
 import { uploadsDir } from './db.js';
 import { cloudDb } from './supabase.js';
@@ -35,6 +36,9 @@ setInterval(() => {
   }
   triggerShiftRemindersCycle().catch((err) => {
     console.warn('Shift reminders cycle error:', err.message);
+  });
+  pruneExpiredMoments().catch((err) => {
+    console.warn('Moments retention cleanup note:', err.message);
   });
 }, 10 * 60 * 1000);
 

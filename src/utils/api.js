@@ -1641,3 +1641,63 @@ export function validateLuckyCatServerPiketPerShift(dates = [], staffList = [], 
   }
   return warnings;
 }
+
+// =====================================================================
+// TEAM MOMENTS (ISOLATED STAFF SOCIAL FEED)
+// =====================================================================
+export async function getTeamMoments({ staffId = '', venue = 'ALL', sort = 'latest', offset = 0, limit = 10 } = {}) {
+  const q = new URLSearchParams({
+    staffId: String(staffId || ''),
+    venue,
+    sort,
+    offset: String(offset),
+    limit: String(limit)
+  });
+  const res = await fetch(`${API_BASE}/moments?${q.toString()}`);
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Gagal memuat Team Moments');
+  return data;
+}
+
+export async function createTeamMoment({ staffId, caption, photoBase64, venue }) {
+  const res = await fetch(`${API_BASE}/moments`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ staffId, caption, photoBase64, venue })
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Gagal membuat postingan');
+  return data;
+}
+
+export async function toggleTeamMomentLike(postId, { staffId, staffName }) {
+  const res = await fetch(`${API_BASE}/moments/${encodeURIComponent(postId)}/like`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ staffId, staffName })
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Gagal menyukai postingan');
+  return data;
+}
+
+export async function addTeamMomentComment(postId, { staffId, text }) {
+  const res = await fetch(`${API_BASE}/moments/${encodeURIComponent(postId)}/comment`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ staffId, text })
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Gagal mengirim komentar');
+  return data;
+}
+
+export async function deleteTeamMoment(postId, { staffId, isManager = false } = {}) {
+  const q = new URLSearchParams({ staffId: String(staffId || ''), isManager: String(Boolean(isManager)) });
+  const res = await fetch(`${API_BASE}/moments/${encodeURIComponent(postId)}?${q.toString()}`, {
+    method: 'DELETE'
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Gagal menghapus postingan');
+  return data;
+}
