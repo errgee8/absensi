@@ -28,7 +28,7 @@ import StaffAuditTab from './StaffAuditTab';
 import RosterAuditTab from './RosterAuditTab';
 import ExecutiveAnalyticsTab from './ExecutiveAnalyticsTab';
 import { exportMonthlyPayrollReport, exportTimesheetToExcel } from '../../utils/excelExport';
-import { getShifts, getStats, getShiftSchedules, getStaffList, getLeaveRequests, getAnnouncements, getAnnouncementReaders, getPoints, getStaffDayAdjustments, subscribeRealtimeEvents, sendPresenceHeartbeat, authorizeEarlyCheckout, getManagerOvertimeLogs, createManagerOvertimeLog, getRosterSwaps, getPendingRosterApprovals, getRosterAudit } from '../../utils/api';
+import { getShifts, getStats, getShiftSchedules, getStaffList, getLeaveRequests, getAnnouncements, getAnnouncementReaders, getPoints, getStaffDayAdjustments, subscribeRealtimeEvents, sendPresenceHeartbeat, authorizeEarlyCheckout, getManagerOvertimeLogs, createManagerOvertimeLog, getRosterSwaps, getPendingRosterApprovals, getRosterAudit, getStaffReports, getAdminStaffSuggestions } from '../../utils/api';
 import { getOperationalDateYMD, getOperationalYesterdayYMD, getWitaDateYMD, getAppNow, formatWitaDateTime, formatWitaTimeOnly, formatDuration } from '../../utils/time';
 import { resolveShift, computeShiftLateMinutes } from '../../utils/shiftResolver';
 import { showToast } from '../Common/Toast';
@@ -60,6 +60,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
   const [pendingPointsCount, setPendingPointsCount] = useState(0);
   const [pendingOvertimeCount, setPendingOvertimeCount] = useState(0);
   const [pendingLateCount, setPendingLateCount] = useState(0);
+  const [pendingReportsCount, setPendingReportsCount] = useState(0);
   const [mangkirAlerts, setMangkirAlerts] = useState([]);
   const [overtimeSummaryByStaff, setOvertimeSummaryByStaff] = useState({});
   const [auditViewMode, setAuditViewMode] = useState('SHIFT_LOGS'); // 'SHIFT_LOGS' | 'HOD_SUMMARY'
@@ -236,10 +237,29 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
     }
   };
 
+  const loadPendingReportsAndSuggestionsCount = async () => {
+    try {
+      const [reportsList, suggestionsList] = await Promise.all([
+        getStaffReports(adminAuth?.pin || '8980').catch(() => []),
+        getAdminStaffSuggestions().catch(() => [])
+      ]);
+      const pendingReports = (Array.isArray(reportsList) ? reportsList : []).filter(
+        (r) => !r.status || r.status === 'PENDING'
+      ).length;
+      const newSuggestions = (Array.isArray(suggestionsList) ? suggestionsList : []).filter(
+        (s) => !s.status || s.status === 'BARU'
+      ).length;
+      setPendingReportsCount(pendingReports + newSuggestions);
+    } catch (e) {
+      console.warn('Failed to load pending reports/suggestions count:', e);
+    }
+  };
+
   useEffect(() => {
     loadSchedules();
     loadPendingLeaveCount();
     loadPendingPointsCount();
+    loadPendingReportsAndSuggestionsCount();
     loadActiveAnnouncement();
     getRosterSwaps()
       .then((list) => {
@@ -440,6 +460,8 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
         loadActiveAnnouncement();
       } else if (eventType === 'POINT_UPDATE') {
         loadPendingPointsCount();
+      } else if (eventType === 'REPORT_SUBMITTED' || eventType === 'REPORT_UPDATED' || eventType === 'SUGGESTION_UPDATE') {
+        loadPendingReportsAndSuggestionsCount();
       }
     });
 
@@ -703,11 +725,11 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
             {
               key: 'QUALITY',
               label: '🏆 Toilet, Point & Kuis',
-              badge: pendingPointsCount,
+              badge: pendingPointsCount + pendingReportsCount,
               items: [
                 { id: 'TOILET', icon: Sparkles, label: 'Kebersihan Toilet (QR)' },
                 { id: 'POINT', icon: Award, label: 'Point', badge: pendingPointsCount, badgeCls: UNIFORM_BADGE_CLS },
-                { id: 'REPORTS', icon: ShieldAlert, label: 'Aduan, Ide & Bintang' },
+                { id: 'REPORTS', icon: ShieldAlert, label: 'Aduan, Ide & Bintang', badge: pendingReportsCount, badgeCls: UNIFORM_BADGE_CLS },
                 { id: 'QUIZ', icon: Trophy, label: 'History Kuis (LC)' }
               ]
             },
@@ -1353,7 +1375,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
         {/* Tab 5: REPORTS (Preserved in DOM for instant 0ms switching) */}
         {visitedTabs.has('REPORTS') && (
           <div className={activeTab === 'REPORTS' ? 'block' : 'hidden'}>
-            <StaffReportsTab adminAuth={adminAuth} isReadOnly={isStrictViewOnly} />
+            <StaffReportsTab adminAuth={adminAuth} isReadOnly={isStrictViewOnly} onCountsChanged={loadPendingReportsAndSuggestionsCount} />
           </div>
         )}
 

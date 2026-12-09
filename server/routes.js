@@ -10564,6 +10564,7 @@ router.post('/suggestions', async (req, res) => {
 
     const existing = await readSuggestionsList();
     await writeSuggestionsList([newItem, ...existing]);
+    broadcastEvent('SUGGESTION_UPDATE', { id: newItem.id });
     res.json({ suggestion: newItem });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -10670,6 +10671,7 @@ router.post('/admin/suggestions/:id/review', async (req, res) => {
       }).catch(() => {});
     }
 
+    broadcastEvent('SUGGESTION_UPDATE', { id, status: target.status });
     res.json({ suggestion: target, awardedPoints: shouldAwardPoints ? pts : 0 });
   } catch (err) {
     res.status(500).json({ error: err.message });

@@ -32,7 +32,7 @@ import {
 } from '../../utils/api';
 import { formatWitaDateTime } from '../../utils/time';
 
-export default function StaffReportsTab({ adminAuth, isReadOnly = false }) {
+export default function StaffReportsTab({ adminAuth, isReadOnly = false, onCountsChanged }) {
   const [activeSection, setActiveSection] = useState('REPORTS'); // 'REPORTS' | 'KUDOS'
   const [reports, setReports] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -141,6 +141,7 @@ export default function StaffReportsTab({ adminAuth, isReadOnly = false }) {
       setRewardModalOpen(false);
       setTargetReport(null);
       await fetchReports();
+      onCountsChanged?.();
     } catch (err) {
       setRewardError(err.message || 'Gagal memberikan poin reward.');
     } finally {
@@ -169,6 +170,7 @@ export default function StaffReportsTab({ adminAuth, isReadOnly = false }) {
       setStatusModalOpen(false);
       setStatusTargetReport(null);
       await fetchReports();
+      onCountsChanged?.();
     } catch (err) {
       alert('Gagal memperbarui status: ' + (err.message || 'Error'));
     } finally {
@@ -430,6 +432,7 @@ export default function StaffReportsTab({ adminAuth, isReadOnly = false }) {
                                   reviewedBy: adminAuth?.staffName || 'Operational Manager'
                                 });
                                 fetchSuggestions();
+                                onCountsChanged?.();
                               }}
                               className="px-3 py-1.5 rounded-xl bg-blue-600/25 hover:bg-blue-600/40 text-blue-200 border border-blue-400/30 text-[11px] font-bold transition cursor-pointer"
                             >
@@ -445,6 +448,7 @@ export default function StaffReportsTab({ adminAuth, isReadOnly = false }) {
                                   reviewedBy: adminAuth?.staffName || 'Operational Manager'
                                 });
                                 fetchSuggestions();
+                                onCountsChanged?.();
                               }}
                               className="px-3 py-1.5 rounded-xl bg-white/[0.04] hover:bg-rose-600/30 text-slate-400 hover:text-rose-200 border border-white/10 text-[11px] font-bold transition cursor-pointer"
                             >
@@ -535,6 +539,7 @@ export default function StaffReportsTab({ adminAuth, isReadOnly = false }) {
                       });
                       setImplementModalTarget(null);
                       fetchSuggestions();
+                      onCountsChanged?.();
                     } finally {
                       setImplementSubmitting(false);
                     }
