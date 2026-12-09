@@ -8,18 +8,42 @@ export default function ToiletScannerModal({ isOpen, onClose, onLocationSelected
   const [scannerError, setScannerError] = useState(null);
   const scannerRef = useRef(null);
 
+  const safeStopScanner = (scanner) => {
+    if (!scanner) return;
+    try {
+      const state = typeof scanner.getState === 'function' ? scanner.getState() : null;
+      // Html5QrcodeScannerState: 2 = SCANNING, 3 = PAUSED
+      if (state === 2 || state === 3 || state === null) {
+        Promise.resolve(scanner.stop()).catch(() => {});
+      }
+    } catch {
+      // Ignore synchronous stop errors if scanner is not running or DOM already unmounted
+    }
+  };
+
   useEffect(() => {
     if (!isOpen || activeTab !== 'camera') {
       if (scannerRef.current) {
-        scannerRef.current.stop().catch(() => {}).finally(() => {
-          scannerRef.current = null;
-        });
+        const s = scannerRef.current;
+        scannerRef.current = null;
+        safeStopScanner(s);
       }
       return;
     }
 
-    const html5QrCode = new Html5Qrcode('toilet-qr-reader');
-    scannerRef.current = html5QrCode;
+    let isCancelled = false;
+    const readerEl = document.getElementById('toilet-qr-reader');
+    if (!readerEl) return;
+
+    let html5QrCode;
+    try {
+      html5QrCode = new Html5Qrcode('toilet-qr-reader');
+      scannerRef.current = html5QrCode;
+    } catch (err) {
+      console.warn('Html5Qrcode init failed:', err);
+      setScannerError('Tidak dapat menginisialisasi kamera QR. Gunakan tab "Pilih Lokasi Toilet" di atas.');
+      return;
+    }
 
     const qrCodeSuccessCallback = (decodedText) => {
       let token = decodedText.trim();
@@ -36,14 +60,10 @@ export default function ToiletScannerModal({ isOpen, onClose, onLocationSelected
       );
 
       if (matched) {
-        if (scannerRef.current) {
-          scannerRef.current.stop().catch(() => {}).finally(() => {
-            scannerRef.current = null;
-            onLocationSelected(matched);
-          });
-        } else {
-          onLocationSelected(matched);
-        }
+        const s = scannerRef.current;
+        scannerRef.current = null;
+        safeStopScanner(s);
+        onLocationSelected(matched);
       } else {
         setScannerError(`QR tidak dikenali (${token}). Harap scan stiker QR resmi Toilet JP atau LC.`);
       }
@@ -57,16 +77,23 @@ export default function ToiletScannerModal({ isOpen, onClose, onLocationSelected
       },
       qrCodeSuccessCallback,
       () => {}
-    ).catch((err) => {
-      console.warn('QR camera start failed:', err);
-      setScannerError('Tidak dapat membuka kamera QR. Anda dapat beralih ke tab "Pilih Lokasi Toilet" di atas.');
+    ).then(() => {
+      if (isCancelled) {
+        safeStopScanner(html5QrCode);
+      }
+    }).catch((err) => {
+      if (!isCancelled) {
+        console.warn('QR camera start failed:', err);
+        setScannerError('Tidak dapat membuka kamera QR. Anda dapat beralih ke tab "Pilih Lokasi Toilet" di atas.');
+      }
     });
 
     return () => {
+      isCancelled = true;
       if (scannerRef.current) {
-        scannerRef.current.stop().catch(() => {}).finally(() => {
-          scannerRef.current = null;
-        });
+        const s = scannerRef.current;
+        scannerRef.current = null;
+        safeStopScanner(s);
       }
     };
   }, [isOpen, activeTab]);

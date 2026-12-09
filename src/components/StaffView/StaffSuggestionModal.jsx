@@ -13,8 +13,6 @@ const SUGGESTION_CATEGORIES = [
 ];
 
 export default function StaffSuggestionModal({ staff, isOpen, onClose }) {
-  if (!isOpen || !staff) return null;
-
   const [tab, setTab] = useState('NEW'); // 'NEW' | 'MY'
   const [category, setCategory] = useState(SUGGESTION_CATEGORIES[0]);
   const [title, setTitle] = useState('');
@@ -28,6 +26,7 @@ export default function StaffSuggestionModal({ staff, isOpen, onClose }) {
   const [loadingList, setLoadingList] = useState(false);
 
   const loadMySuggestions = async () => {
+    if (!staff) return;
     setLoadingList(true);
     try {
       const data = await getMyStaffSuggestions(staff.id || staff.uuid);
@@ -38,8 +37,10 @@ export default function StaffSuggestionModal({ staff, isOpen, onClose }) {
   };
 
   useEffect(() => {
-    if (tab === 'MY') loadMySuggestions();
-  }, [tab]);
+    if (isOpen && staff && tab === 'MY') loadMySuggestions();
+  }, [tab, isOpen, staff]);
+
+  if (!isOpen || !staff) return null;
 
   const handleSubmit = async (e) => {
     e.preventDefault();

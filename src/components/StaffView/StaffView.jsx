@@ -20,6 +20,7 @@ import StaffDirectMessageModal from './StaffDirectMessageModal';
 import StaffOvertimeModal from './StaffOvertimeModal';
 import StaffRosterModal from './StaffRosterModal';
 import StaffKudosModal from './StaffKudosModal';
+import StaffSuggestionModal from './StaffSuggestionModal';
 import ShiftClearedModal from './ShiftClearedModal';
 const TeamMomentsView = lazy(() => import('./TeamMomentsView'));
 import { getNotificationPermission } from '../../utils/pushNotifications';
@@ -91,6 +92,7 @@ export default function StaffView({
   const [directMessageModalOpen, setDirectMessageModalOpen] = useState(false);
   const [overtimeModalOpen, setOvertimeModalOpen] = useState(false);
   const [activeOvertime, setActiveOvertime] = useState(null);
+  const [suggestionModalOpen, setSuggestionModalOpen] = useState(false);
 
   // Live Presence Heartbeat for active logged-in staff (direct WebSocket via Supabase Presence)
   useEffect(() => {
@@ -878,6 +880,15 @@ export default function StaffView({
             setKudosModalOpen(false);
             setKudosTargetStaff(null);
           }}
+        />
+      )}
+
+      {/* Staff Suggestions & Ideas Modal */}
+      {suggestionModalOpen && loggedInStaff && (
+        <StaffSuggestionModal
+          isOpen={suggestionModalOpen}
+          onClose={() => setSuggestionModalOpen(false)}
+          staff={loggedInStaff}
         />
       )}
 
