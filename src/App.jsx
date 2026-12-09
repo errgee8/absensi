@@ -1,4 +1,5 @@
-import React, { useState, useEffect, lazy, Suspense } from 'react';
+import React, { useState, useEffect, Suspense } from 'react';
+import { lazyWithRetry } from './utils/lazyWithRetry';
 import Navigation from './components/Navigation';
 import StaffView from './components/StaffView/StaffView';
 import AdminPinModal from './components/ManagerDashboard/AdminPinModal';
@@ -10,8 +11,8 @@ import StaffPortalLoader from './components/Common/StaffPortalLoader';
 import { getNetworkStatus, getStaffList, getSettings, getServerTime } from './utils/api';
 import { Smartphone, Download } from 'lucide-react';
 
-const ManagerDashboard = lazy(() => import('./components/ManagerDashboard/ManagerDashboard'));
-const LeaderboardModal = lazy(() => import('./components/Leaderboard/LeaderboardModal'));
+const ManagerDashboard = lazyWithRetry(() => import('./components/ManagerDashboard/ManagerDashboard'));
+const LeaderboardModal = lazyWithRetry(() => import('./components/Leaderboard/LeaderboardModal'));
 
 export default function App() {
   const [currentView, setView] = useState('staff'); // 'staff' | 'manager'

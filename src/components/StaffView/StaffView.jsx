@@ -1,4 +1,5 @@
-import React, { useState, useEffect, lazy, Suspense } from 'react';
+import React, { useState, useEffect, Suspense } from 'react';
+import { lazyWithRetry } from '../../utils/lazyWithRetry';
 import KioskLoginScreen from './KioskLoginScreen';
 import KioskPortalScreen from './KioskPortalScreen';
 import KioskActionScreen from './KioskActionScreen';
@@ -22,7 +23,7 @@ import StaffRosterModal from './StaffRosterModal';
 import StaffKudosModal from './StaffKudosModal';
 import StaffSuggestionModal from './StaffSuggestionModal';
 import ShiftClearedModal from './ShiftClearedModal';
-const TeamMomentsView = lazy(() => import('./TeamMomentsView'));
+const TeamMomentsView = lazyWithRetry(() => import('./TeamMomentsView'));
 import { getNotificationPermission } from '../../utils/pushNotifications';
 import { verifyStaffPin, getAnnouncements, acknowledgeAnnouncement, getLeaveRequests, getPoints, acknowledgeStaffPoint, subscribeRealtimeEvents, sendPresenceHeartbeat, getWeeklyQuiz, getStaffDirectMessages, markStaffDirectMessagesRead, getStaffOvertimeLogs, getPortalgramUnreadCount } from '../../utils/api';
 import { getOperationalDateYMD } from '../../utils/time';
