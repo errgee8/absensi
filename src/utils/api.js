@@ -1739,3 +1739,42 @@ export async function deleteTeamStory(storyId, { staffId, isManager = false } = 
   if (!res.ok) throw new Error(data.error || 'Gagal menghapus story');
   return data;
 }
+
+// =====================================================================
+// STAFF SUGGESTIONS & IDEAS BOX
+// =====================================================================
+export async function getMyStaffSuggestions(staffId) {
+  const res = await fetch(`${API_BASE}/suggestions?staffId=${encodeURIComponent(staffId || '')}`);
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Gagal memuat riwayat saran');
+  return data;
+}
+
+export async function submitStaffSuggestion({ staffId, category, title, description, isAnonymous }) {
+  const res = await fetch(`${API_BASE}/suggestions`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ staffId, category, title, description, isAnonymous })
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Gagal mengirim saran/ide');
+  return data;
+}
+
+export async function getAdminStaffSuggestions() {
+  const res = await fetch(`${API_BASE}/admin/suggestions`);
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Gagal memuat inbox saran/ide');
+  return data;
+}
+
+export async function reviewStaffSuggestion(id, { status, rewardPoints = 0, managerNote = '', reviewedBy = 'Operational Manager' }) {
+  const res = await fetch(`${API_BASE}/admin/suggestions/${encodeURIComponent(id)}/review`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ status, rewardPoints, managerNote, reviewedBy })
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Gagal memperbarui status saran');
+  return data;
+}

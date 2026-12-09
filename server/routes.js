@@ -10487,4 +10487,193 @@ router.delete('/moments/stories/:id', async (req, res) => {
   }
 });
 
+// =====================================================================
+// 21. STAFF SUGGESTIONS / IDEAS BOX (ANONIM OR TERBUKA, MANAGER SEES SENDER)
+// =====================================================================
+const SUGGESTIONS_KEY = 'staff_suggestions_inbox';
+
+async function readSuggestionsList() {
+  if (isSupabaseConfigured) {
+    try {
+      const val = await cloudDb.getSetting(SUGGESTIONS_KEY);
+      if (Array.isArray(val)) return val;
+    } catch {}
+  }
+  const local = getSetting(SUGGESTIONS_KEY);
+  return Array.isArray(local) ? local : [];
+}
+
+async function writeSuggestionsList(list) {
+  const clean = Array.isArray(list) ? list : [];
+  try { setSetting(SUGGESTIONS_KEY, clean); } catch {}
+  if (isSupabaseConfigured) {
+    await cloudDb.saveSetting(SUGGESTIONS_KEY, clean, 'Staff Suggestions & Ideas Inbox');
+  }
+  return clean;
+}
+
+router.get('/suggestions', async (req, res) => {
+  try {
+    const staffId = String(req.query.staffId || '').trim();
+    if (!staffId) return res.json([]);
+    const list = await readSuggestionsList();
+    const mine = list
+      .filter((item) => {
+        const ids = [item.staff_id, item.staff_uuid, item.staff_legacy_code].filter(Boolean).map(String);
+        return ids.includes(staffId);
+      })
+      .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+    res.json(mine);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.post('/suggestions', async (req, res) => {
+  try {
+    const { staffId, category = 'Lainnya', title = '', description = '', isAnonymous = false } = req.body || {};
+    if (!staffId || !String(title).trim() || !String(description).trim()) {
+      return res.status(400).json({ error: 'Judul dan isi saran/ide wajib diisi.' });
+    }
+    const allStaff = await loadAllActiveStaffBasic().catch(() => []);
+    const sender = allStaff.find(
+      (s) => String(s.id) === String(staffId) || String(s.uuid) === String(staffId) || String(s.legacy_code) === String(staffId)
+    );
+    if (!sender) return res.status(404).json({ error: 'Profil staff tidak ditemukan.' });
+
+    const newItem = {
+      id: `sug_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      staff_id: sender.id,
+      staff_uuid: sender.uuid || sender.id,
+      staff_legacy_code: sender.legacy_code || sender.id,
+      staff_name: sender.name,
+      staff_venue: sender.venue || 'LuckyCat',
+      staff_division: sender.division || sender.role || '',
+      staff_role: sender.role || sender.division || '',
+      category: String(category).trim(),
+      title: String(title).trim().slice(0, 120),
+      description: String(description).trim().slice(0, 1500),
+      is_anonymous: Boolean(isAnonymous),
+      status: 'BARU',
+      reward_points: 0,
+      manager_note: '',
+      reviewed_by: null,
+      reviewed_at: null,
+      created_at: new Date().toISOString()
+    };
+
+    const existing = await readSuggestionsList();
+    await writeSuggestionsList([newItem, ...existing]);
+    res.json({ suggestion: newItem });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.get('/admin/suggestions', async (req, res) => {
+  try {
+    const list = await readSuggestionsList();
+    const sorted = [...list].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+    res.json(sorted);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.post('/admin/suggestions/:id/review', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { status = 'DITINJAU', rewardPoints = 0, managerNote = '', reviewedBy = 'Operational Manager' } = req.body || {};
+
+    const list = await readSuggestionsList();
+    const idx = list.findIndex((s) => s.id === id);
+    if (idx === -1) return res.status(404).json({ error: 'Saran/ide tidak ditemukan.' });
+
+    const target = { ...list[idx] };
+    const now = new Date().toISOString();
+    const pts = Math.max(0, Number(rewardPoints) || 0);
+    const shouldAwardPoints = status === 'DIJALANKAN' && pts > 0 && !(target.reward_points > 0);
+
+    target.status = status;
+    target.manager_note = String(managerNote || '').trim();
+    target.reviewed_by = reviewedBy;
+    target.reviewed_at = now;
+    if (shouldAwardPoints) {
+      target.reward_points = pts;
+    }
+
+    list[idx] = target;
+    await writeSuggestionsList(list);
+
+    if (shouldAwardPoints) {
+      const cycle = getPointCycleInfo(now);
+      const pointRecord = {
+        id: `pt_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+        staff_id: target.staff_id,
+        staff_uuid: target.staff_uuid || target.staff_id,
+        staff_name: target.staff_name,
+        staff_role: target.staff_role || target.staff_division || 'Staff',
+        staff_venue: target.staff_venue,
+        staff_division: target.staff_division || target.staff_role || 'Staff',
+        points: pts,
+        point_type: 'PLUS',
+        type: 'PLUS',
+        reason: `💡 Ide/Saran Dijalankan: ${target.title}`,
+        cycle_key: cycle.cycleKey,
+        cycle_label: cycle.label,
+        wita_date: getWitaDateYMD(),
+        given_by: reviewedBy,
+        given_by_role: 'OPERATIONAL_MANAGER',
+        status: 'APPROVED',
+        created_at: now,
+        updated_at: now
+      };
+
+      if (isSupabaseConfigured) {
+        await cloudDb.createStaffPoints(pointRecord);
+      }
+      try {
+        db.prepare(`
+          INSERT INTO staff_points (
+            id, staff_id, staff_uuid, staff_name, staff_role, staff_venue, staff_division,
+            points, point_type, reason, cycle_key, cycle_label, wita_date, given_by, given_by_role,
+            status, created_at, updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'PLUS', ?, ?, ?, ?, ?, 'OPERATIONAL_MANAGER', 'APPROVED', ?, ?)
+        `).run(
+          pointRecord.id,
+          pointRecord.staff_id,
+          pointRecord.staff_uuid,
+          pointRecord.staff_name,
+          pointRecord.staff_role,
+          pointRecord.staff_venue,
+          pointRecord.staff_division,
+          pointRecord.points,
+          pointRecord.reason,
+          pointRecord.cycle_key,
+          pointRecord.cycle_label,
+          pointRecord.wita_date,
+          pointRecord.given_by,
+          now,
+          now
+        );
+      } catch {}
+
+      broadcastEvent('POINTS_UPDATE', { staffId: target.staff_id });
+      broadcastEvent('LEADERBOARD_UPDATE');
+
+      await sendPushNotification({
+        staffIds: [target.staff_id, target.staff_uuid, target.staff_legacy_code].filter(Boolean).map(String),
+        title: `💡 Ide Kamu Dijalankan Management! (+${pts} Poin)`,
+        body: `Saran "${target.title}" resmi dijalankan dan kamu mendapat +${pts} Poin Plus!`,
+        url: '/',
+        tag: `suggestion-reward-${target.id}`
+      }).catch(() => {});
+    }
+
+    res.json({ suggestion: target, awardedPoints: shouldAwardPoints ? pts : 0 });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 export default router;

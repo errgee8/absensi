@@ -707,7 +707,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
               items: [
                 { id: 'TOILET', icon: Sparkles, label: 'Kebersihan Toilet (QR)' },
                 { id: 'POINT', icon: Award, label: 'Point', badge: pendingPointsCount, badgeCls: UNIFORM_BADGE_CLS },
-                { id: 'REPORTS', icon: ShieldAlert, label: 'Laporan Aduan' },
+                { id: 'REPORTS', icon: ShieldAlert, label: 'Aduan, Ide & Bintang' },
                 { id: 'QUIZ', icon: Trophy, label: 'History Kuis (LC)' }
               ]
             },

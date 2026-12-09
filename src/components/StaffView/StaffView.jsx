@@ -607,6 +607,7 @@ export default function StaffView({
             setKudosTargetStaff(null);
             setKudosModalOpen(true);
           }}
+          onOpenSuggestionModal={() => setSuggestionModalOpen(true)}
         />
           )}
         </div>

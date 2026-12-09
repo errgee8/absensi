@@ -29,7 +29,8 @@ import {
   Zap,
   Mail,
   Calendar,
-  Star
+  Star,
+  Lightbulb
 } from 'lucide-react';
 import {
   getAppNow,
@@ -115,6 +116,7 @@ export default function KioskPortalScreen({
   onOpenPendingPoints,
   onOpenAttendanceHistory,
   onOpenKudosModal,
+  onOpenSuggestionModal,
   onProfilePhotoUpdated,
   onMoodUpdated,
   onOpenFaceRegistration,
@@ -1349,6 +1351,28 @@ export default function KioskPortalScreen({
                 <div className="text-xs font-black text-white">Apresiasi Tim ★</div>
                 <div className="text-[10.5px] text-amber-200/75 mt-0.5 line-clamp-1">
                   Beri bintang ke rekan kerja
+                </div>
+              </div>
+            </button>
+          )}
+
+          {/* D3. SARAN, MASUKAN & IDE */}
+          {onOpenSuggestionModal && (
+            <button
+              type="button"
+              onClick={onOpenSuggestionModal}
+              className={`${staffTheme?.bentoCard || 'bg-[#121725]/85 hover:bg-indigo-500/[0.1] border border-indigo-400/35'} rounded-2xl p-3 flex flex-col justify-between text-left shadow-lg transition active:scale-[0.98] cursor-pointer min-h-[110px]`}
+            >
+              <div className="flex items-center justify-between w-full">
+                <div className="w-8 h-8 rounded-xl flex items-center justify-center bg-indigo-500/20 text-indigo-300 border border-indigo-400/35">
+                  <Lightbulb className="w-4 h-4" />
+                </div>
+                <span className="text-[10.5px] font-bold text-indigo-300">+Poin →</span>
+              </div>
+              <div className="mt-2.5">
+                <div className="text-xs font-black text-white">Saran &amp; Ide 💡</div>
+                <div className="text-[10.5px] text-indigo-200/75 mt-0.5 line-clamp-1">
+                  Berikan masukan / ide
                 </div>
               </div>
             </button>

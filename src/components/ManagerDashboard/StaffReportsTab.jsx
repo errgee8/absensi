@@ -19,13 +19,16 @@ import {
   X,
   Star,
   Heart,
-  MessageSquare
+  MessageSquare,
+  Lightbulb
 } from 'lucide-react';
 import {
   getStaffReports,
   rewardStaffReport,
   updateStaffReportStatus,
-  getAdminKudosLogs
+  getAdminKudosLogs,
+  getAdminStaffSuggestions,
+  reviewStaffSuggestion
 } from '../../utils/api';
 import { formatWitaDateTime } from '../../utils/time';
 
@@ -43,6 +46,29 @@ export default function StaffReportsTab({ adminAuth, isReadOnly = false }) {
   const [kudosLoading, setKudosLoading] = useState(false);
   const [kudosSearch, setKudosSearch] = useState('');
   const [kudosVenueFilter, setKudosVenueFilter] = useState('ALL');
+
+  // Staff Suggestions Inbox State
+  const [suggestions, setSuggestions] = useState([]);
+  const [suggestionsLoading, setSuggestionsLoading] = useState(false);
+  const [suggestionFilter, setSuggestionFilter] = useState('ALL');
+  const [implementModalTarget, setImplementModalTarget] = useState(null);
+  const [implementPoints, setImplementPoints] = useState(10);
+  const [implementNote, setImplementNote] = useState('');
+  const [implementSubmitting, setImplementSubmitting] = useState(false);
+
+  const fetchSuggestions = async () => {
+    setSuggestionsLoading(true);
+    try {
+      const data = await getAdminStaffSuggestions();
+      setSuggestions(Array.isArray(data) ? data : []);
+    } catch {} finally {
+      setSuggestionsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchSuggestions();
+  }, []);
 
   // Reward Modal State
   const [rewardModalOpen, setRewardModalOpen] = useState(false);
@@ -242,6 +268,27 @@ export default function StaffReportsTab({ adminAuth, isReadOnly = false }) {
         <button
           type="button"
           onClick={() => {
+            setActiveSection('SUGGESTIONS');
+            fetchSuggestions();
+          }}
+          className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl text-xs font-black transition cursor-pointer ${
+            activeSection === 'SUGGESTIONS'
+              ? 'bg-gradient-to-r from-indigo-600 to-blue-600 text-white shadow-lg shadow-indigo-900/40'
+              : 'bg-[#181d26] text-indigo-300 hover:text-white border border-indigo-500/25'
+          }`}
+        >
+          <Lightbulb className="w-4 h-4" />
+          <span>Inbox Saran &amp; Ide ({suggestions.length})</span>
+          {suggestions.filter((s) => s.status === 'BARU').length > 0 && (
+            <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-500 text-white animate-pulse">
+              {suggestions.filter((s) => s.status === 'BARU').length} Baru
+            </span>
+          )}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
             setActiveSection('KUDOS');
             fetchKudos();
           }}
@@ -260,6 +307,247 @@ export default function StaffReportsTab({ adminAuth, isReadOnly = false }) {
           </span>
         </button>
       </div>
+
+      {/* SECTION 1B: INBOX SARAN & IDE STAFF */}
+      {activeSection === 'SUGGESTIONS' && (
+        <div className="space-y-4">
+          <div className="bg-gradient-to-r from-indigo-950/70 via-[#151c30] to-[#121622] border border-indigo-400/35 rounded-3xl p-5 shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="flex items-start gap-3.5">
+              <div className="w-11 h-11 rounded-2xl bg-indigo-500/20 border border-indigo-400/40 text-indigo-300 flex items-center justify-center shrink-0">
+                <Lightbulb className="w-5 h-5" />
+              </div>
+              <div>
+                <h2 className="text-base font-black text-white">Inbox Saran, Masukan &amp; Ide Staff</h2>
+                <p className="text-xs text-slate-300 mt-0.5">
+                  Pengirim tetap terlihat oleh Manager meski memilih mode Anonim. Klik <strong className="text-emerald-300">Jalankan &amp; Beri Poin Plus</strong> jika ide diterapkan!
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {['ALL', 'BARU', 'DITINJAU', 'DIJALANKAN', 'DITOLAK'].map((st) => (
+                <button
+                  key={st}
+                  type="button"
+                  onClick={() => setSuggestionFilter(st)}
+                  className={`px-3 py-1.5 rounded-full text-[11px] font-black border transition cursor-pointer ${
+                    suggestionFilter === st
+                      ? 'bg-indigo-600 text-white border-indigo-400'
+                      : 'bg-white/[0.04] text-slate-400 hover:text-white border-white/10'
+                  }`}
+                >
+                  {st === 'ALL' ? 'Semua' : st}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {suggestionsLoading ? (
+            <div className="py-12 text-center text-xs text-slate-400">Memuat inbox saran &amp; ide...</div>
+          ) : suggestions.filter((s) => suggestionFilter === 'ALL' || s.status === suggestionFilter).length === 0 ? (
+            <div className="bg-[#141822] border border-slate-800 rounded-3xl p-10 text-center text-xs text-slate-400">
+              Belum ada saran atau ide pada filter ini.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {suggestions
+                .filter((s) => suggestionFilter === 'ALL' || s.status === suggestionFilter)
+                .map((item) => (
+                  <div key={item.id} className="bg-[#141926] border border-white/10 rounded-3xl p-4 space-y-3 shadow-lg flex flex-col justify-between">
+                    <div className="space-y-2">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <span className="text-[10px] font-black uppercase tracking-wider text-indigo-300">
+                            {item.category}
+                          </span>
+                          <h3 className="text-sm font-black text-white mt-0.5">{item.title}</h3>
+                        </div>
+                        <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-black shrink-0 border ${
+                          item.status === 'DIJALANKAN'
+                            ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/40'
+                            : item.status === 'DITINJAU'
+                              ? 'bg-blue-500/20 text-blue-300 border-blue-400/40'
+                              : item.status === 'DITOLAK'
+                                ? 'bg-slate-700/60 text-slate-300 border-slate-600'
+                                : 'bg-rose-500/20 text-rose-300 border-rose-400/40'
+                        }`}>
+                          {item.status}
+                        </span>
+                      </div>
+
+                      <p className="text-xs text-slate-300 leading-relaxed whitespace-pre-wrap">{item.description}</p>
+                    </div>
+
+                    <div className="space-y-2.5 pt-2 border-t border-white/[0.07]">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                        <div className="flex items-center gap-1.5 font-bold text-white">
+                          <User className="w-3.5 h-3.5 text-indigo-400" />
+                          <span>{item.staff_name}</span>
+                          <span className="text-slate-400 font-normal">({item.staff_venue} • {item.staff_division})</span>
+                          {item.is_anonymous && (
+                            <span className="px-1.5 py-0.2 rounded bg-purple-500/20 text-purple-300 border border-purple-400/30 text-[9.5px] font-black">
+                              🔒 Anonim ke Staff
+                            </span>
+                          )}
+                        </div>
+                        <span className="text-[10px] text-slate-400">{formatWitaDateTime(item.created_at)}</span>
+                      </div>
+
+                      {item.reward_points > 0 && (
+                        <div className="px-3 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-xs font-black flex items-center gap-1.5">
+                          <Award className="w-4 h-4 shrink-0" />
+                          <span>Dijalankan &amp; Diberi +{item.reward_points} Poin Plus</span>
+                        </div>
+                      )}
+
+                      {item.manager_note && (
+                        <div className="text-[11px] text-slate-300 bg-white/[0.03] rounded-xl px-3 py-1.5">
+                          <strong>Catatan:</strong> {item.manager_note}
+                        </div>
+                      )}
+
+                      {!isReadOnly && (
+                        <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                          {item.status !== 'DIJALANKAN' && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setImplementModalTarget(item);
+                                setImplementPoints(10);
+                                setImplementNote('Ide bagus dan resmi dijalankan Management!');
+                              }}
+                              className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-black transition cursor-pointer flex items-center gap-1"
+                            >
+                              <Check className="w-3.5 h-3.5" />
+                              <span>Jalankan &amp; Beri +Poin</span>
+                            </button>
+                          )}
+                          {item.status === 'BARU' && (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                await reviewStaffSuggestion(item.id, {
+                                  status: 'DITINJAU',
+                                  reviewedBy: adminAuth?.staffName || 'Operational Manager'
+                                });
+                                fetchSuggestions();
+                              }}
+                              className="px-3 py-1.5 rounded-xl bg-blue-600/25 hover:bg-blue-600/40 text-blue-200 border border-blue-400/30 text-[11px] font-bold transition cursor-pointer"
+                            >
+                              👀 Tandai Ditinjau
+                            </button>
+                          )}
+                          {item.status !== 'DIJALANKAN' && item.status !== 'DITOLAK' && (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                await reviewStaffSuggestion(item.id, {
+                                  status: 'DITOLAK',
+                                  reviewedBy: adminAuth?.staffName || 'Operational Manager'
+                                });
+                                fetchSuggestions();
+                              }}
+                              className="px-3 py-1.5 rounded-xl bg-white/[0.04] hover:bg-rose-600/30 text-slate-400 hover:text-rose-200 border border-white/10 text-[11px] font-bold transition cursor-pointer"
+                            >
+                              Tolak
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                ))}
+            </div>
+          )}
+
+          {/* Implement & Reward Modal */}
+          {implementModalTarget && (
+            <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+              <div className="bg-[#141926] border border-emerald-500/40 rounded-3xl max-w-md w-full p-5 space-y-4 shadow-2xl">
+                <div className="flex items-center justify-between border-b border-white/10 pb-3">
+                  <div>
+                    <h3 className="text-sm font-black text-white">Jalankan Ide &amp; Beri Poin Plus</h3>
+                    <p className="text-[11px] text-slate-400">
+                      Pengirim: <strong className="text-white">{implementModalTarget.staff_name}</strong>
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setImplementModalTarget(null)}
+                    className="p-1.5 rounded-full bg-white/5 text-slate-400 hover:text-white cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <div>
+                  <label className="text-xs font-bold text-slate-300 block mb-1.5">
+                    Jumlah Poin Plus (+):
+                  </label>
+                  <div className="flex items-center gap-2 mb-2">
+                    {[5, 10, 15, 20].map((v) => (
+                      <button
+                        key={v}
+                        type="button"
+                        onClick={() => setImplementPoints(v)}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-black border cursor-pointer ${
+                          implementPoints === v
+                            ? 'bg-emerald-500 text-slate-950 border-emerald-400'
+                            : 'bg-white/5 text-slate-300 border-white/10'
+                        }`}
+                      >
+                        +{v}
+                      </button>
+                    ))}
+                    <input
+                      type="number"
+                      min={0}
+                      max={100}
+                      value={implementPoints}
+                      onChange={(e) => setImplementPoints(Math.max(0, Number(e.target.value) || 0))}
+                      className="w-20 bg-[#090d16] border border-white/15 rounded-xl px-2.5 py-1.5 text-xs font-bold text-white"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="text-xs font-bold text-slate-300 block mb-1.5">
+                    Catatan Management (dibaca staff):
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={implementNote}
+                    onChange={(e) => setImplementNote(e.target.value)}
+                    className="w-full bg-[#090d16] border border-white/15 rounded-xl px-3 py-2 text-xs text-white focus:outline-none"
+                  />
+                </div>
+
+                <button
+                  type="button"
+                  disabled={implementSubmitting}
+                  onClick={async () => {
+                    setImplementSubmitting(true);
+                    try {
+                      await reviewStaffSuggestion(implementModalTarget.id, {
+                        status: 'DIJALANKAN',
+                        rewardPoints: implementPoints,
+                        managerNote: implementNote,
+                        reviewedBy: adminAuth?.staffName || 'Operational Manager'
+                      });
+                      setImplementModalTarget(null);
+                      fetchSuggestions();
+                    } finally {
+                      setImplementSubmitting(false);
+                    }
+                  }}
+                  className="w-full py-2.5 rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 text-xs font-black shadow-lg cursor-pointer"
+                >
+                  {implementSubmitting ? 'Menyimpan...' : `✓ Konfirmasi Jalankan (+${implementPoints} Poin)`}
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* SECTION 1: WHISTLEBLOWER INTEGRITY REPORTS */}
       {activeSection === 'REPORTS' && (
