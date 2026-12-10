@@ -296,3 +296,23 @@ svg.animate-spin > * {
 .warm-light-scope textarea::placeholder {
   color: #8E8E86 !important;
 }
+
+/* 9. Crisp, rigid, square-leaning geometry across Manager & Staff portals (keep avatars & status dots circular) */
+.warm-light-scope .rounded-3xl {
+  border-radius: 8px !important;
+}
+.warm-light-scope .rounded-2xl {
+  border-radius: 6px !important;
+}
+.warm-light-scope :is(.rounded-xl, .rounded-lg) {
+  border-radius: 5px !important;
+}
+.warm-light-scope :is(button.rounded-full, input.rounded-full, select.rounded-full, textarea.rounded-full, a.rounded-full) {
+  border-radius: 6px !important;
+}
+.warm-light-scope span.rounded-full:not([class*="w-1"]):not([class*="w-2"]):not([class*="w-3"]) {
+  border-radius: 5px !important;
+}
+.warm-light-scope div.rounded-full:not([class*="overflow-hidden"]):not([class*="blur-"]):not([class*="w-1"]):not([class*="w-2"]):not([class*="w-3"]):not([class*="w-8"]):not([class*="w-9"]):not([class*="w-10"]):not([class*="w-12"]):not([class*="w-14"]):not([class*="w-16"]):not([class*="w-20"]):not([class*="w-24"]) {
+  border-radius: 6px !important;
+}
