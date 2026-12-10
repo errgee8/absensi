@@ -968,7 +968,7 @@ export default function KioskPortalScreen({
               className={`w-full px-4 py-3.5 rounded-xl flex items-center justify-between text-xs font-semibold transition ${
                 activeShift
                   ? 'bg-[#FAF9F6] text-[#8E8E86] border border-[#E7E5DE] cursor-not-allowed'
-                  : 'bg-gradient-to-b from-[#1F2937] to-[#111827] hover:from-[#273446] hover:to-[#161F2E] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_6px_18px_-4px_rgba(17,24,39,0.35)] active:scale-[0.98] cursor-pointer'
+                  : 'force-white-text bg-gradient-to-b from-[#1F2937] to-[#111827] hover:from-[#273446] hover:to-[#161F2E] !text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_6px_18px_-4px_rgba(17,24,39,0.35)] active:scale-[0.98] cursor-pointer'
               }`}
             >
               <span className="flex items-center gap-2.5">
@@ -978,7 +978,7 @@ export default function KioskPortalScreen({
                 </span>
               </span>
               {!activeShift && (
-                <span className="px-2.5 py-1 rounded-lg bg-white/15 text-white text-[11px] font-medium shrink-0">
+                <span className="px-2.5 py-1 rounded-lg bg-white/15 !text-white text-[11px] font-medium shrink-0">
                   Foto Selfie →
                 </span>
               )}

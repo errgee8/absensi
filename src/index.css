@@ -244,7 +244,9 @@ svg.animate-spin > * {
   .bg-\[\#18181B\],
   .bg-\[\#111827\],
   .bg-\[\#1F2937\],
-  [class*="from-\[\#1F2937\]"],
+  .force-white-text,
+  [class*="from-[#1F2937]"],
+  [class*="to-[#111827]"],
   [class*="bg-blue-6"],
   [class*="bg-emerald-6"],
   [class*="bg-rose-6"],
@@ -256,14 +258,16 @@ svg.animate-spin > * {
   .bg-\[\#18181B\],
   .bg-\[\#111827\],
   .bg-\[\#1F2937\],
-  [class*="from-\[\#1F2937\]"],
+  .force-white-text,
+  [class*="from-[#1F2937]"],
+  [class*="to-[#111827]"],
   [class*="bg-blue-6"],
   [class*="bg-emerald-6"],
   [class*="bg-rose-6"],
   [class*="bg-purple-6"],
   [class*="bg-violet-6"],
   [class*="bg-indigo-6"]
-) :is(.text-white, .text-slate-100, .text-slate-200) {
+) :is(.text-white, .text-slate-100, .text-slate-200, span, svg) {
   color: #FFFFFF !important;
 }
 
