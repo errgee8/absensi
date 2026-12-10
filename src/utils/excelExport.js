@@ -870,8 +870,12 @@ function buildCompletedShiftsDetailSheet({ workbook, shifts = [], exportTimestam
       ? `${shift.break_duration_minutes} Menit`
       : '-';
 
-    const workDurationText = shift.duration_minutes
-      ? formatDuration(shift.duration_minutes)
+    const effectiveWorkMinutes =
+      flagsArr.includes('FLAG_MISSING_CHECKOUT') && !shift.checkout_time
+        ? 540
+        : shift.duration_minutes;
+    const workDurationText = effectiveWorkMinutes
+      ? formatDuration(effectiveWorkMinutes)
       : '-';
 
     const shiftInfo = resolveShift(shift);

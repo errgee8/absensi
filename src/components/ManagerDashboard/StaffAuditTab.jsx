@@ -23,7 +23,10 @@ import {
   getPoints,
   getStaffDayAdjustments,
   clearShiftLateness,
-  reviewLateCheckin
+  reviewLateCheckin,
+  overrideOvertimeLog,
+  overridePointLog,
+  overrideLeaveRequest
 } from '../../utils/api';
 import {
   getOperationalDateYMD,
@@ -85,6 +88,8 @@ export default function StaffAuditTab({
 
   const [editingShift, setEditingShift] = useState(null);
   const [manualShiftOpen, setManualShiftOpen] = useState(false);
+  const [overrideModal, setOverrideModal] = useState(null);
+  const [overrideSaving, setOverrideSaving] = useState(false);
 
   // Load staff directory once
   useEffect(() => {
@@ -727,15 +732,38 @@ export default function StaffAuditTab({
                           </div>
                           <div className="text-[11px] text-slate-400 truncate">{ot.reason}</div>
                         </div>
-                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-black shrink-0 border ${
-                          ot.status === 'APPROVED' || ot.status === 'PARTIAL'
-                            ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
-                            : ot.status === 'REJECTED'
-                            ? 'bg-rose-500/15 text-rose-300 border-rose-500/30'
-                            : 'bg-amber-500/15 text-amber-300 border-amber-500/30'
-                        }`}>
-                          {ot.status} ({ot.approved_minutes ?? ot.requested_minutes ?? 0}m)
-                        </span>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-black border ${
+                            ot.status === 'APPROVED' || ot.status === 'PARTIAL'
+                              ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                              : ot.status === 'REJECTED'
+                              ? 'bg-rose-500/15 text-rose-300 border-rose-500/30'
+                              : 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+                          }`}>
+                            {ot.status} ({ot.approved_minutes ?? ot.requested_minutes ?? 0}m)
+                          </span>
+                          {!isReadOnly && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setOverrideModal({
+                                  kind: 'OVERTIME',
+                                  item: ot,
+                                  form: {
+                                    overtime_date: ot.overtime_date || '',
+                                    status: ot.status || 'APPROVED',
+                                    approved_minutes: ot.approved_minutes ?? ot.requested_minutes ?? 0,
+                                    reason: ot.reason || '',
+                                    manager_note: ot.manager_note || ''
+                                  }
+                                })
+                              }
+                              className="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-bold text-slate-200 cursor-pointer"
+                            >
+                              Edit
+                            </button>
+                          )}
+                        </div>
                       </div>
                     ))
                   )}
@@ -765,15 +793,39 @@ export default function StaffAuditTab({
                           </div>
                           <div className="text-[11px] text-slate-400 truncate">{lr.reason}</div>
                         </div>
-                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-black shrink-0 border ${
-                          lr.status === 'APPROVED'
-                            ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
-                            : lr.status === 'REJECTED'
-                            ? 'bg-rose-500/15 text-rose-300 border-rose-500/30'
-                            : 'bg-amber-500/15 text-amber-300 border-amber-500/30'
-                        }`}>
-                          {lr.status}
-                        </span>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-black border ${
+                            lr.status === 'APPROVED'
+                              ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                              : lr.status === 'REJECTED'
+                              ? 'bg-rose-500/15 text-rose-300 border-rose-500/30'
+                              : 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+                          }`}>
+                            {lr.status}
+                          </span>
+                          {!isReadOnly && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setOverrideModal({
+                                  kind: 'LEAVE',
+                                  item: lr,
+                                  form: {
+                                    start_date: lr.start_date || '',
+                                    category: lr.category || lr.type || 'IZIN',
+                                    status: lr.status || 'PENDING',
+                                    total_days: lr.approved_days ?? lr.total_days ?? 1,
+                                    reason: lr.reason || '',
+                                    manager_notes: lr.manager_notes || ''
+                                  }
+                                })
+                              }
+                              className="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-bold text-slate-200 cursor-pointer"
+                            >
+                              Edit
+                            </button>
+                          )}
+                        </div>
                       </div>
                     ))
                   )}
@@ -822,15 +874,36 @@ export default function StaffAuditTab({
                           </div>
                           <div className="text-[11px] text-slate-400 mt-0.5 break-words">{pt.reason || '-'}</div>
                         </div>
-                        <span
-                          className={`px-2.5 py-1 rounded-lg text-[11px] font-black shrink-0 border ${
-                            isPlus
-                              ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
-                              : 'bg-rose-500/15 text-rose-300 border-rose-500/30'
-                          }`}
-                        >
-                          {isPlus ? `+${val} Poin` : `-${val} Poin`}
-                        </span>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span
+                            className={`px-2.5 py-1 rounded-lg text-[11px] font-black border ${
+                              isPlus
+                                ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                                : 'bg-rose-500/15 text-rose-300 border-rose-500/30'
+                            }`}
+                          >
+                            {isPlus ? `+${val} Poin` : `-${val} Poin`}
+                          </span>
+                          {!isReadOnly && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setOverrideModal({
+                                  kind: 'POINT',
+                                  item: pt,
+                                  form: {
+                                    point_type: isPlus ? 'PLUS' : 'MINUS',
+                                    points: val,
+                                    reason: pt.reason || ''
+                                  }
+                                })
+                              }
+                              className="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-bold text-slate-200 cursor-pointer"
+                            >
+                              Edit
+                            </button>
+                          )}
+                        </div>
                       </div>
                     );
                   })
@@ -864,6 +937,255 @@ export default function StaffAuditTab({
             if (onDataChanged) onDataChanged();
           }}
         />
+      )}
+
+      {/* Manager Override Modal for Overtime / Leave / Points */}
+      {overrideModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-fade-in">
+          <div className="bg-white border border-[#E7E5DE] rounded-xl max-w-md w-full p-5 shadow-2xl space-y-4 text-[#18181B]">
+            <div className="flex items-center justify-between border-b border-[#EFECE4] pb-3">
+              <h3 className="text-sm font-bold text-[#18181B]">
+                {overrideModal.kind === 'OVERTIME'
+                  ? 'Override Log Lembur'
+                  : overrideModal.kind === 'LEAVE'
+                  ? 'Override Log Izin / Cuti'
+                  : 'Override Log Poin'}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setOverrideModal(null)}
+                className="text-xs font-semibold text-[#71716A] hover:text-[#18181B] cursor-pointer"
+              >
+                Tutup
+              </button>
+            </div>
+
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                const pin = getPin();
+                if (!pin) {
+                  showToast('PIN Manajer tidak ditemukan.', 'error');
+                  return;
+                }
+                setOverrideSaving(true);
+                try {
+                  if (overrideModal.kind === 'OVERTIME') {
+                    await overrideOvertimeLog(overrideModal.item.id, { ...overrideModal.form, pin });
+                    showToast('Log lembur berhasil diubah.', 'success');
+                  } else if (overrideModal.kind === 'POINT') {
+                    await overridePointLog(overrideModal.item.id, { ...overrideModal.form, pin });
+                    showToast('Catatan poin berhasil diubah.', 'success');
+                  } else if (overrideModal.kind === 'LEAVE') {
+                    await overrideLeaveRequest(overrideModal.item.id, {
+                      ...overrideModal.form,
+                      approved_days: overrideModal.form.total_days,
+                      pin
+                    });
+                    showToast('Pengajuan izin/cuti berhasil diubah & disinkronkan ke Roster.', 'success');
+                  }
+                  setOverrideModal(null);
+                  await loadRangeData();
+                  if (onDataChanged) onDataChanged();
+                } catch (err) {
+                  showToast(err.message || 'Gagal menyimpan perubahan.', 'error');
+                } finally {
+                  setOverrideSaving(false);
+                }
+              }}
+              className="space-y-3 text-xs"
+            >
+              {overrideModal.kind === 'OVERTIME' && (
+                <>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="block font-semibold mb-1">Tanggal</label>
+                      <input
+                        type="date"
+                        value={overrideModal.form.overtime_date}
+                        onChange={(e) =>
+                          setOverrideModal((m) => ({ ...m, form: { ...m.form, overtime_date: e.target.value } }))
+                        }
+                        className="w-full px-2.5 py-2 border rounded"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-semibold mb-1">Status</label>
+                      <select
+                        value={overrideModal.form.status}
+                        onChange={(e) =>
+                          setOverrideModal((m) => ({ ...m, form: { ...m.form, status: e.target.value } }))
+                        }
+                        className="w-full px-2.5 py-2 border rounded"
+                      >
+                        <option value="APPROVED">APPROVED</option>
+                        <option value="PARTIAL">PARTIAL</option>
+                        <option value="PENDING">PENDING</option>
+                        <option value="REJECTED">REJECTED</option>
+                        <option value="CANCELLED_SILENT">CANCELLED_SILENT</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block font-semibold mb-1">Durasi ACC (Menit)</label>
+                    <input
+                      type="number"
+                      min="0"
+                      value={overrideModal.form.approved_minutes}
+                      onChange={(e) =>
+                        setOverrideModal((m) => ({ ...m, form: { ...m.form, approved_minutes: e.target.value } }))
+                      }
+                      className="w-full px-2.5 py-2 border rounded"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold mb-1">Alasan / Catatan</label>
+                    <textarea
+                      rows={2}
+                      value={overrideModal.form.reason}
+                      onChange={(e) =>
+                        setOverrideModal((m) => ({ ...m, form: { ...m.form, reason: e.target.value } }))
+                      }
+                      className="w-full px-2.5 py-2 border rounded"
+                    />
+                  </div>
+                </>
+              )}
+
+              {overrideModal.kind === 'POINT' && (
+                <>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="block font-semibold mb-1">Tipe Poin</label>
+                      <select
+                        value={overrideModal.form.point_type}
+                        onChange={(e) =>
+                          setOverrideModal((m) => ({ ...m, form: { ...m.form, point_type: e.target.value } }))
+                        }
+                        className="w-full px-2.5 py-2 border rounded"
+                      >
+                        <option value="PLUS">PLUS (+)</option>
+                        <option value="MINUS">MINUS (- / Sanksi)</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block font-semibold mb-1">Jumlah Poin</label>
+                      <input
+                        type="number"
+                        min="1"
+                        value={overrideModal.form.points}
+                        onChange={(e) =>
+                          setOverrideModal((m) => ({ ...m, form: { ...m.form, points: e.target.value } }))
+                        }
+                        className="w-full px-2.5 py-2 border rounded"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block font-semibold mb-1">Alasan</label>
+                    <textarea
+                      rows={2}
+                      value={overrideModal.form.reason}
+                      onChange={(e) =>
+                        setOverrideModal((m) => ({ ...m, form: { ...m.form, reason: e.target.value } }))
+                      }
+                      className="w-full px-2.5 py-2 border rounded"
+                    />
+                  </div>
+                </>
+              )}
+
+              {overrideModal.kind === 'LEAVE' && (
+                <>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="block font-semibold mb-1">Tanggal Mulai</label>
+                      <input
+                        type="date"
+                        value={overrideModal.form.start_date}
+                        onChange={(e) =>
+                          setOverrideModal((m) => ({ ...m, form: { ...m.form, start_date: e.target.value } }))
+                        }
+                        className="w-full px-2.5 py-2 border rounded"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-semibold mb-1">Kategori</label>
+                      <select
+                        value={overrideModal.form.category}
+                        onChange={(e) =>
+                          setOverrideModal((m) => ({ ...m, form: { ...m.form, category: e.target.value } }))
+                        }
+                        className="w-full px-2.5 py-2 border rounded"
+                      >
+                        <option value="IZIN">IZIN</option>
+                        <option value="SAKIT">SAKIT</option>
+                        <option value="CUTI">CUTI</option>
+                        <option value="IZIN_PULANG_AWAL">IZIN_PULANG_AWAL</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="block font-semibold mb-1">Status</label>
+                      <select
+                        value={overrideModal.form.status}
+                        onChange={(e) =>
+                          setOverrideModal((m) => ({ ...m, form: { ...m.form, status: e.target.value } }))
+                        }
+                        className="w-full px-2.5 py-2 border rounded"
+                      >
+                        <option value="APPROVED">APPROVED</option>
+                        <option value="PENDING">PENDING</option>
+                        <option value="REJECTED">REJECTED</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block font-semibold mb-1">Jumlah Hari</label>
+                      <input
+                        type="number"
+                        min="1"
+                        value={overrideModal.form.total_days}
+                        onChange={(e) =>
+                          setOverrideModal((m) => ({ ...m, form: { ...m.form, total_days: e.target.value } }))
+                        }
+                        className="w-full px-2.5 py-2 border rounded"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block font-semibold mb-1">Alasan</label>
+                    <textarea
+                      rows={2}
+                      value={overrideModal.form.reason}
+                      onChange={(e) =>
+                        setOverrideModal((m) => ({ ...m, form: { ...m.form, reason: e.target.value } }))
+                      }
+                      className="w-full px-2.5 py-2 border rounded"
+                    />
+                  </div>
+                </>
+              )}
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setOverrideModal(null)}
+                  className="px-3 py-2 rounded border border-[#E7E5DE] font-semibold cursor-pointer"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={overrideSaving}
+                  className="px-4 py-2 rounded bg-[#18181B] text-white font-semibold cursor-pointer disabled:opacity-50"
+                >
+                  {overrideSaving ? 'Menyimpan...' : 'Simpan Override'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
     </div>
   );

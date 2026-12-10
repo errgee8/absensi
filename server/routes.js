@@ -9222,6 +9222,156 @@ router.delete('/manager/overtime/:id', async (req, res) => {
   }
 });
 
+// 18i. Manager Override: Edit Overtime, Points, and Leave/Cuti/Izin
+router.patch('/manager/overtime/:id', async (req, res) => {
+  const targetId = String(req.params.id || '').trim();
+  const pin = req.body?.pin || req.headers['x-admin-pin'] || req.headers['x-manager-pin'];
+  const auth = await verifyManagementAuth(pin);
+  if (!auth.authorized || (auth.role !== 'MANAGER' && auth.role !== 'FULL_ADMIN')) {
+    return res.status(403).json({ error: 'Akses ditolak: Hanya Operational Manager yang berwenang mengedit lembur.' });
+  }
+  try {
+    const allLogs = await getAllOvertimeLogs({ bypassCache: true });
+    const idx = allLogs.findIndex((item) => String(item.id) === targetId);
+    if (idx === -1) return res.status(404).json({ error: 'Log lembur tidak ditemukan.' });
+
+    const cur = allLogs[idx];
+    const nextStatus = req.body.status || cur.status;
+    const nextApprovedMins = req.body.approved_minutes != null ? Math.max(0, Math.round(Number(req.body.approved_minutes))) : cur.approved_minutes;
+    const updatedItem = {
+      ...cur,
+      overtime_date: req.body.overtime_date || cur.overtime_date,
+      status: nextStatus,
+      approved_minutes: nextApprovedMins,
+      requested_minutes: req.body.requested_minutes != null ? Math.max(0, Math.round(Number(req.body.requested_minutes))) : cur.requested_minutes,
+      reason: req.body.reason != null ? String(req.body.reason).trim() : cur.reason,
+      manager_note: req.body.manager_note != null ? String(req.body.manager_note).trim() : cur.manager_note,
+      reviewed_by: auth.reviewerName || 'Operational Manager',
+      updated_at: new Date().toISOString()
+    };
+    const nextLogs = [...allLogs];
+    nextLogs[idx] = updatedItem;
+    await saveAllOvertimeLogs(nextLogs);
+    broadcastEvent('OVERTIME_UPDATE', { action: 'OVERRIDE', overtimeId: updatedItem.id, status: nextStatus });
+    return res.json({ success: true, overtime: updatedItem });
+  } catch (err) {
+    return res.status(500).json({ error: 'Gagal mengubah log lembur: ' + err.message });
+  }
+});
+
+router.patch('/points/:id', async (req, res) => {
+  const { id } = req.params;
+  const pin = req.body?.pin || req.headers['x-admin-pin'] || req.headers['x-manager-pin'];
+  const auth = await verifyManagementAuth(pin);
+  if (!auth.authorized || (auth.role !== 'MANAGER' && auth.role !== 'FULL_ADMIN')) {
+    return res.status(403).json({ error: 'Akses ditolak: Hanya Operational Manager yang berwenang mengedit poin.' });
+  }
+  try {
+    const nextType = req.body.point_type === 'PLUS' ? 'PLUS' : 'MINUS';
+    const rawVal = Math.abs(Math.round(Number(req.body.points || 0)));
+    if (!Number.isFinite(rawVal) || rawVal <= 0) {
+      return res.status(400).json({ error: 'Jumlah poin harus lebih dari 0.' });
+    }
+    const nextReason = String(req.body.reason || '').trim();
+    const nowIso = new Date().toISOString();
+
+    let updated = null;
+    if (isSupabaseConfigured && supabase) {
+      const { data, error } = await supabase
+        .from('staff_points')
+        .update({ point_type: nextType, points: rawVal, reason: nextReason })
+        .eq('id', id)
+        .select('*')
+        .maybeSingle();
+      if (!error && data) updated = data;
+    }
+    try {
+      db.prepare('UPDATE staff_points SET point_type = ?, points = ?, reason = ? WHERE id = ?')
+        .run(nextType, rawVal, nextReason, id);
+      if (!updated) {
+        updated = db.prepare('SELECT * FROM staff_points WHERE id = ?').get(id);
+      }
+    } catch {}
+
+    if (!updated) return res.status(404).json({ error: 'Catatan poin tidak ditemukan.' });
+    broadcastEvent('POINTS_UPDATE', { action: 'OVERRIDE', pointId: id });
+    return res.json({ success: true, point: updated, updated_at: nowIso });
+  } catch (err) {
+    return res.status(500).json({ error: 'Gagal mengubah catatan poin: ' + err.message });
+  }
+});
+
+router.patch('/leave-requests/:id', async (req, res) => {
+  const { id } = req.params;
+  const pin = req.body?.pin || req.headers['x-admin-pin'] || req.headers['x-manager-pin'];
+  const auth = await verifyManagementAuth(pin);
+  if (!auth.authorized || (auth.role !== 'MANAGER' && auth.role !== 'FULL_ADMIN')) {
+    return res.status(403).json({ error: 'Akses ditolak: Hanya Operational Manager yang berwenang mengedit izin/cuti.' });
+  }
+  try {
+    const nowIso = new Date().toISOString();
+    const nextStatus = req.body.status || 'PENDING';
+    const nextCategory = req.body.category || req.body.type || 'IZIN';
+    const nextStartDate = req.body.start_date;
+    const nextDays = req.body.total_days != null ? Math.max(1, Number(req.body.total_days)) : undefined;
+    const nextApprovedDays = req.body.approved_days != null ? Math.max(0, Number(req.body.approved_days)) : nextDays;
+    const nextReason = req.body.reason != null ? String(req.body.reason).trim() : undefined;
+    const nextNote = req.body.manager_notes != null ? String(req.body.manager_notes).trim() : undefined;
+
+    let updated = null;
+    if (isSupabaseConfigured && supabase) {
+      const patch = { status: nextStatus, category: nextCategory, updated_at: nowIso };
+      if (nextStartDate) patch.start_date = nextStartDate;
+      if (nextDays != null) patch.total_days = nextDays;
+      if (nextApprovedDays != null) patch.approved_days = nextApprovedDays;
+      if (nextReason != null) patch.reason = nextReason;
+      if (nextNote != null) patch.manager_notes = nextNote;
+      const { data, error } = await supabase
+        .from('leave_requests')
+        .update(patch)
+        .eq('id', id)
+        .select('*')
+        .maybeSingle();
+      if (!error && data) updated = data;
+    }
+
+    try {
+      if (db) {
+        const curRow = db.prepare('SELECT * FROM leave_requests WHERE id = ?').get(id);
+        if (curRow) {
+          db.prepare(
+            `UPDATE leave_requests SET status = ?, category = ?, start_date = ?, total_days = ?, approved_days = ?, reason = ?, manager_notes = ?, updated_at = ? WHERE id = ?`
+          ).run(
+            nextStatus,
+            nextCategory,
+            nextStartDate || curRow.start_date,
+            nextDays ?? curRow.total_days,
+            nextApprovedDays ?? curRow.approved_days,
+            nextReason ?? curRow.reason,
+            nextNote ?? curRow.manager_notes,
+            nowIso,
+            id
+          );
+          if (!updated) updated = db.prepare('SELECT * FROM leave_requests WHERE id = ?').get(id);
+        }
+      }
+    } catch {}
+
+    if (!updated) return res.status(404).json({ error: 'Pengajuan izin/cuti tidak ditemukan.' });
+
+    if (nextStatus === 'APPROVED' && updated.category !== 'IZIN_PULANG_AWAL') {
+      await applyApprovedLeaveToRoster(updated, auth.reviewerName).catch(() => {});
+    } else {
+      await removeLeaveFromRoster(updated).catch(() => {});
+    }
+    broadcastEvent('LEAVE_UPDATE', { action: 'OVERRIDE', leaveId: id, status: nextStatus });
+    broadcastEvent('ROSTER_UPDATE', { action: 'LEAVE_OVERRIDE', staffId: updated.staff_id });
+    return res.json({ success: true, leaveRequest: updated });
+  } catch (err) {
+    return res.status(500).json({ error: 'Gagal mengubah pengajuan izin/cuti: ' + err.message });
+  }
+});
+
 // ============================================================================
 // 19. ROSTER MINGGUAN, HAK CAPTAIN, TUKAR SHIFT, AUTO-AUDIT & PUSH REMINDERS
 // ============================================================================

@@ -742,8 +742,8 @@ export const cloudDb = {
           parsedNotes.auto_closed_note = 'Lupa Check-Out Pulang (Sesi otomatis diakhiri pada cut off 07:00 WITA)';
           parsedNotes.auto_closed_at = nowIso;
 
-          // Default duration to standard shift length (e.g. 8 hours)
-          const duration = Math.min(Math.round(elapsedHours * 60), 8 * 60);
+          // Missing checkout: flag as FLAG_MISSING_CHECKOUT but count as 1 standard 9-hour shift (540m)
+          const duration = 9 * 60;
 
           await supabase
             .from('attendance_logs')
@@ -1007,7 +1007,9 @@ export const cloudDb = {
         checkout_photo: row.check_out_photo_url,
         checkout_ip: row.check_out_ip,
         checkout_wifi_pass: row.check_out_wifi_pass ? 1 : 0,
-        duration_minutes: row.duration_minutes,
+        duration_minutes: (parsedFlags.includes('FLAG_MISSING_CHECKOUT') && !row.check_out_time)
+          ? 540
+          : row.duration_minutes,
         status: row.status === 'COMPLETED' ? 'COMPLETED' : (row.status === 'ON_BREAK' ? 'ON_BREAK' : 'IN_PROGRESS'),
         flags: parsedFlags,
         notes: typeof row.notes === 'string' && !row.notes.startsWith('{') ? row.notes : null,

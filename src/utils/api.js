@@ -1800,3 +1800,36 @@ export async function reviewStaffSuggestion(id, { status, rewardPoints = 0, mana
   if (!res.ok) throw new Error(data.error || 'Gagal memperbarui status saran');
   return data;
 }
+
+export async function overrideOvertimeLog(id, payload) {
+  const res = await fetch(`${API_BASE}/manager/overtime/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Gagal mengubah log lembur');
+  return data;
+}
+
+export async function overridePointLog(id, payload) {
+  const res = await fetch(`${API_BASE}/points/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Gagal mengubah catatan poin');
+  return data;
+}
+
+export async function overrideLeaveRequest(id, payload) {
+  const res = await fetch(`${API_BASE}/leave-requests/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Gagal mengubah pengajuan izin/cuti');
+  return data;
+}

@@ -262,7 +262,7 @@ export async function auditOpenShifts() {
 
         db.prepare(`
           UPDATE shifts 
-          SET status = 'COMPLETED', flags = ?, notes = ?, updated_at = datetime('now')
+          SET status = 'COMPLETED', duration_minutes = 540, flags = ?, notes = ?, updated_at = datetime('now')
           WHERE id = ?
         `).run(JSON.stringify(flags), JSON.stringify(parsedNotes), shift.id);
       } else if (elapsedHours > 12 && !flags.includes(FLAG_TYPES.MISSING_CHECKOUT)) {
