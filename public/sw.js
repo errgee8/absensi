@@ -1,4 +1,4 @@
-const CACHE_NAME = 'jp-checkin-v3';
+const CACHE_NAME = 'jp-checkin-v4';
 const STATIC_ASSETS = [
   '/manifest.json',
   '/favicon.svg',
@@ -34,10 +34,10 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 2. Navigation requests: Network-first with instant HTML fallback
+  // 2. Navigation requests: Network-first bypassing HTTP cache so PWA always gets latest Vercel deploy
   if (event.request.mode === 'navigate') {
     event.respondWith(
-      fetch(event.request).catch(() => caches.match('/index.html'))
+      fetch(event.request, { cache: 'no-store' }).catch(() => caches.match('/index.html'))
     );
     return;
   }
