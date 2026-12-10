@@ -224,11 +224,11 @@ svg.animate-spin > * {
   border-color: #E7E5DE !important;
 }
 
-/* 6. Primary & Secondary Typography */
-.warm-light-scope .text-white:not(.bg-\[\#18181B\]):not([class*="bg-blue-6"]):not([class*="bg-blue-5"]):not([class*="bg-emerald-6"]):not([class*="bg-emerald-5"]):not([class*="bg-rose-6"]):not([class*="bg-rose-5"]):not([class*="bg-amber-6"]):not([class*="bg-amber-5"]):not([class*="bg-indigo-6"]):not([class*="bg-violet-6"]):not([class*="bg-purple-6"]):not([class*="bg-teal-6"]):not([class*="bg-sky-6"]):not([class*="from-emerald-"]):not([class*="from-blue-"]):not([class*="from-rose-"]):not([class*="from-indigo-"]):not([class*="from-violet-"]):not([class*="from-purple-"]) {
+/* 6. Primary & Secondary Typography (use :where() inside :not() to keep specificity low at 0,2,0) */
+.warm-light-scope .text-white:not(:where(.bg-\[\#18181B\], .bg-\[\#1F2937\], [class*="bg-blue-6"], [class*="bg-blue-5"], [class*="bg-emerald-6"], [class*="bg-emerald-5"], [class*="bg-rose-6"], [class*="bg-rose-5"], [class*="bg-amber-6"], [class*="bg-amber-5"], [class*="bg-indigo-6"], [class*="bg-violet-6"], [class*="bg-purple-6"], [class*="bg-teal-6"], [class*="bg-sky-6"], [class*="from-emerald-"], [class*="from-blue-"], [class*="from-rose-"], [class*="from-indigo-"], [class*="from-violet-"], [class*="from-purple-"])) {
   color: #18181B !important;
 }
-.warm-light-scope :is(.text-slate-100, .text-slate-200):not([class*="bg-blue-6"]):not([class*="bg-emerald-6"]):not([class*="bg-rose-6"]):not([class*="bg-purple-6"]):not([class*="bg-violet-6"]) {
+.warm-light-scope :is(.text-slate-100, .text-slate-200):not(:where([class*="bg-blue-6"], [class*="bg-emerald-6"], [class*="bg-rose-6"], [class*="bg-purple-6"], [class*="bg-violet-6"])) {
   color: #18181B !important;
 }
 .warm-light-scope .text-slate-300 {
@@ -267,8 +267,18 @@ svg.animate-spin > * {
   [class*="bg-purple-6"],
   [class*="bg-violet-6"],
   [class*="bg-indigo-6"]
-) :is(.text-white, .text-slate-100, .text-slate-200, span:not([class*="bg-white"]):not([class*="bg-amber-"]):not([class*="bg-emerald-"]):not([class*="bg-blue-"]), svg) {
+) :is(.text-white, .text-slate-100, .text-slate-200, svg) {
   color: #FFFFFF !important;
+}
+/* Ensure light pill badges nested inside dark/solid active buttons stay readable */
+.warm-light-scope :is(.bg-white.text-blue-700, .bg-white.text-blue-700 > span) {
+  color: #1D4ED8 !important;
+}
+.warm-light-scope :is(.bg-white.text-emerald-700, .bg-white.text-emerald-700 > span) {
+  color: #047857 !important;
+}
+.warm-light-scope :is(.bg-white.text-rose-700, .bg-white.text-rose-700 > span) {
+  color: #BE123C !important;
 }
 
 /* 7. Readable colored accents on light surfaces (high-contrast emerald, rose, amber/orange) */

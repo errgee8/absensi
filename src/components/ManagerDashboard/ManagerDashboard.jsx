@@ -873,7 +873,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                                 isActive ? 'bg-white text-blue-700 shadow-sm' : UNIFORM_BADGE_CLS
                               }`}>
                                 <span className={`w-1.5 h-1.5 rounded-full animate-pulse ${isActive ? 'bg-blue-600' : 'bg-rose-400'}`} />
-                                <span>{tab.badge}</span>
+                                {tab.badge}
                               </span>
                             )}
                           </button>
