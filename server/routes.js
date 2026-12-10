@@ -9777,7 +9777,7 @@ router.get('/roster/audit', async (req, res) => {
     let leaves = [];
     if (isSupabaseConfigured) {
       try {
-        leaves = (await cloudDb.getSetting('leave_requests')) || [];
+        leaves = (await cloudDb.getLeaveRequests({})) || [];
       } catch {}
     }
     if (!Array.isArray(leaves) || leaves.length === 0) {

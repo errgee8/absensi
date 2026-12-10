@@ -61,6 +61,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
   const [pendingLateCount, setPendingLateCount] = useState(0);
   const [pendingReportsCount, setPendingReportsCount] = useState(0);
   const [mangkirAlerts, setMangkirAlerts] = useState([]);
+  const [excusedMangkirAlerts, setExcusedMangkirAlerts] = useState([]);
   const [overtimeSummaryByStaff, setOvertimeSummaryByStaff] = useState({});
   const [auditViewMode, setAuditViewMode] = useState('SHIFT_LOGS'); // 'SHIFT_LOGS' | 'HOD_SUMMARY'
   const [editingShift, setEditingShift] = useState(null);
@@ -362,32 +363,109 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
         const [hh, mm] = String(startTimeStr).split(':').map(Number);
         return nowWitaParts.mins >= (hh * 60 + mm + 30);
       };
+      const rawLeave = Array.isArray(leaveData) ? leaveData : [];
+      const cleanLeave = rawLeave.filter((lr) => {
+        const d = String(lr.start_date || lr.date || lr.created_at || '').slice(0, 10);
+        return !d || d >= CLEAN_RESET_DATE;
+      });
+
+      const formatAccWita = (isoStr) => {
+        if (!isoStr) return { dateStr: '-', timeStr: '-' };
+        try {
+          const dt = new Date(isoStr);
+          if (Number.isNaN(dt.getTime())) return { dateStr: '-', timeStr: '-' };
+          const parts = new Intl.DateTimeFormat('en-GB', {
+            timeZone: 'Asia/Makassar',
+            day: '2-digit',
+            month: '2-digit',
+            year: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+            hour12: false
+          }).formatToParts(dt);
+          const mp = {};
+          for (const p of parts) mp[p.type] = p.value;
+          return {
+            dateStr: `${mp.day}/${mp.month}/${mp.year}`,
+            timeStr: `${mp.hour === '24' ? '00' : mp.hour}:${mp.minute}`
+          };
+        } catch {
+          return { dateStr: '-', timeStr: '-' };
+        }
+      };
+
+      const findApprovedLeaveForStaffDate = (row, dateYmd) => {
+        const staffNameLower = String(row.name || '').trim().toLowerCase();
+        const rowIds = new Set([row.staffId, row.staffUuid, row.legacyCode].filter(Boolean).map(String));
+        return cleanLeave.find((lv) => {
+          const stUpper = String(lv.status || '').toUpperCase();
+          if (stUpper !== 'APPROVED' && stUpper !== 'ADJUSTED') return false;
+          const typeUpper = String(lv.type || lv.category || 'IZIN').toUpperCase();
+          if (typeUpper === 'PULANG_AWAL' || typeUpper === 'TELAT') return false;
+          const sDate = String(lv.approved_start_date || lv.start_date || lv.date || '').slice(0, 10);
+          const eDate = String(lv.approved_end_date || lv.end_date || sDate).slice(0, 10);
+          if (!sDate || dateYmd < sDate || dateYmd > eDate) return false;
+          const lvIds = [lv.staff_id, lv.staff_uuid, lv.staff_legacy_code].filter(Boolean).map(String);
+          if (lvIds.some((id) => rowIds.has(id))) return true;
+          return staffNameLower && String(lv.staff_name || '').trim().toLowerCase() === staffNameLower;
+        }) || null;
+      };
+
       const detectedMangkir = [];
+      const detectedExcused = [];
       for (const row of auditTodayRes?.rows || []) {
-        if (!row.alpaDays) continue;
         for (const f of row.findings || []) {
-          if (f.type !== 'ALPA') continue;
-          const dm = row.dailyMatrix?.[f.date];
-          if (isAlpaPastGrace(f.date, dm?.startTime)) {
-            detectedMangkir.push({
+          if (f.type === 'IZIN' && f.date === currentOpToday) {
+            const matchedLv = findApprovedLeaveForStaffDate(row, f.date);
+            const acc = formatAccWita(f.reviewedAt || matchedLv?.reviewed_at || matchedLv?.updated_at);
+            detectedExcused.push({
               staffId: row.staffId,
               name: row.name,
               venue: row.venue,
               division: row.division,
               date: f.date,
               rosterLabel: f.rosterLabel,
-              startTime: dm?.startTime || ''
+              leaveType: f.actualLabel || matchedLv?.type || 'IZIN',
+              reviewedBy: f.reviewedBy || matchedLv?.reviewed_by || 'Operational Manager',
+              accDate: acc.dateStr,
+              accTime: acc.timeStr
             });
+            continue;
+          }
+          if (f.type !== 'ALPA') continue;
+          const dm = row.dailyMatrix?.[f.date];
+          if (isAlpaPastGrace(f.date, dm?.startTime)) {
+            const matchedLv = findApprovedLeaveForStaffDate(row, f.date);
+            if (matchedLv) {
+              const acc = formatAccWita(matchedLv.reviewed_at || matchedLv.updated_at);
+              detectedExcused.push({
+                staffId: row.staffId,
+                name: row.name,
+                venue: row.venue,
+                division: row.division,
+                date: f.date,
+                rosterLabel: f.rosterLabel,
+                leaveType: matchedLv.type || 'IZIN',
+                reviewedBy: matchedLv.reviewed_by || 'Operational Manager',
+                accDate: acc.dateStr,
+                accTime: acc.timeStr
+              });
+            } else {
+              detectedMangkir.push({
+                staffId: row.staffId,
+                name: row.name,
+                venue: row.venue,
+                division: row.division,
+                date: f.date,
+                rosterLabel: f.rosterLabel,
+                startTime: dm?.startTime || ''
+              });
+            }
           }
         }
       }
       setMangkirAlerts(detectedMangkir);
-
-      const rawLeave = Array.isArray(leaveData) ? leaveData : [];
-      const cleanLeave = rawLeave.filter((lr) => {
-        const d = String(lr.start_date || lr.date || lr.created_at || '').slice(0, 10);
-        return !d || d >= CLEAN_RESET_DATE;
-      });
+      setExcusedMangkirAlerts(detectedExcused);
       const rawOt = otRes?.logs || [];
       const cleanOt = rawOt.filter((ot) => {
         const d = String(ot.overtime_date || '').slice(0, 10);
@@ -999,15 +1077,17 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
               </div>
             </div>
 
-            {mangkirAlerts.length > 0 && (
-              <div className="bg-rose-950/40 border border-rose-500/50 rounded-2xl p-4 shadow-lg space-y-2.5">
+            {(mangkirAlerts.length > 0 || excusedMangkirAlerts.length > 0) && (
+              <div className="bg-rose-950/40 border border-rose-500/50 rounded-2xl p-4 shadow-lg space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <span className="px-2.5 py-1 rounded-xl bg-rose-600 text-white text-[11px] font-black tracking-wide animate-pulse">
-                      🚨 FLAG MANGKIR / ALPA ({mangkirAlerts.length})
+                    <span className={`px-2.5 py-1 rounded-xl text-white text-[11px] font-black tracking-wide ${mangkirAlerts.length > 0 ? 'bg-rose-600 animate-pulse' : 'bg-emerald-600'}`}>
+                      {mangkirAlerts.length > 0 ? `🚨 FLAG MANGKIR / ALPA (${mangkirAlerts.length})` : '✅ TIDAK ADA MANGKIR TANPA IZIN'}
                     </span>
                     <span className="text-xs font-bold text-rose-200">
-                      Staff terjadwal masuk hari ini tetapi belum check-in dan tidak ada izin disetujui
+                      {mangkirAlerts.length > 0
+                        ? 'Staff terjadwal masuk hari ini tetapi belum check-in dan tidak ada izin disetujui'
+                        : 'Seluruh ketidakhadiran terjadwal hari ini sudah memiliki izin yang di-ACC'}
                     </span>
                   </div>
                   <button
@@ -1018,26 +1098,58 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                     Buka Roster & Auto-Audit →
                   </button>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                  {mangkirAlerts.map((item) => (
-                    <div
-                      key={`${item.staffId}-${item.date}`}
-                      className="bg-[#161b24]/90 border border-rose-500/40 rounded-xl px-3 py-2 flex items-center justify-between gap-2"
-                    >
-                      <div className="min-w-0">
-                        <div className="text-xs font-black text-white truncate">
-                          ❌ {item.name} <span className="text-[10px] font-mono text-slate-400">({item.staffId})</span>
+                {mangkirAlerts.length > 0 && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                    {mangkirAlerts.map((item) => (
+                      <div
+                        key={`${item.staffId}-${item.date}`}
+                        className="bg-[#161b24]/90 border border-rose-500/40 rounded-xl px-3 py-2 flex items-center justify-between gap-2"
+                      >
+                        <div className="min-w-0">
+                          <div className="text-xs font-black text-white truncate">
+                            ❌ {item.name} <span className="text-[10px] font-mono text-slate-400">({item.staffId})</span>
+                          </div>
+                          <div className="text-[10px] text-rose-300 font-bold truncate">
+                            {item.venue} • {item.division} • {item.rosterLabel}
+                          </div>
                         </div>
-                        <div className="text-[10px] text-rose-300 font-bold truncate">
-                          {item.venue} • {item.division} • {item.rosterLabel}
-                        </div>
+                        <span className="shrink-0 px-2 py-0.5 rounded-lg bg-rose-600 text-white text-[10px] font-black">
+                          MANGKIR
+                        </span>
                       </div>
-                      <span className="shrink-0 px-2 py-0.5 rounded-lg bg-rose-600 text-white text-[10px] font-black">
-                        MANGKIR
-                      </span>
+                    ))}
+                  </div>
+                )}
+                {excusedMangkirAlerts.length > 0 && (
+                  <div className="pt-2 border-t border-white/10 space-y-1.5">
+                    <div className="text-[10.5px] font-black uppercase tracking-wider text-emerald-300">
+                      ✅ Terjadwal Belum Check-In Tetapi Sudah Izin / ACC ({excusedMangkirAlerts.length})
                     </div>
-                  ))}
-                </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {excusedMangkirAlerts.map((item) => (
+                        <div
+                          key={`exc-${item.staffId}-${item.date}`}
+                          className="bg-emerald-950/35 border border-emerald-500/35 rounded-xl px-3 py-2 flex flex-col gap-0.5"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-black text-white truncate">
+                              {item.name} <span className="text-[10px] font-mono text-slate-400">({item.staffId})</span>
+                            </span>
+                            <span className="shrink-0 px-2 py-0.5 rounded-lg bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 text-[10px] font-black">
+                              {item.leaveType} ACC
+                            </span>
+                          </div>
+                          <div className="text-[10px] text-slate-300 font-semibold truncate">
+                            {item.venue} • {item.division} • {item.rosterLabel}
+                          </div>
+                          <div className="text-[10.5px] text-emerald-300 font-bold">
+                            Mangkir -&gt; Izin acc by {item.reviewedBy} on {item.accDate} time : {item.accTime}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
             )}
 

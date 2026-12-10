@@ -687,14 +687,30 @@ export function computeRosterAudit({
   const eligibleStaff = (staffList || []).filter((st) => !isRosterExcludedStaff(st));
   const schedById = new Map((schedules || []).map((s) => [String(s.id), s]));
   const approvedLeavesByStaffDate = new Map();
+  const approvedLeavesByNameDate = new Map();
   for (const lv of leaves || []) {
-    if (String(lv.status || '').toUpperCase() !== 'APPROVED') continue;
-    const sDate = String(lv.start_date || lv.date || '').slice(0, 10);
-    const eDate = String(lv.end_date || sDate).slice(0, 10);
+    const stUpper = String(lv.status || '').toUpperCase();
+    if (stUpper !== 'APPROVED' && stUpper !== 'ADJUSTED') continue;
+    const typeUpper = String(lv.type || lv.category || 'IZIN').toUpperCase();
+    if (typeUpper === 'PULANG_AWAL' || typeUpper === 'TELAT') continue;
+    const sDate = String(lv.approved_start_date || lv.start_date || lv.date || '').slice(0, 10);
+    const eDate = String(lv.approved_end_date || lv.end_date || sDate).slice(0, 10);
     if (!sDate) continue;
+    const leaveMeta = {
+      type: lv.type || 'IZIN',
+      reviewedBy: lv.reviewed_by || 'Operational Manager',
+      reviewedAt: lv.reviewed_at || lv.updated_at || lv.created_at || ''
+    };
+    const lvKeys = [lv.staff_id, lv.staff_uuid, lv.staff_legacy_code].filter(Boolean).map(String);
+    const lvNameKey = String(lv.staff_name || '').trim().toLowerCase();
     let cur = sDate;
     for (let guard = 0; guard < 45 && cur <= eDate; guard++) {
-      approvedLeavesByStaffDate.set(`${lv.staff_id}:${cur}`, lv.type || 'IZIN');
+      for (const k of lvKeys) {
+        approvedLeavesByStaffDate.set(`${k}:${cur}`, leaveMeta);
+      }
+      if (lvNameKey) {
+        approvedLeavesByNameDate.set(`${lvNameKey}:${cur}`, leaveMeta);
+      }
       cur = addDaysYMD(cur, 1);
     }
   }
@@ -752,13 +768,20 @@ export function computeRosterAudit({
         }
       }
 
-      let leaveType = null;
+      let leaveMeta = null;
       for (const id of ids) {
         if (approvedLeavesByStaffDate.has(`${id}:${d}`)) {
-          leaveType = approvedLeavesByStaffDate.get(`${id}:${d}`);
+          leaveMeta = approvedLeavesByStaffDate.get(`${id}:${d}`);
           break;
         }
       }
+      if (!leaveMeta && st.name) {
+        const nameKey = `${String(st.name).trim().toLowerCase()}:${d}`;
+        if (approvedLeavesByNameDate.has(nameKey)) {
+          leaveMeta = approvedLeavesByNameDate.get(nameKey);
+        }
+      }
+      const leaveType = leaveMeta?.type || null;
 
       if (actualShift) realDays++;
 
@@ -809,9 +832,20 @@ export function computeRosterAudit({
             date: d,
             type: 'IZIN',
             rosterLabel: expLabel,
-            actualLabel: leaveType
+            actualLabel: leaveType,
+            reviewedBy: leaveMeta?.reviewedBy || 'Operational Manager',
+            reviewedAt: leaveMeta?.reviewedAt || ''
           });
-          dailyMatrix[d] = { status: 'IZIN', label: leaveType, floor: expFloor, startTime: expStart, endTime: expEnd, note: entry.note || '' };
+          dailyMatrix[d] = {
+            status: 'IZIN',
+            label: leaveType,
+            floor: expFloor,
+            startTime: expStart,
+            endTime: expEnd,
+            note: entry.note || '',
+            reviewedBy: leaveMeta?.reviewedBy || 'Operational Manager',
+            reviewedAt: leaveMeta?.reviewedAt || ''
+          };
         } else {
           expectedDays++;
           if (!actualShift) {
