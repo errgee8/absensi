@@ -264,7 +264,11 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
     getRosterSwaps()
       .then((list) => {
         const pending = (Array.isArray(list) ? list : []).filter(
-          (sw) => sw.status === 'PENDING_MANAGER' || sw.status === 'PENDING'
+          (sw) =>
+            sw.status === 'PENDING_MANAGER' ||
+            sw.status === 'PENDING_PEER' ||
+            sw.status === 'PENDING_CAPTAIN' ||
+            sw.status === 'PENDING'
         ).length;
         setPendingSwapsCount(pending);
       })

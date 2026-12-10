@@ -233,20 +233,20 @@ svg.animate-spin > * {
   color: #71716A !important;
 }
 
-/* 7. Readable colored accents on light surfaces */
-.warm-light-scope :is(.text-rose-200, .text-rose-300):not([class*="bg-rose-6"]):not([class*="bg-rose-5"]) {
-  color: #BE123C !important;
+/* 7. Readable colored accents on light surfaces (high-contrast emerald, rose, amber/orange) */
+.warm-light-scope :is(.text-rose-200, .text-rose-300, .text-rose-400, .text-red-200, .text-red-300, .text-red-400) {
+  color: #9F1239 !important;
 }
-.warm-light-scope :is(.text-emerald-200, .text-emerald-300, .text-emerald-400):not([class*="bg-emerald-6"]):not([class*="bg-emerald-5"]) {
-  color: #047857 !important;
+.warm-light-scope :is(.text-emerald-200, .text-emerald-300, .text-emerald-400, .text-green-200, .text-green-300, .text-green-400, .text-teal-200, .text-teal-300, .text-teal-400) {
+  color: #065F46 !important;
 }
-.warm-light-scope :is(.text-amber-200, .text-amber-300, .text-amber-400):not([class*="bg-amber-6"]):not([class*="bg-amber-5"]) {
-  color: #B45309 !important;
+.warm-light-scope :is(.text-amber-200, .text-amber-300, .text-amber-400, .text-orange-200, .text-orange-300, .text-orange-400, .text-yellow-200, .text-yellow-300, .text-yellow-400) {
+  color: #9A3412 !important;
 }
-.warm-light-scope :is(.text-blue-200, .text-blue-300, .text-blue-400, .text-sky-200, .text-sky-300, .text-cyan-200, .text-cyan-300):not([class*="bg-blue-6"]):not([class*="bg-[#18181B]"]) {
+.warm-light-scope :is(.text-blue-200, .text-blue-300, .text-blue-400, .text-sky-200, .text-sky-300, .text-cyan-200, .text-cyan-300) {
   color: #1D4ED8 !important;
 }
-.warm-light-scope :is(.text-indigo-200, .text-indigo-300, .text-violet-200, .text-violet-300, .text-purple-200, .text-purple-300):not([class*="bg-purple-6"]):not([class*="bg-violet-6"]):not([class*="bg-indigo-6"]) {
+.warm-light-scope :is(.text-indigo-200, .text-indigo-300, .text-violet-200, .text-violet-300, .text-purple-200, .text-purple-300) {
   color: #5B21B6 !important;
 }
 

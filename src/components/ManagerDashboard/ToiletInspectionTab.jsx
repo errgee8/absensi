@@ -281,13 +281,34 @@ export default function ToiletInspectionTab({ isReadOnly = false }) {
     };
   };
 
-  // Hitung jumlah toilet tepat waktu vs terlambat
-  const locationStatuses = locations.map((loc) => ({
-    loc,
-    status: getLocationStatus(loc)
-  }));
+  // Hitung jumlah toilet tepat waktu vs terlambat, lalu urutkan per outlet (JP -> LC)
+  const getOutletKey = (loc) => {
+    const b = `${loc.building || ''} ${loc.name || ''} ${loc.qr_token || ''}`.toUpperCase();
+    if (b.includes('JPE') || b.includes('JP')) return 'JP';
+    if (b.includes('LUCKY') || b.includes('LC')) return 'LC';
+    return 'OTHER';
+  };
+
+  const locationStatuses = [...locations]
+    .sort((a, b) => {
+      const order = { JP: 0, LC: 1, OTHER: 2 };
+      const diff = order[getOutletKey(a)] - order[getOutletKey(b)];
+      if (diff !== 0) return diff;
+      return String(a.name || '').localeCompare(String(b.name || ''));
+    })
+    .map((loc) => ({
+      loc,
+      outlet: getOutletKey(loc),
+      status: getLocationStatus(loc)
+    }));
   const totalOverdue = locationStatuses.filter((item) => item.status.isOverdue).length;
   const totalClean = locationStatuses.filter((item) => item.status.statusType === 'CLEAN').length;
+
+  const outletGroups = [
+    { key: 'JP', label: 'JP Executive Karaoke', items: locationStatuses.filter((i) => i.outlet === 'JP') },
+    { key: 'LC', label: 'LuckyCat Billiard', items: locationStatuses.filter((i) => i.outlet === 'LC') },
+    { key: 'OTHER', label: 'Area Lainnya', items: locationStatuses.filter((i) => i.outlet === 'OTHER') }
+  ].filter((g) => g.items.length > 0);
 
   return (
     <div className="space-y-6 animate-fade-in text-slate-200">
@@ -343,99 +364,102 @@ export default function ToiletInspectionTab({ isReadOnly = false }) {
         </div>
       </div>
 
-      {/* 4 Restroom Status Cards - Dynamic Color & Overdue Alert */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {locationStatuses.map(({ loc, status }) => {
-          return (
-            <div
-              key={loc.id}
-              className={`rounded-3xl p-5 transition flex flex-col justify-between ${status.cardClass}`}
-            >
-              <div>
-                {/* Header: Gender tag & Status Badge */}
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-lg bg-white/90 text-slate-900 border border-slate-300 shadow-sm">
-                    {loc.gender === 'male' ? '🚹 Toilet Pria' : '🚺 Toilet Wanita'}
-                  </span>
-
-                  <span
-                    className={`inline-flex items-center space-x-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-black border ${status.badgeClass}`}
-                  >
-                    <span className={`w-1.5 h-1.5 rounded-full ${status.dotClass}`} />
-                    <span>{status.badgeLabel}</span>
-                  </span>
-                </div>
-
-                <h4 className="font-black text-slate-950 text-base">{loc.name}</h4>
-                <p className="text-xs text-slate-700 font-bold mb-3">{loc.building} • {loc.floor}</p>
-
-                {/* Overdue Alert Banner if late */}
-                {status.isOverdue && (
-                  <div className="p-3 rounded-2xl bg-rose-100/90 border-2 border-rose-300 text-rose-950 mb-3 space-y-1">
-                    <div className="flex items-center space-x-1.5 font-black text-rose-900 text-xs">
-                      <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 stroke-[2.5]" />
-                      <span>Perhatian: Terlambat Di-check</span>
-                    </div>
-                    <p className="text-xs font-black text-rose-950 leading-relaxed">
-                      Toilet tersebut sudah terlambat di check selama :{' '}
-                      <span className="font-mono text-sm underline text-rose-900 font-black">
-                        {status.overdueFormatted}
-                      </span>
-                    </p>
-                    <div className="text-[10px] text-rose-800 font-bold pt-1 border-t border-rose-200">
-                      Batas jadwal tiap {targetIntervalMinutes} menit ({targetIntervalMinutes >= 60 ? `${targetIntervalMinutes / 60} jam` : `${targetIntervalMinutes} menit`})
-                    </div>
-                  </div>
-                )}
-
-                {/* On-schedule status banner */}
-                {!status.isOverdue && status.statusType === 'CLEAN' && (
-                  <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-950 text-xs font-bold mb-3 flex items-center justify-between">
-                    <span className="flex items-center space-x-1.5 font-black">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0 stroke-[2.5]" />
-                      <span>Sesuai Jadwal</span>
-                    </span>
-                    <span className="text-[11px] font-mono text-emerald-900 font-black">
-                      Cek brikutnya: {status.remainingMinutes} mnt
-                    </span>
-                  </div>
-                )}
+      {/* Restroom Status List - Minimalis & Diurutkan per Outlet (JP / LC) */}
+      <div className="space-y-4">
+        {outletGroups.map((group) => (
+          <div
+            key={group.key}
+            className="bg-white border border-[#E7E5DE] rounded-2xl overflow-hidden shadow-sm"
+          >
+            <div className="px-4 py-2.5 bg-[#FAF9F6] border-b border-[#E7E5DE] flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <span className="px-2 py-0.5 rounded-md bg-[#18181B] text-white text-[10px] font-bold tracking-wider">
+                  {group.key}
+                </span>
+                <span className="text-xs font-bold text-[#18181B]">{group.label}</span>
               </div>
-
-              {/* Card Footer: Terakhir dicek & Petugas */}
-              <div className="pt-3 border-t-2 border-slate-200/80 space-y-1.5 text-xs">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-slate-700 font-bold">Terakhir dicek:</span>
-                  <span className="font-black text-slate-950">
-                    {formatTimeAgo(loc.last_inspected_at)}
-                  </span>
-                </div>
-                {loc.last_inspected_by && (
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="text-slate-700 font-bold">Petugas:</span>
-                    <span className="font-black text-blue-900">{loc.last_inspected_by}</span>
-                  </div>
-                )}
-                {loc.qr_token && (
-                  <div className="flex items-center justify-between text-[10px] text-slate-500 font-mono font-bold pt-0.5">
-                    <span>QR Token:</span>
-                    <span>{loc.qr_token}</span>
-                  </div>
-                )}
-                {!isReadOnly && (
-                  <button
-                    type="button"
-                    onClick={() => handleGenerateQr(loc)}
-                    className="w-full mt-2 py-2 px-3 rounded-xl bg-slate-900 hover:bg-blue-700 text-white text-xs font-black flex items-center justify-center space-x-1.5 transition shadow-sm cursor-pointer"
-                  >
-                    <QrCode className="w-3.5 h-3.5" />
-                    <span>Generate QR</span>
-                  </button>
-                )}
-              </div>
+              <span className="text-[11px] font-semibold text-[#6B6B64]">
+                {group.items.length} Toilet
+              </span>
             </div>
-          );
-        })}
+
+            <div className="divide-y divide-[#EFECE4]">
+              {group.items.map(({ loc, status }) => (
+                <div
+                  key={loc.id}
+                  className={`px-4 py-3 flex flex-col md:flex-row md:items-center justify-between gap-3 transition ${
+                    status.isOverdue ? 'bg-rose-50/40' : 'bg-white hover:bg-[#FAF9F6]'
+                  }`}
+                >
+                  {/* Kiri: Nama Toilet, Gender & Lokasi */}
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-bold text-sm text-[#18181B]">{loc.name}</span>
+                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-[#F4F2EC] text-[#52524B] border border-[#E7E5DE]">
+                        {loc.gender === 'male' ? 'Pria' : 'Wanita'}
+                      </span>
+                      <span
+                        className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold border ${status.badgeClass}`}
+                      >
+                        <span className={`w-1.5 h-1.5 rounded-full ${status.dotClass}`} />
+                        <span>{status.badgeLabel}</span>
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#6B6B64]">
+                      <span>{loc.building} • {loc.floor}</span>
+                      {loc.qr_token && (
+                        <span className="font-mono text-[10px] text-[#71716A]">
+                          Token: {loc.qr_token}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Tengah: Detail Terakhir Dicek, Petugas, & Status Jadwal */}
+                  <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs">
+                    <div>
+                      <div className="text-[10px] text-[#71716A] font-medium">Terakhir dicek</div>
+                      <div className="font-bold text-[#18181B]">
+                        {formatTimeAgo(loc.last_inspected_at)}
+                        {loc.last_inspected_by && (
+                          <span className="font-semibold text-[#1D4ED8] ml-1.5">
+                            • {loc.last_inspected_by}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div>
+                      {status.isOverdue ? (
+                        <div className="px-2.5 py-1 rounded-lg bg-rose-100 border border-rose-300 text-rose-900 text-[11px] font-bold">
+                          Terlambat {status.overdueFormatted} (batas {targetIntervalMinutes} mnt)
+                        </div>
+                      ) : status.statusType === 'CLEAN' ? (
+                        <div className="px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-semibold">
+                          Cek berikutnya: {status.remainingMinutes} mnt
+                        </div>
+                      ) : null}
+                    </div>
+                  </div>
+
+                  {/* Kanan: Tombol Generate QR */}
+                  {!isReadOnly && (
+                    <div className="shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => handleGenerateQr(loc)}
+                        className="px-3 py-1.5 rounded-xl bg-[#18181B] hover:bg-[#27272A] text-white text-xs font-bold inline-flex items-center gap-1.5 transition shadow-sm cursor-pointer"
+                      >
+                        <QrCode className="w-3.5 h-3.5" />
+                        <span>Generate QR</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        ))}
       </div>
 
       {/* Live Inspection Feed */}

@@ -113,7 +113,11 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
       setDirtyEntries({});
       if (onPendingSwapsChange) {
         const pending = (rosterRes.swaps || []).filter(
-          (sw) => sw.status === 'PENDING_MANAGER' || sw.status === 'PENDING'
+          (sw) =>
+            sw.status === 'PENDING_MANAGER' ||
+            sw.status === 'PENDING_PEER' ||
+            sw.status === 'PENDING_CAPTAIN' ||
+            sw.status === 'PENDING'
         ).length;
         onPendingSwapsChange(pending);
       }
@@ -440,7 +444,13 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
     }
   };
 
-  const pendingSwaps = swaps.filter((sw) => sw.status === 'PENDING_MANAGER' || sw.status === 'PENDING');
+  const pendingSwaps = swaps.filter(
+    (sw) =>
+      sw.status === 'PENDING_MANAGER' ||
+      sw.status === 'PENDING_PEER' ||
+      sw.status === 'PENDING_CAPTAIN' ||
+      sw.status === 'PENDING'
+  );
   const dirtyCount = Object.keys(dirtyEntries).length;
 
   return (
@@ -455,7 +465,7 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
               subTab === 'PENDING_APPROVALS' ? 'bg-amber-500 text-slate-950 shadow-md' : 'bg-[#11151d] text-slate-300 hover:text-white border border-slate-800'
             }`}
           >
-            <span>📥 ACC Pengajuan Roster</span>
+            <span>ACC Pengajuan Roster</span>
             {pendingApprovals.length > 0 && (
               <span className="px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-black animate-pulse">
                 {pendingApprovals.length}
@@ -468,7 +478,7 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
               subTab === 'BRIEFING' ? 'bg-emerald-600 text-white shadow-md' : 'bg-[#11151d] text-slate-400 hover:text-white border border-slate-800'
             }`}
           >
-            📋 Ringkasan Shift Harian
+            Ringkasan Shift Harian
           </button>
           <button
             onClick={() => setSubTab('SUMMARY')}
@@ -476,7 +486,7 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
               subTab === 'SUMMARY' ? 'bg-blue-600 text-white shadow-md' : 'bg-[#11151d] text-slate-400 hover:text-white border border-slate-800'
             }`}
           >
-            📊 Rangkuman Semua Divisi
+            Rangkuman Semua Divisi
           </button>
           <button
             onClick={() => setSubTab('ROSTER')}
@@ -484,7 +494,7 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
               subTab === 'ROSTER' ? 'bg-blue-600 text-white shadow-md' : 'bg-[#11151d] text-slate-400 hover:text-white border border-slate-800'
             }`}
           >
-            📅 Edit Matriks Roster
+            Edit Matriks Roster
           </button>
           <button
             onClick={() => setSubTab('AUDIT')}
@@ -492,7 +502,7 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
               subTab === 'AUDIT' ? 'bg-blue-600 text-white shadow-md' : 'bg-[#11151d] text-slate-400 hover:text-white border border-slate-800'
             }`}
           >
-            ⚡ Auto-Audit (Expected vs Real)
+            Auto-Audit (Expected vs Real)
           </button>
           <button
             onClick={() => setSubTab('SWAPS')}
@@ -500,7 +510,6 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
               subTab === 'SWAPS' ? 'bg-blue-600 text-white shadow-md' : 'bg-[#11151d] text-slate-400 hover:text-white border border-slate-800'
             }`}
           >
-            <ArrowLeftRight className="w-3.5 h-3.5" />
             <span>Tukar Shift Mendadak</span>
             {pendingSwaps.length > 0 && (
               <span className="px-1.5 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-black">
