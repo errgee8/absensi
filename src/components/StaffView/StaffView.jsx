@@ -480,18 +480,18 @@ export default function StaffView({
       {step === 'PORTAL' && loggedInStaff && (
         <div className="w-full">
           {/* Isolated Top Segmented Switcher */}
-          <div className="sticky top-16 z-30 py-2.5 px-3 flex justify-center bg-[#080b12]/70 backdrop-blur-xl border-b border-white/[0.06]">
-            <div className="inline-flex items-center p-1 rounded-full bg-[#101522]/90 border border-white/[0.09] shadow-lg">
+          <div className="sticky top-16 z-30 py-2.5 px-3 flex justify-center bg-[#F5F4F0]/90 backdrop-blur-md border-b border-[#E7E5DE]">
+            <div className="inline-flex items-center p-1 rounded-full bg-[#EAE8E1] border border-[#DFDDD4]">
               <button
                 type="button"
                 onClick={() => setPortalMode('ABSENSI')}
-                className={`px-4 py-1.5 rounded-full text-xs font-extrabold transition-all cursor-pointer ${
+                className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
                   portalMode === 'ABSENSI'
-                    ? 'bg-gradient-to-r from-blue-600 to-indigo-500 text-white shadow-md shadow-blue-600/30'
-                    : 'text-slate-400 hover:text-white'
+                    ? 'bg-white text-[#18181B] shadow-sm'
+                    : 'text-[#6B6B64] hover:text-[#18181B]'
                 }`}
               >
-                🏠 Portal Absensi
+                Portal Absensi
               </button>
               <button
                 type="button"
@@ -503,16 +503,15 @@ export default function StaffView({
                     if (sKey) window.localStorage?.setItem(`portalgram_last_seen_${sKey}`, String(Date.now()));
                   } catch {}
                 }}
-                className={`px-4 py-1.5 rounded-full text-xs font-extrabold transition-all cursor-pointer inline-flex items-center gap-1.5 ${
+                className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer inline-flex items-center gap-1.5 ${
                   portalMode === 'MOMENTS'
-                    ? 'bg-gradient-to-r from-blue-600 to-indigo-500 text-white shadow-md shadow-blue-600/30'
-                    : 'text-slate-400 hover:text-white'
+                    ? 'bg-white text-[#18181B] shadow-sm'
+                    : 'text-[#6B6B64] hover:text-[#18181B]'
                 }`}
               >
-                <span>✨ Portalgram</span>
+                <span>Portalgram</span>
                 {portalgramUnread > 0 && portalMode !== 'MOMENTS' && (
-                  <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded-full bg-rose-500/25 border border-rose-400/50 text-rose-200 text-[10px] font-black shadow-[0_0_10px_rgba(244,63,94,0.4)]">
-                    <span className="w-1.5 h-1.5 rounded-full bg-rose-400 animate-pulse" />
+                  <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded-full bg-rose-500 text-white text-[10px] font-semibold">
                     <span>{portalgramUnread}</span>
                   </span>
                 )}

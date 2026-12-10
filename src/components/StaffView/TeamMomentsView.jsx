@@ -408,18 +408,18 @@ export default function TeamMomentsView({
         {/* MAIN FEED COLUMN */}
         <div className="lg:col-span-8 space-y-4">
           {/* 1. Stories (24h) & Mood Hari Ini Strip */}
-          <div className="bg-[#101522]/85 backdrop-blur-xl border border-white/[0.08] rounded-3xl p-3.5 shadow-lg">
+          <div className="bg-white border border-[#E7E5DE] rounded-2xl p-3.5 shadow-[0_1px_2px_rgba(20,20,19,0.04)]">
             <div className="flex items-center justify-between mb-2.5 px-1">
-              <span className="text-[11px] font-black uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5 text-blue-400" />
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-[#71716A] flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5 text-amber-600" />
                 <span>Story 24 Jam &amp; Mood Tim</span>
               </span>
               <button
                 type="button"
                 onClick={() => loadFeed(true)}
-                className="text-[11px] font-bold text-slate-400 hover:text-white flex items-center gap-1 cursor-pointer"
+                className="text-[11px] font-semibold text-[#71716A] hover:text-[#18181B] flex items-center gap-1 cursor-pointer"
               >
-                <RefreshCw className={`w-3 h-3 ${loading ? 'animate-spin text-blue-400' : ''}`} />
+                <RefreshCw className={`w-3 h-3 ${loading ? 'animate-spin text-[#18181B]' : ''}`} />
                 <span>Segarkan</span>
               </button>
             </div>
@@ -436,19 +436,19 @@ export default function TeamMomentsView({
                 className="shrink-0 flex flex-col items-center gap-1.5 group cursor-pointer w-14"
                 title="Buat Story 24 Jam"
               >
-                <div className="relative p-[2px] rounded-full border-2 border-dashed border-blue-400/60 group-hover:border-blue-400 group-hover:scale-105 transition-transform">
-                  <div className="w-11 h-11 rounded-full bg-[#0b0f19] overflow-hidden flex items-center justify-center">
+                <div className="relative p-[2px] rounded-full border-2 border-dashed border-[#18181B]/35 group-hover:border-[#18181B] group-hover:scale-105 transition-transform">
+                  <div className="w-11 h-11 rounded-full bg-[#FAF9F6] overflow-hidden flex items-center justify-center">
                     {staff?.profile_photo_url ? (
-                      <img src={staff.profile_photo_url} alt={staff.name} className="w-full h-full object-cover opacity-80" />
+                      <img src={staff.profile_photo_url} alt={staff.name} className="w-full h-full object-cover" />
                     ) : (
-                      <span className="text-xs font-black text-blue-200">{getInitials(staff?.name)}</span>
+                      <span className="text-xs font-bold text-[#18181B]">{getInitials(staff?.name)}</span>
                     )}
                   </div>
-                  <span className="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full bg-blue-500 text-white border-2 border-[#101522] flex items-center justify-center shadow">
+                  <span className="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full bg-[#18181B] text-white border-2 border-white flex items-center justify-center shadow-xs">
                     <Plus className="w-3 h-3 stroke-[3]" />
                   </span>
                 </div>
-                <span className="text-[10.5px] font-bold text-blue-300 truncate w-full text-center">
+                <span className="text-[10.5px] font-semibold text-[#18181B] truncate w-full text-center">
                   Story +
                 </span>
               </button>
@@ -468,19 +468,19 @@ export default function TeamMomentsView({
                   <div
                     className={`relative p-[2.5px] rounded-full group-hover:scale-105 transition-transform ${
                       grp.hasUnseen
-                        ? 'bg-gradient-to-tr from-amber-400 via-rose-500 to-blue-500 shadow-[0_0_12px_rgba(244,63,94,0.45)]'
-                        : 'bg-slate-600'
+                        ? 'bg-gradient-to-tr from-amber-500 via-rose-500 to-pink-500'
+                        : 'bg-[#D6D3C9]'
                     }`}
                   >
-                    <div className="w-11 h-11 rounded-full bg-[#0b0f19] p-[2px] overflow-hidden flex items-center justify-center">
+                    <div className="w-11 h-11 rounded-full bg-white p-[2px] overflow-hidden flex items-center justify-center">
                       {grp.author_photo ? (
                         <img src={grp.author_photo} alt={grp.author_name} className="w-full h-full object-cover rounded-full" />
                       ) : (
-                        <span className="text-xs font-black text-blue-200">{getInitials(grp.author_name)}</span>
+                        <span className="text-xs font-bold text-[#18181B]">{getInitials(grp.author_name)}</span>
                       )}
                     </div>
                   </div>
-                  <span className="text-[10.5px] font-bold text-white truncate w-full text-center">
+                  <span className="text-[10.5px] font-semibold text-[#18181B] truncate w-full text-center">
                     {grp.author_name}
                   </span>
                 </button>
@@ -498,8 +498,8 @@ export default function TeamMomentsView({
                     className="shrink-0 flex flex-col items-center gap-1.5 group cursor-pointer w-14"
                     title={`Lihat profil ${st.name} (${st.venue})`}
                   >
-                    <div className="relative p-[2px] rounded-full bg-white/15 group-hover:bg-blue-400/50 group-hover:scale-105 transition-transform">
-                      <div className="w-11 h-11 rounded-full bg-[#0b0f19] p-[2px] overflow-hidden flex items-center justify-center">
+                    <div className="relative p-[2px] rounded-full bg-[#E7E5DE] group-hover:bg-[#18181B]/30 group-hover:scale-105 transition-transform">
+                      <div className="w-11 h-11 rounded-full bg-white p-[2px] overflow-hidden flex items-center justify-center">
                         {st.profile_photo_url ? (
                           <img
                             src={st.profile_photo_url}
@@ -508,16 +508,16 @@ export default function TeamMomentsView({
                             className="w-full h-full object-cover rounded-full"
                           />
                         ) : (
-                          <span className="text-xs font-black text-blue-200">{getInitials(st.name)}</span>
+                          <span className="text-xs font-bold text-[#52524B]">{getInitials(st.name)}</span>
                         )}
                       </div>
                       {st.mood_emoji && (
-                        <span className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-[#101522] border border-white/20 flex items-center justify-center text-[11px]">
+                        <span className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-white border border-[#E7E5DE] shadow-xs flex items-center justify-center text-[11px]">
                           {st.mood_emoji}
                         </span>
                       )}
                     </div>
-                    <span className="text-[10.5px] font-bold text-slate-400 group-hover:text-white truncate w-full text-center">
+                    <span className="text-[10.5px] font-medium text-[#71716A] group-hover:text-[#18181B] truncate w-full text-center">
                       {st.name}
                     </span>
                   </button>
@@ -528,14 +528,14 @@ export default function TeamMomentsView({
           {/* 2. Composer Card */}
           <form
             onSubmit={handleCreatePost}
-            className="bg-[#101522]/85 backdrop-blur-xl border border-white/[0.09] rounded-3xl p-4 shadow-xl space-y-3"
+            className="bg-white border border-[#E7E5DE] rounded-2xl p-4 shadow-[0_1px_2px_rgba(20,20,19,0.04)] space-y-3"
           >
             <div className="flex items-start gap-3">
-              <div className="w-10 h-10 rounded-full bg-blue-500/20 border border-blue-400/30 overflow-hidden shrink-0 flex items-center justify-center">
+              <div className="w-10 h-10 rounded-full bg-[#FAF9F6] border border-[#E7E5DE] overflow-hidden shrink-0 flex items-center justify-center">
                 {staff?.profile_photo_url ? (
                   <img src={staff.profile_photo_url} alt={staff.name} className="w-full h-full object-cover" />
                 ) : (
-                  <span className="text-xs font-black text-blue-200">{getInitials(staff?.name)}</span>
+                  <span className="text-xs font-bold text-[#18181B]">{getInitials(staff?.name)}</span>
                 )}
               </div>
               <div className="relative flex-1">
@@ -549,7 +549,7 @@ export default function TeamMomentsView({
                     setMentionQuery(match ? match[1].toLowerCase() : null);
                   }}
                   placeholder={`Ada momen seru apa di shift hari ini, ${staff?.name || 'Tim'}? (Ketik @nama untuk tag)`}
-                  className="w-full bg-[#090d16]/80 border border-white/[0.08] focus:border-blue-400/50 rounded-2xl px-3.5 py-2.5 text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none resize-none"
+                  className="w-full bg-[#FAF9F6] border border-[#E7E5DE] focus:border-[#18181B]/40 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-[#18181B] placeholder-[#8E8E86] focus:outline-none resize-none"
                 />
 
                 {mentionQuery !== null && (() => {
@@ -558,8 +558,8 @@ export default function TeamMomentsView({
                     .slice(0, 6);
                   if (matches.length === 0) return null;
                   return (
-                    <div className="absolute left-0 right-0 top-full mt-1 z-40 bg-[#0d1220]/95 backdrop-blur-xl border border-white/15 rounded-2xl shadow-2xl p-1.5 space-y-0.5 max-h-52 overflow-y-auto">
-                      <div className="px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-slate-400">
+                    <div className="absolute left-0 right-0 top-full mt-1 z-40 bg-white border border-[#E7E5DE] rounded-2xl shadow-xl p-1.5 space-y-0.5 max-h-52 overflow-y-auto">
+                      <div className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-[#71716A]">
                         Tag Rekan / Manager
                       </div>
                       {matches.map((st) => (
@@ -571,19 +571,19 @@ export default function TeamMomentsView({
                             setCaption(updated);
                             setMentionQuery(null);
                           }}
-                          className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl hover:bg-blue-600/25 text-left transition cursor-pointer"
+                          className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl hover:bg-[#F5F4F0] text-left transition cursor-pointer"
                         >
                           <span className="flex items-center gap-2 min-w-0">
-                            <span className="w-6 h-6 rounded-full bg-blue-500/20 border border-blue-400/30 overflow-hidden flex items-center justify-center shrink-0">
+                            <span className="w-6 h-6 rounded-full bg-[#FAF9F6] border border-[#E7E5DE] overflow-hidden flex items-center justify-center shrink-0">
                               {st.profile_photo_url ? (
                                 <img src={st.profile_photo_url} alt="" className="w-full h-full object-cover" />
                               ) : (
-                                <span className="text-[9px] font-black text-blue-200">{getInitials(st.name)}</span>
+                                <span className="text-[9px] font-bold text-[#18181B]">{getInitials(st.name)}</span>
                               )}
                             </span>
-                            <span className="text-xs font-bold text-white truncate">{st.name}</span>
+                            <span className="text-xs font-semibold text-[#18181B] truncate">{st.name}</span>
                           </span>
-                          <span className="text-[10px] text-slate-400 shrink-0 ml-2">
+                          <span className="text-[10px] text-[#71716A] shrink-0 ml-2">
                             {st.venue === 'JP Karaoke' ? 'JP' : 'LC'} • {st.division}
                           </span>
                         </button>
@@ -595,7 +595,7 @@ export default function TeamMomentsView({
             </div>
 
             {photoPreview && (
-              <div className="relative rounded-2xl overflow-hidden border border-white/10 max-h-72 bg-black/40">
+              <div className="relative rounded-2xl overflow-hidden border border-[#E7E5DE] max-h-72 bg-[#FAF9F6]">
                 <img src={photoPreview} alt="Preview" className="w-full max-h-72 object-contain mx-auto" />
                 <button
                   type="button"
@@ -608,12 +608,12 @@ export default function TeamMomentsView({
             )}
 
             {composerErr && (
-              <div className="text-[11px] font-bold text-rose-300 bg-rose-950/50 border border-rose-500/40 rounded-xl px-3 py-2">
+              <div className="text-[11px] font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2">
                 {composerErr}
               </div>
             )}
 
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-white/[0.06]">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#EFECE4]">
               <div className="flex items-center gap-2">
                 <input
                   ref={fileInputRef}
@@ -626,16 +626,16 @@ export default function TeamMomentsView({
                   type="button"
                   disabled={remainingPhotos <= 0 || posting}
                   onClick={() => fileInputRef.current?.click()}
-                  className={`px-3 py-1.5 rounded-full text-xs font-bold border flex items-center gap-1.5 transition ${
+                  className={`px-3 py-1.5 rounded-full text-xs font-semibold border flex items-center gap-1.5 transition ${
                     remainingPhotos <= 0
-                      ? 'bg-white/[0.02] text-slate-500 border-white/5 cursor-not-allowed'
-                      : 'bg-white/[0.05] hover:bg-white/[0.1] text-slate-200 border-white/10 cursor-pointer'
+                      ? 'bg-[#FAF9F6] text-[#A1A1AA] border-[#EFECE4] cursor-not-allowed'
+                      : 'bg-[#FAF9F6] hover:bg-[#F3F2ED] text-[#18181B] border-[#E7E5DE] cursor-pointer'
                   }`}
                 >
-                  <ImageIcon className="w-3.5 h-3.5 text-emerald-400" />
+                  <ImageIcon className="w-3.5 h-3.5 text-emerald-600" />
                   <span>Foto ({remainingPhotos}/{dailyPhotoLimit} hari ini)</span>
                 </button>
-                <span className="hidden sm:inline-flex items-center gap-1 text-[10.5px] text-slate-500">
+                <span className="hidden sm:inline-flex items-center gap-1 text-[10.5px] text-[#71716A]">
                   <Clock className="w-3 h-3" />
                   <span>Teks unlimited • Auto-hapus 15 hari</span>
                 </span>
@@ -644,7 +644,7 @@ export default function TeamMomentsView({
               <button
                 type="submit"
                 disabled={posting || (!caption.trim() && !photoPreview)}
-                className="px-4 py-1.5 rounded-full bg-gradient-to-r from-blue-600 to-indigo-500 hover:from-blue-500 hover:to-indigo-400 disabled:opacity-40 text-white text-xs font-extrabold shadow-lg shadow-blue-600/30 transition cursor-pointer flex items-center gap-1.5"
+                className="px-4 py-1.5 rounded-full bg-[#18181B] hover:bg-[#27272A] disabled:opacity-40 text-white text-xs font-semibold shadow-xs transition cursor-pointer flex items-center gap-1.5"
               >
                 <Send className="w-3.5 h-3.5" />
                 <span>{posting ? 'Mengirim...' : 'Posting'}</span>
@@ -656,17 +656,17 @@ export default function TeamMomentsView({
           <div className="flex flex-wrap items-center gap-2">
             {[
               { id: 'ALL', label: 'Semua Outlet', type: 'venue' },
-              { id: 'LuckyCat', label: '🐱 LuckyCat', type: 'venue' },
-              { id: 'JP Karaoke', label: '🎤 JP Karaoke', type: 'venue' }
+              { id: 'LuckyCat', label: 'LuckyCat', type: 'venue' },
+              { id: 'JP Karaoke', label: 'JP Karaoke', type: 'venue' }
             ].map((f) => (
               <button
                 key={f.id}
                 type="button"
                 onClick={() => setVenueFilter(f.id)}
-                className={`px-3.5 py-1.5 rounded-full text-xs font-bold border transition cursor-pointer ${
+                className={`px-3.5 py-1.5 rounded-full text-xs font-semibold border transition cursor-pointer ${
                   venueFilter === f.id
-                    ? 'bg-blue-600/25 text-white border-blue-400/50 shadow-sm'
-                    : 'bg-white/[0.03] text-slate-400 hover:text-white border-white/[0.08]'
+                    ? 'bg-[#18181B] text-white border-[#18181B] shadow-xs'
+                    : 'bg-white text-[#52524B] hover:text-[#18181B] border-[#E7E5DE]'
                 }`}
               >
                 {f.label}
@@ -675,27 +675,26 @@ export default function TeamMomentsView({
             <button
               type="button"
               onClick={() => setSortMode((s) => (s === 'latest' ? 'popular' : 'latest'))}
-              className={`ml-auto px-3.5 py-1.5 rounded-full text-xs font-bold border transition flex items-center gap-1.5 cursor-pointer ${
+              className={`ml-auto px-3.5 py-1.5 rounded-full text-xs font-semibold border transition flex items-center gap-1.5 cursor-pointer ${
                 sortMode === 'popular'
-                  ? 'bg-amber-500/20 text-amber-200 border-amber-400/45'
-                  : 'bg-white/[0.03] text-slate-400 hover:text-white border-white/[0.08]'
+                  ? 'bg-amber-100 text-amber-900 border-amber-300'
+                  : 'bg-white text-[#52524B] hover:text-[#18181B] border-[#E7E5DE]'
               }`}
             >
-              <Flame className="w-3.5 h-3.5 text-amber-400" />
+              <Flame className="w-3.5 h-3.5 text-amber-600" />
               <span>{sortMode === 'popular' ? 'Terpopuler' : 'Terbaru'}</span>
             </button>
           </div>
 
           {/* 4. Feed Posts */}
           {loading ? (
-            <div className="bg-[#101522]/85 border border-white/[0.08] rounded-3xl p-8 text-center text-xs text-slate-400">
+            <div className="bg-white border border-[#E7E5DE] rounded-2xl p-8 text-center text-xs text-[#71716A]">
               Memuat Portalgram...
             </div>
           ) : posts.length === 0 ? (
-            <div className="bg-[#101522]/85 border border-white/[0.08] rounded-3xl p-10 text-center space-y-2">
-              <div className="text-2xl">📸</div>
-              <div className="text-sm font-bold text-white">Belum ada postingan di sini</div>
-              <div className="text-xs text-slate-400">Jadilah yang pertama membagikan momen seru tim hari ini!</div>
+            <div className="bg-white border border-[#E7E5DE] rounded-2xl p-10 text-center space-y-2">
+              <div className="text-sm font-bold text-[#18181B]">Belum ada postingan di sini</div>
+              <div className="text-xs text-[#71716A]">Jadilah yang pertama membagikan momen seru tim hari ini!</div>
             </div>
           ) : (
             <div className="space-y-4">
@@ -713,7 +712,7 @@ export default function TeamMomentsView({
                 return (
                   <article
                     key={post.id}
-                    className="bg-[#101522]/85 backdrop-blur-xl border border-white/[0.08] rounded-3xl p-4 shadow-xl space-y-3"
+                    className="bg-white border border-[#E7E5DE] rounded-2xl p-4 shadow-[0_1px_2px_rgba(20,20,19,0.04)] space-y-3"
                   >
                     {/* Author Header */}
                     <div className="flex items-center justify-between gap-2">
@@ -722,20 +721,20 @@ export default function TeamMomentsView({
                         onClick={() => onVisitProfile && onVisitProfile(post.author_id)}
                         className="flex items-center gap-3 text-left cursor-pointer group"
                       >
-                        <div className="w-10 h-10 rounded-full bg-blue-500/20 border border-blue-400/30 overflow-hidden shrink-0 flex items-center justify-center">
+                        <div className="w-10 h-10 rounded-full bg-[#FAF9F6] border border-[#E7E5DE] overflow-hidden shrink-0 flex items-center justify-center">
                           {post.author_photo ? (
                             <img src={post.author_photo} alt={post.author_name} loading="lazy" className="w-full h-full object-cover" />
                           ) : (
-                            <span className="text-xs font-black text-blue-200">{getInitials(post.author_name)}</span>
+                            <span className="text-xs font-bold text-[#18181B]">{getInitials(post.author_name)}</span>
                           )}
                         </div>
                         <div>
-                          <div className="text-sm font-black text-white group-hover:text-blue-300 transition">
+                          <div className="text-sm font-bold text-[#18181B] group-hover:text-blue-700 transition">
                             {post.author_name}
                           </div>
-                          <div className="text-[11px] text-slate-400 flex items-center gap-1.5 flex-wrap">
-                            <span className="px-2 py-0.2 rounded-full bg-white/[0.05] border border-white/[0.08] text-[10px] font-bold text-slate-300">
-                              {post.venue === 'JP Karaoke' ? '🎤 JP' : '🐱 LuckyCat'} • {post.author_division || 'Staff'}
+                          <div className="text-[11px] text-[#71716A] flex items-center gap-1.5 flex-wrap">
+                            <span className="px-2 py-0.2 rounded-full bg-[#F3F2ED] border border-[#E7E5DE] text-[10px] font-semibold text-[#52524B]">
+                              {post.venue === 'JP Karaoke' ? 'JP' : 'LuckyCat'} • {post.author_division || 'Staff'}
                             </span>
                             <span>•</span>
                             <span>{formatRelativeTime(post.created_at)}</span>
@@ -747,7 +746,7 @@ export default function TeamMomentsView({
                         <button
                           type="button"
                           onClick={() => handleDeletePost(post.id)}
-                          className="p-2 rounded-full text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition cursor-pointer"
+                          className="p-2 rounded-full text-[#71716A] hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
                           title="Hapus postingan"
                         >
                           <Trash2 className="w-4 h-4" />
@@ -757,7 +756,7 @@ export default function TeamMomentsView({
 
                     {/* Caption */}
                     {post.caption && (
-                      <p className="text-xs sm:text-sm text-slate-200 leading-relaxed whitespace-pre-wrap">
+                      <p className="text-xs sm:text-sm text-[#18181B] leading-relaxed whitespace-pre-wrap">
                         {renderCaptionWithMentions(post.caption)}
                       </p>
                     )}
@@ -767,7 +766,7 @@ export default function TeamMomentsView({
                       <button
                         type="button"
                         onClick={() => setLightboxUrl(post.photo_url)}
-                        className="w-full rounded-2xl overflow-hidden border border-white/[0.08] bg-black/30 cursor-pointer block"
+                        className="w-full rounded-2xl overflow-hidden border border-[#E7E5DE] bg-[#FAF9F6] cursor-pointer block"
                       >
                         <img
                           src={post.photo_url}
@@ -780,25 +779,25 @@ export default function TeamMomentsView({
                     )}
 
                     {/* Reactions Row */}
-                    <div className="flex items-center justify-between pt-1 border-t border-white/[0.06]">
+                    <div className="flex items-center justify-between pt-2 border-t border-[#EFECE4]">
                       <div className="flex items-center gap-2">
                         <button
                           type="button"
                           onClick={() => handleToggleLike(post)}
-                          className={`px-3 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5 transition cursor-pointer ${
+                          className={`px-3 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer border ${
                             isLiked
-                              ? 'bg-rose-500/20 text-rose-300 border border-rose-400/40'
-                              : 'bg-white/[0.04] hover:bg-white/[0.08] text-slate-300 border border-white/[0.06]'
+                              ? 'bg-rose-50 text-rose-700 border-rose-200'
+                              : 'bg-[#FAF9F6] hover:bg-[#F3F2ED] text-[#52524B] border-[#E7E5DE]'
                           }`}
                         >
-                          <Heart className={`w-3.5 h-3.5 ${isLiked ? 'fill-rose-400 text-rose-400' : ''}`} />
+                          <Heart className={`w-3.5 h-3.5 ${isLiked ? 'fill-rose-500 text-rose-500' : ''}`} />
                           <span>{post.likes?.length || 0}</span>
                         </button>
 
                         <button
                           type="button"
                           onClick={() => setExpandedComments((p) => ({ ...p, [post.id]: !p[post.id] }))}
-                          className="px-3 py-1.5 rounded-full text-xs font-bold bg-white/[0.04] hover:bg-white/[0.08] text-slate-300 border border-white/[0.06] flex items-center gap-1.5 transition cursor-pointer"
+                          className="px-3 py-1.5 rounded-full text-xs font-semibold bg-[#FAF9F6] hover:bg-[#F3F2ED] text-[#52524B] border border-[#E7E5DE] flex items-center gap-1.5 transition cursor-pointer"
                         >
                           <MessageCircle className="w-3.5 h-3.5" />
                           <span>{comments.length}</span>
@@ -814,9 +813,9 @@ export default function TeamMomentsView({
                                 name: post.author_name
                               })
                             }
-                            className="px-3 py-1.5 rounded-full text-xs font-bold bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-400/35 flex items-center gap-1 transition cursor-pointer"
+                            className="px-3 py-1.5 rounded-full text-xs font-semibold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 flex items-center gap-1 transition cursor-pointer"
                           >
-                            <Star className="w-3.5 h-3.5 fill-amber-300" />
+                            <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
                             <span>Apresiasi</span>
                           </button>
                         )}
@@ -828,13 +827,13 @@ export default function TeamMomentsView({
                       <button
                         type="button"
                         onClick={() => setLikesModalPost(post)}
-                        className="text-[11px] text-slate-300 hover:text-white flex items-center gap-1.5 cursor-pointer text-left"
+                        className="text-[11px] text-[#52524B] hover:text-[#18181B] flex items-center gap-1.5 cursor-pointer text-left"
                       >
                         <div className="flex -space-x-1.5">
                           {post.likes.slice(0, 3).map((lk) => (
                             <div
                               key={lk.staffId}
-                              className="w-4 h-4 rounded-full bg-rose-500/30 border border-[#0e131e] overflow-hidden flex items-center justify-center text-[7px] font-black text-rose-200"
+                              className="w-4 h-4 rounded-full bg-rose-100 border border-white overflow-hidden flex items-center justify-center text-[7px] font-bold text-rose-700"
                             >
                               {lk.staffPhoto ? (
                                 <img src={lk.staffPhoto} alt="" className="w-full h-full object-cover" />
@@ -845,7 +844,7 @@ export default function TeamMomentsView({
                           ))}
                         </div>
                         <span>
-                          Disukai oleh <strong className="text-white">{post.likes[post.likes.length - 1]?.staffName || 'Rekan'}</strong>
+                          Disukai oleh <strong className="text-[#18181B]">{post.likes[post.likes.length - 1]?.staffName || 'Rekan'}</strong>
                           {post.likes.length > 1 && ` dan ${post.likes.length - 1} lainnya`}
                         </span>
                       </button>
@@ -858,33 +857,33 @@ export default function TeamMomentsView({
                           <button
                             type="button"
                             onClick={() => setExpandedComments((p) => ({ ...p, [post.id]: true }))}
-                            className="text-[11px] font-bold text-slate-400 hover:text-blue-300 cursor-pointer"
+                            className="text-[11px] font-semibold text-[#71716A] hover:text-[#18181B] cursor-pointer"
                           >
                             Lihat semua {comments.length} komentar...
                           </button>
                         )}
                         {visibleComments.map((c) => (
-                          <div key={c.id} className="text-xs bg-white/[0.03] rounded-xl px-2.5 py-2 border border-white/[0.05] flex items-start gap-2">
+                          <div key={c.id} className="text-xs bg-[#FAF9F6] rounded-xl px-2.5 py-2 border border-[#EFECE4] flex items-start gap-2">
                             <button
                               type="button"
                               onClick={() => onVisitProfile && onVisitProfile(c.staffId)}
-                              className="w-6 h-6 rounded-full bg-blue-500/20 border border-blue-400/30 overflow-hidden shrink-0 flex items-center justify-center cursor-pointer mt-0.5"
+                              className="w-6 h-6 rounded-full bg-white border border-[#E7E5DE] overflow-hidden shrink-0 flex items-center justify-center cursor-pointer mt-0.5"
                             >
                               {c.author_photo ? (
                                 <img src={c.author_photo} alt={c.author_name} className="w-full h-full object-cover" />
                               ) : (
-                                <span className="text-[9px] font-black text-blue-200">{getInitials(c.author_name)}</span>
+                                <span className="text-[9px] font-bold text-[#18181B]">{getInitials(c.author_name)}</span>
                               )}
                             </button>
                             <div className="min-w-0 flex-1">
                               <button
                                 type="button"
                                 onClick={() => onVisitProfile && onVisitProfile(c.staffId)}
-                                className="font-black text-white hover:text-blue-300 mr-1.5 cursor-pointer"
+                                className="font-bold text-[#18181B] hover:text-blue-700 mr-1.5 cursor-pointer"
                               >
                                 {c.author_name}:
                               </button>
-                              <span className="text-slate-300 break-words">{c.text}</span>
+                              <span className="text-[#3F3F3A] break-words">{c.text}</span>
                             </div>
                           </div>
                         ))}
@@ -904,13 +903,13 @@ export default function TeamMomentsView({
                           }
                         }}
                         placeholder="Tulis komentar..."
-                        className="flex-1 bg-[#090d16]/80 border border-white/[0.08] focus:border-blue-400/50 rounded-full px-3.5 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none"
+                        className="flex-1 bg-[#FAF9F6] border border-[#E7E5DE] focus:border-[#18181B]/40 rounded-full px-3.5 py-1.5 text-xs text-[#18181B] placeholder-[#8E8E86] focus:outline-none"
                       />
                       <button
                         type="button"
                         disabled={sendingCommentId === post.id || !String(commentInputs[post.id] || '').trim()}
                         onClick={() => handleSendComment(post.id)}
-                        className="p-2 rounded-full bg-blue-600/25 hover:bg-blue-600/45 disabled:opacity-40 text-blue-200 border border-blue-400/30 transition cursor-pointer"
+                        className="p-2 rounded-full bg-[#18181B] hover:bg-[#27272A] disabled:opacity-35 text-white transition cursor-pointer"
                       >
                         <Send className="w-3.5 h-3.5" />
                       </button>
@@ -925,7 +924,7 @@ export default function TeamMomentsView({
                     type="button"
                     disabled={loadingMore}
                     onClick={() => loadFeed(false)}
-                    className="px-5 py-2 rounded-full bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-xs font-bold text-slate-200 cursor-pointer"
+                    className="px-5 py-2 rounded-full bg-white hover:bg-[#FAF9F6] border border-[#E7E5DE] text-xs font-semibold text-[#18181B] cursor-pointer shadow-xs"
                   >
                     {loadingMore ? 'Memuat...' : 'Muat Lebih Banyak'}
                   </button>
@@ -937,27 +936,27 @@ export default function TeamMomentsView({
 
         {/* DESKTOP RIGHT SIDEBAR: Top Moments & Top Stars */}
         <aside className="hidden lg:flex flex-col lg:col-span-4 gap-4 sticky top-20">
-          <div className="bg-[#101522]/85 backdrop-blur-xl border border-white/[0.08] rounded-3xl p-4 shadow-xl space-y-3">
-            <h3 className="text-xs font-black uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
-              <Flame className="w-4 h-4 text-amber-400" />
+          <div className="bg-white border border-[#E7E5DE] rounded-2xl p-4 shadow-[0_1px_2px_rgba(20,20,19,0.04)] space-y-3">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-[#52524B] flex items-center gap-1.5">
+              <Flame className="w-4 h-4 text-amber-600" />
               <span>Top Momen Minggu Ini</span>
             </h3>
             {topMoments.length === 0 ? (
-              <p className="text-xs text-slate-500">Belum ada momen populer.</p>
+              <p className="text-xs text-[#71716A]">Belum ada momen populer.</p>
             ) : (
               <div className="space-y-2.5">
                 {topMoments.map((tm) => (
-                  <div key={tm.id} className="flex items-center gap-2.5 bg-white/[0.03] rounded-2xl p-2 border border-white/[0.05]">
+                  <div key={tm.id} className="flex items-center gap-2.5 bg-[#FAF9F6] rounded-xl p-2 border border-[#EFECE4]">
                     {tm.photo_url ? (
-                      <img src={tm.photo_url} alt="" className="w-10 h-10 rounded-xl object-cover shrink-0" />
+                      <img src={tm.photo_url} alt="" className="w-10 h-10 rounded-lg object-cover shrink-0" />
                     ) : (
-                      <div className="w-10 h-10 rounded-xl bg-blue-500/15 text-blue-300 flex items-center justify-center text-xs font-black shrink-0">
-                        💬
+                      <div className="w-10 h-10 rounded-lg bg-sky-100 text-sky-700 flex items-center justify-center shrink-0">
+                        <MessageCircle className="w-4 h-4" />
                       </div>
                     )}
                     <div className="min-w-0 flex-1">
-                      <div className="text-xs font-bold text-white truncate">{tm.caption || tm.author_name}</div>
-                      <div className="text-[10.5px] text-rose-300 font-bold">❤️ {tm.likes_count} • 💬 {tm.comments_count}</div>
+                      <div className="text-xs font-semibold text-[#18181B] truncate">{tm.caption || tm.author_name}</div>
+                      <div className="text-[10.5px] text-[#71716A] font-medium">{tm.likes_count} suka • {tm.comments_count} komentar</div>
                     </div>
                   </div>
                 ))}
@@ -965,13 +964,13 @@ export default function TeamMomentsView({
             )}
           </div>
 
-          <div className="bg-[#101522]/85 backdrop-blur-xl border border-white/[0.08] rounded-3xl p-4 shadow-xl space-y-3">
-            <h3 className="text-xs font-black uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
-              <Star className="w-4 h-4 text-amber-400 fill-amber-400" />
+          <div className="bg-white border border-[#E7E5DE] rounded-2xl p-4 shadow-[0_1px_2px_rgba(20,20,19,0.04)] space-y-3">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-[#52524B] flex items-center gap-1.5">
+              <Star className="w-4 h-4 text-amber-500 fill-amber-500" />
               <span>Bintang Apresiasi Terbanyak</span>
             </h3>
             {topKudos.length === 0 ? (
-              <p className="text-xs text-slate-500">Belum ada bintang bulan ini.</p>
+              <p className="text-xs text-[#71716A]">Belum ada bintang bulan ini.</p>
             ) : (
               <div className="space-y-2">
                 {topKudos.map((tk) => (
@@ -979,10 +978,10 @@ export default function TeamMomentsView({
                     key={tk.id}
                     type="button"
                     onClick={() => onVisitProfile && onVisitProfile(tk.id)}
-                    className="w-full flex items-center justify-between bg-white/[0.03] hover:bg-white/[0.06] rounded-2xl px-3 py-2 border border-white/[0.05] transition cursor-pointer"
+                    className="w-full flex items-center justify-between bg-[#FAF9F6] hover:bg-[#F3F2ED] rounded-xl px-3 py-2 border border-[#EFECE4] transition cursor-pointer"
                   >
-                    <span className="text-xs font-bold text-white truncate">{tk.name}</span>
-                    <span className="text-xs font-black text-amber-300 shrink-0">★ {tk.kudos_count}</span>
+                    <span className="text-xs font-semibold text-[#18181B] truncate">{tk.name}</span>
+                    <span className="text-xs font-bold text-amber-700 shrink-0">★ {tk.kudos_count}</span>
                   </button>
                 ))}
               </div>

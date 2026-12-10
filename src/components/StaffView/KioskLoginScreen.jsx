@@ -101,18 +101,18 @@ export default function KioskLoginScreen({
         <div className="lg:col-span-6 flex flex-col items-center lg:items-start text-center lg:text-left space-y-4">
           {/* Brand Lockup */}
           <div className="flex items-center gap-3.5">
-            <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-br from-blue-600/25 to-indigo-600/15 border border-blue-400/30 flex items-center justify-center p-2 shadow-lg shadow-blue-950/50">
+            <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-white border border-[#E7E5DE] flex items-center justify-center p-2 shadow-sm">
               <img
-                src="/staff-portal-logo-light.png"
+                src="/staff-portal-logo.png"
                 alt="Staff Portal by RyanGerrit"
                 className="w-full h-full object-contain select-none"
               />
             </div>
             <div>
-              <h1 className="text-xl sm:text-2xl font-black tracking-tight text-white leading-tight">
+              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#18181B] leading-tight">
                 Staff Portal
               </h1>
-              <p className="text-xs sm:text-sm text-blue-300/80 font-medium">
+              <p className="text-xs sm:text-sm text-[#71716A] font-medium">
                 Lucky Cat &amp; JP Executive Karaoke
               </p>
             </div>
@@ -120,73 +120,73 @@ export default function KioskLoginScreen({
 
           {/* Crisp Tabular Live WITA Clock */}
           <div className="py-1">
-            <div className="font-mono text-4xl sm:text-5xl font-black tracking-tight text-white tabular-nums flex items-baseline justify-center lg:justify-start gap-2">
+            <div className="font-mono text-4xl sm:text-5xl font-bold tracking-tight text-[#18181B] tabular-nums flex items-baseline justify-center lg:justify-start gap-2">
               <span>{timeStr}</span>
-              <span className="text-sm sm:text-base font-bold tracking-widest text-blue-400">WITA</span>
+              <span className="text-sm sm:text-base font-semibold tracking-widest text-[#71716A]">WITA</span>
             </div>
-            <p className="text-xs sm:text-sm text-slate-400 font-medium mt-1">
+            <p className="text-xs sm:text-sm text-[#71716A] font-medium mt-1">
               {dateStr}
             </p>
           </div>
 
-          {/* Glassmorphic Announcement Card */}
+          {/* Warm Light Announcement Card */}
           {publicAnnouncements && publicAnnouncements.length > 0 && (
             <button
               type="button"
               onClick={() => onOpenAnnouncement && onOpenAnnouncement(publicAnnouncements[0])}
-              className="w-full max-w-md p-3.5 rounded-2xl bg-amber-500/[0.06] hover:bg-amber-500/[0.11] border border-amber-400/30 hover:border-amber-400/50 transition-all active:scale-[0.99] flex items-center justify-between gap-3 text-left group cursor-pointer shadow-lg shadow-black/20"
+              className="w-full max-w-md p-3.5 rounded-2xl bg-white hover:bg-[#FAF9F6] border border-[#E7E5DE] hover:border-amber-300 transition-all active:scale-[0.99] flex items-center justify-between gap-3 text-left group cursor-pointer shadow-xs"
             >
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-9 h-9 rounded-xl bg-amber-400/15 border border-amber-400/30 text-amber-300 flex items-center justify-center shrink-0">
-                  <Megaphone className="w-4 h-4 stroke-[2.2]" />
+                <div className="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                  <Megaphone className="w-4 h-4 stroke-[2]" />
                 </div>
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5 flex-wrap">
-                    <span className={`px-1.5 py-0.5 rounded text-[9px] font-black uppercase tracking-wider ${
+                    <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider ${
                       publicAnnouncements[0].urgency === 'URGENT'
-                        ? 'bg-rose-500 text-white'
-                        : 'bg-amber-400/20 text-amber-300 border border-amber-400/30'
+                        ? 'bg-rose-600 text-white'
+                        : 'bg-amber-100 text-amber-800'
                     }`}>
                       {publicAnnouncements[0].urgency === 'URGENT' ? 'URGENT' : 'PENGUMUMAN'}
                     </span>
                     {publicAnnouncements.length > 1 && (
-                      <span className="text-[10px] text-amber-300/80 font-semibold">
+                      <span className="text-[10px] text-[#71716A] font-semibold">
                         +{publicAnnouncements.length - 1} lainnya
                       </span>
                     )}
                   </div>
-                  <div className="text-xs sm:text-sm font-bold text-white truncate mt-0.5 group-hover:text-amber-200 transition">
+                  <div className="text-xs sm:text-sm font-semibold text-[#18181B] truncate mt-0.5">
                     {publicAnnouncements[0].title}
                   </div>
                 </div>
               </div>
-              <span className="px-3 py-1 rounded-full bg-white/[0.06] group-hover:bg-amber-400 group-hover:text-slate-950 border border-white/10 text-slate-200 text-[11px] font-bold shrink-0 transition">
+              <span className="px-3 py-1 rounded-full bg-[#FAF9F6] group-hover:bg-amber-100 border border-[#E7E5DE] text-[#18181B] text-[11px] font-semibold shrink-0 transition">
                 Baca →
               </span>
             </button>
           )}
 
-          {/* Glassmorphic Leaderboard Card */}
+          {/* Warm Light Leaderboard Card */}
           {onOpenLeaderboard && (
             <button
               type="button"
               onClick={onOpenLeaderboard}
-              className="w-full max-w-md p-3.5 rounded-2xl bg-emerald-500/[0.06] hover:bg-emerald-500/[0.11] border border-emerald-400/25 hover:border-emerald-400/45 transition-all active:scale-[0.99] flex items-center justify-between gap-3 text-left group cursor-pointer shadow-lg shadow-black/20"
+              className="w-full max-w-md p-3.5 rounded-2xl bg-white hover:bg-[#FAF9F6] border border-[#E7E5DE] hover:border-emerald-300 transition-all active:scale-[0.99] flex items-center justify-between gap-3 text-left group cursor-pointer shadow-xs"
             >
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-9 h-9 rounded-xl bg-emerald-400/15 border border-emerald-400/25 text-emerald-300 flex items-center justify-center shrink-0">
-                  <Trophy className="w-4 h-4 stroke-[2.2]" />
+                <div className="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+                  <Trophy className="w-4 h-4 stroke-[2]" />
                 </div>
                 <div className="min-w-0">
-                  <span className="text-xs sm:text-sm font-bold text-white block truncate group-hover:text-emerald-200 transition">
+                  <span className="text-xs sm:text-sm font-semibold text-[#18181B] block truncate">
                     Leaderboard Staf Terajin
                   </span>
-                  <span className="text-[11px] text-slate-400 block">
+                  <span className="text-[11px] text-[#71716A] block">
                     Papan peringkat &amp; bonus bulanan
                   </span>
                 </div>
               </div>
-              <span className="px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-[11px] font-bold shrink-0">
+              <span className="px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-semibold shrink-0">
                 Live Top 5 →
               </span>
             </button>
@@ -199,41 +199,35 @@ export default function KioskLoginScreen({
               setGuideTab('guide');
               setGuideModalOpen(true);
             }}
-            className="inline-flex items-center gap-2 text-xs font-semibold text-slate-400 hover:text-blue-300 transition cursor-pointer pt-1"
+            className="inline-flex items-center gap-2 text-xs font-medium text-[#71716A] hover:text-[#18181B] transition cursor-pointer pt-1"
           >
-            <BookOpen className="w-3.5 h-3.5 text-blue-400/80" />
+            <BookOpen className="w-3.5 h-3.5 text-[#71716A]" />
             <span>Panduan Penggunaan &amp; Install PWA</span>
             <ChevronRight className="w-3.5 h-3.5 opacity-70" />
           </button>
         </div>
 
-        {/* RIGHT COLUMN: Elevated Frosted-Glass PIN Card with Circular Keys */}
+        {/* RIGHT COLUMN: Elevated Warm Light PIN Card */}
         <div className="lg:col-span-6 flex justify-center lg:justify-end">
-          <div className="w-full max-w-[360px] sm:max-w-[390px] min-w-[290px] bg-[#10141f]/90 backdrop-blur-xl border border-white/[0.09] rounded-[2rem] p-6 sm:p-7 shadow-[0_24px_70px_-15px_rgba(0,0,0,0.85)] space-y-5 relative overflow-hidden">
-            {/* Subtle top hairline shimmer */}
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-x-10 top-0 h-[1px] bg-gradient-to-r from-transparent via-blue-400/50 to-transparent"
-            />
-
+          <div className="w-full max-w-[360px] sm:max-w-[390px] min-w-[290px] bg-white border border-[#E7E5DE] rounded-[2rem] p-6 sm:p-7 shadow-[0_12px_40px_-14px_rgba(20,20,19,0.12)] space-y-5 relative overflow-hidden">
             {/* Direct Toilet Scan Notice */}
             {directToiletLocation && (
-              <div className="p-3 bg-teal-950/50 border border-teal-500/40 rounded-2xl flex items-center space-x-3 text-xs animate-fade-in">
-                <div className="w-8 h-8 rounded-xl bg-teal-500/20 text-teal-300 flex items-center justify-center shrink-0">
+              <div className="p-3 bg-teal-50 border border-teal-200 rounded-2xl flex items-center space-x-3 text-xs animate-fade-in">
+                <div className="w-8 h-8 rounded-xl bg-teal-100 text-teal-700 flex items-center justify-center shrink-0">
                   <QrCode className="w-4 h-4" />
                 </div>
                 <div className="min-w-0">
-                  <div className="text-teal-300 font-bold">Checklist {directToiletLocation.name}</div>
-                  <div className="text-slate-400 text-[11px] truncate">
+                  <div className="text-teal-800 font-bold">Checklist {directToiletLocation.name}</div>
+                  <div className="text-teal-700/80 text-[11px] truncate">
                     Ketik PIN untuk mengisi checklist otomatis
                   </div>
                 </div>
               </div>
             )}
 
-            {/* PIN Prompt & Glowing Circular Dots */}
+            {/* PIN Prompt & Charcoal Circular Dots */}
             <div className="text-center space-y-3">
-              <label className="text-[11px] font-bold text-slate-400 uppercase tracking-[0.2em] block">
+              <label className="text-[11px] font-semibold text-[#71716A] uppercase tracking-[0.2em] block">
                 Masukkan PIN Staf (4 Digit)
               </label>
 
@@ -245,8 +239,8 @@ export default function KioskLoginScreen({
                       key={idx}
                       className={`w-3.5 h-3.5 rounded-full transition-all duration-200 border ${
                         isFilled
-                          ? 'bg-blue-400 border-blue-300 scale-125 shadow-[0_0_14px_rgba(96,165,250,0.85)]'
-                          : 'bg-white/[0.03] border-white/20'
+                          ? 'bg-[#18181B] border-[#18181B] scale-125 shadow-sm'
+                          : 'bg-[#FAF9F6] border-[#D6D3C9]'
                       }`}
                     />
                   );
@@ -256,13 +250,13 @@ export default function KioskLoginScreen({
 
             {/* Error Alert */}
             {error && (
-              <div className="bg-rose-950/60 border border-rose-500/40 rounded-2xl p-3 text-rose-200 text-xs flex items-center space-x-2 animate-shake">
-                <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
+              <div className="bg-rose-50 border border-rose-200 rounded-2xl p-3 text-rose-700 text-xs flex items-center space-x-2 animate-shake">
+                <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
                 <span className="font-semibold">{error}</span>
               </div>
             )}
 
-            {/* Circular iOS / Fintech Keypad 3x4 Grid */}
+            {/* Circular iOS Keypad 3x4 Grid */}
             <div className="grid grid-cols-3 gap-3.5 justify-items-center pt-1">
               {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((num) => (
                 <button
@@ -270,7 +264,7 @@ export default function KioskLoginScreen({
                   type="button"
                   disabled={loading}
                   onClick={() => handleNumClick(String(num))}
-                  className="w-16 h-16 sm:w-[4.5rem] sm:h-[4.5rem] rounded-full bg-white/[0.045] hover:bg-blue-500/20 border border-white/[0.1] hover:border-blue-400/60 text-2xl font-normal text-white tabular-nums transition-all duration-150 flex items-center justify-center shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] hover:shadow-[0_0_22px_rgba(59,130,246,0.28)] active:scale-90 active:bg-blue-500/35 focus:outline-none cursor-pointer select-none"
+                  className="w-16 h-16 sm:w-[4.5rem] sm:h-[4.5rem] rounded-full bg-[#FAF9F6] hover:bg-[#F1F0EB] border border-[#E7E5DE] hover:border-[#D6D3C9] text-2xl font-medium text-[#18181B] tabular-nums transition-all duration-150 flex items-center justify-center shadow-xs active:scale-90 active:bg-[#18181B] active:text-white focus:outline-none cursor-pointer select-none"
                 >
                   {num}
                 </button>
@@ -281,7 +275,7 @@ export default function KioskLoginScreen({
                 type="button"
                 disabled={loading}
                 onClick={handleClear}
-                className="w-16 h-16 sm:w-[4.5rem] sm:h-[4.5rem] rounded-full bg-white/[0.02] hover:bg-white/[0.08] border border-white/[0.06] text-slate-400 hover:text-white active:scale-90 transition-all duration-150 flex items-center justify-center text-[11px] font-bold tracking-wider cursor-pointer select-none"
+                className="w-16 h-16 sm:w-[4.5rem] sm:h-[4.5rem] rounded-full bg-white hover:bg-[#FAF9F6] border border-[#E7E5DE] text-[#71716A] hover:text-[#18181B] active:scale-90 transition-all duration-150 flex items-center justify-center text-[11px] font-semibold tracking-wider cursor-pointer select-none"
               >
                 Hapus
               </button>
@@ -291,7 +285,7 @@ export default function KioskLoginScreen({
                 type="button"
                 disabled={loading}
                 onClick={() => handleNumClick('0')}
-                className="w-16 h-16 sm:w-[4.5rem] sm:h-[4.5rem] rounded-full bg-white/[0.045] hover:bg-blue-500/20 border border-white/[0.1] hover:border-blue-400/60 text-2xl font-normal text-white tabular-nums transition-all duration-150 flex items-center justify-center shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] hover:shadow-[0_0_22px_rgba(59,130,246,0.28)] active:scale-90 active:bg-blue-500/35 focus:outline-none cursor-pointer select-none"
+                className="w-16 h-16 sm:w-[4.5rem] sm:h-[4.5rem] rounded-full bg-[#FAF9F6] hover:bg-[#F1F0EB] border border-[#E7E5DE] hover:border-[#D6D3C9] text-2xl font-medium text-[#18181B] tabular-nums transition-all duration-150 flex items-center justify-center shadow-xs active:scale-90 active:bg-[#18181B] active:text-white focus:outline-none cursor-pointer select-none"
               >
                 0
               </button>
@@ -301,14 +295,14 @@ export default function KioskLoginScreen({
                 type="button"
                 disabled={loading}
                 onClick={handleBackspace}
-                className="w-16 h-16 sm:w-[4.5rem] sm:h-[4.5rem] rounded-full bg-white/[0.02] hover:bg-white/[0.08] border border-white/[0.06] text-slate-400 hover:text-white active:scale-90 transition-all duration-150 flex items-center justify-center cursor-pointer select-none"
+                className="w-16 h-16 sm:w-[4.5rem] sm:h-[4.5rem] rounded-full bg-white hover:bg-[#FAF9F6] border border-[#E7E5DE] text-[#71716A] hover:text-[#18181B] active:scale-90 transition-all duration-150 flex items-center justify-center cursor-pointer select-none"
                 title="Hapus Satu Angka"
               >
                 <Delete className="w-5 h-5 stroke-[1.8]" />
               </button>
             </div>
 
-            <p className="text-center text-[11px] text-slate-500 font-medium pt-1">
+            <p className="text-center text-[11px] text-[#71716A] font-medium pt-1">
               Otomatis masuk setelah 4 digit
             </p>
           </div>
@@ -317,7 +311,7 @@ export default function KioskLoginScreen({
 
       {/* Auto-verifying Loading Overlay */}
       {loading && (
-        <div className="fixed inset-0 z-50 bg-[#0e121a]/95 backdrop-blur-md flex flex-col items-center justify-center p-6 pointer-events-auto">
+        <div className="fixed inset-0 z-50 bg-[#F5F4F0]/90 backdrop-blur-md flex flex-col items-center justify-center p-6 pointer-events-auto">
           <StaffPortalLoader label="Memverifikasi PIN..." />
         </div>
       )}

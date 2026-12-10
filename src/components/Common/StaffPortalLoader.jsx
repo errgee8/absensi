@@ -13,7 +13,7 @@ export default function StaffPortalLoader({
     <div
       className={`${
         isStartup
-          ? 'fixed inset-0 z-[100] bg-[#07090e] flex flex-col items-center justify-center px-6 select-none overflow-hidden'
+          ? 'fixed inset-0 z-[100] bg-[#F5F4F0] flex flex-col items-center justify-center px-6 select-none overflow-hidden'
           : 'flex flex-col items-center justify-center py-8 px-4 select-none'
       }`}
     >
@@ -23,8 +23,8 @@ export default function StaffPortalLoader({
           100% { transform: rotate(360deg); }
         }
         @keyframes sp-logo-breathe {
-          0%, 100% { transform: translateY(0px) scale(1); filter: drop-shadow(0 6px 20px rgba(59, 130, 246, 0.25)); }
-          50% { transform: translateY(-3px) scale(1.03); filter: drop-shadow(0 10px 28px rgba(96, 165, 250, 0.42)); }
+          0%, 100% { transform: translateY(0px) scale(1); filter: drop-shadow(0 6px 16px rgba(24, 24, 27, 0.10)); }
+          50% { transform: translateY(-3px) scale(1.03); filter: drop-shadow(0 12px 24px rgba(217, 119, 6, 0.18)); }
         }
         @keyframes sp-sheen {
           0% { transform: translateX(-140%) skewX(-20deg); opacity: 0; }
@@ -45,7 +45,7 @@ export default function StaffPortalLoader({
       {isStartup && (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute w-[340px] h-[340px] rounded-full bg-blue-600/10 blur-[90px]"
+          className="pointer-events-none absolute w-[360px] h-[360px] rounded-full bg-amber-500/10 blur-[100px]"
         />
       )}
 
@@ -57,22 +57,22 @@ export default function StaffPortalLoader({
             isStartup ? 'w-32 h-32' : 'w-24 h-24'
           } rounded-full p-[1.5px] sp-halo-ring`}
           style={{
-            background: 'conic-gradient(from 0deg, rgba(59,130,246,0.9), rgba(148,163,184,0.12) 45%, rgba(99,102,241,0.75) 75%, rgba(59,130,246,0.9))'
+            background: 'conic-gradient(from 0deg, rgba(24,24,27,0.8), rgba(214,211,201,0.25) 45%, rgba(217,119,6,0.65) 75%, rgba(24,24,27,0.8))'
           }}
         >
-          <div className="w-full h-full rounded-full bg-[#090c14]" />
+          <div className="w-full h-full rounded-full bg-white shadow-sm" />
         </div>
 
         {/* Inner floating Staff Portal logo + subtle sheen */}
         <div className="absolute inset-0 flex items-center justify-center overflow-hidden rounded-full">
           <img
-            src="/staff-portal-logo-light.png"
+            src="/staff-portal-logo.png"
             alt="Staff Portal"
             className={`${isStartup ? 'w-20 h-20' : 'w-14 h-14'} object-contain sp-logo-float`}
           />
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-y-0 w-10 bg-gradient-to-r from-transparent via-white/25 to-transparent sp-sheen-sweep"
+            className="pointer-events-none absolute inset-y-0 w-10 bg-gradient-to-r from-transparent via-white/50 to-transparent sp-sheen-sweep"
           />
         </div>
       </div>
@@ -80,29 +80,29 @@ export default function StaffPortalLoader({
       {/* Typography */}
       {isStartup ? (
         <div className="text-center space-y-2 sp-fade-in max-w-sm">
-          <h1 className="text-xl sm:text-2xl font-black tracking-tight bg-gradient-to-r from-white via-blue-100 to-slate-300 bg-clip-text text-transparent">
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#18181B]">
             Welcome to Staff Portal
           </h1>
-          <p className="text-xs sm:text-sm font-medium tracking-[0.18em] uppercase text-blue-300/80">
+          <p className="text-xs sm:text-sm font-medium tracking-[0.16em] uppercase text-[#71716A]">
             Work stuff made easy
           </p>
 
           {/* Minimalist Progress Line */}
           <div className="pt-5 flex flex-col items-center gap-2">
-            <div className="w-44 h-[2px] bg-slate-800/90 rounded-full overflow-hidden">
+            <div className="w-44 h-[2px] bg-[#E5E3DC] rounded-full overflow-hidden">
               <div
-                className="h-full bg-gradient-to-r from-blue-500 via-indigo-400 to-sky-300 transition-all duration-500 ease-out rounded-full"
+                className="h-full bg-[#18181B] transition-all duration-500 ease-out rounded-full"
                 style={{ width: `${Math.max(15, Math.min(100, progress))}%` }}
               />
             </div>
-            <span className="text-[11px] font-semibold text-slate-500 tracking-wide">
+            <span className="text-[11px] font-medium text-[#71716A] tracking-wide">
               {label}
             </span>
           </div>
         </div>
       ) : (
         <div className="text-center space-y-1">
-          <span className="text-xs font-bold tracking-wide text-slate-300">
+          <span className="text-xs font-semibold tracking-wide text-[#52524B]">
             {label}
           </span>
         </div>

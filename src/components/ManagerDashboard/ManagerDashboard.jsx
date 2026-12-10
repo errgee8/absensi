@@ -744,41 +744,41 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
       <div className="no-print space-y-6">
         {/* View Only Mode Notification Banner */}
         {isReadOnly && (
-          <div className="bg-[#141d2e] border border-blue-500/40 text-blue-200 p-4 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-md animate-fade-in">
+          <div className="bg-white border border-[#E7E5DE] text-[#18181B] p-4 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs animate-fade-in">
             <div className="flex items-center space-x-3">
-              <div className="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-md shadow-blue-600/20">
-                <Eye className="w-5 h-5 stroke-[2.2]" />
+              <div className="w-10 h-10 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center shrink-0">
+                <Eye className="w-5 h-5 stroke-[2]" />
               </div>
               <div>
                 <div className="flex items-center space-x-2">
-                  <span className="text-sm font-bold text-white">
-                    {isStrictViewOnly ? 'Mode View Only (Divisi View Only)' : 'Mode Pengawas (View Only)'}
+                  <span className="text-sm font-bold text-[#18181B]">
+                    {isStrictViewOnly ? 'Mode View Only (Divisi View Only)' : 'Mode Pengawas (Assistant Manager)'}
                   </span>
-                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-blue-950 text-blue-300 border border-blue-500/40">
+                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold uppercase bg-[#F3F2ED] text-[#52524B] border border-[#E5E3DC]">
                     Read Only
                   </span>
                 </div>
-                <p className="text-xs text-slate-300 font-medium mt-0.5">
-                  Login: <span className="font-bold text-blue-300">{adminAuth?.staffName || 'Assistant Manager'}</span> •{' '}
+                <p className="text-xs text-[#71716A] font-medium mt-0.5">
+                  Login: <span className="font-semibold text-[#18181B]">{adminAuth?.staffName || 'Assistant Manager'}</span> •{' '}
                   {isStrictViewOnly
                     ? 'Akses khusus melihat seluruh laporan, data dashboard Manager, dan Export Excel. Tidak dapat mengedit, menyetujui, menghapus, atau masuk pengaturan divisi & staff.'
-                    : 'Khusus monitoring laporan absensi & kebersihan toilet. Akses pendaftaran dan perubahan data dinonaktifkan.'}
+                    : 'Khusus monitoring laporan absensi, perizinan, dan pemberian poin. Akses pengaturan sistem dinonaktifkan.'}
                 </p>
               </div>
             </div>
-            <div className="text-[11px] font-bold text-blue-300 bg-blue-950/80 px-3 py-1.5 rounded-xl border border-blue-500/30 self-start sm:self-auto">
-              👁️ Akses Terbatas (Laporan Saja)
+            <div className="text-[11px] font-semibold text-[#52524B] bg-[#FAF9F6] px-3 py-1.5 rounded-xl border border-[#E7E5DE] self-start sm:self-auto">
+              Akses Pengawasan
             </div>
           </div>
         )}
 
-        {/* Navigation Tabs Bar - Categorized 2-Level Polished Dark Theme */}
+        {/* Navigation Tabs Bar - Warm Light Sidebar & Mobile Nav */}
         {(() => {
-          const UNIFORM_BADGE_CLS = 'bg-rose-500/20 text-rose-200 border border-rose-400/45 shadow-[0_0_12px_rgba(244,63,94,0.28)]';
+          const UNIFORM_BADGE_CLS = 'bg-rose-100 text-rose-700 border border-rose-200';
           const tabGroups = [
             {
               key: 'OPS',
-              label: '📋 Operasional & Roster',
+              label: 'Operasional & Roster',
               badge: pendingSwapsCount + pendingRosterCount,
               items: [
                 { id: 'AUDIT', icon: LayoutDashboard, label: 'Riwayat & Audit Shift' },
@@ -791,7 +791,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
             },
             {
               key: 'REVIEW',
-              label: '⚠️ Review & Perizinan',
+              label: 'Review & Perizinan',
               badge: pendingLateCount + pendingLeaveCount + pendingOvertimeCount,
               items: [
                 { id: 'LATE_REVIEW', icon: AlertCircle, label: 'Review Telat', badge: pendingLateCount, badgeCls: UNIFORM_BADGE_CLS },
@@ -801,7 +801,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
             },
             {
               key: 'QUALITY',
-              label: '🏆 Toilet, Point & Kuis',
+              label: 'Toilet, Point & Kuis',
               badge: pendingPointsCount + pendingReportsCount,
               items: [
                 { id: 'TOILET', icon: Sparkles, label: 'Kebersihan Toilet (QR)' },
@@ -813,7 +813,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
             ...(!isReadOnly
               ? [{
                   key: 'SETTINGS',
-                  label: '⚙️ Pengaturan & Sistem',
+                  label: 'Pengaturan & Sistem',
                   badge: 0,
                   items: [
                     { id: 'SCHEDULES', icon: Clock, label: 'Divisi & Jam Kerja' },
@@ -829,20 +829,20 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
           return (
             <div className="flex flex-col lg:flex-row gap-6 items-start">
               {/* LEFT SIDEBAR (Desktop) */}
-              <aside className="hidden lg:flex flex-col w-64 shrink-0 sticky top-20 max-h-[calc(100vh-6rem)] overflow-y-auto overscroll-contain bg-[#0e1320]/85 backdrop-blur-xl border border-white/[0.08] rounded-3xl p-3.5 shadow-[0_20px_50px_-12px_rgba(0,0,0,0.75)] space-y-3.5">
-                <div className="flex items-center justify-between px-2 pt-1 pb-2 border-b border-white/[0.07]">
-                  <span className="text-[11px] font-black uppercase tracking-[0.18em] text-slate-400">
+              <aside className="hidden lg:flex flex-col w-64 shrink-0 sticky top-20 max-h-[calc(100vh-6rem)] overflow-y-auto overscroll-contain bg-white border border-[#E7E5DE] rounded-2xl p-3.5 shadow-[0_1px_2px_rgba(20,20,19,0.04),0_8px_24px_-12px_rgba(20,20,19,0.06)] space-y-3.5">
+                <div className="flex items-center justify-between px-2 pt-1 pb-2 border-b border-[#EFECE4]">
+                  <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#71716A]">
                     Menu Navigasi
                   </span>
-                  <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-400/25 text-[10px] font-mono font-bold text-emerald-300">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                  <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-[10px] font-mono font-semibold text-emerald-700">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                     Live
                   </span>
                 </div>
 
                 {tabGroups.map((grp) => (
                   <div key={grp.key} className="space-y-1">
-                    <div className="px-2.5 py-1 text-[10.5px] font-black uppercase tracking-wider text-slate-400">
+                    <div className="px-2.5 py-1 text-[10.5px] font-semibold uppercase tracking-wider text-[#8E8E86]">
                       <span>{grp.label}</span>
                     </div>
                     <div className="space-y-0.5">
@@ -854,14 +854,14 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                             key={tab.id}
                             type="button"
                             onClick={() => setActiveTab(tab.id)}
-                            className={`w-full flex items-center justify-between px-3 py-2.5 rounded-2xl text-xs font-bold transition-all cursor-pointer ${
+                            className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
                               isActive
-                                ? 'bg-gradient-to-r from-blue-600/30 to-indigo-600/20 text-white border border-blue-400/40 shadow-[inset_0_1px_0_rgba(255,255,255,0.15)]'
-                                : 'text-slate-400 hover:text-white hover:bg-white/[0.05] border border-transparent'
+                                ? 'bg-[#18181B] text-white shadow-xs'
+                                : 'text-[#52524B] hover:text-[#18181B] hover:bg-[#FAF9F6]'
                             }`}
                           >
                             <span className="flex items-center gap-2.5 min-w-0">
-                              <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-blue-300' : 'text-slate-400'}`} />
+                              <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-white' : 'text-[#71716A]'}`} />
                               <span className="truncate">{tab.label}</span>
                             </span>
                             {tab.badge > 0 && (
@@ -894,15 +894,15 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                             setActiveTab(grp.items[0].id);
                           }
                         }}
-                        className={`shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border transition cursor-pointer ${
+                        className={`shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border transition cursor-pointer ${
                           isGrpActive
-                            ? 'bg-blue-600/25 text-white border-blue-400/45'
-                            : 'bg-white/[0.03] text-slate-400 border-white/[0.08]'
+                            ? 'bg-[#18181B] text-white border-[#18181B]'
+                            : 'bg-white text-[#52524B] border-[#E7E5DE]'
                         }`}
                       >
                         <span>{grp.label}</span>
                         {grp.badge > 0 && (
-                          <span className="px-1.5 py-0.2 rounded-full bg-amber-400 text-slate-950 text-[9.5px] font-black">
+                          <span className="px-1.5 py-0.2 rounded-full bg-amber-100 text-amber-900 text-[9.5px] font-bold">
                             {grp.badge}
                           </span>
                         )}
@@ -919,17 +919,17 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                         key={tab.id}
                         type="button"
                         onClick={() => setActiveTab(tab.id)}
-                        className={`shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition cursor-pointer ${
+                        className={`shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition cursor-pointer border ${
                           isActive
-                            ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
-                            : 'bg-white/[0.04] text-slate-400 hover:text-white'
+                            ? 'bg-[#18181B] text-white border-[#18181B] shadow-xs'
+                            : 'bg-white text-[#52524B] hover:text-[#18181B] border-[#E7E5DE]'
                         }`}
                       >
                         <Icon className="w-3.5 h-3.5" />
                         <span>{tab.label}</span>
                         {tab.badge > 0 && (
-                          <span className={`px-1.5 py-0.2 rounded-full text-[9.5px] font-black ${
-                            isActive ? 'bg-white text-blue-700' : tab.badgeCls
+                          <span className={`px-1.5 py-0.2 rounded-full text-[9.5px] font-bold ${
+                            isActive ? 'bg-white text-[#18181B]' : tab.badgeCls
                           }`}>
                             {tab.badge}
                           </span>
@@ -965,27 +965,27 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
             />
 
             {/* Official Management Announcement Compliance Bar */}
-            <div className="bg-gradient-to-r from-blue-900 via-indigo-950 to-slate-900 border-2 border-blue-400/40 rounded-3xl p-4 text-white shadow-md flex flex-col md:flex-row md:items-center justify-between gap-3 animate-fade-in">
+            <div className="bg-white border border-[#E7E5DE] rounded-2xl p-4 text-[#18181B] shadow-[0_1px_2px_rgba(20,20,19,0.04)] flex flex-col md:flex-row md:items-center justify-between gap-3 animate-fade-in">
               <div className="flex items-center space-x-3 min-w-0">
-                <div className="w-10 h-10 rounded-2xl bg-amber-400/20 text-amber-300 flex items-center justify-center shrink-0 border border-amber-400/30">
-                  <Megaphone className="w-5 h-5 stroke-[2.5]" />
+                <div className="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                  <Megaphone className="w-5 h-5 stroke-[2]" />
                 </div>
                 <div className="min-w-0">
                   <div className="flex items-center space-x-2">
-                    <span className="text-[10px] font-black uppercase text-amber-300 tracking-wider">
-                      Pengumuman Management (Operational Manager)
+                    <span className="text-[10px] font-semibold uppercase text-amber-800 tracking-wider">
+                      Pengumuman Management
                     </span>
                     {activeAnnouncement ? (
-                      <span className="px-2 py-0.5 rounded-full text-[9px] font-black bg-blue-500/40 text-blue-100 border border-blue-400/40">
-                        {activeAnnouncement.urgency === 'URGENT' ? '🚨 URGENT' : 'Aktif'}
+                      <span className="px-2 py-0.5 rounded-full text-[9.5px] font-semibold bg-amber-100 text-amber-900">
+                        {activeAnnouncement.urgency === 'URGENT' ? 'URGENT' : 'Aktif'}
                       </span>
                     ) : (
-                      <span className="px-2 py-0.5 rounded-full text-[9px] font-black bg-slate-800 text-slate-300">
+                      <span className="px-2 py-0.5 rounded-full text-[9.5px] font-semibold bg-[#F3F2ED] text-[#71716A]">
                         Tidak Ada Pengumuman Aktif
                       </span>
                     )}
                   </div>
-                  <h4 className="text-sm font-black text-white truncate mt-0.5">
+                  <h4 className="text-sm font-bold text-[#18181B] truncate mt-0.5">
                     {activeAnnouncement ? activeAnnouncement.title : 'Belum ada pengumuman resmi yang sedang disiarkan ke staf.'}
                   </h4>
                 </div>
@@ -993,9 +993,9 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
 
               <div className="flex items-center space-x-2 self-start md:self-auto shrink-0">
                 {activeAnnouncement && (
-                  <div className="px-3 py-1.5 rounded-xl bg-white/10 border border-white/20 text-xs font-black text-emerald-300 flex items-center space-x-1.5">
+                  <div className="px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-semibold text-emerald-800 flex items-center space-x-1.5">
                     <span>{announcementCompliance?.readCount || 0}/{announcementCompliance?.totalStaff || 0} Membaca</span>
-                    <span className="text-[10px] font-bold text-white/80">({announcementCompliance?.percentage || 0}%)</span>
+                    <span className="text-[10px] font-medium text-emerald-700">({announcementCompliance?.percentage || 0}%)</span>
                   </div>
                 )}
 
@@ -1006,10 +1006,10 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                       setAnnouncementInitialTab(activeAnnouncement ? 'LIST' : 'CREATE');
                       setAnnouncementsModalOpen(true);
                     }}
-                    className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-black shadow-md shadow-blue-600/30 transition flex items-center space-x-1.5"
+                    className="px-3.5 py-2 rounded-xl bg-[#18181B] hover:bg-[#27272A] text-white text-xs font-semibold shadow-xs transition flex items-center space-x-1.5 cursor-pointer"
                   >
                     <Eye className="w-3.5 h-3.5" />
-                    <span>{activeAnnouncement ? 'Lihat Bukti Baca' : '+ Buat Pengumuman (Manager)'}</span>
+                    <span>{activeAnnouncement ? 'Lihat Bukti Baca' : '+ Buat Pengumuman'}</span>
                   </button>
                 )}
 
@@ -1020,7 +1020,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                       setAnnouncementInitialTab('CREATE');
                       setAnnouncementsModalOpen(true);
                     }}
-                    className="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black shadow-md shadow-emerald-600/30 transition flex items-center space-x-1"
+                    className="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-xs transition flex items-center space-x-1 cursor-pointer"
                     title="Terbitkan Pengumuman Baru"
                   >
                     <span>+ Buat Baru</span>
@@ -1030,23 +1030,23 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
             </div>
 
             {/* Live On-Duty Floor Intelligence Banner */}
-            <div className="bg-[#161b24] border border-slate-800 rounded-3xl p-4 shadow-md flex flex-col md:flex-row md:items-center justify-between gap-3 animate-fade-in">
+            <div className="bg-white border border-[#E7E5DE] rounded-2xl p-4 shadow-[0_1px_2px_rgba(20,20,19,0.04)] flex flex-col md:flex-row md:items-center justify-between gap-3 animate-fade-in">
               <div className="flex items-center space-x-3">
-                <div className="w-10 h-10 rounded-2xl bg-emerald-950/80 border border-emerald-500/40 flex items-center justify-center text-emerald-400 shadow-xs relative shrink-0">
+                <div className="w-10 h-10 rounded-xl bg-emerald-100 flex items-center justify-center text-emerald-700 relative shrink-0">
                   <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 absolute -top-1 -right-1 animate-ping" />
                   <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 absolute -top-1 -right-1" />
-                  <Users className="w-5 h-5 stroke-[2.2]" />
+                  <Users className="w-5 h-5 stroke-[2]" />
                 </div>
                 <div>
                   <div className="flex items-center space-x-2">
-                    <span className="text-xs font-bold text-white uppercase tracking-wide">
+                    <span className="text-xs font-bold text-[#18181B] uppercase tracking-wide">
                       Sedang Bertugas di Lantai (Live On Duty)
                     </span>
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-950 text-emerald-300 border border-emerald-500/40">
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-800">
                       {onDutyShifts.length} Staf Aktif
                     </span>
                   </div>
-                  <p className="text-[11px] text-slate-400 font-medium mt-0.5">
+                  <p className="text-[11px] text-[#71716A] font-medium mt-0.5">
                     Monitoring staf yang saat ini aktif bertugas di masing-masing outlet
                   </p>
                 </div>
@@ -1054,22 +1054,20 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
 
               {/* Outlet Breakdown Badges */}
               <div className="flex flex-wrap items-center gap-2">
-                <div className="px-3 py-1.5 rounded-xl bg-[#131b2c] border border-blue-500/30 flex items-center space-x-2">
-                  <span className="text-xs">🎤</span>
-                  <span className="text-xs font-bold text-blue-200">JP Karaoke:</span>
-                  <span className="font-mono text-xs font-bold text-blue-300 bg-[#0f1422] px-1.5 py-0.5 rounded border border-blue-500/30">
+                <div className="px-3 py-1.5 rounded-xl bg-[#FAF9F6] border border-[#E7E5DE] flex items-center space-x-2">
+                  <span className="text-xs font-semibold text-[#3F3F3A]">JP Karaoke:</span>
+                  <span className="font-mono text-xs font-bold text-[#18181B] bg-white px-2 py-0.5 rounded border border-[#E7E5DE]">
                     {jpOnDuty.length} Orang
                   </span>
                 </div>
 
-                <div className="px-3 py-1.5 rounded-xl bg-[#241c12] border border-amber-500/30 flex items-center space-x-2">
-                  <span className="text-xs">🐱</span>
-                  <span className="text-xs font-bold text-amber-200">LuckyCat:</span>
-                  <span className="font-mono text-xs font-bold text-amber-300 bg-[#1a140d] px-1.5 py-0.5 rounded border border-amber-500/30">
+                <div className="px-3 py-1.5 rounded-xl bg-[#FAF9F6] border border-[#E7E5DE] flex items-center space-x-2">
+                  <span className="text-xs font-semibold text-[#3F3F3A]">LuckyCat:</span>
+                  <span className="font-mono text-xs font-bold text-[#18181B] bg-white px-2 py-0.5 rounded border border-[#E7E5DE]">
                     {lcOnDuty.length} Orang
                   </span>
                   {lcOnDuty.some((s) => s.break_status === 'ON_BREAK') && (
-                    <span className="text-[10px] font-bold text-sky-300 bg-sky-950/80 px-1.5 py-0.2 rounded border border-sky-500/40">
+                    <span className="text-[10px] font-semibold text-sky-800 bg-sky-100 px-1.5 py-0.5 rounded">
                       ({lcOnDuty.filter((s) => s.break_status === 'ON_BREAK').length} istirahat)
                     </span>
                   )}
@@ -1078,13 +1076,13 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
             </div>
 
             {(mangkirAlerts.length > 0 || excusedMangkirAlerts.length > 0) && (
-              <div className="bg-rose-950/40 border border-rose-500/50 rounded-2xl p-4 shadow-lg space-y-3">
+              <div className="bg-rose-50/70 border border-rose-200 rounded-2xl p-4 shadow-xs space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <span className={`px-2.5 py-1 rounded-xl text-white text-[11px] font-black tracking-wide ${mangkirAlerts.length > 0 ? 'bg-rose-600 animate-pulse' : 'bg-emerald-600'}`}>
-                      {mangkirAlerts.length > 0 ? `🚨 FLAG MANGKIR / ALPA (${mangkirAlerts.length})` : '✅ TIDAK ADA MANGKIR TANPA IZIN'}
+                    <span className={`px-2.5 py-1 rounded-xl text-white text-[11px] font-bold tracking-wide ${mangkirAlerts.length > 0 ? 'bg-rose-600' : 'bg-emerald-600'}`}>
+                      {mangkirAlerts.length > 0 ? `FLAG MANGKIR / ALPA (${mangkirAlerts.length})` : 'TIDAK ADA MANGKIR TANPA IZIN'}
                     </span>
-                    <span className="text-xs font-bold text-rose-200">
+                    <span className="text-xs font-medium text-[#52524B]">
                       {mangkirAlerts.length > 0
                         ? 'Staff terjadwal masuk hari ini tetapi belum check-in dan tidak ada izin disetujui'
                         : 'Seluruh ketidakhadiran terjadwal hari ini sudah memiliki izin yang di-ACC'}
@@ -1093,9 +1091,9 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                   <button
                     type="button"
                     onClick={() => setActiveTab('ROSTER')}
-                    className="px-3 py-1.5 rounded-xl bg-rose-600/30 hover:bg-rose-600/50 border border-rose-400/40 text-rose-100 text-[11px] font-black transition cursor-pointer"
+                    className="px-3 py-1.5 rounded-xl bg-white hover:bg-[#FAF9F6] border border-[#E7E5DE] text-[#18181B] text-[11px] font-semibold transition cursor-pointer"
                   >
-                    Buka Roster & Auto-Audit →
+                    Buka Roster &amp; Auto-Audit →
                   </button>
                 </div>
                 {mangkirAlerts.length > 0 && (
@@ -1103,17 +1101,17 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                     {mangkirAlerts.map((item) => (
                       <div
                         key={`${item.staffId}-${item.date}`}
-                        className="bg-[#161b24]/90 border border-rose-500/40 rounded-xl px-3 py-2 flex items-center justify-between gap-2"
+                        className="bg-white border border-rose-200 rounded-xl px-3 py-2 flex items-center justify-between gap-2"
                       >
                         <div className="min-w-0">
-                          <div className="text-xs font-black text-white truncate">
-                            ❌ {item.name} <span className="text-[10px] font-mono text-slate-400">({item.staffId})</span>
+                          <div className="text-xs font-bold text-[#18181B] truncate">
+                            {item.name} <span className="text-[10px] font-mono text-[#71716A]">({item.staffId})</span>
                           </div>
-                          <div className="text-[10px] text-rose-300 font-bold truncate">
+                          <div className="text-[10px] text-rose-700 font-medium truncate">
                             {item.venue} • {item.division} • {item.rosterLabel}
                           </div>
                         </div>
-                        <span className="shrink-0 px-2 py-0.5 rounded-lg bg-rose-600 text-white text-[10px] font-black">
+                        <span className="shrink-0 px-2 py-0.5 rounded-lg bg-rose-100 text-rose-800 text-[10px] font-bold">
                           MANGKIR
                         </span>
                       </div>
@@ -1121,28 +1119,28 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                   </div>
                 )}
                 {excusedMangkirAlerts.length > 0 && (
-                  <div className="pt-2 border-t border-white/10 space-y-1.5">
-                    <div className="text-[10.5px] font-black uppercase tracking-wider text-emerald-300">
-                      ✅ Terjadwal Belum Check-In Tetapi Sudah Izin / ACC ({excusedMangkirAlerts.length})
+                  <div className="pt-2 border-t border-rose-200/70 space-y-1.5">
+                    <div className="text-[10.5px] font-semibold uppercase tracking-wider text-emerald-800">
+                      Terjadwal Belum Check-In Tetapi Sudah Izin / ACC ({excusedMangkirAlerts.length})
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       {excusedMangkirAlerts.map((item) => (
                         <div
                           key={`exc-${item.staffId}-${item.date}`}
-                          className="bg-emerald-950/35 border border-emerald-500/35 rounded-xl px-3 py-2 flex flex-col gap-0.5"
+                          className="bg-white border border-emerald-200 rounded-xl px-3 py-2 flex flex-col gap-0.5"
                         >
                           <div className="flex items-center justify-between gap-2">
-                            <span className="text-xs font-black text-white truncate">
-                              {item.name} <span className="text-[10px] font-mono text-slate-400">({item.staffId})</span>
+                            <span className="text-xs font-bold text-[#18181B] truncate">
+                              {item.name} <span className="text-[10px] font-mono text-[#71716A]">({item.staffId})</span>
                             </span>
-                            <span className="shrink-0 px-2 py-0.5 rounded-lg bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 text-[10px] font-black">
+                            <span className="shrink-0 px-2 py-0.5 rounded-lg bg-emerald-100 text-emerald-800 text-[10px] font-semibold">
                               {item.leaveType} ACC
                             </span>
                           </div>
-                          <div className="text-[10px] text-slate-300 font-semibold truncate">
+                          <div className="text-[10px] text-[#71716A] font-medium truncate">
                             {item.venue} • {item.division} • {item.rosterLabel}
                           </div>
-                          <div className="text-[10.5px] text-emerald-300 font-bold">
+                          <div className="text-[10.5px] text-emerald-700 font-semibold">
                             Mangkir -&gt; Izin acc by {item.reviewedBy} on {item.accDate} time : {item.accTime}
                           </div>
                         </div>

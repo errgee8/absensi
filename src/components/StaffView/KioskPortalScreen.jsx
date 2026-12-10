@@ -593,43 +593,43 @@ export default function KioskPortalScreen({
         {/* =========================================================
             1. UNIFIED PROFILE & IDENTITY CARD (Mobile Optimized)
            ========================================================= */}
-        <section className={`${staffTheme?.cardBg || 'bg-[#181d26]'} ${staffTheme?.cardBorder || 'border-white/[0.08]'} border rounded-3xl p-3.5 sm:p-4 shadow-xl space-y-3 transition-colors duration-300`}>
+        <section className="bg-white border border-[#E7E5DE] rounded-2xl p-4 shadow-[0_1px_2px_rgba(20,20,19,0.04),0_8px_24px_-12px_rgba(20,20,19,0.08)] space-y-3 transition-colors duration-300">
           {/* Top Bar: Venue & Clock on Left | Duty Status & Logout on Right */}
-          <div className="flex items-center justify-between gap-2 border-b border-white/[0.06] pb-2.5">
+          <div className="flex items-center justify-between gap-2 border-b border-[#EFECE4] pb-2.5">
             <div className="flex items-center gap-2 min-w-0">
               {isVip ? (
-                <span className="px-2.5 py-0.5 rounded-full bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-500 text-slate-950 font-black text-[10px] tracking-wide shrink-0 border border-yellow-200 shadow-md shadow-amber-400/30 flex items-center gap-1 animate-pulse">
-                  <Crown className="w-3 h-3 text-slate-950 fill-slate-950" />
+                <span className="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 font-bold text-[10px] tracking-wide shrink-0 border border-amber-300 flex items-center gap-1">
+                  <Crown className="w-3 h-3 text-amber-700" />
                   <span>VIP OWNER</span>
                 </span>
               ) : (
-                <span className={`px-2.5 py-0.5 rounded-full ${staffTheme?.accentBadge || 'bg-indigo-500/20 text-indigo-300 border-indigo-400/30'} font-extrabold text-[10px] tracking-wide shrink-0 transition-colors duration-300`}>
+                <span className="px-2.5 py-0.5 rounded-full bg-[#F3F2ED] text-[#3F3F3A] border border-[#E2E0D8] font-semibold text-[10px] tracking-wide shrink-0">
                   {staff?.venue || 'LuckyCat'}
                 </span>
               )}
-              <span className="text-[11px] text-slate-400 font-mono flex items-center gap-1 shrink-0">
-                <Clock className="w-3 h-3 text-slate-500" />
+              <span className="text-[11px] text-[#71716A] font-mono flex items-center gap-1 shrink-0">
+                <Clock className="w-3 h-3 text-[#71716A]" />
                 <span>{formatWitaTimeOnly(now)}</span>
               </span>
             </div>
 
             <div className="flex items-center gap-1.5 shrink-0">
               <span
-                className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10.5px] font-bold border ${
+                className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold border ${
                   isOnBreak
-                    ? 'bg-amber-500/15 text-amber-300 border-amber-500/35'
+                    ? 'bg-amber-50 text-amber-800 border-amber-200'
                     : isOnDuty
-                    ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35'
-                    : 'bg-slate-700/40 text-slate-300 border-white/10'
+                    ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                    : 'bg-[#F3F2ED] text-[#52524B] border-[#E5E3DC]'
                 }`}
               >
                 <span
                   className={`w-1.5 h-1.5 rounded-full ${
                     isOnBreak
-                      ? 'bg-amber-400 animate-pulse'
+                      ? 'bg-amber-500 animate-pulse'
                       : isOnDuty
-                      ? 'bg-emerald-400 animate-pulse'
-                      : 'bg-slate-400'
+                      ? 'bg-emerald-500 animate-pulse'
+                      : 'bg-[#A1A1AA]'
                   }`}
                 />
                 <span>{isOnBreak ? 'Istirahat' : isOnDuty ? 'On Duty' : 'Off Duty'}</span>
@@ -638,9 +638,7 @@ export default function KioskPortalScreen({
               <button
                 type="button"
                 onClick={onLogout}
-                className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10.5px] font-bold transition cursor-pointer border shadow-sm ${
-                  staffTheme?.pillBorder || 'bg-[#232938] hover:bg-rose-500/20 text-slate-300 border-white/10'
-                }`}
+                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold transition cursor-pointer border bg-[#FAF9F6] hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 text-[#52524B] border-[#E5E3DC]"
                 title="Keluar dari akun staff"
               >
                 <LogOut className="w-3 h-3" />
@@ -661,50 +659,46 @@ export default function KioskPortalScreen({
               themeRing={staffTheme?.avatarRing}
               onClick={handleOpenPhotoModal}
             >
-              <span className={`absolute -bottom-1 -right-1 w-5 h-5 rounded-full ${isVip ? 'bg-amber-400 text-slate-950 font-black' : 'bg-indigo-500 text-white'} flex items-center justify-center border-2 border-[#181d26] shadow z-30 pointer-events-none`}>
+              <span className={`absolute -bottom-1 -right-1 w-5 h-5 rounded-full ${isVip ? 'bg-amber-400 text-slate-950 font-black' : 'bg-[#18181B] text-white'} flex items-center justify-center border-2 border-white shadow z-30 pointer-events-none`}>
                 <Pencil className="w-2.5 h-2.5" />
               </span>
             </StreakAvatar>
 
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2 flex-wrap">
-                <h1 className={`text-base sm:text-lg font-black truncate leading-tight ${streakTier.nameGold ? streakTier.nameClass : 'text-white'}`}>
+                <h1 className={`text-base sm:text-lg font-bold truncate leading-tight ${streakTier.nameGold ? streakTier.nameClass : 'text-[#18181B]'}`}>
                   {staff?.name || 'Staff'}
                 </h1>
                 {/* VIP Logo Badge */}
                 {isVip && (
                   <span
-                    className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-black bg-gradient-to-r from-amber-300 via-yellow-400 to-amber-500 text-slate-950 shadow-[0_0_20px_rgba(234,179,8,0.85)] border-2 border-yellow-200 tracking-wider animate-pulse"
-                    title="👑 Executive VIP Owner"
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-amber-100 text-amber-900 border border-amber-300 tracking-wider"
+                    title="Executive VIP Owner"
                   >
-                    <Crown className="w-3.5 h-3.5 text-slate-950 fill-slate-950 stroke-[2.5]" />
+                    <Crown className="w-3 h-3 text-amber-700" />
                     <span>VIP</span>
                   </span>
                 )}
                 {/* Streak Badge */}
                 <span
-                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black border shadow-sm ${streakTier.pillBg}`}
-                  title={isVip ? '👑 Infinite VIP Streak: 888 Hari' : `Streak On-Time: ${currentStreak} hari berturut-turut (${streakTier.name})`}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border bg-[#FAF9F6] border-[#E7E5DE] text-[#52524B]"
+                  title={isVip ? 'Infinite VIP Streak: 888 Hari' : `Streak On-Time: ${currentStreak} hari berturut-turut (${streakTier.name})`}
                 >
-                  <span>{streakTier.badge || '🔥'}</span>
                   <span>{currentStreak} Hari Streak</span>
                 </span>
               </div>
-              <div className="text-xs text-slate-400 font-medium flex items-center gap-1.5 mt-0.5 truncate">
+              <div className="text-xs text-[#71716A] font-medium flex items-center gap-1.5 mt-0.5 truncate">
                 {isVip ? (
                   <>
-                    <span className="text-amber-300 font-extrabold flex items-center gap-1">
-                      <span>👑</span>
-                      <span>Executive Management</span>
-                    </span>
-                    <span className="text-slate-600">•</span>
-                    <span className="text-amber-200/90 font-mono text-[11px]">Akses Penuh Seluruh Venue</span>
+                    <span className="text-amber-700 font-semibold">Executive Management</span>
+                    <span className="text-[#D6D3C9]">•</span>
+                    <span className="text-[#71716A] font-mono text-[11px]">Akses Penuh Seluruh Venue</span>
                   </>
                 ) : (
                   <>
                     <span>{staff?.role || 'Staff'}</span>
-                    <span className="text-slate-600">•</span>
-                    <span className="text-slate-300 font-mono text-[11px]">
+                    <span className="text-[#D6D3C9]">•</span>
+                    <span className="text-[#52524B] font-mono text-[11px]">
                       {shiftStartLabel === 'FLEXIBLE' ? 'Fleksibel (9 Jam Kerja)' : `${shiftStartLabel} - ${shiftEndLabel}`}
                     </span>
                   </>
@@ -715,20 +709,20 @@ export default function KioskPortalScreen({
               {staffBio ? (
                 <div
                   onClick={() => setBioModalOpen(true)}
-                  className="mt-1 text-[11px] text-slate-300 italic line-clamp-2 cursor-pointer hover:text-amber-300 transition flex items-start gap-1 group"
+                  className="mt-1 text-[11px] text-[#52524B] italic line-clamp-2 cursor-pointer hover:text-[#18181B] transition flex items-start gap-1 group"
                   title="Ketuk untuk mengedit bio profil"
                 >
-                  <Quote className="w-2.5 h-2.5 text-indigo-400 shrink-0 mt-0.5" />
+                  <Quote className="w-2.5 h-2.5 text-[#71716A] shrink-0 mt-0.5" />
                   <span className="leading-tight">"{staffBio}"</span>
-                  <Pencil className="w-2.5 h-2.5 text-slate-500 group-hover:text-amber-300 opacity-0 group-hover:opacity-100 transition shrink-0 ml-1" />
+                  <Pencil className="w-2.5 h-2.5 text-[#A1A1AA] group-hover:text-[#18181B] opacity-0 group-hover:opacity-100 transition shrink-0 ml-1" />
                 </div>
               ) : (
                 <button
                   type="button"
                   onClick={() => setBioModalOpen(true)}
-                  className="mt-0.5 text-[10px] text-indigo-300/80 hover:text-indigo-200 transition flex items-center gap-1 font-medium cursor-pointer"
+                  className="mt-0.5 text-[10.5px] text-[#71716A] hover:text-[#18181B] transition flex items-center gap-1 font-medium cursor-pointer"
                 >
-                  <Quote className="w-2.5 h-2.5 text-indigo-400" />
+                  <Quote className="w-2.5 h-2.5 text-[#A1A1AA]" />
                   <span>+ Tulis bio singkat profil kamu</span>
                 </button>
               )}
@@ -736,23 +730,25 @@ export default function KioskPortalScreen({
             </div>
           </div>
 
-          {/* Primary Profile & HR Actions (Clear, Touch-Friendly Buttons) */}
+          {/* Primary Profile & HR Actions (Warm Light Pastel Cards) */}
           <div className="grid grid-cols-3 gap-2">
             <button
               type="button"
               onClick={() => setBiodataModalOpen(true)}
-              className={`py-2 px-2.5 rounded-2xl border text-left transition cursor-pointer active:scale-95 flex items-center gap-2 ${
+              className={`py-2 px-2.5 rounded-xl border text-left transition cursor-pointer active:scale-95 flex items-center gap-2 ${
                 biodataComplete
-                  ? 'bg-emerald-500/10 border-emerald-500/35 text-emerald-200 hover:bg-emerald-500/20'
-                  : 'bg-amber-500/20 border-amber-400/60 text-amber-100 hover:bg-amber-500/30 shadow-md shadow-amber-500/10'
+                  ? 'bg-[#FAF9F6] border-[#E7E5DE] text-[#18181B] hover:bg-white'
+                  : 'bg-amber-50 border-amber-200 text-amber-900 hover:bg-amber-100/70'
               }`}
             >
-              <span className="text-base shrink-0">{biodataComplete ? '✅' : '🪪'}</span>
+              <div className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 ${biodataComplete ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}`}>
+                <FileText className="w-3.5 h-3.5" />
+              </div>
               <div className="min-w-0">
-                <div className="text-[11px] font-black leading-tight truncate">
+                <div className="text-[11px] font-semibold leading-tight truncate">
                   {biodataComplete ? 'Data Diri' : 'Isi Data Diri'}
                 </div>
-                <div className="text-[9px] opacity-80 truncate">
+                <div className="text-[9.5px] text-[#71716A] truncate">
                   {biodataComplete ? 'KTP & Rek' : 'Wajib Diisi'}
                 </div>
               </div>
@@ -761,32 +757,36 @@ export default function KioskPortalScreen({
             <button
               type="button"
               onClick={handleOpenPhotoModal}
-              className="py-2 px-2.5 rounded-2xl border border-white/10 bg-[#141822] hover:bg-[#1b2130] text-slate-200 text-left transition cursor-pointer active:scale-95 flex items-center gap-2"
+              className="py-2 px-2.5 rounded-xl border border-[#E7E5DE] bg-[#FAF9F6] hover:bg-white text-[#18181B] text-left transition cursor-pointer active:scale-95 flex items-center gap-2"
             >
-              <Camera className="w-4 h-4 text-indigo-400 shrink-0" />
+              <div className="w-6 h-6 rounded-lg bg-sky-100 text-sky-700 flex items-center justify-center shrink-0">
+                <Camera className="w-3.5 h-3.5" />
+              </div>
               <div className="min-w-0">
-                <div className="text-[11px] font-black leading-tight truncate">Foto Profil</div>
-                <div className="text-[9px] text-slate-400 truncate">Ganti Foto</div>
+                <div className="text-[11px] font-semibold leading-tight truncate">Foto Profil</div>
+                <div className="text-[9.5px] text-[#71716A] truncate">Ganti Foto</div>
               </div>
             </button>
 
             <button
               type="button"
               onClick={onOpenFaceRegistration}
-              className={`py-2 px-2.5 rounded-2xl border text-left transition cursor-pointer active:scale-95 flex items-center gap-2 ${
+              className={`py-2 px-2.5 rounded-xl border text-left transition cursor-pointer active:scale-95 flex items-center gap-2 ${
                 hasRegisteredBiometrics
-                  ? 'bg-emerald-950/50 border-emerald-500/35 text-emerald-200 hover:bg-emerald-900/50'
-                  : 'bg-rose-500/20 border-rose-400/60 text-rose-100 hover:bg-rose-500/30'
+                  ? 'bg-[#FAF9F6] border-[#E7E5DE] text-[#18181B] hover:bg-white'
+                  : 'bg-rose-50 border-rose-200 text-rose-900 hover:bg-rose-100/70'
               }`}
               title="Daftar / Perbarui master biometrik wajah Anda"
             >
-              <Smile className={`w-4 h-4 shrink-0 ${hasRegisteredBiometrics ? 'text-emerald-400' : 'text-rose-300'}`} />
+              <div className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 ${hasRegisteredBiometrics ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}`}>
+                <Smile className="w-3.5 h-3.5" />
+              </div>
               <div className="min-w-0">
-                <div className="text-[11px] font-black leading-tight truncate">
+                <div className="text-[11px] font-semibold leading-tight truncate">
                   {hasRegisteredBiometrics ? 'Wajah' : 'Daftar Wajah'}
                 </div>
-                <div className="text-[9px] opacity-80 truncate">
-                  {hasRegisteredBiometrics ? 'Terdaftar ✓' : 'Wajib 1x'}
+                <div className="text-[9.5px] text-[#71716A] truncate">
+                  {hasRegisteredBiometrics ? 'Terdaftar' : 'Wajib 1x'}
                 </div>
               </div>
             </button>
@@ -800,14 +800,14 @@ export default function KioskPortalScreen({
                 type="button"
                 onClick={() => setMoodDropdownOpen((prev) => !prev)}
                 disabled={savingMood}
-                className="w-full py-1.5 px-2 rounded-xl border border-white/10 bg-[#121620] hover:bg-[#1a202e] text-slate-200 flex items-center justify-center gap-1.5 transition cursor-pointer active:scale-95"
+                className="w-full py-1.5 px-2 rounded-xl border border-[#E7E5DE] bg-[#FAF9F6] hover:bg-white text-[#18181B] flex items-center justify-center gap-1.5 transition cursor-pointer active:scale-95"
               >
                 <span className="text-sm leading-none">{currentMood || '😶'}</span>
-                <span className="text-[10.5px] font-bold text-slate-300">Mood</span>
+                <span className="text-[10.5px] font-semibold text-[#3F3F3A]">Mood</span>
               </button>
 
               {moodDropdownOpen && (
-                <div className="absolute left-0 top-full mt-1.5 z-40 bg-[#1e2431] border border-white/15 rounded-2xl p-2 shadow-2xl grid grid-cols-4 gap-1.5 w-44">
+                <div className="absolute left-0 top-full mt-1.5 z-40 bg-white border border-[#E7E5DE] rounded-2xl p-2 shadow-xl grid grid-cols-4 gap-1.5 w-44">
                   {MOOD_EMOJIS.map((emoji) => (
                     <button
                       key={emoji}
@@ -815,8 +815,8 @@ export default function KioskPortalScreen({
                       onClick={() => handleSelectMood(emoji)}
                       className={`h-9 rounded-xl text-lg flex items-center justify-center transition cursor-pointer ${
                         currentMood === emoji
-                          ? 'bg-indigo-500/30 border border-indigo-400/60 scale-105'
-                          : 'bg-[#262d3d] hover:bg-[#313a4e] border border-transparent'
+                          ? 'bg-[#F5F4F0] border border-[#18181B]/30 scale-105'
+                          : 'bg-[#FAF9F6] hover:bg-[#F5F4F0] border border-transparent'
                       }`}
                     >
                       {emoji}
@@ -830,41 +830,41 @@ export default function KioskPortalScreen({
             <button
               type="button"
               onClick={() => setThemeModalOpen(true)}
-              className="py-1.5 px-2 rounded-xl border border-indigo-400/30 bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-200 flex items-center justify-center gap-1.5 transition cursor-pointer active:scale-95"
+              className="py-1.5 px-2 rounded-xl border border-[#E7E5DE] bg-[#FAF9F6] hover:bg-white text-[#3F3F3A] flex items-center justify-center gap-1.5 transition cursor-pointer active:scale-95"
               title="Kustomisasi Tema & Nuansa Dashboard"
             >
-              <span className="text-sm leading-none">{staffTheme?.icon || '🎨'}</span>
-              <span className="text-[10.5px] font-bold">Tema</span>
+              <Palette className="w-3.5 h-3.5 text-[#71716A]" />
+              <span className="text-[10.5px] font-semibold">Tema</span>
             </button>
 
             {/* Mampir */}
             <button
               type="button"
               onClick={() => setMampirModalOpen(true)}
-              className="py-1.5 px-2 rounded-xl border border-white/10 bg-[#121620] hover:bg-[#1a202e] text-slate-200 flex items-center justify-center gap-1.5 transition cursor-pointer active:scale-95"
+              className="py-1.5 px-2 rounded-xl border border-[#E7E5DE] bg-[#FAF9F6] hover:bg-white text-[#3F3F3A] flex items-center justify-center gap-1.5 transition cursor-pointer active:scale-95"
               title="Mampir & jelajahi dashboard profil rekan kerja mana saja"
             >
-              <span className="text-sm leading-none">🏠</span>
-              <span className="text-[10.5px] font-bold text-slate-300">Mampir</span>
+              <Sparkles className="w-3.5 h-3.5 text-[#71716A]" />
+              <span className="text-[10.5px] font-semibold">Mampir</span>
             </button>
           </div>
 
           {/* 3 Metric Pills */}
-          <div className="grid grid-cols-3 gap-2 pt-1">
+          <div className="grid grid-cols-3 gap-2 pt-1 border-t border-[#EFECE4]">
             <button
               type="button"
               onClick={handleClickPointsCard}
-              className={`${staffTheme?.metricBg || 'bg-[#12151d] hover:bg-[#161a24] border border-white/[0.07]'} rounded-2xl p-2 text-left transition cursor-pointer active:scale-95`}
+              className="bg-[#FAF9F6] hover:bg-[#F3F2ED] border border-[#EFECE4] rounded-xl p-2.5 text-left transition cursor-pointer active:scale-95"
             >
-              <div className="text-[9.5px] font-bold uppercase tracking-wider text-slate-400 truncate">
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-[#71716A] truncate">
                 Total Poin
               </div>
-              <div className={`text-lg font-black mt-0.5 leading-none ${
-                pointTotal > 0 ? 'text-emerald-400' : pointTotal < 0 ? 'text-rose-400' : 'text-slate-300'
+              <div className={`text-lg font-bold tabular-nums mt-0.5 leading-none ${
+                pointTotal > 0 ? 'text-emerald-700' : pointTotal < 0 ? 'text-rose-700' : 'text-[#18181B]'
               }`}>
                 {pointTotal > 0 ? `+${pointTotal}` : pointTotal}
               </div>
-              <div className="text-[9.5px] text-slate-500 mt-1 truncate">
+              <div className="text-[10px] text-[#71716A] mt-1 truncate">
                 Lihat riwayat →
               </div>
             </button>
@@ -872,16 +872,16 @@ export default function KioskPortalScreen({
             <button
               type="button"
               onClick={() => onOpenAttendanceHistory?.('LATE')}
-              className={`${staffTheme?.metricBg || 'bg-[#12151d] hover:bg-[#161a24] border border-white/[0.07]'} rounded-2xl p-2 text-left transition cursor-pointer active:scale-95 group`}
+              className="bg-[#FAF9F6] hover:bg-[#F3F2ED] border border-[#EFECE4] rounded-xl p-2.5 text-left transition cursor-pointer active:scale-95 group"
               title="Ketuk untuk melihat riwayat keterlambatan"
             >
-              <div className="text-[9.5px] font-bold uppercase tracking-wider text-slate-400 group-hover:text-amber-300 transition truncate">
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-[#71716A] truncate">
                 Telat Bln Ini
               </div>
-              <div className="text-lg font-black text-white mt-0.5 leading-none">
+              <div className="text-lg font-bold tabular-nums text-[#18181B] mt-0.5 leading-none">
                 {lateCount}x
               </div>
-              <div className="text-[9.5px] text-amber-400/90 mt-1 truncate font-medium">
+              <div className="text-[10px] text-amber-700 mt-1 truncate font-medium">
                 Cek telat →
               </div>
             </button>
@@ -889,16 +889,16 @@ export default function KioskPortalScreen({
             <button
               type="button"
               onClick={() => onOpenAttendanceHistory?.('ABSENT')}
-              className={`${staffTheme?.metricBg || 'bg-[#12151d] hover:bg-[#161a24] border border-white/[0.07]'} rounded-2xl p-2 text-left transition cursor-pointer active:scale-95 group`}
+              className="bg-[#FAF9F6] hover:bg-[#F3F2ED] border border-[#EFECE4] rounded-xl p-2.5 text-left transition cursor-pointer active:scale-95 group"
               title="Ketuk untuk melihat riwayat hari kerja & izin/alpa"
             >
-              <div className="text-[9.5px] font-bold uppercase tracking-wider text-slate-400 group-hover:text-blue-300 transition truncate">
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-[#71716A] truncate">
                 Hari Kerja
               </div>
-              <div className="text-lg font-black text-white mt-0.5 leading-none">
+              <div className="text-lg font-bold tabular-nums text-[#18181B] mt-0.5 leading-none">
                 {workDays}
               </div>
-              <div className="text-[9.5px] text-blue-400/90 mt-1 truncate font-medium">
+              <div className="text-[10px] text-sky-700 mt-1 truncate font-medium">
                 Cek hari →
               </div>
             </button>
@@ -909,22 +909,22 @@ export default function KioskPortalScreen({
             <button
               type="button"
               onClick={onOpenPendingPoints}
-              className="w-full mt-2 bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/45 rounded-2xl px-3 py-2 flex items-center justify-between gap-2 text-left transition cursor-pointer"
+              className="w-full mt-2 bg-rose-50 hover:bg-rose-100/70 border border-rose-200 rounded-2xl px-3 py-2 flex items-center justify-between gap-2 text-left transition cursor-pointer"
             >
               <div className="flex items-center gap-2 min-w-0">
-                <span className="w-6 h-6 rounded-lg bg-rose-500 text-white flex items-center justify-center shrink-0">
+                <span className="w-6 h-6 rounded-lg bg-rose-600 text-white flex items-center justify-center shrink-0">
                   <AlertTriangle className="w-3.5 h-3.5" />
                 </span>
                 <div className="min-w-0">
-                  <div className="text-[11.5px] font-black text-rose-200 truncate">
+                  <div className="text-[11.5px] font-bold text-rose-900 truncate">
                     {pendingPointsCount} Poin Baru Perlu Dikonfirmasi
                   </div>
-                  <div className="text-[10px] text-rose-300/80 truncate">
+                  <div className="text-[10px] text-rose-700 truncate">
                     Ketuk untuk membaca detail sanksi/apresiasi
                   </div>
                 </div>
               </div>
-              <span className="px-2 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-bold shrink-0">
+              <span className="px-2 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-semibold shrink-0">
                 Konfirmasi →
               </span>
             </button>
@@ -935,25 +935,25 @@ export default function KioskPortalScreen({
             <button
               type="button"
               onClick={onOpenAnnouncements}
-              className="w-full mt-2 bg-gradient-to-r from-amber-500/25 via-amber-500/15 to-amber-600/25 hover:from-amber-500/35 hover:to-amber-600/35 border-2 border-amber-400/60 rounded-2xl px-3 py-2.5 flex items-center justify-between gap-2.5 text-left transition-all shadow-lg shadow-amber-500/10 cursor-pointer animate-pulse"
+              className="w-full mt-2 bg-amber-50 hover:bg-amber-100/70 border border-amber-200 rounded-2xl px-3 py-2.5 flex items-center justify-between gap-2.5 text-left transition-all cursor-pointer"
             >
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-7 h-7 rounded-xl bg-amber-400 text-slate-950 flex items-center justify-center shrink-0 font-black shadow">
-                  <Megaphone className="w-4 h-4 stroke-[2.5]" />
+                <div className="w-7 h-7 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                  <Megaphone className="w-4 h-4 stroke-[2]" />
                 </div>
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5">
-                    <span className="text-[11.5px] font-black text-amber-200">PENGUMUMAN BARU</span>
-                    <span className="px-1.5 py-0.2 rounded-full bg-amber-400 text-slate-950 text-[9px] font-black">
+                    <span className="text-[11px] font-bold text-amber-900">PENGUMUMAN BARU</span>
+                    <span className="px-1.5 py-0.2 rounded-full bg-amber-200 text-amber-900 text-[9px] font-bold">
                       {unreadAnnouncementsCount} Belum Dibaca
                     </span>
                   </div>
-                  <div className="text-[10.5px] font-medium text-slate-200 truncate mt-0.5">
+                  <div className="text-[11px] font-medium text-[#3F3F3A] truncate mt-0.5">
                     {latestAnnouncementTitle}
                   </div>
                 </div>
               </div>
-              <span className="px-2.5 py-1 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-[10.5px] font-black shrink-0 transition">
+              <span className="px-2.5 py-1 rounded-xl bg-amber-200/70 text-amber-950 text-[10.5px] font-semibold shrink-0 transition">
                 Buka →
               </span>
             </button>
@@ -961,19 +961,19 @@ export default function KioskPortalScreen({
             <button
               type="button"
               onClick={onOpenAnnouncements}
-              className="w-full mt-2 bg-[#141822] hover:bg-[#1a202c] border border-white/10 rounded-2xl px-3 py-1.5 flex items-center justify-between gap-2 text-left transition cursor-pointer"
+              className="w-full mt-2 bg-[#FAF9F6] hover:bg-[#F3F2ED] border border-[#E7E5DE] rounded-2xl px-3 py-2 flex items-center justify-between gap-2 text-left transition cursor-pointer"
             >
               <div className="flex items-center gap-2 min-w-0">
-                <div className="w-5 h-5 rounded-lg bg-amber-500/20 text-amber-300 flex items-center justify-center shrink-0">
-                  <Megaphone className="w-3 h-3" />
+                <div className="w-6 h-6 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                  <Megaphone className="w-3.5 h-3.5" />
                 </div>
                 <div className="min-w-0">
-                  <span className="text-[10.5px] font-bold text-slate-300 truncate block">
-                    📢 {latestAnnouncementTitle}
+                  <span className="text-[11px] font-semibold text-[#18181B] truncate block">
+                    {latestAnnouncementTitle}
                   </span>
                 </div>
               </div>
-              <span className="text-[9.5px] font-bold text-amber-300 shrink-0">
+              <span className="text-[10.5px] font-semibold text-[#71716A] shrink-0">
                 Lihat →
               </span>
             </button>
@@ -981,15 +981,15 @@ export default function KioskPortalScreen({
         </section>
         </div>
 
-        {/* RIGHT COLUMN (Desktop): Hero Attendance & Bento Menu */}
+        {/* RIGHT COLUMN (Desktop): Hero Attendance & Refined Action Hub */}
         <div className="lg:col-span-7 space-y-3.5">
-        <section className={`${staffTheme?.cardBg || 'bg-[#121725]/85 backdrop-blur-xl'} ${staffTheme?.cardBorder || 'border-white/[0.09]'} border rounded-3xl p-3.5 sm:p-4 shadow-[0_18px_45px_-12px_rgba(0,0,0,0.75)] space-y-2.5 transition-all duration-300`}>
-          <div className="flex items-center justify-between border-b border-white/[0.06] pb-2">
-            <span className="text-xs font-black uppercase tracking-wider text-slate-200 flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+        <section className="bg-white border border-[#E7E5DE] rounded-2xl p-4 shadow-[0_1px_2px_rgba(20,20,19,0.04),0_8px_24px_-12px_rgba(20,20,19,0.08)] space-y-3 transition-all duration-300">
+          <div className="flex items-center justify-between border-b border-[#EFECE4] pb-2.5">
+            <span className="text-xs font-semibold text-[#3F3F3A] flex items-center gap-2">
+              <span className={`w-2 h-2 rounded-full ${activeShift ? 'bg-emerald-500 animate-pulse' : 'bg-[#18181B]'}`} />
               <span>Absensi Shift Hari Ini</span>
             </span>
-            <span className="text-[11px] font-bold text-slate-400 font-mono">
+            <span className="px-2 py-0.5 rounded-md bg-[#F3F2ED] text-[11px] font-semibold text-[#52524B] font-mono">
               {activeShift ? 'Shift Aktif Berjalan' : 'Siap Bertugas'}
             </span>
           </div>
@@ -1000,22 +1000,20 @@ export default function KioskPortalScreen({
               type="button"
               onClick={handleClickCheckIn}
               disabled={Boolean(activeShift)}
-              className={`w-full px-4 py-3 rounded-2xl flex items-center justify-between text-xs font-black transition ${
+              className={`w-full px-4 py-3.5 rounded-xl flex items-center justify-between text-xs font-semibold transition ${
                 activeShift
-                  ? 'bg-black/30 text-slate-500 border border-white/5 cursor-not-allowed'
-                  : `${staffTheme?.primaryBtn || 'bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-lg shadow-emerald-500/25'} active:scale-[0.98] cursor-pointer`
+                  ? 'bg-[#FAF9F6] text-[#8E8E86] border border-[#E7E5DE] cursor-not-allowed'
+                  : 'bg-gradient-to-b from-[#1F2937] to-[#111827] hover:from-[#273446] hover:to-[#161F2E] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_6px_18px_-4px_rgba(17,24,39,0.35)] active:scale-[0.98] cursor-pointer'
               }`}
             >
               <span className="flex items-center gap-2.5">
                 <LogIn className="w-4 h-4 shrink-0" />
                 <span className="text-sm">
-                  {activeShift ? '✓ Sudah Absen Masuk' : 'Absen Masuk Sekarang'}
+                  {activeShift ? 'Sudah Absen Masuk' : 'Absen Masuk Sekarang'}
                 </span>
               </span>
               {!activeShift && (
-                <span className={`px-2.5 py-1 rounded-xl text-[11px] font-extrabold shrink-0 shadow-sm ${
-                  staffTheme?.primaryBtnBadge || 'bg-slate-950/20 text-slate-950'
-                }`}>
+                <span className="px-2.5 py-1 rounded-lg bg-white/15 text-white text-[11px] font-medium shrink-0">
                   Foto Selfie →
                 </span>
               )}
@@ -1026,17 +1024,17 @@ export default function KioskPortalScreen({
               type="button"
               onClick={handleClickBreak}
               disabled={!canClickBreak}
-              className={`w-full px-4 py-3 rounded-2xl flex items-center justify-between text-xs font-black transition border ${
+              className={`w-full px-4 py-2.5 rounded-xl flex items-center justify-between text-xs font-semibold transition border ${
                 !canClickBreak
-                  ? 'bg-black/25 text-slate-600 border-white/5 cursor-not-allowed'
+                  ? 'bg-[#FAF9F6] text-[#A1A1AA] border-[#EFECE4] cursor-not-allowed'
                   : isOnBreak
-                  ? 'bg-amber-400 hover:bg-amber-300 text-slate-950 border-amber-300 shadow-lg shadow-amber-400/25 cursor-pointer animate-pulse'
-                  : `${staffTheme?.secondaryBtn || 'bg-[#222836] hover:bg-[#2b3345] text-slate-100 border-white/10'} cursor-pointer active:scale-[0.98]`
+                  ? 'bg-amber-500 hover:bg-amber-600 text-white border-amber-500 shadow-sm cursor-pointer animate-pulse'
+                  : 'bg-[#FAF9F6] hover:bg-[#F3F2ED] text-[#18181B] border-[#E7E5DE] cursor-pointer active:scale-[0.98]'
               }`}
             >
               <span className="flex items-center gap-2.5">
                 <Coffee className="w-4 h-4 shrink-0" />
-                <span className="text-sm">
+                <span className="text-xs sm:text-sm">
                   {isOnBreak
                     ? 'Selesai Istirahat (Break)'
                     : hasTakenBreak
@@ -1044,7 +1042,7 @@ export default function KioskPortalScreen({
                     : 'Ambil Istirahat'}
                 </span>
               </span>
-              <span className="font-mono text-xs font-extrabold shrink-0">
+              <span className="font-mono text-xs font-semibold shrink-0">
                 {isOnBreak
                   ? `${formatTimerSeconds(breakElapsedSec)} →`
                   : canClickBreak
@@ -1057,23 +1055,23 @@ export default function KioskPortalScreen({
             <button
               type="button"
               onClick={handleClickCheckOut}
-              className={`w-full px-4 py-3 rounded-2xl flex items-center justify-between text-xs font-black transition border ${
+              className={`w-full px-4 py-2.5 rounded-xl flex items-center justify-between text-xs font-semibold transition border ${
                 !activeShift
-                  ? 'bg-[#12151d] text-slate-600 border-white/5 cursor-not-allowed'
+                  ? 'bg-[#FAF9F6] text-[#A1A1AA] border-[#EFECE4] cursor-not-allowed'
                   : checkoutLock.locked
-                  ? 'bg-[#151821] text-slate-400 border-white/10 cursor-not-allowed'
-                  : 'bg-rose-500 hover:bg-rose-400 text-white border-rose-400/50 shadow-lg shadow-rose-500/25 active:scale-[0.98] cursor-pointer'
+                  ? 'bg-[#FAF9F6] text-[#71716A] border-[#E7E5DE] cursor-not-allowed'
+                  : 'bg-rose-600 hover:bg-rose-700 text-white border-rose-600 shadow-sm active:scale-[0.98] cursor-pointer'
               }`}
             >
               <span className="flex items-center gap-2.5 min-w-0">
                 {checkoutLock.locked || !activeShift ? (
-                  <Lock className="w-4 h-4 shrink-0 text-slate-500" />
+                  <Lock className="w-4 h-4 shrink-0 text-[#A1A1AA]" />
                 ) : (
                   <LogOut className="w-4 h-4 shrink-0" />
                 )}
-                <span className="text-sm truncate">Absen Pulang (Check-Out)</span>
+                <span className="text-xs sm:text-sm truncate">Absen Pulang (Check-Out)</span>
               </span>
-              <span className="text-xs shrink-0 font-bold">
+              <span className="text-xs shrink-0 font-semibold">
                 {!activeShift
                   ? '—'
                   : checkoutLock.locked
@@ -1088,14 +1086,14 @@ export default function KioskPortalScreen({
 
         {/* Notice Peringatan Wajah Kurang Sesuai */}
         {activeShift && ((activeShift.flags || []).includes('FLAG_FACE_MISMATCH') || activeShift.face_recog_status === 'MISMATCH') && (
-          <div className="bg-amber-950/70 border border-amber-500/40 rounded-2xl p-3 flex items-center justify-between gap-2.5 animate-fade-in shadow-md">
+          <div className="bg-amber-50 border border-amber-200 rounded-2xl p-3 flex items-center justify-between gap-2.5 animate-fade-in">
             <div className="flex items-center gap-2 min-w-0">
-              <div className="w-7 h-7 rounded-lg bg-amber-500/20 text-amber-400 border border-amber-500/40 flex items-center justify-center shrink-0">
+              <div className="w-7 h-7 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
                 <AlertTriangle className="w-3.5 h-3.5" />
               </div>
               <div className="min-w-0 text-left">
-                <h4 className="text-[11.5px] font-bold text-amber-300 leading-tight">Wajah Selfie Kurang Sesuai</h4>
-                <p className="text-[10px] text-amber-200/80 leading-tight mt-0.5">
+                <h4 className="text-[11.5px] font-bold text-amber-900 leading-tight">Wajah Selfie Kurang Sesuai</h4>
+                <p className="text-[10.5px] text-amber-800/80 leading-tight mt-0.5">
                   Kemiripan rendah. Perbarui foto master di tempat terang.
                 </p>
               </div>
@@ -1103,29 +1101,29 @@ export default function KioskPortalScreen({
             <button
               type="button"
               onClick={onOpenFaceRegistration}
-              className="px-2.5 py-1 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-[10.5px] font-bold shrink-0 transition cursor-pointer"
+              className="px-2.5 py-1 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-[10.5px] font-semibold shrink-0 transition cursor-pointer"
             >
               Update
             </button>
           </div>
         )}
 
-        {/* Mandatory Face Biometrics Registration Alert (Hanya jika belum daftar sama sekali) */}
+        {/* Mandatory Face Biometrics Registration Alert */}
         {!hasRegisteredBiometrics && (
-          <div className="bg-gradient-to-r from-indigo-950/80 via-[#1e2238] to-purple-950/80 border border-indigo-400/40 rounded-3xl p-3.5 shadow-xl flex items-center justify-between gap-3 animate-fade-in">
+          <div className="bg-white border border-[#E7E5DE] rounded-2xl p-3.5 shadow-sm flex items-center justify-between gap-3 animate-fade-in">
             <div className="flex items-center gap-3 min-w-0">
-              <div className="w-9 h-9 rounded-2xl bg-indigo-500 text-white flex items-center justify-center shrink-0 shadow-lg shadow-indigo-500/30">
+              <div className="w-9 h-9 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0">
                 <ShieldCheck className="w-4 h-4" />
               </div>
               <div className="min-w-0">
-                <h3 className="text-xs sm:text-sm font-black text-white">Daftarkan Wajah Biometrik Anda</h3>
-                <p className="text-[10.5px] text-indigo-200 truncate mt-0.5">Wajib 1x sebelum melakukan absensi masuk</p>
+                <h3 className="text-xs sm:text-sm font-bold text-[#18181B]">Daftarkan Wajah Biometrik Anda</h3>
+                <p className="text-[10.5px] text-[#71716A] truncate mt-0.5">Wajib 1x sebelum melakukan absensi masuk</p>
               </div>
             </div>
             <button
               type="button"
               onClick={onOpenFaceRegistration}
-              className="px-3 py-1.5 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white text-xs font-black shadow-lg shadow-indigo-500/25 shrink-0 transition cursor-pointer active:scale-95"
+              className="px-3 py-1.5 rounded-xl bg-[#18181B] hover:bg-[#27272A] text-white text-xs font-semibold shrink-0 transition cursor-pointer active:scale-95"
             >
               Daftar →
             </button>
@@ -1133,196 +1131,158 @@ export default function KioskPortalScreen({
         )}
 
         {/* =========================================================
-            3. LAYANAN & FITUR UTAMA (2x2 Balanced Bento Grid)
+            3. HIGHLIGHT ACTIONS (2 Primary Cards)
            ========================================================= */}
-        <div className="grid grid-cols-2 gap-2.5">
-          {/* A. LAPOR INTEGRITAS */}
-          <button
-            type="button"
-            onClick={onOpenStaffReportModal}
-            className="bg-gradient-to-br from-rose-950/80 via-[#21161a] to-[#171318] hover:bg-rose-900/30 border border-rose-500/40 rounded-2xl p-3 flex flex-col justify-between text-left shadow-lg transition active:scale-[0.98] cursor-pointer min-h-[110px]"
-          >
-            <div className="flex items-center justify-between w-full">
-              <div className="w-8 h-8 rounded-xl bg-rose-500 text-white flex items-center justify-center shadow-md shadow-rose-900/50">
-                <ShieldAlert className="w-4 h-4 stroke-[2.5]" />
-              </div>
-              <span className="px-2 py-0.5 rounded-full bg-rose-500/25 text-rose-300 font-extrabold text-[9.5px] border border-rose-400/30">
-                +Point
-              </span>
-            </div>
-            <div className="mt-2.5">
-              <div className="text-xs font-black text-white">🚨 LAPOR Integritas</div>
-              <div className="text-[10.5px] text-rose-200/80 mt-0.5 line-clamp-1">
-                Peraturan &amp; SOP (Anonim)
-              </div>
-            </div>
-          </button>
-
-          {/* B. KUIS MINGGUAN (LuckyCat Only) / ALTERNATIVE FOR JP */}
-          {String(staff?.venue || '').toLowerCase().includes('lucky') ? (
-            <button
-              type="button"
-              onClick={onOpenStaffQuizModal}
-              className="bg-gradient-to-br from-amber-950/70 via-[#221c15] to-[#171615] hover:bg-amber-900/30 border border-amber-500/40 rounded-2xl p-3 flex flex-col justify-between text-left shadow-lg transition active:scale-[0.98] cursor-pointer min-h-[110px]"
-            >
-              <div className="flex items-center justify-between w-full">
-                <div className="w-8 h-8 rounded-xl bg-amber-500/20 text-amber-300 border border-amber-400/30 flex items-center justify-center">
-                  <BookOpen className="w-4 h-4" />
-                </div>
-                <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-extrabold text-[9.5px] border border-amber-400/30">
-                  Wajib 1x
-                </span>
-              </div>
-              <div className="mt-2.5">
-                <div className="text-xs font-black text-white">📝 Kuis Mingguan</div>
-                <div className="text-[10.5px] text-amber-200/80 mt-0.5 line-clamp-1">
-                  10 Soal • Fleksibel Kapan Saja
-                </div>
-              </div>
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={onOpenLeaderboard}
-              className="relative overflow-hidden bg-gradient-to-br from-[#2c220f] via-[#211a0d] to-[#141824] hover:from-[#3a2d14] hover:to-[#1a2233] border-2 border-amber-400/60 hover:border-amber-400 rounded-2xl p-3 flex flex-col justify-between text-left shadow-xl shadow-amber-950/50 transition-all duration-200 active:scale-[0.98] cursor-pointer min-h-[110px] group"
-            >
-              <div className="absolute -top-6 -right-6 w-16 h-16 bg-amber-400/15 rounded-full blur-xl pointer-events-none" />
-              <div className="flex items-center justify-between w-full relative z-10">
-                <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 text-slate-950 flex items-center justify-center shadow-md shadow-amber-500/30 group-hover:scale-110 transition-transform">
-                  <Crown className="w-4 h-4 text-slate-950 stroke-[2.5]" />
-                </div>
-                <span className="px-2 py-0.5 rounded-full bg-gradient-to-r from-amber-400/25 to-yellow-400/20 text-amber-300 font-black text-[9.5px] border border-amber-400/40 shadow-sm flex items-center gap-1">
-                  <span>👑</span> TOP RANK
-                </span>
-              </div>
-              <div className="mt-2.5 relative z-10">
-                <div className="text-xs font-black text-amber-100 flex items-center gap-1">
-                  Leaderboard <span className="text-amber-400">★</span>
-                </div>
-                <div className="text-[10.5px] text-amber-200/80 mt-0.5 line-clamp-1 font-medium">
-                  Klasemen Juara Tim
-                </div>
-              </div>
-            </button>
-          )}
-
+        <div className="grid grid-cols-2 gap-3">
           {/* C. PENGAJUAN (Izin, Cuti, Sakit, Pulang Awal) */}
           <button
             type="button"
             onClick={onOpenStaffLeaveModal}
-            className={`${staffTheme?.bentoCard || 'bg-[#181d26] hover:bg-[#202734] border border-sky-400/30'} rounded-2xl p-3 flex flex-col justify-between text-left shadow-lg transition active:scale-[0.98] cursor-pointer min-h-[110px]`}
+            className="bg-white hover:bg-[#FAF9F6] border border-[#E7E5DE] hover:border-[#C9C6BC] rounded-2xl p-3.5 text-left shadow-[0_1px_2px_rgba(20,20,19,0.04)] transition active:scale-[0.98] cursor-pointer flex items-start gap-3"
           >
-            <div className="flex items-center justify-between w-full">
-              <div className={`w-8 h-8 rounded-xl flex items-center justify-center ${staffTheme?.bentoIconBg || 'bg-sky-500/20 text-sky-300 border border-sky-400/30'}`}>
-                <FileText className="w-4 h-4" />
-              </div>
-              {leaveUpdateCount > 0 ? (
-                <span className="px-2 py-0.5 rounded-full bg-sky-400 text-slate-950 font-black text-[9.5px]">
-                  {leaveUpdateCount} Update
-                </span>
-              ) : (
-                <span className={`text-[10.5px] font-bold ${staffTheme?.accentLink || 'text-sky-400'}`}>Buat →</span>
-              )}
+            <div className="w-9 h-9 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center shrink-0">
+              <FileText className="w-4 h-4" />
             </div>
-            <div className="mt-2.5">
-              <div className="text-xs font-black text-white">Pengajuan</div>
-              <div className="text-[10.5px] text-slate-400 mt-0.5 line-clamp-1">
-                Izin, Sakit, Cuti, Pulang Awal
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center justify-between gap-1">
+                <span className="text-xs font-semibold text-[#18181B] truncate">Pengajuan Izin</span>
+                {leaveUpdateCount > 0 && (
+                  <span className="px-1.5 py-0.5 rounded-full bg-sky-600 text-white font-bold text-[9px] shrink-0">
+                    {leaveUpdateCount}
+                  </span>
+                )}
+              </div>
+              <div className="text-[11px] text-[#71716A] mt-0.5 truncate">
+                Izin, sakit, cuti, pulang awal
               </div>
             </div>
           </button>
-
-          {/* C2. JADWAL ROSTER & CAPTAIN ROSTER (Hidden for Management & View Only unless Captain) */}
-          {onOpenRosterModal && (staff?.is_captain || (!String(staff?.division || '').toLowerCase().includes('management') && !String(staff?.role || '').toLowerCase().includes('view only'))) && (
-            <button
-              type="button"
-              onClick={() => onOpenRosterModal(staff?.is_captain ? 'CAPTAIN' : 'MY')}
-              className={`${staffTheme?.bentoCard || 'bg-[#181d26] hover:bg-[#202734] border border-emerald-400/30'} rounded-2xl p-3 flex flex-col justify-between text-left shadow-lg transition active:scale-[0.98] cursor-pointer min-h-[110px]`}
-            >
-              <div className="flex items-center justify-between w-full">
-                <div className={`w-8 h-8 rounded-xl flex items-center justify-center ${staffTheme?.bentoIconBg || 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/30'}`}>
-                  <Calendar className="w-4 h-4" />
-                </div>
-                {staff?.is_captain ? (
-                  <span className="px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 font-black text-[9.5px]">
-                    ⭐ Captain
-                  </span>
-                ) : (
-                  <span className="text-[10.5px] font-bold text-emerald-400">Lihat →</span>
-                )}
-              </div>
-              <div className="mt-2.5">
-                <div className="text-xs font-black text-white">
-                  {staff?.is_captain ? 'Roster Divisi' : 'Jadwal Saya'}
-                </div>
-                <div className="text-[10.5px] text-slate-400 mt-0.5 line-clamp-1">
-                  {staff?.is_captain ? 'Atur jadwal & tukar shift' : 'Cek jadwal & tukar shift'}
-                </div>
-              </div>
-            </button>
-          )}
 
           {/* D. SCAN QR TOILET */}
           <button
             type="button"
             onClick={onSelectToilet}
-            className={`${staffTheme?.bentoCard || 'bg-[#181d26] hover:bg-[#202734] border border-teal-400/30'} rounded-2xl p-3 flex flex-col justify-between text-left shadow-lg transition active:scale-[0.98] cursor-pointer min-h-[110px]`}
+            className="bg-white hover:bg-[#FAF9F6] border border-[#E7E5DE] hover:border-[#C9C6BC] rounded-2xl p-3.5 text-left shadow-[0_1px_2px_rgba(20,20,19,0.04)] transition active:scale-[0.98] cursor-pointer flex items-start gap-3"
           >
-            <div className="flex items-center justify-between w-full">
-              <div className={`w-8 h-8 rounded-xl flex items-center justify-center ${staffTheme?.bentoIconBg || 'bg-teal-500/20 text-teal-300 border border-teal-400/30'}`}>
-                <QrCode className="w-4 h-4" />
-              </div>
-              <span className={`text-[10.5px] font-bold ${staffTheme?.accentLink || 'text-teal-400'}`}>Scan →</span>
+            <div className="w-9 h-9 rounded-xl bg-teal-100 text-teal-700 flex items-center justify-center shrink-0">
+              <QrCode className="w-4 h-4" />
             </div>
-            <div className="mt-2.5">
-              <div className="text-xs font-black text-white">Cek Restroom</div>
-              <div className="text-[10.5px] text-slate-400 mt-0.5 line-clamp-1">
-                Scan checklist per 2 jam
+            <div className="min-w-0 flex-1">
+              <div className="text-xs font-semibold text-[#18181B] truncate">Cek Restroom</div>
+              <div className="text-[11px] text-[#71716A] mt-0.5 truncate">
+                Scan QR checklist per 2 jam
               </div>
             </div>
           </button>
+        </div>
 
-          {/* D2. APRESIASI TIM (BINTANG / KUDOS) */}
-          {onOpenKudosModal && (
-            <button
-              type="button"
-              onClick={onOpenKudosModal}
-              className={`${staffTheme?.bentoCard || 'bg-[#121725]/85 hover:bg-amber-500/[0.08] border border-amber-400/35'} rounded-2xl p-3 flex flex-col justify-between text-left shadow-lg transition active:scale-[0.98] cursor-pointer min-h-[110px]`}
-            >
-              <div className="flex items-center justify-between w-full">
-                <div className="w-8 h-8 rounded-xl flex items-center justify-center bg-amber-500/20 text-amber-300 border border-amber-400/35">
-                  <Star className="w-4 h-4 fill-amber-300/60" />
-                </div>
-                <span className="text-[10.5px] font-bold text-amber-300">Kirim ★ →</span>
-              </div>
-              <div className="mt-2.5">
-                <div className="text-xs font-black text-white">Apresiasi Tim ★</div>
-                <div className="text-[10.5px] text-amber-200/75 mt-0.5 line-clamp-1">
-                  Beri bintang ke rekan kerja
-                </div>
-              </div>
-            </button>
-          )}
-
+        {/* =========================================================
+            4. GROUPED ACTION HUB (Clean Hairline List)
+           ========================================================= */}
+        <div className="bg-white border border-[#E7E5DE] rounded-2xl overflow-hidden divide-y divide-[#EFECE4] shadow-[0_1px_2px_rgba(20,20,19,0.04)]">
           {/* D3. SARAN, MASUKAN & IDE */}
           {onOpenSuggestionModal && (
             <button
               type="button"
               onClick={onOpenSuggestionModal}
-              className={`${staffTheme?.bentoCard || 'bg-[#121725]/85 hover:bg-indigo-500/[0.1] border border-indigo-400/35'} rounded-2xl p-3 flex flex-col justify-between text-left shadow-lg transition active:scale-[0.98] cursor-pointer min-h-[110px]`}
+              className="w-full px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#FAF9F6] transition text-left cursor-pointer"
             >
-              <div className="flex items-center justify-between w-full">
-                <div className="w-8 h-8 rounded-xl flex items-center justify-center bg-indigo-500/20 text-indigo-300 border border-indigo-400/35">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-8 h-8 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0">
                   <Lightbulb className="w-4 h-4" />
                 </div>
-                <span className="text-[10.5px] font-bold text-indigo-300">+Poin →</span>
-              </div>
-              <div className="mt-2.5">
-                <div className="text-xs font-black text-white">Saran &amp; Ide 💡</div>
-                <div className="text-[10.5px] text-indigo-200/75 mt-0.5 line-clamp-1">
-                  Berikan masukan / ide
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold text-[#18181B]">Saran, Masukan &amp; Ide</div>
+                  <div className="text-[11px] text-[#71716A] truncate">Kirim ide terbuka atau anonim untuk tim</div>
                 </div>
               </div>
+              <span className="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 text-[10.5px] font-semibold shrink-0">+Poin</span>
+            </button>
+          )}
+
+          {/* C2. JADWAL ROSTER & CAPTAIN ROSTER */}
+          {onOpenRosterModal && (staff?.is_captain || (!String(staff?.division || '').toLowerCase().includes('management') && !String(staff?.role || '').toLowerCase().includes('view only'))) && (
+            <button
+              type="button"
+              onClick={() => onOpenRosterModal(staff?.is_captain ? 'CAPTAIN' : 'MY')}
+              className="w-full px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#FAF9F6] transition text-left cursor-pointer"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+                  <Calendar className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold text-[#18181B] flex items-center gap-1.5">
+                    <span>{staff?.is_captain ? 'Roster Divisi' : 'Jadwal Saya'}</span>
+                    {staff?.is_captain && (
+                      <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[9.5px] font-bold">
+                        Captain
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-[11px] text-[#71716A] truncate">
+                    {staff?.is_captain ? 'Atur jadwal & tukar shift' : 'Cek jadwal & tukar shift'}
+                  </div>
+                </div>
+              </div>
+              <span className="text-xs text-[#71716A] shrink-0">→</span>
+            </button>
+          )}
+
+          {/* D2. APRESIASI TIM */}
+          {onOpenKudosModal && (
+            <button
+              type="button"
+              onClick={onOpenKudosModal}
+              className="w-full px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#FAF9F6] transition text-left cursor-pointer"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-8 h-8 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                  <Star className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold text-[#18181B]">Apresiasi Tim</div>
+                  <div className="text-[11px] text-[#71716A] truncate">Beri bintang apresiasi ke rekan kerja</div>
+                </div>
+              </div>
+              <span className="text-xs text-[#71716A] shrink-0">→</span>
+            </button>
+          )}
+
+          {/* B. KUIS MINGGUAN (LuckyCat) / LEADERBOARD (JP) */}
+          {String(staff?.venue || '').toLowerCase().includes('lucky') ? (
+            <button
+              type="button"
+              onClick={onOpenStaffQuizModal}
+              className="w-full px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#FAF9F6] transition text-left cursor-pointer"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-8 h-8 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                  <BookOpen className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold text-[#18181B]">Kuis Mingguan</div>
+                  <div className="text-[11px] text-[#71716A] truncate">10 soal fleksibel kapan saja</div>
+                </div>
+              </div>
+              <span className="px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 text-[10.5px] font-semibold shrink-0">Wajib 1x</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={onOpenLeaderboard}
+              className="w-full px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#FAF9F6] transition text-left cursor-pointer"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-8 h-8 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                  <Crown className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold text-[#18181B]">Leaderboard Tim</div>
+                  <div className="text-[11px] text-[#71716A] truncate">Klasemen juara &amp; bonus bulanan</div>
+                </div>
+              </div>
+              <span className="text-xs text-[#71716A] shrink-0">→</span>
             </button>
           )}
 
@@ -1330,118 +1290,111 @@ export default function KioskPortalScreen({
           <button
             type="button"
             onClick={onOpenOvertimeModal}
-            className={`col-span-2 rounded-2xl p-3 flex items-center justify-between gap-3 text-left shadow-lg transition active:scale-[0.99] cursor-pointer border ${
-              activeOvertime
-                ? 'bg-gradient-to-r from-violet-950/90 via-[#1f1b38] to-[#171625] border-violet-400/70 shadow-violet-900/30 animate-pulse'
-                : `${staffTheme?.bentoCard || 'bg-[#181d26] hover:bg-[#202734] border-violet-400/30'}`
+            className={`w-full px-4 py-3 flex items-center justify-between gap-3 transition text-left cursor-pointer ${
+              activeOvertime ? 'bg-violet-50/70 hover:bg-violet-50' : 'hover:bg-[#FAF9F6]'
             }`}
           >
             <div className="flex items-center gap-3 min-w-0">
-              <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
-                activeOvertime
-                  ? 'bg-violet-500 text-white shadow-md shadow-violet-500/40'
-                  : 'bg-violet-500/20 text-violet-300 border border-violet-400/30'
+              <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
+                activeOvertime ? 'bg-violet-600 text-white' : 'bg-violet-100 text-violet-700'
               }`}>
                 <Clock className="w-4 h-4" />
               </div>
               <div className="min-w-0">
-                <div className="text-xs font-black text-white flex items-center gap-1.5">
+                <div className="text-xs font-semibold text-[#18181B] flex items-center gap-1.5">
                   <span>{activeOvertime ? 'Lembur Sedang Berjalan' : 'Pengajuan Lembur'}</span>
                   {activeOvertime && (
-                    <span className="px-2 py-0.5 rounded-full bg-violet-400 text-slate-950 text-[9px] font-black">
-                      LIVE
-                    </span>
+                    <span className="px-1.5 py-0.5 rounded bg-violet-600 text-white text-[9px] font-bold">LIVE</span>
                   )}
                 </div>
-                <div className="text-[10.5px] text-slate-300/80 mt-0.5 truncate">
+                <div className="text-[11px] text-[#71716A] truncate">
                   {activeOvertime
                     ? `Mulai ${activeOvertime.start_time_hm} WITA • Ketuk untuk Foto Pulang Lembur`
-                    : 'Lembur hari ini (foto datang & pulang) atau susulan hari terlewat'}
+                    : 'Foto datang & pulang atau pengajuan susulan'}
                 </div>
               </div>
             </div>
-            <span className="px-2.5 py-1 rounded-xl bg-violet-500/20 text-violet-200 border border-violet-400/30 text-[10.5px] font-black shrink-0">
-              {activeOvertime ? 'Selesai →' : 'Buka →'}
-            </span>
+            <span className="text-xs font-medium text-[#71716A] shrink-0">{activeOvertime ? 'Selesai →' : '→'}</span>
+          </button>
+
+          {/* A. LAPOR INTEGRITAS */}
+          <button
+            type="button"
+            onClick={onOpenStaffReportModal}
+            className="w-full px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#FAF9F6] transition text-left cursor-pointer"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-8 h-8 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center shrink-0">
+                <ShieldAlert className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <div className="text-xs font-semibold text-[#18181B]">Lapor Integritas &amp; SOP</div>
+                <div className="text-[11px] text-[#71716A] truncate">Pelaporan pelanggaran secara anonim</div>
+              </div>
+            </div>
+            <span className="px-2 py-0.5 rounded-md bg-rose-50 text-rose-700 text-[10.5px] font-semibold shrink-0">+Poin</span>
           </button>
         </div>
 
         {/* =========================================================
-            4. PENGUMUMAN & LEADERBOARD (Full Width Compact Cards)
+            5. PENGUMUMAN & LEADERBOARD (Warm Light Compact Cards)
            ========================================================= */}
-        <div className="space-y-2 pt-1">
+        <div className="space-y-2.5 pt-1">
           {/* Pengumuman Operasional */}
           <button
             type="button"
             onClick={onOpenAnnouncements}
-            className={`w-full rounded-2xl p-3 flex items-center justify-between gap-2.5 text-left shadow-lg active:scale-[0.99] transition cursor-pointer border ${
+            className={`w-full rounded-2xl p-3.5 flex items-center justify-between gap-2.5 text-left active:scale-[0.99] transition cursor-pointer border shadow-[0_1px_2px_rgba(20,20,19,0.04)] ${
               unreadAnnouncementsCount > 0
-                ? 'bg-amber-500/15 hover:bg-amber-500/20 border-amber-400/50'
-                : `${staffTheme?.cardBg || 'bg-[#181d26]'} hover:brightness-110 ${staffTheme?.cardBorder || 'border-white/10'}`
+                ? 'bg-amber-50 hover:bg-amber-100/70 border-amber-200'
+                : 'bg-white hover:bg-[#FAF9F6] border-[#E7E5DE]'
             }`}
           >
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div
-                className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 border ${
-                  unreadAnnouncementsCount > 0
-                    ? 'bg-amber-500 text-slate-950 border-amber-300'
-                    : `${staffTheme?.bentoIconBg || 'bg-[#222836] text-amber-300 border-white/10'}`
-                }`}
-              >
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-8 h-8 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
                 <Megaphone className="w-4 h-4" />
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5">
-                  <span className="text-xs font-black text-white">Pengumuman</span>
+                  <span className="text-xs font-semibold text-[#18181B]">Pengumuman</span>
                   {unreadAnnouncementsCount > 0 && (
-                    <span className="px-1.5 py-0.2 rounded-full bg-amber-400 text-slate-950 text-[9px] font-black">
+                    <span className="px-1.5 py-0.2 rounded-full bg-amber-200 text-amber-900 text-[9.5px] font-bold">
                       {unreadAnnouncementsCount} Baru
                     </span>
                   )}
                 </div>
-                <div className="text-[11px] text-slate-400 truncate mt-0.5">
+                <div className="text-[11px] text-[#71716A] truncate mt-0.5">
                   {latestAnnouncementTitle}
                 </div>
               </div>
             </div>
-            <span
-              className={`px-2.5 py-1 rounded-xl text-[10.5px] font-bold shrink-0 border ${
-                unreadAnnouncementsCount > 0
-                  ? 'bg-amber-400 text-slate-950 border-amber-300'
-                  : `${staffTheme?.pillBorder || 'bg-[#222836] text-slate-200 border-white/10'}`
-              }`}
-            >
+            <span className="px-2.5 py-1 rounded-xl text-[10.5px] font-semibold shrink-0 border bg-[#FAF9F6] text-[#18181B] border-[#E7E5DE]">
               Baca →
             </span>
           </button>
 
-          {/* Leaderboard Tim (Tampil jika staf LuckyCat, posisi tetap, desain dibuat menonjol dengan Crown) */}
+          {/* Leaderboard Tim (LuckyCat) */}
           {String(staff?.venue || '').toLowerCase().includes('lucky') && (
             <button
               type="button"
               onClick={onOpenLeaderboard}
-              className="relative overflow-hidden w-full bg-gradient-to-r from-[#2c220f] via-[#211a0d] to-[#141824] hover:from-[#3a2d14] hover:to-[#1a2233] active:scale-[0.99] border-2 border-amber-400/60 hover:border-amber-400 rounded-2xl p-3 flex items-center justify-between gap-2.5 text-left shadow-xl shadow-amber-950/40 transition-all duration-200 cursor-pointer group"
+              className="w-full bg-white hover:bg-[#FAF9F6] active:scale-[0.99] border border-amber-200 rounded-2xl p-3.5 flex items-center justify-between gap-2.5 text-left shadow-[0_1px_2px_rgba(20,20,19,0.04)] transition-all duration-200 cursor-pointer"
             >
-              <div className="absolute -top-10 -right-10 w-24 h-24 bg-amber-400/15 rounded-full blur-2xl pointer-events-none" />
-              <div className="flex items-center gap-2.5 min-w-0 relative z-10">
-                <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 text-slate-950 flex items-center justify-center shrink-0 shadow-md shadow-amber-500/30 group-hover:scale-105 transition-transform">
-                  <Crown className="w-5 h-5 text-slate-950 stroke-[2.5]" />
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                  <Crown className="w-4 h-4" />
                 </div>
                 <div className="min-w-0">
-                  <div className="text-xs font-black text-amber-100 flex items-center gap-1.5">
+                  <div className="text-xs font-semibold text-[#18181B] flex items-center gap-1.5">
                     <span>Leaderboard &amp; Peringkat Juara</span>
-                    <span className="px-1.5 py-0.5 rounded-md bg-amber-400/20 text-amber-300 text-[9px] font-black border border-amber-400/40">
-                      👑 TOP
-                    </span>
                   </div>
-                  <div className="text-[11px] text-amber-200/80 truncate mt-0.5 font-medium">
+                  <div className="text-[11px] text-[#71716A] truncate mt-0.5">
                     Klasemen kedisiplinan &amp; perolehan poin tim
                   </div>
                 </div>
               </div>
-              <span className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-slate-950 font-black text-[11px] shadow-md shadow-amber-500/25 shrink-0 flex items-center gap-1">
-                <span>Cek Juara</span>
-                <span>→</span>
+              <span className="px-3 py-1.5 rounded-xl bg-amber-100 text-amber-900 font-semibold text-[11px] shrink-0">
+                Cek Juara →
               </span>
             </button>
           )}
@@ -1451,13 +1404,13 @@ export default function KioskPortalScreen({
             <button
               type="button"
               onClick={onOpenMonitoring}
-              className="w-full bg-[#181d26] hover:bg-[#202734] border border-emerald-500/30 rounded-2xl p-3 flex items-center justify-between text-xs font-bold text-slate-200 transition cursor-pointer shadow-md"
+              className="w-full bg-white hover:bg-[#FAF9F6] border border-[#E7E5DE] rounded-2xl p-3.5 flex items-center justify-between text-xs font-semibold text-[#18181B] transition cursor-pointer shadow-[0_1px_2px_rgba(20,20,19,0.04)]"
             >
-              <span className="flex items-center gap-2">
-                <Eye className="w-4 h-4 text-emerald-400" />
+              <span className="flex items-center gap-2.5">
+                <Eye className="w-4 h-4 text-emerald-700" />
                 <span>Pantau Laporan &amp; Live Dashboard Manajer</span>
               </span>
-              <span className="text-emerald-400 font-bold text-xs">Buka →</span>
+              <span className="text-emerald-700 font-semibold text-xs">Buka →</span>
             </button>
           )}
 

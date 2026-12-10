@@ -5,8 +5,8 @@
     -webkit-tap-highlight-color: transparent;
   }
   body {
-    background-color: #0f131a;
-    color: #e2e8f0;
+    background-color: #F5F4F0;
+    color: #18181B;
   }
   /* Eliminate 300ms mobile touch delay across all touch devices */
   button, a, input, select, textarea, [role="button"] {
@@ -27,20 +27,20 @@ body, button, input, select, textarea, span, p, h1, h2, h3, h4, h5, h6, label, d
   text-rendering: optimizeLegibility;
 }
 
-/* Custom sleek dark scrollbars */
+/* Custom sleek warm light scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #0f131a;
+  background: #F5F4F0;
 }
 ::-webkit-scrollbar-thumb {
-  background: #252d3d;
+  background: #D6D3C9;
   border-radius: 4px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #38455c;
+  background: #B8B4A7;
 }
 
 /* Dedicated Clean A4 Operational Timesheet Print Layout */

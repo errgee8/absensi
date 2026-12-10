@@ -22,34 +22,34 @@ export default function Navigation({
   }, []);
 
   return (
-    <header className="no-print sticky top-0 z-40 bg-[#0b0f19]/80 backdrop-blur-xl border-b border-white/[0.08] shadow-[0_8px_32px_rgba(0,0,0,0.45)]">
+    <header className="no-print sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-[#E7E5DE] shadow-[0_1px_2px_rgba(20,20,19,0.04)]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-16">
           {/* Logo & Venue Name */}
           <div className="flex items-center space-x-3">
             <img
-              src="/staff-portal-logo-light.png"
+              src="/staff-portal-logo.png"
               alt="Staff Portal by RyanGerrit"
-              className="h-10 w-auto object-contain"
+              className="h-9 w-auto object-contain"
             />
             <div>
               <div className="flex items-center space-x-2">
-                <span className="font-bold text-base sm:text-lg tracking-tight text-white">
-                  STAFF PORTAL
+                <span className="font-bold text-base sm:text-lg tracking-tight text-[#18181B]">
+                  Staff Portal
                 </span>
-                <span className="hidden sm:inline-block px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider bg-blue-950/80 text-blue-300 border border-blue-500/30 rounded-full">
-                  PWA Ready
+                <span className="hidden sm:inline-block px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider bg-[#F3F2ED] text-[#52524B] border border-[#E5E3DC] rounded-full">
+                  PWA
                 </span>
               </div>
-              <p className="text-xs text-slate-400 hidden sm:block font-medium">Lucky Cat &amp; JP Executive Karaoke</p>
+              <p className="text-xs text-[#71716A] hidden sm:block font-medium">Lucky Cat &amp; JP Executive Karaoke</p>
             </div>
           </div>
 
           {/* Right Controls: Realtime Clock (Manager view only to keep Staff login clean) & Secure Access */}
           <div className="flex items-center space-x-2 sm:space-x-3">
             {currentView === 'manager' && (
-              <div className="flex items-center space-x-1.5 px-3 py-1.5 bg-[#1b212d] rounded-xl border border-slate-700/80 text-xs font-mono font-bold text-blue-300 shadow-xs">
-                <Clock className="w-3.5 h-3.5 text-blue-400 stroke-[2.5]" />
+              <div className="flex items-center space-x-1.5 px-3 py-1.5 bg-[#FAF9F6] rounded-xl border border-[#E7E5DE] text-xs font-mono font-semibold text-[#18181B]">
+                <Clock className="w-3.5 h-3.5 text-[#71716A] stroke-[2]" />
                 <span>{timeStr || 'Memuat...'}</span>
               </div>
             )}
@@ -58,27 +58,28 @@ export default function Navigation({
             {currentView === 'manager' ? (
               <div className="flex items-center space-x-2">
                 {adminAuth?.role === 'VIEW_ONLY' ? (
-                  <span className="hidden sm:inline-flex items-center space-x-1 px-2.5 py-1 rounded-xl bg-indigo-950/80 text-indigo-300 border border-indigo-500/30 text-xs font-bold">
-                    <Eye className="w-3.5 h-3.5 text-indigo-400" />
-                    <span>View Only ({adminAuth?.staffName || 'Asst. Mgr'})</span>
+                  <span className="hidden sm:inline-flex items-center space-x-1 px-2.5 py-1 rounded-xl bg-[#FAF9F6] text-[#3F3F3A] border border-[#E7E5DE] text-xs font-semibold">
+                    <Eye className="w-3.5 h-3.5 text-[#71716A]" />
+                    <span>{adminAuth?.staffName || 'Assistant Manager'}</span>
                   </span>
                 ) : (
-                  <span className="hidden sm:inline-flex items-center space-x-1 px-2.5 py-1 rounded-xl bg-slate-800 text-slate-200 border border-slate-700 text-xs font-bold">
-                    <span>👑 Manager Full</span>
+                  <span className="hidden sm:inline-flex items-center space-x-1 px-2.5 py-1 rounded-xl bg-[#FAF9F6] text-[#18181B] border border-[#E7E5DE] text-xs font-semibold">
+                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
+                    <span>Manager</span>
                   </span>
                 )}
                 <button
                   onClick={() => setView('staff')}
-                  className="px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-xs font-bold text-white shadow-md shadow-blue-600/30 transition active:scale-95"
+                  className="px-3.5 py-1.5 rounded-xl bg-[#18181B] hover:bg-[#27272A] text-xs font-semibold text-white shadow-xs transition active:scale-95 cursor-pointer"
                 >
                   Kembali ke Staff Kiosk
                 </button>
                 <button
                   onClick={onAdminLogout}
-                  className="p-2 rounded-xl bg-rose-950/60 hover:bg-rose-900/60 text-rose-300 border border-rose-500/40 transition active:scale-95"
+                  className="p-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition active:scale-95 cursor-pointer"
                   title="Kunci & Keluar Dashboard Manager"
                 >
-                  <LogOut className="w-4 h-4 stroke-[2.5]" />
+                  <LogOut className="w-4 h-4 stroke-[2]" />
                 </button>
               </div>
             ) : (
@@ -86,12 +87,12 @@ export default function Navigation({
               <button
                 type="button"
                 onClick={onOpenAdminAuth}
-                className="flex items-center space-x-1.5 px-3.5 py-1.5 text-slate-300 hover:text-white bg-[#1b212d] hover:bg-[#232b3b] rounded-xl border border-slate-700/80 transition shadow-xs active:scale-95"
-                title="Akses Khusus Manager & Assistant Manager (View Only)"
+                className="flex items-center space-x-1.5 px-3.5 py-1.5 text-[#3F3F3A] hover:text-[#18181B] bg-white hover:bg-[#FAF9F6] rounded-xl border border-[#E2E0D8] transition shadow-xs active:scale-95 cursor-pointer"
+                title="Akses Khusus Manager & Assistant Manager"
                 aria-label="Akses Khusus Manager & Assistant Manager"
               >
-                <Lock className="w-3.5 h-3.5 text-blue-400 stroke-[2.5]" />
-                <span className="text-xs font-bold">Login Manager</span>
+                <Lock className="w-3.5 h-3.5 text-[#71716A] stroke-[2]" />
+                <span className="text-xs font-semibold">Login Manager</span>
               </button>
             )}
           </div>
