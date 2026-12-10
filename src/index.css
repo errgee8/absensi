@@ -239,6 +239,34 @@ svg.animate-spin > * {
   color: #71716A !important;
 }
 
+/* Keep crisp white text inside intentional dark/charcoal & solid colored CTA buttons */
+.warm-light-scope :is(
+  .bg-\[\#18181B\],
+  .bg-\[\#111827\],
+  .bg-\[\#1F2937\],
+  [class*="from-\[\#1F2937\]"],
+  [class*="bg-blue-6"],
+  [class*="bg-emerald-6"],
+  [class*="bg-rose-6"],
+  [class*="bg-purple-6"],
+  [class*="bg-violet-6"],
+  [class*="bg-indigo-6"]
+),
+.warm-light-scope :is(
+  .bg-\[\#18181B\],
+  .bg-\[\#111827\],
+  .bg-\[\#1F2937\],
+  [class*="from-\[\#1F2937\]"],
+  [class*="bg-blue-6"],
+  [class*="bg-emerald-6"],
+  [class*="bg-rose-6"],
+  [class*="bg-purple-6"],
+  [class*="bg-violet-6"],
+  [class*="bg-indigo-6"]
+) :is(.text-white, .text-slate-100, .text-slate-200) {
+  color: #FFFFFF !important;
+}
+
 /* 7. Readable colored accents on light surfaces (high-contrast emerald, rose, amber/orange) */
 .warm-light-scope :is(.text-rose-200, .text-rose-300, .text-rose-400, .text-red-200, .text-red-300, .text-red-400) {
   color: #9F1239 !important;
