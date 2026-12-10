@@ -1476,7 +1476,8 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
           <div className={activeTab === 'POINT' ? 'block' : 'hidden'}>
             <PointManagementTab
               adminAuth={adminAuth}
-              isReadOnly={isReadOnly}
+              isReadOnly={isStrictViewOnly}
+              canDeletePoints={!isReadOnly && !isStrictViewOnly}
               onPointsUpdated={loadPendingPointsCount}
             />
           </div>

@@ -37,7 +37,7 @@ import { showToast } from '../Common/Toast';
 import PointDeletionLogsModal from './PointDeletionLogsModal';
 import KudosAuditLogsModal from './KudosAuditLogsModal';
 
-export default function PointManagementTab({ adminAuth, isReadOnly = false, onPointsUpdated }) {
+export default function PointManagementTab({ adminAuth, isReadOnly = false, canDeletePoints = !isReadOnly, onPointsUpdated }) {
   const [staffList, setStaffList] = useState([]);
   const [pointsData, setPointsData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -1353,13 +1353,13 @@ export default function PointManagementTab({ adminAuth, isReadOnly = false, onPo
                   <th className="py-3 px-3">Alasan / Catatan</th>
                   <th className="py-3 px-3">Pemberi Poin</th>
                   <th className="py-3 px-3">Konfirmasi Staff</th>
-                  {!isReadOnly && <th className="py-3 px-4 text-right">Hapus</th>}
+                  {canDeletePoints && <th className="py-3 px-4 text-right">Hapus</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800/80">
                 {filteredLogs.length === 0 ? (
                   <tr>
-                    <td colSpan={isReadOnly ? 6 : 7} className="py-10 text-center text-slate-500">
+                    <td colSpan={canDeletePoints ? 7 : 6} className="py-10 text-center text-slate-500">
                       Belum ada riwayat pemberian poin pada periode ini.
                     </td>
                   </tr>
@@ -1432,7 +1432,7 @@ export default function PointManagementTab({ adminAuth, isReadOnly = false, onPo
                             </span>
                           )}
                         </td>
-                        {!isReadOnly && (
+                        {canDeletePoints && (
                           <td className="py-3 px-4 text-right whitespace-nowrap">
                             <button
                               type="button"
