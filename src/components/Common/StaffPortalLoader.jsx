@@ -11,7 +11,7 @@ export default function StaffPortalLoader({
 }) {
   return (
     <div
-      className={`${
+      className={`keep-rounded ${
         isStartup
           ? 'fixed inset-0 z-[100] bg-[#F5F4F0] flex flex-col items-center justify-center px-6 select-none overflow-hidden'
           : 'flex flex-col items-center justify-center py-8 px-4 select-none'

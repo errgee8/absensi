@@ -160,17 +160,17 @@ function LeaderboardColumn({
                       streak={top1.streak || 0}
                       size="xl"
                     />
-                    <h4 className="text-xs sm:text-sm font-black text-amber-200 truncate max-w-full mt-4 sm:mt-5">
+                    <h4 className="text-xs sm:text-sm font-black text-[#18181B] truncate max-w-full mt-4 sm:mt-5">
                       {top1.name}
                     </h4>
-                    <span className="text-[9px] text-amber-300/80 font-bold truncate max-w-full">
+                    <span className="text-[9px] text-amber-800 font-bold truncate max-w-full">
                       {top1.role} • {top1.venue}
                     </span>
-                    <div className="mt-1.5 w-full py-2 px-1 bg-gradient-to-b from-amber-500/20 to-slate-950 rounded-xl border-2 border-amber-400/60 shadow-md text-[10px]">
-                      <span className="block font-mono font-black text-amber-300 text-xs sm:text-sm">
+                    <div className="mt-1.5 w-full py-2 px-1 bg-amber-50 rounded-xl border-2 border-amber-300 shadow-sm text-[10px]">
+                      <span className="block font-mono font-black text-amber-800 text-xs sm:text-sm">
                         {top1.score} POIN
                       </span>
-                      <span className="text-slate-300 text-[9px] font-bold block mt-0.5">
+                      <span className="text-[#52524B] text-[9px] font-bold block mt-0.5">
                         {isAttendance
                           ? `${top1.total_days}/26 Hari • Tlt ${top1.total_late_minutes}m ${top1.late_seconds_remainder}s`
                           : `${top1.ontime_count || 0}/${top1.total_inspections}x Tepat Waktu (${top1.ontime_rate || 0}%)`}
@@ -447,18 +447,18 @@ function LeaderCongratulationBanner({ monthName, attendanceLeader, toiletLeader,
       categoryLabel: '1. Kedisiplinan Absensi',
       leader: attendanceLeader,
       metricText: `${attendanceLeader.score} Poin • ${attendanceLeader.total_days} Hari Kerja`,
-      cardClass: 'bg-gradient-to-br from-amber-500/20 via-slate-900/90 to-yellow-500/10 border-amber-400/60',
+      cardClass: 'bg-amber-50/90 border-amber-300',
       badgeClass: 'bg-amber-400 text-slate-950',
-      accentText: 'text-amber-300'
+      accentText: 'text-amber-800'
     },
     toiletLeader && {
       key: 'toilet',
       categoryLabel: '2. Inspeksi Toilet QR',
       leader: toiletLeader,
       metricText: `${toiletLeader.score} Poin • ${toiletLeader.total_inspections || toiletLeader.inspection_count || 0} Inspeksi`,
-      cardClass: 'bg-gradient-to-br from-cyan-500/20 via-slate-900/90 to-emerald-500/10 border-cyan-400/60',
+      cardClass: 'bg-sky-50/90 border-sky-300',
       badgeClass: 'bg-cyan-400 text-slate-950',
-      accentText: 'text-cyan-300'
+      accentText: 'text-sky-800'
     }
   ].filter(Boolean);
 
@@ -471,8 +471,8 @@ function LeaderCongratulationBanner({ monthName, attendanceLeader, toiletLeader,
           <Crown className="w-3.5 h-3.5" />
           <span>Hall of Fame • Juara #1 Setiap Kategori</span>
         </div>
-        <h3 className="text-base sm:text-xl font-black tracking-tight bg-gradient-to-r from-amber-200 via-yellow-100 to-cyan-200 bg-clip-text text-transparent">
-          🎉 Congratulation for {monthName || 'This Month'} Leader 🏆
+        <h3 className="text-base sm:text-xl font-black tracking-tight text-[#18181B]">
+          Congratulation for {monthName || 'This Month'} Leader
         </h3>
       </div>
 

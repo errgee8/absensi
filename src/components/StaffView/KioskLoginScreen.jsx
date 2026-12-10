@@ -209,7 +209,7 @@ export default function KioskLoginScreen({
 
         {/* RIGHT COLUMN: Elevated Warm Light PIN Card */}
         <div className="lg:col-span-6 flex justify-center lg:justify-end">
-          <div className="w-full max-w-[360px] sm:max-w-[390px] min-w-[290px] bg-white border border-[#E7E5DE] rounded-[2rem] p-6 sm:p-7 shadow-[0_12px_40px_-14px_rgba(20,20,19,0.12)] space-y-5 relative overflow-hidden">
+          <div className="keep-rounded w-full max-w-[360px] sm:max-w-[390px] min-w-[290px] bg-white border border-[#E7E5DE] rounded-[2rem] p-6 sm:p-7 shadow-[0_12px_40px_-14px_rgba(20,20,19,0.12)] space-y-5 relative overflow-hidden">
             {/* Direct Toilet Scan Notice */}
             {directToiletLocation && (
               <div className="p-3 bg-teal-50 border border-teal-200 rounded-2xl flex items-center space-x-3 text-xs animate-fade-in">
