@@ -130,7 +130,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F5F4F0] bg-[radial-gradient(700px_circle_at_12%_0%,rgba(217,119,6,0.06),transparent_55%),radial-gradient(600px_circle_at_90%_10%,rgba(16,185,129,0.05),transparent_50%)] text-[#18181B] flex flex-col font-sans selection:bg-[#18181B] selection:text-white">
+    <div className="min-h-screen warm-light-scope bg-[#F5F4F0] bg-[radial-gradient(700px_circle_at_12%_0%,rgba(217,119,6,0.06),transparent_55%),radial-gradient(600px_circle_at_90%_10%,rgba(16,185,129,0.05),transparent_50%)] text-[#18181B] flex flex-col font-sans selection:bg-[#18181B] selection:text-white">
       {isBooting && (
         <StaffPortalLoader
           isStartup

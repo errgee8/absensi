@@ -171,11 +171,17 @@ svg.animate-spin > * {
   [class*="bg-[#2"],
   [class*="bg-slate-8"],
   [class*="bg-slate-7"],
-  [class*="bg-white/[0.0"],
-  [class*="bg-black/"]
+  [class*="bg-white/[0.0"]
 ):not(.bg-\[\#18181B\]):not(.bg-\[\#111827\]) {
   background-color: #FAF9F6 !important;
   background-image: none !important;
+}
+.warm-light-scope [class*="bg-black/"]:not(.fixed.inset-0) {
+  background-color: #FAF9F6 !important;
+  background-image: none !important;
+}
+.warm-light-scope .fixed.inset-0[class*="bg-black/"] {
+  background-color: rgba(24, 24, 27, 0.45) !important;
 }
 
 /* 3. ALL dark 950/900 tinted surfaces -> Soft Warm Pastel */
