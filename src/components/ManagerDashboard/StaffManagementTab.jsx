@@ -547,7 +547,11 @@ export default function StaffManagementTab({ onStaffUpdated, adminAuth }) {
     }
   };
 
-  const filteredStaff = staffRoster.filter((staff) => {
+  const activeRoster = staffRoster.filter(
+    (staff) => (staff.is_active === 1 || staff.is_active === true) && staff.status !== 'INACTIVE'
+  );
+
+  const filteredStaff = activeRoster.filter((staff) => {
     const matchesSearch =
       staff.name.toLowerCase().includes(search.toLowerCase()) ||
       staff.role.toLowerCase().includes(search.toLowerCase()) ||
@@ -624,10 +628,10 @@ export default function StaffManagementTab({ onStaffUpdated, adminAuth }) {
           <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
             staffSubTab === 'BIODATA' ? 'bg-white text-emerald-700' : 'bg-emerald-500/20 text-emerald-300'
           }`}>
-            {staffRoster.filter((s) => {
+            {activeRoster.filter((s) => {
               const b = biodataMap[String(s.id)] || (s.uuid ? biodataMap[String(s.uuid)] : null);
               return Boolean(b?.no_ktp && b?.nama_lengkap && b?.nomor_rekening && b?.foto_ktp_url);
-            }).length}/{staffRoster.length}
+            }).length}/{activeRoster.length}
           </span>
         </button>
       </div>

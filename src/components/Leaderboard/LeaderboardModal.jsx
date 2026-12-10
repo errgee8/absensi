@@ -335,11 +335,7 @@ function NeedsImprovementSpotlight({ staff }) {
   if (!staff) return null;
 
   return (
-    <div className="rounded-3xl border-2 border-dashed border-amber-400/80 bg-gradient-to-r from-purple-950/70 via-slate-950/90 to-rose-950/60 p-4 sm:p-5 relative overflow-hidden shadow-2xl">
-      
-      {/* Playful background ambient glow */}
-      <div className="absolute top-0 right-10 w-52 h-28 bg-purple-600/20 blur-2xl pointer-events-none" />
-
+    <div className="rounded-3xl border-2 border-dashed border-amber-400 bg-amber-50/70 p-4 sm:p-5 relative overflow-hidden shadow-md">
       <div className="flex flex-col md:flex-row items-center justify-between gap-4 relative z-10">
         
         {/* Left: Funny Avatar Frame with Zombie/Sleepy Effect */}
@@ -347,17 +343,17 @@ function NeedsImprovementSpotlight({ staff }) {
           <div className="relative inline-block shrink-0 anim-zombie">
             
             {/* Funny Floating Zombie / Sleepy Badges */}
-            <div className="absolute -top-3 -left-2 z-20 bg-slate-950/95 border-2 border-amber-400 rounded-full px-2 py-0.5 text-xs shadow-lg font-black flex items-center space-x-1">
+            <div className="absolute -top-3 -left-2 z-20 bg-[#18181B] border-2 border-amber-400 rounded-full px-2 py-0.5 text-xs shadow-sm font-black flex items-center space-x-1">
               <span>🧟‍♂️</span>
               <span className="text-[9px] text-amber-300 tracking-wider">ZOMBIE</span>
             </div>
             
-            <div className="absolute -bottom-2 -right-2 z-20 bg-purple-900 border-2 border-purple-400 rounded-full px-2 py-0.5 text-xs shadow-lg font-black">
+            <div className="absolute -bottom-2 -right-2 z-20 bg-purple-100 border-2 border-purple-400 rounded-full px-2 py-0.5 text-xs shadow-sm font-black text-purple-900">
               <span>💤 😭</span>
             </div>
 
             {/* Quirky Wobbly Avatar Frame */}
-            <div className="w-18 h-18 sm:w-20 sm:h-20 rounded-2xl ring-4 ring-purple-500/70 border-2 border-dashed border-amber-400 overflow-hidden relative bg-slate-950 shadow-2xl flex items-center justify-center">
+            <div className="w-18 h-18 sm:w-20 sm:h-20 rounded-2xl ring-4 ring-amber-300 border-2 border-dashed border-amber-500 overflow-hidden relative bg-white shadow-md flex items-center justify-center">
               {staff.photo_url && !imgError ? (
                 <img
                   src={staff.photo_url}
@@ -368,7 +364,7 @@ function NeedsImprovementSpotlight({ staff }) {
                   className="w-full h-full object-cover filter contrast-110"
                 />
               ) : (
-                <div className="w-full h-full flex items-center justify-center font-black text-2xl text-purple-300 bg-slate-900">
+                <div className="w-full h-full flex items-center justify-center font-black text-2xl text-amber-800 bg-amber-100">
                   {staff.name?.charAt(0)}
                 </div>
               )}
@@ -377,19 +373,19 @@ function NeedsImprovementSpotlight({ staff }) {
 
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-rose-500/25 text-rose-300 border border-rose-500/40 flex items-center space-x-1 shadow-sm">
+              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-rose-100 text-rose-800 border border-rose-300 flex items-center space-x-1">
                 <span>☕ ZONA BUTUH NGOPI (WAKE-UP CALL)</span>
               </span>
-              <span className="text-xs text-slate-400 font-bold">
+              <span className="text-xs text-[#52524B] font-bold">
                 {staff.venue} • {staff.division}
               </span>
             </div>
             
-            <h4 className="text-base sm:text-lg font-black text-white mt-1">
-              {staff.name} <span className="text-xs text-slate-400 font-bold">({staff.role})</span>
+            <h4 className="text-base sm:text-lg font-black text-[#18181B] mt-1">
+              {staff.name} <span className="text-xs text-[#6B6B64] font-bold">({staff.role})</span>
             </h4>
             
-            <p className="text-xs text-amber-300/90 font-bold mt-0.5">
+            <p className="text-xs text-amber-900 font-bold mt-0.5">
               "Waduh bro, asupan kopi lagi defisit nih! Santai, anggap aja alarm biar gak mager lagi. Gass besok dateng 15 menit lebih awal biar langsung cabut dari goa zombie! 🔥☕"
             </p>
           </div>
@@ -399,23 +395,23 @@ function NeedsImprovementSpotlight({ staff }) {
         <div className="flex flex-col sm:flex-row items-center gap-2 sm:gap-3 w-full md:w-auto">
           <div className="grid grid-cols-3 gap-2 w-full sm:w-auto text-center">
             
-            <div className="bg-slate-950/80 p-2 sm:p-2.5 rounded-xl border border-slate-800">
-              <span className="text-[9px] text-slate-400 block uppercase font-black">Hari Kerja</span>
-              <span className="font-mono font-black text-rose-400 text-xs sm:text-sm">
+            <div className="bg-white p-2 sm:p-2.5 rounded-xl border border-[#E7E5DE]">
+              <span className="text-[9px] text-[#71716A] block uppercase font-black">Hari Kerja</span>
+              <span className="font-mono font-black text-rose-700 text-xs sm:text-sm">
                 {staff.total_days} / 26h
               </span>
             </div>
 
-            <div className="bg-slate-950/80 p-2 sm:p-2.5 rounded-xl border border-slate-800">
-              <span className="text-[9px] text-slate-400 block uppercase font-black">Total Telat</span>
-              <span className="font-mono font-black text-rose-400 text-xs sm:text-sm">
+            <div className="bg-white p-2 sm:p-2.5 rounded-xl border border-[#E7E5DE]">
+              <span className="text-[9px] text-[#71716A] block uppercase font-black">Total Telat</span>
+              <span className="font-mono font-black text-rose-700 text-xs sm:text-sm">
                 {staff.total_late_minutes}m
               </span>
             </div>
 
-            <div className="bg-slate-950/80 p-2 sm:p-2.5 rounded-xl border border-slate-800">
-              <span className="text-[9px] text-slate-400 block uppercase font-black">Pulang Awal</span>
-              <span className="font-mono font-black text-rose-400 text-xs sm:text-sm">
+            <div className="bg-white p-2 sm:p-2.5 rounded-xl border border-[#E7E5DE]">
+              <span className="text-[9px] text-[#71716A] block uppercase font-black">Pulang Awal</span>
+              <span className="font-mono font-black text-rose-700 text-xs sm:text-sm">
                 {staff.early_checkout_count}x
               </span>
             </div>
@@ -426,12 +422,12 @@ function NeedsImprovementSpotlight({ staff }) {
       </div>
 
       {/* Motivational Bottom Bar - Gaul & Semangat */}
-      <div className="mt-3.5 pt-2.5 border-t border-purple-500/30 text-[11px] text-slate-300 flex flex-col sm:flex-row sm:items-center justify-between gap-1 font-bold">
-        <span className="text-purple-300/90 flex items-center space-x-1.5">
+      <div className="mt-3.5 pt-2.5 border-t border-amber-300 text-[11px] text-[#3F3F46] flex flex-col sm:flex-row sm:items-center justify-between gap-1 font-bold">
+        <span className="text-purple-900 flex items-center space-x-1.5">
           <span>🎯</span>
           <span>Bukan buat nge-roast kok! Misi minggu ini: Gaspol dateng awal &amp; sikat checklist toilet biar naik ke panggung juara!</span>
         </span>
-        <span className="text-amber-300 font-black">Target: Cabut dari Goa Zombie! 🏃💨</span>
+        <span className="text-amber-900 font-black">Target: Cabut dari Goa Zombie! 🏃💨</span>
       </div>
     </div>
   );

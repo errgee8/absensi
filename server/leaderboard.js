@@ -135,7 +135,10 @@ export async function computeLeaderboard(targetMonthStr) {
 
   const staffStats = {};
   for (const s of staffList || []) {
-    // Exclude management division
+    // Exclude inactive/resigned staff and management division
+    if (s.is_active === false || s.is_active === 0 || s.status === 'INACTIVE') {
+      continue;
+    }
     if (s.division === 'Management' || (s.role && s.role.toLowerCase().includes('manager'))) {
       continue;
     }
@@ -193,36 +196,47 @@ export async function computeLeaderboard(targetMonthStr) {
         schedStart = log.staff.shift_start;
       }
 
-      // Check-in time converted to WITA
-      const d = new Date(log.check_in_time);
-      const witaTimeStr = d.toLocaleTimeString('en-GB', { timeZone: 'Asia/Makassar', hour12: false });
-      const [wH, wM, wS] = witaTimeStr.split(':').map(Number);
-      const checkInSecs = (wH * 3600) + (wM * 60) + (wS || 0);
+      const isFlexibleShift =
+        String(schedStart).toUpperCase() === 'FLEXIBLE' || Number(log.shift_number) === 99;
 
-      const [sH, sM] = schedStart.split(':').map(Number);
-      const schedSecs = (sH * 3600) + (sM * 60);
+      // Check if late checkin was officially EXCUSED / WAIVED / CLEARED by management
+      const isLateExcused =
+        flagsArr.includes('FLAG_LATE_EXCUSED') ||
+        parsedLogNotes?.late_status === 'APPROVED' ||
+        parsedLogNotes?.late_status === 'CLEARED_BY_MANAGER';
+      const isPartial =
+        flagsArr.includes('FLAG_LATE_PARTIAL') || parsedLogNotes?.late_status === 'PARTIAL_APPROVED';
+      const hasExplicitLateSignal =
+        Boolean(parsedLogNotes?.scheduled_start) ||
+        flagsArr.some((f) => String(f).toLowerCase().includes('late') && !String(f).includes('EXCUSED')) ||
+        ['PENDING_REVIEW', 'REJECTED', 'PARTIAL_APPROVED'].includes(parsedLogNotes?.late_status);
 
-      const diffSecs = checkInSecs - schedSecs;
+      if (!isFlexibleShift && String(schedStart).includes(':')) {
+        // Check-in time converted to WITA
+        const d = new Date(log.check_in_time);
+        const witaTimeStr = d.toLocaleTimeString('en-GB', { timeZone: 'Asia/Makassar', hour12: false });
+        const [wH, wM, wS] = witaTimeStr.split(':').map(Number);
+        const checkInSecs = (wH * 3600) + (wM * 60) + (wS || 0);
 
-      // Check if late checkin was officially EXCUSED / WAIVED by management
-      const isLateExcused = flagsArr.includes('FLAG_LATE_EXCUSED') || parsedLogNotes?.late_status === 'APPROVED';
-      const isPartial = flagsArr.includes('FLAG_LATE_PARTIAL') || parsedLogNotes?.late_status === 'PARTIAL_APPROVED';
+        const [sH, sM] = schedStart.split(':').map(Number);
+        const schedSecs = (sH * 3600) + (sM * 60);
 
-      if (diffSecs <= -900) {
-        // Rank 1: Early Bird >= 15 mins early (+2.0 pts)
-        staffStats[sId].earlyBird15mCount++;
-      } else if (diffSecs < 0) {
-        // Rank 2: Early Bird 1-14 mins early (+1.5 pts)
-        staffStats[sId].earlyBirdCount++;
-      } else if (diffSecs === 0) {
-        // Rank 3: Exactly on-time at shift start (+1.0 pt)
-        staffStats[sId].onTimeExactCount++;
-      } else if (diffSecs <= 600) {
-        // Rank 4: Within 10 mins grace period (+0.5 pt, NOT counted as late)
-        staffStats[sId].gracePeriodCount++;
-      } else {
-        // Rank 5: > 10 mins late (past grace period) -> PENALTY
-        if (!isLateExcused) {
+        const diffSecs = checkInSecs - schedSecs;
+
+        if (diffSecs <= -900) {
+          // Rank 1: Early Bird >= 15 mins early (+2.0 pts)
+          staffStats[sId].earlyBird15mCount++;
+        } else if (diffSecs < 0) {
+          // Rank 2: Early Bird 1-14 mins early (+1.5 pts)
+          staffStats[sId].earlyBirdCount++;
+        } else if (diffSecs === 0) {
+          // Rank 3: Exactly on-time at shift start (+1.0 pt)
+          staffStats[sId].onTimeExactCount++;
+        } else if (diffSecs <= 600) {
+          // Rank 4: Within 10 mins grace period (+0.5 pt, NOT counted as late)
+          staffStats[sId].gracePeriodCount++;
+        } else if (hasExplicitLateSignal && !isLateExcused) {
+          // Rank 5: > 10 mins late (past grace period) -> PENALTY
           staffStats[sId].lateCount++;
           if (isPartial && parsedLogNotes?.late_remaining_minutes != null) {
             staffStats[sId].totalLateSeconds += (parsedLogNotes.late_remaining_minutes * 60);
