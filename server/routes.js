@@ -10099,12 +10099,27 @@ router.get('/moments', async (req, res) => {
         name: st.name,
         venue: st.venue,
         division: st.division,
-        profile_photo_url: prof?.photoUrl || st.profile_photo_url || null,
+        profile_photo_url: prof?.photo_url || prof?.photoUrl || st.profile_photo_url || null,
         mood_emoji: mood?.emoji || st.mood_emoji || null,
         streak,
         kudos_count: kCount
       };
     });
+
+    if (isSupabaseConfigured) {
+      await resolveAttendancePhotoUrls(stories, ['profile_photo_url']).catch(() => {});
+    }
+    const photoByStaffKey = new Map();
+    for (const st of stories) {
+      if (!st.profile_photo_url) continue;
+      [st.id, st.uuid, st.legacy_code].filter(Boolean).forEach((k) => photoByStaffKey.set(String(k), st.profile_photo_url));
+    }
+    const lookupPhoto = (...keys) => {
+      for (const k of keys) {
+        if (k && photoByStaffKey.has(String(k))) return photoByStaffKey.get(String(k));
+      }
+      return null;
+    };
 
     const filtered = allPosts.filter((p) => {
       if (venueFilter !== 'ALL' && p.venue !== venueFilter) return false;
@@ -10121,7 +10136,19 @@ router.get('/moments', async (req, res) => {
     });
 
     const pagedRaw = sorted.slice(offset, offset + limit);
-    const paged = await Promise.all(pagedRaw.map((p) => resolveMomentPhotoUrl(p)));
+    const pagedResolved = await Promise.all(pagedRaw.map((p) => resolveMomentPhotoUrl(p)));
+    const paged = pagedResolved.map((p) => ({
+      ...p,
+      author_photo: lookupPhoto(p.author_uuid, p.author_id, p.author_legacy_code) || p.author_photo || null,
+      likes: (Array.isArray(p.likes) ? p.likes : []).map((l) => ({
+        ...l,
+        staffPhoto: lookupPhoto(l.staffId) || l.staffPhoto || null
+      })),
+      comments: (Array.isArray(p.comments) ? p.comments : []).map((c) => ({
+        ...c,
+        author_photo: lookupPhoto(c.staffId) || c.author_photo || null
+      }))
+    }));
     const hasMore = offset + paged.length < sorted.length;
 
     const viewer = stories.find(
@@ -10137,7 +10164,20 @@ router.get('/moments', async (req, res) => {
 
     // Group active 24h stories by author
     const storyGroupsMap = new Map();
-    for (const item of resolvedActiveStories) {
+    for (const rawItem of resolvedActiveStories) {
+      const resolvedAuthorPhoto = lookupPhoto(rawItem.author_uuid, rawItem.author_id, rawItem.author_legacy_code) || rawItem.author_photo || null;
+      const item = {
+        ...rawItem,
+        author_photo: resolvedAuthorPhoto,
+        likes: (Array.isArray(rawItem.likes) ? rawItem.likes : []).map((l) => ({
+          ...l,
+          staffPhoto: lookupPhoto(l.staffId) || l.staffPhoto || null
+        })),
+        replies: (Array.isArray(rawItem.replies) ? rawItem.replies : []).map((r) => ({
+          ...r,
+          author_photo: lookupPhoto(r.staffId) || r.author_photo || null
+        }))
+      };
       const aKey = String(item.author_uuid || item.author_id);
       if (!storyGroupsMap.has(aKey)) {
         storyGroupsMap.set(aKey, {
@@ -10146,7 +10186,7 @@ router.get('/moments', async (req, res) => {
           author_name: item.author_name,
           author_venue: item.author_venue,
           author_division: item.author_division,
-          author_photo: item.author_photo,
+          author_photo: resolvedAuthorPhoto,
           items: [],
           hasUnseen: false
         });
@@ -10236,7 +10276,8 @@ router.post('/moments', async (req, res) => {
       try { cProfiles = (await cloudDb.getSetting('staff_profiles')) || {}; } catch {}
     }
     const profilesMap = { ...(getSetting('staff_profiles') || {}), ...cProfiles };
-    const authorPhoto = profilesMap?.[author.uuid]?.photoUrl || profilesMap?.[author.id]?.photoUrl || author.profile_photo_url || null;
+    const authorProf = profilesMap?.[author.uuid] || profilesMap?.[author.id] || profilesMap?.[author.legacy_code];
+    const authorPhoto = authorProf?.photo_url || authorProf?.photoUrl || author.profile_photo_url || null;
 
     const newPost = {
       id: `mom_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
@@ -10326,9 +10367,10 @@ router.post('/moments/:id/comment', async (req, res) => {
     const cleanText = String(text || '').trim().slice(0, 300);
     if (!staffId || !cleanText) return res.status(400).json({ error: 'Komentar tidak boleh kosong.' });
 
-    const [posts, allStaff] = await Promise.all([
+    const [posts, allStaff, cProfiles] = await Promise.all([
       readMomentsPosts(),
-      loadAllActiveStaffBasic().catch(() => [])
+      loadAllActiveStaffBasic().catch(() => []),
+      isSupabaseConfigured ? cloudDb.getSetting('staff_profiles').catch(() => ({})) : Promise.resolve({})
     ]);
     const idx = posts.findIndex((p) => p.id === id);
     if (idx === -1) return res.status(404).json({ error: 'Postingan tidak ditemukan.' });
@@ -10336,11 +10378,14 @@ router.post('/moments/:id/comment', async (req, res) => {
     const author = allStaff.find(
       (s) => String(s.id) === String(staffId) || String(s.uuid) === String(staffId) || String(s.legacy_code) === String(staffId)
     );
+    const profilesMap = { ...(getSetting('staff_profiles') || {}), ...(cProfiles || {}) };
+    const cProf = author ? (profilesMap?.[author.uuid] || profilesMap?.[author.id] || profilesMap?.[author.legacy_code]) : profilesMap?.[staffId];
     const comment = {
       id: `cmt_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       staffId: String(staffId),
       author_name: author?.name || 'Staff',
       author_venue: author?.venue || '',
+      author_photo: cProf?.photo_url || cProf?.photoUrl || author?.profile_photo_url || null,
       text: cleanText,
       created_at: new Date().toISOString()
     };
@@ -10411,7 +10456,8 @@ router.post('/moments/stories', async (req, res) => {
       try { cProfiles = (await cloudDb.getSetting('staff_profiles')) || {}; } catch {}
     }
     const profilesMap = { ...(getSetting('staff_profiles') || {}), ...cProfiles };
-    const authorPhoto = profilesMap?.[author.uuid]?.photoUrl || profilesMap?.[author.id]?.photoUrl || author.profile_photo_url || null;
+    const storyProf = profilesMap?.[author.uuid] || profilesMap?.[author.id] || profilesMap?.[author.legacy_code];
+    const authorPhoto = storyProf?.photo_url || storyProf?.photoUrl || author.profile_photo_url || null;
 
     const newStory = {
       id: `sty_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
@@ -10428,6 +10474,8 @@ router.post('/moments/stories', async (req, res) => {
       photo_storage_path: uploaded.storagePath || null,
       photo_provider: uploaded.provider || null,
       views: [],
+      likes: [],
+      replies: [],
       created_at: new Date().toISOString()
     };
 
@@ -10460,6 +10508,87 @@ router.post('/moments/stories/:id/view', async (req, res) => {
       await writeMomentsStories(stories);
     }
     res.json({ ok: true, views });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.post('/moments/stories/:id/like', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { staffId, staffName } = req.body || {};
+    if (!staffId) return res.status(400).json({ error: 'staffId wajib diisi.' });
+
+    const stories = await readMomentsStories();
+    const idx = stories.findIndex((s) => s.id === id);
+    if (idx === -1) return res.status(404).json({ error: 'Story tidak ditemukan.' });
+
+    const st = { ...stories[idx] };
+    const likes = Array.isArray(st.likes) ? [...st.likes] : [];
+    const existingIdx = likes.findIndex((l) => String(l.staffId) === String(staffId));
+    let liked = false;
+    if (existingIdx >= 0) {
+      likes.splice(existingIdx, 1);
+    } else {
+      likes.push({ staffId: String(staffId), staffName: staffName || 'Staff', at: new Date().toISOString() });
+      liked = true;
+    }
+    st.likes = likes;
+    stories[idx] = st;
+    await writeMomentsStories(stories);
+    res.json({ id, likes, liked });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.post('/moments/stories/:id/reply', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { staffId, text } = req.body || {};
+    const cleanText = String(text || '').trim().slice(0, 300);
+    if (!staffId || !cleanText) return res.status(400).json({ error: 'Balasan story tidak boleh kosong.' });
+
+    const [stories, allStaff, cProfiles] = await Promise.all([
+      readMomentsStories(),
+      loadAllActiveStaffBasic().catch(() => []),
+      isSupabaseConfigured ? cloudDb.getSetting('staff_profiles').catch(() => ({})) : Promise.resolve({})
+    ]);
+    const idx = stories.findIndex((s) => s.id === id);
+    if (idx === -1) return res.status(404).json({ error: 'Story tidak ditemukan.' });
+
+    const author = allStaff.find(
+      (s) => String(s.id) === String(staffId) || String(s.uuid) === String(staffId) || String(s.legacy_code) === String(staffId)
+    );
+    const profilesMap = { ...(getSetting('staff_profiles') || {}), ...(cProfiles || {}) };
+    const rProf = author ? (profilesMap?.[author.uuid] || profilesMap?.[author.id] || profilesMap?.[author.legacy_code]) : profilesMap?.[staffId];
+    const reply = {
+      id: `srep_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      staffId: String(staffId),
+      author_name: author?.name || 'Staff',
+      author_venue: author?.venue || '',
+      author_photo: rProf?.photo_url || rProf?.photoUrl || author?.profile_photo_url || null,
+      text: cleanText,
+      created_at: new Date().toISOString()
+    };
+
+    const st = { ...stories[idx] };
+    st.replies = [...(Array.isArray(st.replies) ? st.replies : []), reply];
+    stories[idx] = st;
+    await writeMomentsStories(stories);
+
+    const targetAuthorIds = [st.author_id, st.author_uuid, st.author_legacy_code].filter(Boolean).map(String);
+    if (!targetAuthorIds.includes(String(staffId))) {
+      sendPushNotification({
+        staffIds: targetAuthorIds,
+        title: `💬 ${reply.author_name} membalas Story kamu`,
+        body: cleanText.slice(0, 100),
+        url: '/',
+        tag: `story-reply-${st.id}`
+      }).catch(() => {});
+    }
+
+    res.json({ id, reply, replies: st.replies });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

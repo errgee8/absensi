@@ -1730,6 +1730,28 @@ export async function markTeamStoryViewed(storyId, { staffId, staffName }) {
   return res.json().catch(() => ({}));
 }
 
+export async function toggleTeamStoryLike(storyId, { staffId, staffName }) {
+  const res = await fetch(`${API_BASE}/moments/stories/${encodeURIComponent(storyId)}/like`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ staffId, staffName })
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Gagal menyukai story');
+  return data;
+}
+
+export async function replyTeamStory(storyId, { staffId, text }) {
+  const res = await fetch(`${API_BASE}/moments/stories/${encodeURIComponent(storyId)}/reply`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ staffId, text })
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Gagal membalas story');
+  return data;
+}
+
 export async function deleteTeamStory(storyId, { staffId, isManager = false } = {}) {
   const q = new URLSearchParams({ staffId: String(staffId || ''), isManager: String(Boolean(isManager)) });
   const res = await fetch(`${API_BASE}/moments/stories/${encodeURIComponent(storyId)}?${q.toString()}`, {

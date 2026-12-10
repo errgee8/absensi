@@ -24,6 +24,8 @@ import {
   deleteTeamMoment,
   createTeamStory,
   markTeamStoryViewed,
+  toggleTeamStoryLike,
+  replyTeamStory,
   deleteTeamStory
 } from '../../utils/api';
 
@@ -139,6 +141,10 @@ export default function TeamMomentsView({
 
   const [activeStoryGroupIdx, setActiveStoryGroupIdx] = useState(null);
   const [activeStoryItemIdx, setActiveStoryItemIdx] = useState(0);
+  const [likesModalPost, setLikesModalPost] = useState(null);
+  const [storyReplyText, setStoryReplyText] = useState('');
+  const [sendingStoryReply, setSendingStoryReply] = useState(false);
+  const [showStoryReplies, setShowStoryReplies] = useState(false);
 
   const viewerIds = [staff?.id, staff?.uuid, staff?.legacy_code].filter(Boolean).map(String);
   const remainingPhotos = Math.max(0, dailyPhotoLimit - dailyPhotoUsed);
@@ -264,6 +270,48 @@ export default function TeamMomentsView({
       setComposerErr(err.message);
     } finally {
       setSendingCommentId(null);
+    }
+  };
+
+  const handleToggleStoryLike = async (story) => {
+    if (!story?.id) return;
+    try {
+      const res = await toggleTeamStoryLike(story.id, {
+        staffId: staff?.id || staff?.uuid,
+        staffName: staff?.name
+      });
+      setStoryGroups((prev) =>
+        prev.map((grp) => ({
+          ...grp,
+          items: (grp.items || []).map((it) =>
+            it.id === story.id ? { ...it, likes: res.likes || [] } : it
+          )
+        }))
+      );
+    } catch {}
+  };
+
+  const handleSendStoryReply = async (story) => {
+    const clean = String(storyReplyText || '').trim();
+    if (!story?.id || !clean || sendingStoryReply) return;
+    setSendingStoryReply(true);
+    try {
+      const res = await replyTeamStory(story.id, {
+        staffId: staff?.id || staff?.uuid,
+        text: clean
+      });
+      setStoryGroups((prev) =>
+        prev.map((grp) => ({
+          ...grp,
+          items: (grp.items || []).map((it) =>
+            it.id === story.id ? { ...it, replies: res.replies || [] } : it
+          )
+        }))
+      );
+      setStoryReplyText('');
+      setShowStoryReplies(true);
+    } catch {} finally {
+      setSendingStoryReply(false);
     }
   };
 
@@ -775,6 +823,34 @@ export default function TeamMomentsView({
                       </div>
                     </div>
 
+                    {/* Likes Summary (Clickable to see all likers) */}
+                    {Array.isArray(post.likes) && post.likes.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setLikesModalPost(post)}
+                        className="text-[11px] text-slate-300 hover:text-white flex items-center gap-1.5 cursor-pointer text-left"
+                      >
+                        <div className="flex -space-x-1.5">
+                          {post.likes.slice(0, 3).map((lk) => (
+                            <div
+                              key={lk.staffId}
+                              className="w-4 h-4 rounded-full bg-rose-500/30 border border-[#0e131e] overflow-hidden flex items-center justify-center text-[7px] font-black text-rose-200"
+                            >
+                              {lk.staffPhoto ? (
+                                <img src={lk.staffPhoto} alt="" className="w-full h-full object-cover" />
+                              ) : (
+                                getInitials(lk.staffName)
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                        <span>
+                          Disukai oleh <strong className="text-white">{post.likes[post.likes.length - 1]?.staffName || 'Rekan'}</strong>
+                          {post.likes.length > 1 && ` dan ${post.likes.length - 1} lainnya`}
+                        </span>
+                      </button>
+                    )}
+
                     {/* Comments Thread */}
                     {(comments.length > 0 || showAllComments) && (
                       <div className="space-y-1.5 pt-1">
@@ -788,9 +864,28 @@ export default function TeamMomentsView({
                           </button>
                         )}
                         {visibleComments.map((c) => (
-                          <div key={c.id} className="text-xs bg-white/[0.03] rounded-xl px-3 py-2 border border-white/[0.05]">
-                            <span className="font-black text-white mr-1.5">{c.author_name}:</span>
-                            <span className="text-slate-300">{c.text}</span>
+                          <div key={c.id} className="text-xs bg-white/[0.03] rounded-xl px-2.5 py-2 border border-white/[0.05] flex items-start gap-2">
+                            <button
+                              type="button"
+                              onClick={() => onVisitProfile && onVisitProfile(c.staffId)}
+                              className="w-6 h-6 rounded-full bg-blue-500/20 border border-blue-400/30 overflow-hidden shrink-0 flex items-center justify-center cursor-pointer mt-0.5"
+                            >
+                              {c.author_photo ? (
+                                <img src={c.author_photo} alt={c.author_name} className="w-full h-full object-cover" />
+                              ) : (
+                                <span className="text-[9px] font-black text-blue-200">{getInitials(c.author_name)}</span>
+                              )}
+                            </button>
+                            <div className="min-w-0 flex-1">
+                              <button
+                                type="button"
+                                onClick={() => onVisitProfile && onVisitProfile(c.staffId)}
+                                className="font-black text-white hover:text-blue-300 mr-1.5 cursor-pointer"
+                              >
+                                {c.author_name}:
+                              </button>
+                              <span className="text-slate-300 break-words">{c.text}</span>
+                            </div>
                           </div>
                         ))}
                       </div>
@@ -1093,16 +1188,68 @@ export default function TeamMomentsView({
               </button>
             </div>
 
-            {/* Bottom Caption + Views + Apresiasi */}
-            <div className="relative z-20 p-4 bg-gradient-to-t from-black via-black/80 to-transparent space-y-2.5">
+            {/* Bottom Caption + Views + Likes + Replies + Reply Input */}
+            <div className="relative z-20 p-4 bg-gradient-to-t from-black via-black/90 to-transparent space-y-2.5">
               {currentStoryItem.caption && (
                 <p className="text-xs sm:text-sm text-white font-medium text-center">{currentStoryItem.caption}</p>
               )}
+
+              {/* Replies Drawer */}
+              {showStoryReplies && (
+                <div className="max-h-36 overflow-y-auto bg-[#0e131e]/95 border border-white/10 rounded-2xl p-2.5 space-y-2">
+                  <div className="flex items-center justify-between text-[10.5px] font-black text-slate-300 px-1">
+                    <span>Balasan &amp; Suka Story ({(currentStoryItem.replies || []).length})</span>
+                    <button
+                      type="button"
+                      onClick={() => setShowStoryReplies(false)}
+                      className="text-slate-400 hover:text-white cursor-pointer"
+                    >
+                      Tutup
+                    </button>
+                  </div>
+                  {(currentStoryItem.likes || []).length > 0 && (
+                    <div className="text-[10.5px] text-rose-300 px-1 flex items-center gap-1 flex-wrap">
+                      <Heart className="w-3 h-3 fill-rose-400 text-rose-400" />
+                      <span>Disukai: {(currentStoryItem.likes || []).map((l) => l.staffName).join(', ')}</span>
+                    </div>
+                  )}
+                  {(currentStoryItem.replies || []).length === 0 ? (
+                    <p className="text-[11px] text-slate-500 text-center py-2">Belum ada balasan story.</p>
+                  ) : (
+                    (currentStoryItem.replies || []).map((rep) => (
+                      <div key={rep.id} className="flex items-start gap-2 text-xs bg-white/[0.04] rounded-xl px-2.5 py-1.5">
+                        <div className="w-5 h-5 rounded-full bg-blue-500/20 overflow-hidden shrink-0 flex items-center justify-center mt-0.5">
+                          {rep.author_photo ? (
+                            <img src={rep.author_photo} alt="" className="w-full h-full object-cover" />
+                          ) : (
+                            <span className="text-[8px] font-black text-blue-200">{getInitials(rep.author_name)}</span>
+                          )}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <span className="font-black text-white mr-1.5">{rep.author_name}:</span>
+                          <span className="text-slate-200 break-words">{rep.text}</span>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              )}
+
               <div className="flex items-center justify-between text-[11px] text-slate-300">
-                <span className="flex items-center gap-1">
-                  <Eye className="w-3.5 h-3.5 text-blue-400" />
-                  <span>{currentStoryItem.views?.length || 0} dilihat</span>
-                </span>
+                <div className="flex items-center gap-3">
+                  <span className="flex items-center gap-1">
+                    <Eye className="w-3.5 h-3.5 text-blue-400" />
+                    <span>{currentStoryItem.views?.length || 0} dilihat</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setShowStoryReplies((v) => !v)}
+                    className="flex items-center gap-1 text-slate-300 hover:text-white cursor-pointer"
+                  >
+                    <MessageCircle className="w-3.5 h-3.5 text-emerald-400" />
+                    <span>{(currentStoryItem.replies || []).length} balasan</span>
+                  </button>
+                </div>
                 {onGiveStar &&
                   ![currentStoryItem.author_id, currentStoryItem.author_uuid, currentStoryItem.author_legacy_code]
                     .filter(Boolean)
@@ -1125,6 +1272,105 @@ export default function TeamMomentsView({
                     </button>
                   )}
               </div>
+
+              {/* Instagram-style Reply & Like Bar */}
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  value={storyReplyText}
+                  onChange={(e) => setStoryReplyText(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleSendStoryReply(currentStoryItem);
+                    }
+                  }}
+                  placeholder={`Balas story ${currentStoryGroup.author_name}...`}
+                  className="flex-1 bg-white/10 border border-white/20 focus:border-blue-400 rounded-full px-3.5 py-2 text-xs text-white placeholder-slate-400 focus:outline-none"
+                />
+                <button
+                  type="button"
+                  disabled={sendingStoryReply || !String(storyReplyText || '').trim()}
+                  onClick={() => handleSendStoryReply(currentStoryItem)}
+                  className="p-2 rounded-full bg-blue-600 hover:bg-blue-500 disabled:opacity-40 text-white transition cursor-pointer"
+                  title="Kirim Balasan"
+                >
+                  <Send className="w-4 h-4" />
+                </button>
+                {(() => {
+                  const storyLikes = Array.isArray(currentStoryItem.likes) ? currentStoryItem.likes : [];
+                  const isStoryLiked = storyLikes.some((l) => viewerIds.includes(String(l.staffId)));
+                  return (
+                    <button
+                      type="button"
+                      onClick={() => handleToggleStoryLike(currentStoryItem)}
+                      className={`px-3 py-2 rounded-full border text-xs font-bold flex items-center gap-1 transition cursor-pointer ${
+                        isStoryLiked
+                          ? 'bg-rose-500/25 border-rose-400 text-rose-300'
+                          : 'bg-white/10 border-white/20 text-white hover:bg-white/20'
+                      }`}
+                      title="Sukai Story"
+                    >
+                      <Heart className={`w-4 h-4 ${isStoryLiked ? 'fill-rose-400 text-rose-400' : ''}`} />
+                      {storyLikes.length > 0 && <span>{storyLikes.length}</span>}
+                    </button>
+                  );
+                })()}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Post Likers List Modal */}
+      {likesModalPost && (
+        <div
+          className="fixed inset-0 z-[98] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setLikesModalPost(null)}
+        >
+          <div
+            className="bg-[#0e131e] border border-white/15 rounded-3xl max-w-sm w-full overflow-hidden shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-4 py-3 border-b border-white/10 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Heart className="w-4 h-4 fill-rose-400 text-rose-400" />
+                <span className="text-sm font-black text-white">
+                  Disukai oleh ({(likesModalPost.likes || []).length})
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setLikesModalPost(null)}
+                className="p-1.5 rounded-full hover:bg-white/10 text-slate-400 hover:text-white cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="max-h-72 overflow-y-auto p-3 space-y-2">
+              {(likesModalPost.likes || []).map((lk) => (
+                <button
+                  key={lk.staffId}
+                  type="button"
+                  onClick={() => {
+                    setLikesModalPost(null);
+                    if (onVisitProfile) onVisitProfile(lk.staffId);
+                  }}
+                  className="w-full flex items-center justify-between gap-3 p-2 rounded-2xl bg-white/[0.03] hover:bg-white/[0.08] border border-white/[0.06] transition text-left cursor-pointer"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="w-8 h-8 rounded-full bg-blue-500/20 border border-blue-400/30 overflow-hidden shrink-0 flex items-center justify-center">
+                      {lk.staffPhoto ? (
+                        <img src={lk.staffPhoto} alt="" className="w-full h-full object-cover" />
+                      ) : (
+                        <span className="text-[10px] font-black text-blue-200">{getInitials(lk.staffName)}</span>
+                      )}
+                    </div>
+                    <span className="text-xs font-bold text-white truncate">{lk.staffName}</span>
+                  </div>
+                  <span className="text-[10px] text-slate-400 shrink-0">{formatRelativeTime(lk.at)}</span>
+                </button>
+              ))}
             </div>
           </div>
         </div>
