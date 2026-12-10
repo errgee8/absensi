@@ -272,19 +272,19 @@ svg.animate-spin > * {
 }
 
 /* 7. Readable colored accents on light surfaces (high-contrast emerald, rose, amber/orange) */
-.warm-light-scope :is(.text-rose-200, .text-rose-300, .text-rose-400, .text-red-200, .text-red-300, .text-red-400) {
+.warm-light-scope :is(.text-rose-100, .text-rose-200, .text-rose-300, .text-rose-400, .text-red-100, .text-red-200, .text-red-300, .text-red-400) {
   color: #9F1239 !important;
 }
-.warm-light-scope :is(.text-emerald-200, .text-emerald-300, .text-emerald-400, .text-green-200, .text-green-300, .text-green-400, .text-teal-200, .text-teal-300, .text-teal-400) {
+.warm-light-scope :is(.text-emerald-100, .text-emerald-200, .text-emerald-300, .text-emerald-400, .text-green-100, .text-green-200, .text-green-300, .text-green-400, .text-teal-100, .text-teal-200, .text-teal-300, .text-teal-400) {
   color: #065F46 !important;
 }
-.warm-light-scope :is(.text-amber-200, .text-amber-300, .text-amber-400, .text-orange-200, .text-orange-300, .text-orange-400, .text-yellow-200, .text-yellow-300, .text-yellow-400) {
+.warm-light-scope :is(.text-amber-100, .text-amber-200, .text-amber-300, .text-amber-400, .text-orange-100, .text-orange-200, .text-orange-300, .text-orange-400, .text-yellow-100, .text-yellow-200, .text-yellow-300, .text-yellow-400) {
   color: #9A3412 !important;
 }
-.warm-light-scope :is(.text-blue-200, .text-blue-300, .text-blue-400, .text-sky-200, .text-sky-300, .text-cyan-200, .text-cyan-300) {
+.warm-light-scope :is(.text-blue-100, .text-blue-200, .text-blue-300, .text-blue-400, .text-sky-100, .text-sky-200, .text-sky-300, .text-cyan-100, .text-cyan-200, .text-cyan-300) {
   color: #1D4ED8 !important;
 }
-.warm-light-scope :is(.text-indigo-200, .text-indigo-300, .text-violet-200, .text-violet-300, .text-purple-200, .text-purple-300) {
+.warm-light-scope :is(.text-indigo-100, .text-indigo-200, .text-indigo-300, .text-violet-100, .text-violet-200, .text-violet-300, .text-purple-100, .text-purple-200, .text-purple-300) {
   color: #5B21B6 !important;
 }
 

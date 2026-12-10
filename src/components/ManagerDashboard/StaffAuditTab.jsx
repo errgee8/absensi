@@ -67,7 +67,8 @@ export default function StaffAuditTab({
   onDataChanged
 }) {
   const todayYmd = useMemo(() => getOperationalDateYMD(new Date()), []);
-  const [startDate, setStartDate] = useState(CLEAN_RESET_DATE);
+  const monthStartYmd = useMemo(() => `${todayYmd.slice(0, 7)}-01`, [todayYmd]);
+  const [startDate, setStartDate] = useState(monthStartYmd);
   const [endDate, setEndDate] = useState(todayYmd);
 
   const [staffList, setStaffList] = useState([]);
@@ -196,12 +197,13 @@ export default function StaffAuditTab({
 
     const matches = (rec) => {
       if (!rec) return false;
-      const rid = String(rec.staff_id || '').toUpperCase();
+      const rid = String(rec.staff_id || rec.staff?.id || '').toUpperCase();
       const ruuid = String(rec.staff_uuid || '').toUpperCase();
-      const rname = String(rec.staff_name || '').trim().toLowerCase();
-      if (sid && (rid === sid || ruuid === sid)) return true;
-      if (suuid && (rid === suuid || ruuid === suuid)) return true;
-      if (sleg && (rid === sleg || ruuid === sleg)) return true;
+      const rleg = String(rec.legacy_code || rec.staff?.legacy_code || '').toUpperCase();
+      const rname = String(rec.staff_name || rec.staff?.name || '').trim().toLowerCase();
+      if (sid && (rid === sid || ruuid === sid || rleg === sid)) return true;
+      if (suuid && (rid === suuid || ruuid === suuid || rleg === suuid)) return true;
+      if (sleg && (rid === sleg || ruuid === sleg || rleg === sleg)) return true;
       if (sname && rname && rname === sname) return true;
       return false;
     };
@@ -279,8 +281,14 @@ export default function StaffAuditTab({
       .filter((lr) => lr.status === 'APPROVED')
       .reduce((sum, lr) => sum + Number(lr.total_days || lr.days || 1), 0);
 
-    // 5. Points (cumulative from start of feature)
-    const staffPoints = (pointsData || []).filter((p) => matches(p));
+    // 5. Points (filtered by range + cumulative total)
+    const allStaffPoints = (pointsData || [])
+      .filter((p) => matches(p))
+      .sort((a, b) => String(b.created_at || b.awarded_at || '').localeCompare(String(a.created_at || a.awarded_at || '')));
+    const staffPoints = allStaffPoints.filter((p) => {
+      const pYmd = getWitaYmd(p.created_at || p.awarded_at || p.date) || String(p.date || '').slice(0, 10);
+      return pYmd ? inRange(pYmd) : true;
+    });
     const totalPoints = staffPoints.reduce((sum, p) => {
       const isPlus = p.point_type === 'PLUS' || p.type === 'PLUS';
       const val = Math.abs(Number(p.points || 0));
@@ -576,7 +584,7 @@ export default function StaffAuditTab({
                   <span className={`text-lg font-black ${staffData.totalPoints < 0 ? 'text-rose-400' : 'text-amber-300'}`}>
                     {staffData.totalPoints}
                   </span>
-                  <span className="text-[10px] text-slate-400 block">Sejak awal fitur poin</span>
+                  <span className="text-[10px] text-slate-400 block">{startDate} s/d {endDate}</span>
                 </div>
               </div>
             </div>
@@ -694,15 +702,18 @@ export default function StaffAuditTab({
               </div>
             </div>
 
-            {/* Section 2: Overtime & Leave side by side */}
+            {/* Section 2: Overtime, Leave & Points */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
               {/* Overtime */}
               <div className="bg-[#161b24] border border-slate-800 rounded-3xl overflow-hidden shadow-xl">
-                <div className="px-5 py-3 bg-[#12161f] border-b border-slate-800 flex items-center space-x-2">
-                  <Timer className="w-4 h-4 text-violet-400" />
-                  <h4 className="text-xs font-black text-white uppercase tracking-wider">
-                    Log Lembur ({staffData.overtime.length})
-                  </h4>
+                <div className="px-5 py-3 bg-[#12161f] border-b border-slate-800 flex items-center justify-between gap-2">
+                  <div className="flex items-center space-x-2">
+                    <Timer className="w-4 h-4 text-violet-400" />
+                    <h4 className="text-xs font-black text-white uppercase tracking-wider">
+                      Log Lembur ({staffData.overtime.length})
+                    </h4>
+                  </div>
+                  <span className="text-[10px] font-mono text-slate-400">{startDate} s/d {endDate}</span>
                 </div>
                 <div className="divide-y divide-slate-800/70 max-h-72 overflow-y-auto text-xs">
                   {staffData.overtime.length === 0 ? (
@@ -733,11 +744,14 @@ export default function StaffAuditTab({
 
               {/* Leave */}
               <div className="bg-[#161b24] border border-slate-800 rounded-3xl overflow-hidden shadow-xl">
-                <div className="px-5 py-3 bg-[#12161f] border-b border-slate-800 flex items-center space-x-2">
-                  <FileText className="w-4 h-4 text-sky-400" />
-                  <h4 className="text-xs font-black text-white uppercase tracking-wider">
-                    Izin / Sakit / Cuti ({staffData.leave.length})
-                  </h4>
+                <div className="px-5 py-3 bg-[#12161f] border-b border-slate-800 flex items-center justify-between gap-2">
+                  <div className="flex items-center space-x-2">
+                    <FileText className="w-4 h-4 text-sky-400" />
+                    <h4 className="text-xs font-black text-white uppercase tracking-wider">
+                      Izin / Sakit / Cuti ({staffData.leave.length})
+                    </h4>
+                  </div>
+                  <span className="text-[10px] font-mono text-slate-400">{startDate} s/d {endDate}</span>
                 </div>
                 <div className="divide-y divide-slate-800/70 max-h-72 overflow-y-auto text-xs">
                   {staffData.leave.length === 0 ? (
@@ -764,6 +778,63 @@ export default function StaffAuditTab({
                     ))
                   )}
                 </div>
+              </div>
+            </div>
+
+            {/* Section 3: Log Poin (Plus & Minus / Sanksi) */}
+            <div className="bg-[#161b24] border border-slate-800 rounded-3xl overflow-hidden shadow-xl">
+              <div className="px-5 py-3 bg-[#12161f] border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center space-x-2">
+                  <Award className="w-4 h-4 text-amber-400" />
+                  <h4 className="text-xs font-black text-white uppercase tracking-wider">
+                    Log Poin Plus &amp; Sanksi / Minus ({staffData.points.length})
+                  </h4>
+                </div>
+                <span className="text-[11px] font-mono font-bold text-slate-400">
+                  Periode: {startDate} s/d {endDate} • Total Bersih: {staffData.totalPoints >= 0 ? `+${staffData.totalPoints}` : staffData.totalPoints}
+                </span>
+              </div>
+              <div className="divide-y divide-slate-800/70 max-h-72 overflow-y-auto text-xs">
+                {staffData.points.length === 0 ? (
+                  <p className="p-6 text-center text-slate-500 font-bold">
+                    Tidak ada catatan poin (+/-) pada rentang tanggal {startDate} s/d {endDate}.
+                  </p>
+                ) : (
+                  staffData.points.map((pt) => {
+                    const isPlus = pt.point_type === 'PLUS' || pt.type === 'PLUS';
+                    const val = Math.abs(Number(pt.points || 0));
+                    const ptDate = getWitaYmd(pt.created_at || pt.awarded_at || pt.date) || pt.date || '-';
+                    return (
+                      <div key={pt.id} className="p-3 flex items-center justify-between gap-3">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-mono text-[11px] font-black text-white">{ptDate}</span>
+                            {pt.awarded_by_name && (
+                              <span className="text-[10px] text-slate-400 font-semibold">
+                                • oleh {pt.awarded_by_name}
+                              </span>
+                            )}
+                            {pt.acknowledged_at && (
+                              <span className="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 text-[9px] font-bold">
+                                Disetujui Staff
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[11px] text-slate-400 mt-0.5 break-words">{pt.reason || '-'}</div>
+                        </div>
+                        <span
+                          className={`px-2.5 py-1 rounded-lg text-[11px] font-black shrink-0 border ${
+                            isPlus
+                              ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                              : 'bg-rose-500/15 text-rose-300 border-rose-500/30'
+                          }`}
+                        >
+                          {isPlus ? `+${val} Poin` : `-${val} Poin`}
+                        </span>
+                      </div>
+                    );
+                  })
+                )}
               </div>
             </div>
           </div>
