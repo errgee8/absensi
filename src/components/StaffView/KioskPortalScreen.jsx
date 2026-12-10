@@ -792,61 +792,39 @@ export default function KioskPortalScreen({
             </button>
           </div>
 
-          {/* Clean 3-Column Social & Theme Dock */}
-          <div className="grid grid-cols-3 gap-2">
-            {/* Mood */}
-            <div className="relative" ref={moodContainerRef}>
-              <button
-                type="button"
-                onClick={() => setMoodDropdownOpen((prev) => !prev)}
-                disabled={savingMood}
-                className="w-full py-1.5 px-2 rounded-xl border border-[#E7E5DE] bg-[#FAF9F6] hover:bg-white text-[#18181B] flex items-center justify-center gap-1.5 transition cursor-pointer active:scale-95"
-              >
+          {/* Compact Mood Selector (Tema & Mampir removed for clean UI) */}
+          <div className="relative" ref={moodContainerRef}>
+            <button
+              type="button"
+              onClick={() => setMoodDropdownOpen((prev) => !prev)}
+              disabled={savingMood}
+              className="w-full py-1.5 px-3 rounded-xl border border-[#E7E5DE] bg-[#FAF9F6] hover:bg-white text-[#18181B] flex items-center justify-between transition cursor-pointer active:scale-95"
+            >
+              <span className="flex items-center gap-2">
                 <span className="text-sm leading-none">{currentMood || '😶'}</span>
-                <span className="text-[10.5px] font-semibold text-[#3F3F3A]">Mood</span>
-              </button>
-
-              {moodDropdownOpen && (
-                <div className="absolute left-0 top-full mt-1.5 z-40 bg-white border border-[#E7E5DE] rounded-2xl p-2 shadow-xl grid grid-cols-4 gap-1.5 w-44">
-                  {MOOD_EMOJIS.map((emoji) => (
-                    <button
-                      key={emoji}
-                      type="button"
-                      onClick={() => handleSelectMood(emoji)}
-                      className={`h-9 rounded-xl text-lg flex items-center justify-center transition cursor-pointer ${
-                        currentMood === emoji
-                          ? 'bg-[#F5F4F0] border border-[#18181B]/30 scale-105'
-                          : 'bg-[#FAF9F6] hover:bg-[#F5F4F0] border border-transparent'
-                      }`}
-                    >
-                      {emoji}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* Theme */}
-            <button
-              type="button"
-              onClick={() => setThemeModalOpen(true)}
-              className="py-1.5 px-2 rounded-xl border border-[#E7E5DE] bg-[#FAF9F6] hover:bg-white text-[#3F3F3A] flex items-center justify-center gap-1.5 transition cursor-pointer active:scale-95"
-              title="Kustomisasi Tema & Nuansa Dashboard"
-            >
-              <Palette className="w-3.5 h-3.5 text-[#71716A]" />
-              <span className="text-[10.5px] font-semibold">Tema</span>
+                <span className="text-[11px] font-semibold text-[#3F3F3A]">Mood Hari Ini</span>
+              </span>
+              <span className="text-[10.5px] text-[#71716A]">Ubah</span>
             </button>
 
-            {/* Mampir */}
-            <button
-              type="button"
-              onClick={() => setMampirModalOpen(true)}
-              className="py-1.5 px-2 rounded-xl border border-[#E7E5DE] bg-[#FAF9F6] hover:bg-white text-[#3F3F3A] flex items-center justify-center gap-1.5 transition cursor-pointer active:scale-95"
-              title="Mampir & jelajahi dashboard profil rekan kerja mana saja"
-            >
-              <Sparkles className="w-3.5 h-3.5 text-[#71716A]" />
-              <span className="text-[10.5px] font-semibold">Mampir</span>
-            </button>
+            {moodDropdownOpen && (
+              <div className="absolute left-0 top-full mt-1.5 z-40 bg-white border border-[#E7E5DE] rounded-2xl p-2 shadow-xl grid grid-cols-4 gap-1.5 w-44">
+                {MOOD_EMOJIS.map((emoji) => (
+                  <button
+                    key={emoji}
+                    type="button"
+                    onClick={() => handleSelectMood(emoji)}
+                    className={`h-9 rounded-xl text-lg flex items-center justify-center transition cursor-pointer ${
+                      currentMood === emoji
+                        ? 'bg-[#F5F4F0] border border-[#18181B]/30 scale-105'
+                        : 'bg-[#FAF9F6] hover:bg-[#F5F4F0] border border-transparent'
+                    }`}
+                  >
+                    {emoji}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* 3 Metric Pills */}
@@ -1153,7 +1131,7 @@ export default function KioskPortalScreen({
                 )}
               </div>
               <div className="text-[11px] text-[#71716A] mt-0.5 truncate">
-                Izin, sakit, cuti, pulang awal
+                Izin, sakit, cuti
               </div>
             </div>
           </button>
@@ -1170,7 +1148,7 @@ export default function KioskPortalScreen({
             <div className="min-w-0 flex-1">
               <div className="text-xs font-semibold text-[#18181B] truncate">Cek Restroom</div>
               <div className="text-[11px] text-[#71716A] mt-0.5 truncate">
-                Scan QR checklist per 2 jam
+                Scan QR toilet
               </div>
             </div>
           </button>
@@ -1193,7 +1171,6 @@ export default function KioskPortalScreen({
                 </div>
                 <div className="min-w-0">
                   <div className="text-xs font-semibold text-[#18181B]">Saran, Masukan &amp; Ide</div>
-                  <div className="text-[11px] text-[#71716A] truncate">Kirim ide terbuka atau anonim untuk tim</div>
                 </div>
               </div>
               <span className="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 text-[10.5px] font-semibold shrink-0">+Poin</span>
@@ -1220,9 +1197,6 @@ export default function KioskPortalScreen({
                       </span>
                     )}
                   </div>
-                  <div className="text-[11px] text-[#71716A] truncate">
-                    {staff?.is_captain ? 'Atur jadwal & tukar shift' : 'Cek jadwal & tukar shift'}
-                  </div>
                 </div>
               </div>
               <span className="text-xs text-[#71716A] shrink-0">→</span>
@@ -1242,7 +1216,6 @@ export default function KioskPortalScreen({
                 </div>
                 <div className="min-w-0">
                   <div className="text-xs font-semibold text-[#18181B]">Apresiasi Tim</div>
-                  <div className="text-[11px] text-[#71716A] truncate">Beri bintang apresiasi ke rekan kerja</div>
                 </div>
               </div>
               <span className="text-xs text-[#71716A] shrink-0">→</span>
@@ -1262,7 +1235,6 @@ export default function KioskPortalScreen({
                 </div>
                 <div className="min-w-0">
                   <div className="text-xs font-semibold text-[#18181B]">Kuis Mingguan</div>
-                  <div className="text-[11px] text-[#71716A] truncate">10 soal fleksibel kapan saja</div>
                 </div>
               </div>
               <span className="px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 text-[10.5px] font-semibold shrink-0">Wajib 1x</span>
@@ -1279,7 +1251,6 @@ export default function KioskPortalScreen({
                 </div>
                 <div className="min-w-0">
                   <div className="text-xs font-semibold text-[#18181B]">Leaderboard Tim</div>
-                  <div className="text-[11px] text-[#71716A] truncate">Klasemen juara &amp; bonus bulanan</div>
                 </div>
               </div>
               <span className="text-xs text-[#71716A] shrink-0">→</span>
@@ -1307,11 +1278,11 @@ export default function KioskPortalScreen({
                     <span className="px-1.5 py-0.5 rounded bg-violet-600 text-white text-[9px] font-bold">LIVE</span>
                   )}
                 </div>
-                <div className="text-[11px] text-[#71716A] truncate">
-                  {activeOvertime
-                    ? `Mulai ${activeOvertime.start_time_hm} WITA • Ketuk untuk Foto Pulang Lembur`
-                    : 'Foto datang & pulang atau pengajuan susulan'}
-                </div>
+                {activeOvertime && (
+                  <div className="text-[11px] text-[#71716A] truncate">
+                    Mulai {activeOvertime.start_time_hm} WITA • Ketuk untuk selesai
+                  </div>
+                )}
               </div>
             </div>
             <span className="text-xs font-medium text-[#71716A] shrink-0">{activeOvertime ? 'Selesai →' : '→'}</span>
@@ -1329,7 +1300,6 @@ export default function KioskPortalScreen({
               </div>
               <div className="min-w-0">
                 <div className="text-xs font-semibold text-[#18181B]">Lapor Integritas &amp; SOP</div>
-                <div className="text-[11px] text-[#71716A] truncate">Pelaporan pelanggaran secara anonim</div>
               </div>
             </div>
             <span className="px-2 py-0.5 rounded-md bg-rose-50 text-rose-700 text-[10.5px] font-semibold shrink-0">+Poin</span>

@@ -632,36 +632,31 @@ export default function LeaderboardModal({ isOpen, onClose, onVisitStaff = null 
         .anim-zombie { animation: zombie-wobble 4s ease-in-out infinite; }
       `}</style>
 
-      <div className="bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950 border-2 border-amber-400/50 rounded-3xl max-w-5xl w-full overflow-hidden shadow-2xl shadow-amber-500/15 flex flex-col max-h-[94vh] text-white relative">
+      <div className="warm-light-scope bg-[#F5F4F0] border border-[#E7E5DE] rounded-3xl max-w-5xl w-full overflow-hidden shadow-2xl flex flex-col max-h-[94vh] text-[#18181B] relative">
         
-        {/* Festive Ambient Background Accents */}
-        <div className="absolute top-0 left-1/4 w-80 h-32 bg-amber-500/15 blur-3xl pointer-events-none anim-shimmer" />
-        <div className="absolute top-0 right-1/4 w-80 h-32 bg-cyan-500/15 blur-3xl pointer-events-none anim-shimmer" />
-
-        {/* Modal Top Header - Festive Gold & Obsidian */}
-        <div className="p-4 sm:p-5 border-b border-amber-500/25 bg-slate-950/95 relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        {/* Modal Top Header - Warm Light */}
+        <div className="p-4 sm:p-5 border-b border-[#E7E5DE] bg-white relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           
           <div className="flex items-center space-x-3.5">
-            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-400 via-yellow-300 to-amber-600 flex items-center justify-center text-slate-950 shadow-lg shadow-amber-500/30 shrink-0 anim-float">
-              <Trophy className="w-7 h-7 stroke-[2.5]" />
+            <div className="w-11 h-11 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+              <Trophy className="w-6 h-6 stroke-[2]" />
             </div>
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-base sm:text-lg font-black tracking-tight bg-gradient-to-r from-amber-300 via-yellow-200 to-amber-400 bg-clip-text text-transparent flex items-center space-x-1.5">
-                  <span>LEADERBOARD STAF TERAJIN</span>
-                  <span className="anim-float-delay">✨</span>
+                <span className="text-base sm:text-lg font-bold tracking-tight text-[#18181B]">
+                  Leaderboard Staf Terajin
                 </span>
-                <span className={`px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider border flex items-center space-x-1 ${
+                <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider border flex items-center space-x-1 ${
                   isCurrentMonth
-                    ? 'bg-amber-400/15 text-amber-300 border-amber-400/30'
-                    : 'bg-cyan-400/15 text-cyan-300 border-cyan-400/30'
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                    : 'bg-sky-50 text-sky-700 border-sky-200'
                 }`}>
-                  {isCurrentMonth && <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />}
-                  <span>{isCurrentMonth ? 'Real-Time MTD' : `Arsip ${period?.monthName || selectedMonth}`}</span>
+                  {isCurrentMonth && <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping" />}
+                  <span>{isCurrentMonth ? 'Live MTD' : `Arsip ${period?.monthName || selectedMonth}`}</span>
                 </span>
               </div>
-              <p className="text-xs text-slate-400 font-bold mt-0.5">
-                Penentuan Bonus Prestasi Bulanan: <strong className="text-white">{period?.monthName || 'Bulan Berjalan'} (1 - {period?.endDate?.split('-')[2] || '30'})</strong>
+              <p className="text-xs text-[#71716A] font-medium mt-0.5">
+                Periode: <strong className="text-[#18181B]">{period?.monthName || 'Bulan Berjalan'}</strong>
               </p>
             </div>
           </div>
@@ -672,21 +667,21 @@ export default function LeaderboardModal({ isOpen, onClose, onVisitStaff = null 
               <button
                 type="button"
                 onClick={() => setSelectedMonth(isCurrentMonth ? prevMonthKey : currentMonthKey)}
-                className={`px-3 py-1.5 rounded-xl text-[11px] font-black border transition cursor-pointer ${
+                className={`px-3 py-1.5 rounded-xl text-[11px] font-semibold border transition cursor-pointer ${
                   !isCurrentMonth
-                    ? 'bg-amber-500 text-slate-950 border-amber-400 shadow-md'
-                    : 'bg-slate-800/90 hover:bg-slate-700 text-amber-300 border-amber-500/30'
+                    ? 'bg-[#18181B] text-white border-[#18181B]'
+                    : 'bg-[#FAF9F6] hover:bg-[#F3F2ED] text-[#18181B] border-[#E7E5DE]'
                 }`}
                 title="Lihat leaderboard bulan sebelumnya / kembali ke bulan ini"
               >
-                {isCurrentMonth ? '📅 Bulan Sebelumnya' : '📅 Kembali ke Bulan Ini'}
+                {isCurrentMonth ? 'Bulan Sebelumnya' : 'Kembali ke Bulan Ini'}
               </button>
             )}
 
             <select
               value={selectedMonth}
               onChange={(e) => setSelectedMonth(e.target.value)}
-              className="bg-slate-800/90 border border-amber-500/30 rounded-xl px-2.5 py-1.5 text-[11px] font-black text-white focus:outline-none focus:border-amber-400 cursor-pointer"
+              className="bg-[#FAF9F6] border border-[#E7E5DE] rounded-xl px-2.5 py-1.5 text-[11px] font-semibold text-[#18181B] focus:outline-none cursor-pointer"
               title="Pilih Bulan Leaderboard"
             >
               {monthOptions.map((opt) => (

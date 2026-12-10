@@ -117,23 +117,23 @@ body, button, input, select, textarea, span, p, h1, h2, h3, h4, h5, h6, label, d
   }
 }
 
-/* Global Staff Portal Logo Loader Replacement (replaces legacy head spinner) */
+/* Global Staff Portal Logo Loader Replacement */
 @keyframes sp-inline-pulse {
   0%, 100% {
     opacity: 0.72;
     transform: scale(0.94);
-    filter: drop-shadow(0 0 4px rgba(59, 130, 246, 0.35));
+    filter: drop-shadow(0 2px 4px rgba(24, 24, 27, 0.14));
   }
   50% {
     opacity: 1;
     transform: scale(1.06);
-    filter: drop-shadow(0 0 10px rgba(96, 165, 250, 0.65));
+    filter: drop-shadow(0 4px 10px rgba(217, 119, 6, 0.25));
   }
 }
 
 svg.animate-spin,
 .animate-spin.rounded-full {
-  background-image: url('/staff-portal-logo-light.png') !important;
+  background-image: url('/staff-portal-logo.png') !important;
   background-size: contain !important;
   background-position: center !important;
   background-repeat: no-repeat !important;
@@ -144,4 +144,138 @@ svg.animate-spin,
 
 svg.animate-spin > * {
   opacity: 0 !important;
+}
+
+/* ==========================================================================
+   Warm Light Scope Adapter for Manager Dashboard Sub-Tabs, Tables & Modals
+   ========================================================================== */
+.warm-light-scope {
+  color: #18181B;
+}
+
+/* Outer dark card surfaces -> Crisp White */
+.warm-light-scope :is(
+  [class*="bg-[#161b24"],
+  [class*="bg-[#181d26"],
+  [class*="bg-[#101522"],
+  [class*="bg-[#121725"],
+  [class*="bg-[#141d2e"],
+  [class*="bg-slate-900"],
+  [class*="bg-slate-950"]
+):not(.bg-\[\#18181B\]):not([class*="bg-black"]) {
+  background-color: #FFFFFF !important;
+  background-image: none !important;
+}
+
+/* Nested dark surfaces, inputs & secondary containers -> Warm Alabaster */
+.warm-light-scope :is(
+  [class*="bg-[#12161f"],
+  [class*="bg-[#11141c"],
+  [class*="bg-[#141822"],
+  [class*="bg-[#0e1320"],
+  [class*="bg-[#0e131e"],
+  [class*="bg-[#0f1422"],
+  [class*="bg-[#090d16"],
+  [class*="bg-[#1b212d"],
+  [class*="bg-[#1e2431"],
+  [class*="bg-[#222836"],
+  [class*="bg-[#232938"],
+  [class*="bg-[#262d3d"],
+  [class*="bg-slate-800"],
+  [class*="bg-slate-700"],
+  [class*="bg-white/[0.0"]
+):not(.bg-\[\#18181B\]) {
+  background-color: #FAF9F6 !important;
+  background-image: none !important;
+}
+
+/* Dark tinted alert/accent cards -> Soft Pastel Warm Light */
+.warm-light-scope [class*="bg-rose-950"] {
+  background-color: #FFF1F2 !important;
+  background-image: none !important;
+}
+.warm-light-scope [class*="bg-emerald-950"] {
+  background-color: #ECFDF5 !important;
+  background-image: none !important;
+}
+.warm-light-scope [class*="bg-amber-950"] {
+  background-color: #FFFBEB !important;
+  background-image: none !important;
+}
+.warm-light-scope :is([class*="bg-blue-950"], [class*="bg-indigo-950"], [class*="bg-sky-950"], [class*="bg-cyan-950"]) {
+  background-color: #EFF6FF !important;
+  background-image: none !important;
+}
+.warm-light-scope [class*="bg-violet-950"] {
+  background-color: #F5F3FF !important;
+  background-image: none !important;
+}
+
+/* Dark gradient cards (e.g. from-indigo-950 / from-slate-900 / from-[#...) */
+.warm-light-scope [class*="from-slate-9"],
+.warm-light-scope [class*="from-indigo-950"],
+.warm-light-scope [class*="from-blue-900"],
+.warm-light-scope [class*="from-cyan-950"],
+.warm-light-scope [class*="from-rose-950"],
+.warm-light-scope [class*="from-amber-950"],
+.warm-light-scope [class*="from-[#2"] {
+  background-color: #FFFFFF !important;
+  background-image: none !important;
+}
+
+/* Hairline warm borders */
+.warm-light-scope :is(
+  [class*="border-slate-8"],
+  [class*="border-slate-7"],
+  [class*="border-white/"],
+  [class*="divide-slate-8"]
+) {
+  border-color: #E7E5DE !important;
+}
+
+/* Primary & Secondary Typography */
+.warm-light-scope .text-white:not(.bg-\[\#18181B\]):not([class*="bg-blue-6"]):not([class*="bg-blue-5"]):not([class*="bg-emerald-6"]):not([class*="bg-emerald-5"]):not([class*="bg-rose-6"]):not([class*="bg-rose-5"]):not([class*="bg-amber-6"]):not([class*="bg-amber-5"]):not([class*="bg-indigo-6"]):not([class*="bg-violet-6"]):not([class*="bg-teal-6"]):not([class*="bg-sky-6"]):not([class*="from-emerald-"]):not([class*="from-blue-"]) {
+  color: #18181B !important;
+}
+.warm-light-scope :is(.text-slate-100, .text-slate-200):not([class*="bg-blue-6"]):not([class*="bg-emerald-6"]):not([class*="bg-rose-6"]) {
+  color: #18181B !important;
+}
+.warm-light-scope .text-slate-300 {
+  color: #3F3F46 !important;
+}
+.warm-light-scope .text-slate-400 {
+  color: #71716A !important;
+}
+.warm-light-scope .text-slate-500 {
+  color: #71716A !important;
+}
+
+/* Readable colored accents on light surfaces */
+.warm-light-scope :is(.text-rose-200, .text-rose-300):not([class*="bg-rose-6"]) {
+  color: #BE123C !important;
+}
+.warm-light-scope :is(.text-emerald-200, .text-emerald-300, .text-emerald-400):not([class*="bg-emerald-6"]) {
+  color: #047857 !important;
+}
+.warm-light-scope :is(.text-amber-200, .text-amber-300, .text-amber-400):not([class*="bg-amber-6"]) {
+  color: #B45309 !important;
+}
+.warm-light-scope :is(.text-blue-200, .text-blue-300, .text-blue-400, .text-sky-300, .text-cyan-300):not([class*="bg-blue-6"]):not([class*="bg-[#18181B]"]) {
+  color: #1D4ED8 !important;
+}
+.warm-light-scope :is(.text-indigo-200, .text-indigo-300, .text-violet-200, .text-violet-300) {
+  color: #4338CA !important;
+}
+
+/* Ensure form controls inside warm-light-scope have crisp light styling */
+.warm-light-scope input:not([type="checkbox"]):not([type="radio"]),
+.warm-light-scope select,
+.warm-light-scope textarea {
+  background-color: #FAF9F6 !important;
+  color: #18181B !important;
+  border-color: #E2E0D8 !important;
+}
+.warm-light-scope input::placeholder,
+.warm-light-scope textarea::placeholder {
+  color: #8E8E86 !important;
 }

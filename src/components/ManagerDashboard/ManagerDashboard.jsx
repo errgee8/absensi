@@ -740,7 +740,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
   }, [isReadOnly, activeTab]);
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+    <div className="warm-light-scope max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
       <div className="no-print space-y-6">
         {/* View Only Mode Notification Banner */}
         {isReadOnly && (
