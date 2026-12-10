@@ -557,20 +557,7 @@ export default function KioskPortalScreen({
     announcements?.[0]?.title || 'Lihat info operasional & jadwal terbaru';
 
   return (
-    <div className={`min-h-screen ${staffTheme?.wrapperBg || 'bg-gradient-to-b from-[#0b1120] via-[#090c14] to-[#07090e]'} text-slate-100 pb-10 px-3 pt-3 sm:px-6 transition-all duration-500 relative overflow-hidden`}>
-      {/* Dynamic ambient background glow */}
-      {staffTheme?.ambientGlow && (
-        <>
-          <div
-            className="pointer-events-none absolute -top-32 left-1/2 -translate-x-1/2 w-[580px] h-[480px] rounded-full blur-[140px] opacity-35 transition-all duration-700"
-            style={{ backgroundColor: staffTheme.ambientGlow }}
-          />
-          <div
-            className="pointer-events-none absolute top-1/3 -right-24 w-[320px] h-[320px] rounded-full blur-[120px] opacity-25 transition-all duration-700"
-            style={{ backgroundColor: staffTheme.ambientGlow }}
-          />
-        </>
-      )}
+    <div className="min-h-screen bg-gradient-to-b from-[#F5F4F0] via-[#F4F2EC] to-[#EAE7DF] text-[#18181B] pb-10 px-3 pt-3 sm:px-6 transition-all duration-500 relative overflow-hidden">
 
       <div className="max-w-md lg:max-w-5xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-5 items-start relative z-10">
         {/* Toast feedback banner */}
