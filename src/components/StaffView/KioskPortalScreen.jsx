@@ -162,6 +162,7 @@ export default function KioskPortalScreen({
   const [themeModalOpen, setThemeModalOpen] = useState(false);
   const [bioModalOpen, setBioModalOpen] = useState(false);
   const [staffBio, setStaffBio] = useState(staff?.bio || '');
+  const [incomingSwapCount, setIncomingSwapCount] = useState(0);
   const [visitedStaffId, setVisitedStaffId] = useState(null);
   const [mampirModalOpen, setMampirModalOpen] = useState(false);
   const [staffTheme, setStaffTheme] = useState(() => getStaffTheme(staff?.id, staff));
@@ -194,8 +195,18 @@ export default function KioskPortalScreen({
         .then((res) => {
           const entry = res?.myDays?.[todayYMD] || null;
           setTodayRosterEntry(entry);
+          const myIds = [staff.id, staff.uuid, staff.legacy_code].filter(Boolean).map(String);
+          const pendingSwaps = (res?.swaps || []).filter(
+            (sw) =>
+              sw.status === 'PENDING_PEER' &&
+              myIds.includes(String(sw.targetStaffId || sw.target_staff_id || ''))
+          ).length;
+          setIncomingSwapCount(pendingSwaps);
         })
-        .catch(() => setTodayRosterEntry(null));
+        .catch(() => {
+          setTodayRosterEntry(null);
+          setIncomingSwapCount(0);
+        });
 
       getStaffBiodata(staff.id)
         .then((bio) => {
@@ -1168,7 +1179,7 @@ export default function KioskPortalScreen({
           {onOpenRosterModal && (staff?.is_captain || (!String(staff?.division || '').toLowerCase().includes('management') && !String(staff?.role || '').toLowerCase().includes('view only'))) && (
             <button
               type="button"
-              onClick={() => onOpenRosterModal(staff?.is_captain ? 'CAPTAIN' : 'MY')}
+              onClick={() => onOpenRosterModal(incomingSwapCount > 0 ? 'MY' : (staff?.is_captain ? 'CAPTAIN' : 'MY'))}
               className="w-full px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#FAF9F6] transition text-left cursor-pointer"
             >
               <div className="flex items-center gap-3 min-w-0">
@@ -1176,11 +1187,16 @@ export default function KioskPortalScreen({
                   <Calendar className="w-4 h-4" />
                 </div>
                 <div className="min-w-0">
-                  <div className="text-xs font-semibold text-[#18181B] flex items-center gap-1.5">
+                  <div className="text-xs font-semibold text-[#18181B] flex items-center gap-1.5 flex-wrap">
                     <span>{staff?.is_captain ? 'Roster Divisi' : 'Jadwal Saya'}</span>
                     {staff?.is_captain && (
                       <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[9.5px] font-bold">
                         Captain
+                      </span>
+                    )}
+                    {incomingSwapCount > 0 && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-bold animate-pulse">
+                        {incomingSwapCount} ACC Tukar Shift
                       </span>
                     )}
                   </div>

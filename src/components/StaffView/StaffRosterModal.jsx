@@ -484,7 +484,7 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
   );
   const myIds = [String(staff?.id || ''), String(staff?.uuid || '')].filter(Boolean);
   const incomingPeerSwaps = mySwaps.filter(
-    (sw) => sw.status === 'PENDING_PEER' && myIds.includes(String(sw.targetStaffId || ''))
+    (sw) => sw.status === 'PENDING_PEER' && myIds.includes(String(sw.targetStaffId || sw.target_staff_id || ''))
   );
 
   const getNotePresetsForCell = (targetStaff, cell) => {
