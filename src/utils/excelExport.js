@@ -1777,6 +1777,7 @@ export async function exportStaffBiodataExcel({ staffList = [], biodataMap = {},
     { header: 'No', key: 'no', width: 5 },
     { header: 'ID Staff', key: 'staffId', width: 18 },
     { header: 'Nama Akun', key: 'staffName', width: 20 },
+    { header: 'Status Karyawan', key: 'empStatus', width: 16 },
     { header: 'Outlet', key: 'outlet', width: 15 },
     { header: 'Divisi / Jabatan', key: 'division', width: 22 },
     { header: 'Tgl Mulai Bergabung', key: 'joinDate', width: 18 },
@@ -1799,14 +1800,27 @@ export async function exportStaffBiodataExcel({ staffList = [], biodataMap = {},
   });
   headerRow.height = 24;
 
-  const filtered = (staffList || []).filter((s) => venueFilter === 'ALL' || s.venue === venueFilter);
+  const isStaffInactive = (s) =>
+    s?.is_active === 0 || s?.is_active === false || String(s?.status || '').toUpperCase() === 'INACTIVE';
+
+  const filtered = (staffList || [])
+    .filter((s) => venueFilter === 'ALL' || s.venue === venueFilter)
+    .sort((a, b) => {
+      const ia = isStaffInactive(a) ? 1 : 0;
+      const ib = isStaffInactive(b) ? 1 : 0;
+      if (ia !== ib) return ia - ib;
+      return String(a.name || '').localeCompare(String(b.name || ''));
+    });
+
   filtered.forEach((st, idx) => {
     const bio = biodataMap[String(st.id)] || (st.uuid ? biodataMap[String(st.uuid)] : null) || {};
     const isComplete = Boolean(bio.no_ktp && bio.nama_lengkap && bio.nomor_rekening && bio.foto_ktp_url);
+    const inactive = isStaffInactive(st);
     const row = sheet.addRow({
       no: idx + 1,
       staffId: String(st.id || ''),
       staffName: st.name || '',
+      empStatus: inactive ? 'NON-AKTIF' : 'Aktif',
       outlet: bio.outlet || st.venue || '',
       division: `${st.division || ''}${st.role && st.role !== st.division ? ` (${st.role})` : ''}`,
       joinDate: bio.tanggal_bergabung || '-',
@@ -1820,6 +1834,14 @@ export async function exportStaffBiodataExcel({ staffList = [], biodataMap = {},
       fotoKtp: bio.foto_ktp_url || '-',
       status: isComplete ? 'Lengkap' : 'Belum Diisi'
     });
+    if (inactive) {
+      row.eachCell((cell) => {
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFF1F2' } };
+      });
+      row.getCell('empStatus').font = { bold: true, color: { argb: 'FFBE123C' } };
+    } else {
+      row.getCell('empStatus').font = { bold: true, color: { argb: 'FF047857' } };
+    }
     // Force text format for NIK, phone, and bank account so Excel never uses scientific notation
     row.getCell('noKtp').numFmt = '@';
     row.getCell('telpDarurat').numFmt = '@';
