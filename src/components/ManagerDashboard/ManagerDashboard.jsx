@@ -1122,9 +1122,23 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
 
                 const getFloorBucket = (s) => {
                   const rInfo = getRosterInfo(s);
-                  const rawFloor = `${rInfo.floor || ''} ${rInfo.label || ''} ${s.floor || ''}`.toLowerCase();
-                  if (rawFloor.includes('lt. 1') || rawFloor.includes('lt 1') || rawFloor.includes('lantai 1')) return 'Lt. 1';
-                  if (rawFloor.includes('lt. 3') || rawFloor.includes('lt 3') || rawFloor.includes('lantai 3')) return 'Lt. 3';
+                  const resolved = resolveShift(s, schedules);
+                  const rawFloor = [
+                    rInfo.floor,
+                    rInfo.label,
+                    rInfo.note,
+                    s.floor,
+                    s.shift_name,
+                    typeof s.notes === 'string' ? s.notes : JSON.stringify(s.notes || ''),
+                    resolved?.name,
+                    resolved?.floor
+                  ]
+                    .filter(Boolean)
+                    .join(' ')
+                    .toLowerCase();
+
+                  if (/(lt\.?\s*1|lantai\s*1|\blt1\b)/.test(rawFloor)) return 'Lt. 1';
+                  if (/(lt\.?\s*3|lantai\s*3|\blt3\b)/.test(rawFloor)) return 'Lt. 3';
                   return 'Umum / Non-Lantai';
                 };
 
@@ -1137,7 +1151,6 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                   return Object.entries(map).sort((a, b) => b[1] - a[1]);
                 };
 
-                const totalDivs = countByDivision(onDutyShifts);
                 const jpDivs = countByDivision(jpOnDuty);
                 const lcLt1 = lcOnDuty.filter((s) => getFloorBucket(s) === 'Lt. 1');
                 const lcLt3 = lcOnDuty.filter((s) => getFloorBucket(s) === 'Lt. 3');
@@ -1161,131 +1174,79 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                   })
                   .filter(Boolean);
 
+                const renderInlineDivs = (list, accentCls) => {
+                  const divs = countByDivision(list);
+                  if (divs.length === 0) return <span className="text-[#71716A]">-</span>;
+                  return divs.map(([div, count], idx) => (
+                    <span key={div} className="text-xs text-[#18181B] font-medium">
+                      {idx > 0 && <span className="text-[#D4D1C7] mx-1.5">•</span>}
+                      {div} <strong className={`font-mono ${accentCls}`}>{count}</strong>
+                    </span>
+                  ));
+                };
+
                 return (
-                  <div className="pt-3 border-t border-[#EFECE4] space-y-3 animate-fade-in">
-                    {/* Total per Divisi */}
-                    <div>
-                      <div className="text-[10px] font-bold uppercase tracking-wider text-[#71716A] mb-1.5">
-                        Total Aktif Semua Outlet ({onDutyShifts.length} Orang)
-                      </div>
-                      <div className="flex flex-wrap gap-1.5">
-                        {totalDivs.length === 0 ? (
-                          <span className="text-xs text-[#71716A]">Belum ada staf aktif saat ini.</span>
-                        ) : (
-                          totalDivs.map(([div, count]) => (
-                            <span
-                              key={div}
-                              className="px-2.5 py-1 rounded-md bg-[#FAF9F6] border border-[#E7E5DE] text-xs font-semibold text-[#18181B] inline-flex items-center gap-1.5"
-                            >
-                              <span>{div}:</span>
-                              <span className="font-mono font-bold text-emerald-700">{count}</span>
-                            </span>
-                          ))
-                        )}
-                      </div>
-                    </div>
-
-                    {/* JP vs LuckyCat (Lt. 1, Lt. 3, & Umum) */}
+                  <div className="pt-3 border-t border-[#EFECE4] space-y-2.5 animate-fade-in">
+                    {/* Compact 2-Column Outlet & Floor Table */}
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-                      <div className="p-3 rounded-lg bg-[#FAF9F6] border border-[#E7E5DE] space-y-2">
-                        <div className="flex items-center justify-between">
-                          <span className="text-[11px] font-bold uppercase tracking-wider text-[#18181B]">
-                            JP Executive Karaoke
-                          </span>
-                          <span className="text-[11px] font-mono font-bold text-blue-700">{jpOnDuty.length} Orang</span>
+                      {/* JP Executive Karaoke */}
+                      <div className="rounded-lg border border-[#E7E5DE] bg-[#FAF9F6] overflow-hidden">
+                        <div className="px-3 py-2 bg-white border-b border-[#E7E5DE] flex items-center justify-between">
+                          <span className="text-xs font-bold text-[#18181B]">JP Executive Karaoke</span>
+                          <span className="text-xs font-mono font-bold text-blue-700">{jpOnDuty.length} Orang</span>
                         </div>
-                        <div className="flex flex-wrap gap-1.5">
-                          {jpDivs.length === 0 ? (
-                            <span className="text-[11px] text-[#71716A]">Belum ada staf aktif</span>
-                          ) : (
-                            jpDivs.map(([div, count]) => (
-                              <span
-                                key={div}
-                                className="px-2 py-0.5 rounded bg-white border border-[#E7E5DE] text-[11px] font-semibold text-[#18181B]"
-                              >
-                                {div}: <strong className="text-blue-700">{count}</strong>
-                              </span>
-                            ))
-                          )}
+                        <div className="px-3 py-2.5 flex flex-wrap items-center gap-y-1">
+                          {renderInlineDivs(jpOnDuty, 'text-blue-700')}
                         </div>
                       </div>
 
-                      <div className="p-3 rounded-lg bg-[#FAF9F6] border border-[#E7E5DE] space-y-2">
-                        <div className="flex items-center justify-between">
-                          <span className="text-[11px] font-bold uppercase tracking-wider text-[#18181B]">
-                            LuckyCat Billiard (Lt. 1 &amp; Lt. 3)
-                          </span>
-                          <span className="text-[11px] font-mono font-bold text-emerald-700">{lcOnDuty.length} Orang</span>
+                      {/* LuckyCat Billiard: Lt. 1, Lt. 3, Umum */}
+                      <div className="rounded-lg border border-[#E7E5DE] bg-[#FAF9F6] overflow-hidden">
+                        <div className="px-3 py-2 bg-white border-b border-[#E7E5DE] flex items-center justify-between">
+                          <span className="text-xs font-bold text-[#18181B]">LuckyCat Billiard</span>
+                          <span className="text-xs font-mono font-bold text-emerald-700">{lcOnDuty.length} Orang</span>
                         </div>
-                        <div className="space-y-1.5 text-[11px]">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="px-1.5 py-0.5 rounded bg-purple-100 text-purple-800 font-bold text-[10px]">
-                              Lt. 1 ({lcLt1.length})
+                        <div className="divide-y divide-[#EFECE4] text-xs">
+                          <div className="px-3 py-1.5 flex items-center justify-between gap-3">
+                            <span className="font-bold text-purple-800 shrink-0 w-28">
+                              Lt. 1 <span className="font-mono">({lcLt1.length})</span>
                             </span>
-                            {lcLt1.length === 0 ? (
-                              <span className="text-[#71716A]">-</span>
-                            ) : (
-                              countByDivision(lcLt1).map(([div, count]) => (
-                                <span key={div} className="px-2 py-0.5 rounded bg-white border border-[#E7E5DE] font-semibold text-[#18181B]">
-                                  {div}: <strong className="text-purple-700">{count}</strong>
-                                </span>
-                              ))
-                            )}
+                            <div className="flex flex-wrap justify-end">{renderInlineDivs(lcLt1, 'text-purple-700')}</div>
                           </div>
-
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="px-1.5 py-0.5 rounded bg-sky-100 text-sky-800 font-bold text-[10px]">
-                              Lt. 3 ({lcLt3.length})
+                          <div className="px-3 py-1.5 flex items-center justify-between gap-3">
+                            <span className="font-bold text-sky-800 shrink-0 w-28">
+                              Lt. 3 <span className="font-mono">({lcLt3.length})</span>
                             </span>
-                            {lcLt3.length === 0 ? (
-                              <span className="text-[#71716A]">-</span>
-                            ) : (
-                              countByDivision(lcLt3).map(([div, count]) => (
-                                <span key={div} className="px-2 py-0.5 rounded bg-white border border-[#E7E5DE] font-semibold text-[#18181B]">
-                                  {div}: <strong className="text-sky-700">{count}</strong>
-                                </span>
-                              ))
-                            )}
+                            <div className="flex flex-wrap justify-end">{renderInlineDivs(lcLt3, 'text-sky-700')}</div>
                           </div>
-
                           {lcOther.length > 0 && (
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-bold text-[10px]">
-                                Kitchen / Bar / Umum ({lcOther.length})
+                            <div className="px-3 py-1.5 flex items-center justify-between gap-3">
+                              <span className="font-bold text-[#52524B] shrink-0 w-28">
+                                Bar/Kit/Umum <span className="font-mono">({lcOther.length})</span>
                               </span>
-                              {countByDivision(lcOther).map(([div, count]) => (
-                                <span key={div} className="px-2 py-0.5 rounded bg-white border border-[#E7E5DE] font-semibold text-[#18181B]">
-                                  {div}: <strong className="text-amber-800">{count}</strong>
-                                </span>
-                              ))}
+                              <div className="flex flex-wrap justify-end">{renderInlineDivs(lcOther, 'text-[#18181B]')}</div>
                             </div>
                           )}
                         </div>
                       </div>
                     </div>
 
-                    {/* Petugas Piket Aktif Hari Ini */}
-                    <div className="p-3 rounded-lg bg-amber-50/70 border border-amber-200">
-                      <div className="text-[10px] font-bold uppercase tracking-wider text-amber-900 mb-1.5">
-                        Petugas Piket Aktif Hari Ini ({piketDutyList.length})
+                    {/* Compact Piket Strip */}
+                    {piketDutyList.length > 0 && (
+                      <div className="px-3 py-2 rounded-lg bg-amber-50/70 border border-amber-200 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                        <span className="text-[11px] font-bold uppercase tracking-wider text-amber-900 shrink-0">
+                          Piket Aktif ({piketDutyList.length}):
+                        </span>
+                        {piketDutyList.map((pk, idx) => (
+                          <span key={pk.id} className="text-[#18181B]">
+                            {idx > 0 && <span className="text-amber-300 mr-3">|</span>}
+                            <strong>{pk.name}</strong>{' '}
+                            <span className="text-[#6B6B64]">({pk.venue})</span>{' '}
+                            <span className="font-semibold text-amber-800">{pk.piketText}</span>
+                          </span>
+                        ))}
                       </div>
-                      {piketDutyList.length === 0 ? (
-                        <span className="text-[11px] text-[#71716A]">Belum ada petugas piket yang sedang on-duty.</span>
-                      ) : (
-                        <div className="flex flex-wrap gap-1.5">
-                          {piketDutyList.map((pk) => (
-                            <span
-                              key={pk.id}
-                              className="px-2.5 py-1 rounded bg-white border border-amber-300 text-[11px] font-semibold text-[#18181B]"
-                            >
-                              <strong>{pk.name}</strong> ({pk.venue} • {pk.division}
-                              {pk.floor !== 'Umum / Non-Lantai' ? ` • ${pk.floor}` : ''}) —{' '}
-                              <span className="text-amber-800 font-bold">{pk.piketText}</span>
-                            </span>
-                          ))}
-                        </div>
-                      )}
-                    </div>
+                    )}
                   </div>
                 );
               })()}
