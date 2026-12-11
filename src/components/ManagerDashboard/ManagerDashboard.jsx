@@ -31,7 +31,7 @@ import { getShifts, getStats, getShiftSchedules, getStaffList, getLeaveRequests,
 import { getOperationalDateYMD, getOperationalYesterdayYMD, getWitaDateYMD, getAppNow, formatWitaDateTime, formatWitaTimeOnly, formatDuration } from '../../utils/time';
 import { resolveShift, computeShiftLateMinutes } from '../../utils/shiftResolver';
 import { showToast } from '../Common/Toast';
-import { LayoutDashboard, Users, Clock, Radio, Building2, Sparkles, Eye, ShieldAlert, Trophy, FileText, Megaphone, Activity, Award, Unlock, AlertCircle, Star, RefreshCw, Timer, FileSpreadsheet, X, Calendar, ArrowLeftRight, TrendingUp } from 'lucide-react';
+import { LayoutDashboard, Users, Clock, Radio, Building2, Sparkles, Eye, ShieldAlert, Trophy, FileText, Megaphone, Activity, Award, Unlock, AlertCircle, Star, RefreshCw, Timer, FileSpreadsheet, X, Calendar, ArrowLeftRight, TrendingUp, ChevronDown, ChevronUp } from 'lucide-react';
 
 export default function ManagerDashboard({ venueSettings, refreshSettings, adminAuth, isReadOnly = false, onOpenLeaderboard }) {
   const isStrictViewOnly = Boolean(adminAuth?.strictViewOnly);
@@ -40,6 +40,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
   const [visitedTabs, setVisitedTabs] = useState(() => new Set(['AUDIT', 'LATE_REVIEW']));
   const [pendingSwapsCount, setPendingSwapsCount] = useState(0);
   const [pendingRosterCount, setPendingRosterCount] = useState(0);
+  const [onDutyExpanded, setOnDutyExpanded] = useState(false);
 
   useEffect(() => {
     setVisitedTabs((prev) => {
@@ -1034,49 +1035,145 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
             </div>
 
             {/* Live On-Duty Floor Intelligence Banner */}
-            <div className="bg-white border border-[#E7E5DE] rounded-2xl p-4 shadow-[0_1px_2px_rgba(20,20,19,0.04)] flex flex-col md:flex-row md:items-center justify-between gap-3 animate-fade-in">
-              <div className="flex items-center space-x-3">
-                <div className="w-10 h-10 rounded-xl bg-emerald-100 flex items-center justify-center text-emerald-700 relative shrink-0">
-                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 absolute -top-1 -right-1 animate-ping" />
-                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 absolute -top-1 -right-1" />
-                  <Users className="w-5 h-5 stroke-[2]" />
+            <div className="bg-white border border-[#E7E5DE] rounded-2xl p-4 shadow-[0_1px_2px_rgba(20,20,19,0.04)] space-y-3 animate-fade-in">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                <div className="flex items-center space-x-3">
+                  <div className="w-10 h-10 rounded-xl bg-emerald-100 flex items-center justify-center text-emerald-700 relative shrink-0">
+                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 absolute -top-1 -right-1 animate-ping" />
+                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 absolute -top-1 -right-1" />
+                    <Users className="w-5 h-5 stroke-[2]" />
+                  </div>
+                  <div>
+                    <div className="flex items-center space-x-2">
+                      <span className="text-xs font-bold text-[#18181B] uppercase tracking-wide">
+                        Sedang Bertugas di Lantai (Live On Duty)
+                      </span>
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-800">
+                        {onDutyShifts.length} Staf Aktif
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-[#71716A] font-medium mt-0.5">
+                      Monitoring staf yang saat ini aktif bertugas di masing-masing outlet
+                    </p>
+                  </div>
                 </div>
-                <div>
-                  <div className="flex items-center space-x-2">
-                    <span className="text-xs font-bold text-[#18181B] uppercase tracking-wide">
-                      Sedang Bertugas di Lantai (Live On Duty)
-                    </span>
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-800">
-                      {onDutyShifts.length} Staf Aktif
+
+                {/* Outlet Breakdown Badges + Expand Dropdown Toggle */}
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="px-3 py-1.5 rounded-xl bg-[#FAF9F6] border border-[#E7E5DE] flex items-center space-x-2">
+                    <span className="text-xs font-semibold text-[#3F3F3A]">JP Karaoke:</span>
+                    <span className="font-mono text-xs font-bold text-[#18181B] bg-white px-2 py-0.5 rounded border border-[#E7E5DE]">
+                      {jpOnDuty.length} Orang
                     </span>
                   </div>
-                  <p className="text-[11px] text-[#71716A] font-medium mt-0.5">
-                    Monitoring staf yang saat ini aktif bertugas di masing-masing outlet
-                  </p>
-                </div>
-              </div>
 
-              {/* Outlet Breakdown Badges */}
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="px-3 py-1.5 rounded-xl bg-[#FAF9F6] border border-[#E7E5DE] flex items-center space-x-2">
-                  <span className="text-xs font-semibold text-[#3F3F3A]">JP Karaoke:</span>
-                  <span className="font-mono text-xs font-bold text-[#18181B] bg-white px-2 py-0.5 rounded border border-[#E7E5DE]">
-                    {jpOnDuty.length} Orang
-                  </span>
-                </div>
-
-                <div className="px-3 py-1.5 rounded-xl bg-[#FAF9F6] border border-[#E7E5DE] flex items-center space-x-2">
-                  <span className="text-xs font-semibold text-[#3F3F3A]">LuckyCat:</span>
-                  <span className="font-mono text-xs font-bold text-[#18181B] bg-white px-2 py-0.5 rounded border border-[#E7E5DE]">
-                    {lcOnDuty.length} Orang
-                  </span>
-                  {lcOnDuty.some((s) => s.break_status === 'ON_BREAK') && (
-                    <span className="text-[10px] font-semibold text-sky-800 bg-sky-100 px-1.5 py-0.5 rounded">
-                      ({lcOnDuty.filter((s) => s.break_status === 'ON_BREAK').length} istirahat)
+                  <div className="px-3 py-1.5 rounded-xl bg-[#FAF9F6] border border-[#E7E5DE] flex items-center space-x-2">
+                    <span className="text-xs font-semibold text-[#3F3F3A]">LuckyCat:</span>
+                    <span className="font-mono text-xs font-bold text-[#18181B] bg-white px-2 py-0.5 rounded border border-[#E7E5DE]">
+                      {lcOnDuty.length} Orang
                     </span>
-                  )}
+                    {lcOnDuty.some((s) => s.break_status === 'ON_BREAK') && (
+                      <span className="text-[10px] font-semibold text-sky-800 bg-sky-100 px-1.5 py-0.5 rounded">
+                        ({lcOnDuty.filter((s) => s.break_status === 'ON_BREAK').length} istirahat)
+                      </span>
+                    )}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setOnDutyExpanded((v) => !v)}
+                    className="px-3 py-1.5 rounded-xl bg-[#FAF9F6] hover:bg-[#EFECE4] border border-[#E7E5DE] text-xs font-semibold text-[#18181B] inline-flex items-center gap-1.5 transition cursor-pointer"
+                  >
+                    <span>Rincian Divisi</span>
+                    {onDutyExpanded ? (
+                      <ChevronUp className="w-3.5 h-3.5 text-[#52524B]" />
+                    ) : (
+                      <ChevronDown className="w-3.5 h-3.5 text-[#52524B]" />
+                    )}
+                  </button>
                 </div>
               </div>
+
+              {onDutyExpanded && (() => {
+                const countByDivision = (list) => {
+                  const map = {};
+                  list.forEach((s) => {
+                    const div = (s.staff_division || s.staff_department || s.staff_role || 'Lainnya').trim();
+                    map[div] = (map[div] || 0) + 1;
+                  });
+                  return Object.entries(map).sort((a, b) => b[1] - a[1]);
+                };
+                const totalDivs = countByDivision(onDutyShifts);
+                const jpDivs = countByDivision(jpOnDuty);
+                const lcDivs = countByDivision(lcOnDuty);
+
+                return (
+                  <div className="pt-3 border-t border-[#EFECE4] space-y-3 animate-fade-in">
+                    <div>
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-[#71716A] mb-1.5">
+                        Total Aktif Semua Outlet ({onDutyShifts.length} Orang)
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {totalDivs.length === 0 ? (
+                          <span className="text-xs text-[#71716A]">Belum ada staf aktif saat ini.</span>
+                        ) : (
+                          totalDivs.map(([div, count]) => (
+                            <span
+                              key={div}
+                              className="px-2.5 py-1 rounded-md bg-[#FAF9F6] border border-[#E7E5DE] text-xs font-semibold text-[#18181B] inline-flex items-center gap-1.5"
+                            >
+                              <span>{div}:</span>
+                              <span className="font-mono font-bold text-emerald-700">{count}</span>
+                            </span>
+                          ))
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      <div className="p-2.5 rounded-lg bg-[#FAF9F6] border border-[#E7E5DE]">
+                        <div className="text-[10px] font-bold uppercase tracking-wider text-[#52524B] mb-1.5">
+                          JP Executive Karaoke ({jpOnDuty.length})
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {jpDivs.length === 0 ? (
+                            <span className="text-[11px] text-[#71716A]">-</span>
+                          ) : (
+                            jpDivs.map(([div, count]) => (
+                              <span
+                                key={div}
+                                className="px-2 py-0.5 rounded bg-white border border-[#E7E5DE] text-[11px] font-semibold text-[#18181B]"
+                              >
+                                {div}: <strong className="text-blue-700">{count}</strong>
+                              </span>
+                            ))
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="p-2.5 rounded-lg bg-[#FAF9F6] border border-[#E7E5DE]">
+                        <div className="text-[10px] font-bold uppercase tracking-wider text-[#52524B] mb-1.5">
+                          LuckyCat Billiard ({lcOnDuty.length})
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {lcDivs.length === 0 ? (
+                            <span className="text-[11px] text-[#71716A]">-</span>
+                          ) : (
+                            lcDivs.map(([div, count]) => (
+                              <span
+                                key={div}
+                                className="px-2 py-0.5 rounded bg-white border border-[#E7E5DE] text-[11px] font-semibold text-[#18181B]"
+                              >
+                                {div}: <strong className="text-emerald-700">{count}</strong>
+                              </span>
+                            ))
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
 
             {(mangkirAlerts.length > 0 || excusedMangkirAlerts.length > 0) && (
