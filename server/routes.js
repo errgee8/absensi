@@ -4823,7 +4823,7 @@ router.put('/shifts/:id', async (req, res) => {
           parsedNotes.late_status = 'CLEARED_BY_MANAGER';
         }
         if (parsedCheckout) {
-          parsedFlags = parsedFlags.filter((f) => f !== 'FLAG_MISSING_CHECKOUT' && f !== 'CUTOFF_07_MISSED_CHECKOUT');
+          parsedFlags = parsedFlags.filter((f) => f !== 'FLAG_MISSING_CHECKOUT' && f !== 'CUTOFF_07_MISSED_CHECKOUT' && f !== 'CUTOFF_06_MISSED_CHECKOUT');
         }
         parsedNotes.manager_edited_by = auth.reviewerName;
         parsedNotes.manager_edited_at = new Date().toISOString();

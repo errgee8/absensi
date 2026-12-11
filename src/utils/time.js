@@ -67,12 +67,12 @@ export function formatWitaTimeOnly(isoString) {
 }
 
 /**
- * Operational Business Day Cutoff Hour in WITA (07:00 AM).
+ * Operational Business Day Cutoff Hour in WITA (06:00 AM).
  * Venue operates from 08:00 AM to 05:00 AM next morning.
- * After 07:00 AM, a brand new operational business day begins,
- * archiving yesterday's operational shifts.
+ * After 06:00 AM, a brand new operational business day begins,
+ * archiving yesterday's operational shifts and auto-closing open shifts as missing checkout.
  */
-export const OPERATIONAL_DAY_CUTOFF_HOUR = 7;
+export const OPERATIONAL_DAY_CUTOFF_HOUR = 6;
 
 /**
  * Returns the Operational Business Date in YYYY-MM-DD format (WITA Asia/Makassar).

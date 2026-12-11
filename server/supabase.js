@@ -718,8 +718,8 @@ export const cloudDb = {
         const checkinTime = log.check_in_time ? new Date(log.check_in_time) : new Date(log.created_at);
         const elapsedHours = (now.getTime() - checkinTime.getTime()) / (1000 * 3600);
 
-        // Condition: Past cutoff if shift_date < currentOpDate AND elapsed >= 8 hours, OR elapsed >= 18 hours (allows long overtime shifts)
-        const isPastCutoff = (log.shift_date && log.shift_date < currentOpDate && elapsedHours >= 8) || (elapsedHours >= 18);
+        // Condition: Past 06:00 AM WITA operational cutoff of the next day (elapsed >= 2h), OR elapsed >= 18 hours
+        const isPastCutoff = (log.shift_date && log.shift_date < currentOpDate && elapsedHours >= 2) || (elapsedHours >= 18);
 
         if (isPastCutoff) {
           let flags = Array.isArray(log.flags)
@@ -738,8 +738,8 @@ export const cloudDb = {
               parsedNotes = { legacy_note: log.notes };
             }
           } catch {}
-          parsedNotes.auto_closed_reason = 'CUTOFF_07_MISSED_CHECKOUT';
-          parsedNotes.auto_closed_note = 'Lupa Check-Out Pulang (Sesi otomatis diakhiri pada cut off 07:00 WITA)';
+          parsedNotes.auto_closed_reason = 'CUTOFF_06_MISSED_CHECKOUT';
+          parsedNotes.auto_closed_note = 'Lupa Check-Out Pulang (Sesi otomatis diakhiri pada cut off 06:00 WITA)';
           parsedNotes.auto_closed_at = nowIso;
 
           // Missing checkout: flag as FLAG_MISSING_CHECKOUT but count as 1 standard 9-hour shift (540m)
@@ -1469,7 +1469,7 @@ export const cloudDb = {
       if (checkoutTime) {
         updates.status = status || 'COMPLETED';
         parsedFlags = parsedFlags.filter(
-          (f) => f !== 'FLAG_MISSING_CHECKOUT' && f !== 'CUTOFF_07_MISSED_CHECKOUT'
+          (f) => f !== 'FLAG_MISSING_CHECKOUT' && f !== 'CUTOFF_07_MISSED_CHECKOUT' && f !== 'CUTOFF_06_MISSED_CHECKOUT'
         );
         delete parsedNotes.auto_closed;
         delete parsedNotes.auto_close_reason;

@@ -241,7 +241,7 @@ export async function auditOpenShifts() {
     for (const shift of openShifts) {
       const checkinDate = new Date(shift.checkin_time || shift.created_at);
       const elapsedHours = (now.getTime() - checkinDate.getTime()) / (1000 * 60 * 60);
-      const isPastCutoff = (shift.date && shift.date < currentOpDate && elapsedHours >= 8) || (elapsedHours >= 14);
+      const isPastCutoff = (shift.date && shift.date < currentOpDate && elapsedHours >= 2) || (elapsedHours >= 14);
 
       let flags = [];
       try {
@@ -256,8 +256,8 @@ export async function auditOpenShifts() {
         }
         let parsedNotes = {};
         try { parsedNotes = JSON.parse(shift.notes || '{}'); } catch {}
-        parsedNotes.auto_closed_reason = 'CUTOFF_07_MISSED_CHECKOUT';
-        parsedNotes.auto_closed_note = 'Lupa Check-Out Pulang (Sesi otomatis diakhiri pada cut off 07:00 WITA)';
+        parsedNotes.auto_closed_reason = 'CUTOFF_06_MISSED_CHECKOUT';
+        parsedNotes.auto_closed_note = 'Lupa Check-Out Pulang (Sesi otomatis diakhiri pada cut off 06:00 WITA)';
         parsedNotes.auto_closed_at = nowIso;
 
         db.prepare(`

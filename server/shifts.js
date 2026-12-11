@@ -17,7 +17,7 @@ export function getWitaTimeString(date = new Date()) {
   return `${curH}:${curM}`;
 }
 
-export const OPERATIONAL_DAY_CUTOFF_HOUR = 7;
+export const OPERATIONAL_DAY_CUTOFF_HOUR = 6;
 
 export function getOperationalDateYMD(date = new Date(), cutoffHour = OPERATIONAL_DAY_CUTOFF_HOUR) {
   if (!date) return '';

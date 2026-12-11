@@ -891,7 +891,9 @@ function buildCompletedShiftsDetailSheet({ workbook, shifts = [], exportTimestam
       shift.break_start_time ? formatWitaTimeOnly(shift.break_start_time) : '-',
       shift.break_end_time ? formatWitaTimeOnly(shift.break_end_time) : '-',
       breakDurationText,
-      shift.checkout_time ? formatWitaTimeOnly(shift.checkout_time) : '-',
+      shift.checkout_time
+        ? formatWitaTimeOnly(shift.checkout_time)
+        : (flagsArr.includes('FLAG_MISSING_CHECKOUT') ? 'Lupa Checkout (Auto 06:00)' : '-'),
       workDurationText,
       'COMPLETED',
       flagText
