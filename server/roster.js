@@ -822,7 +822,7 @@ export function computeRosterAudit({
         const liveSched = entry.scheduleId ? schedById.get(String(entry.scheduleId)) : null;
         const expStart = liveSched?.start_time || entry.startTime || '';
         const expEnd = liveSched?.end_time || entry.endTime || '';
-        const expFloor = liveSched?.floor ?? entry.floor ?? '';
+        const expFloor = entry.floor || liveSched?.floor || '';
         const expName = liveSched?.name || entry.label || 'Shift';
         const expLabel = `${expFloor ? expFloor + ' • ' : ''}${expName}`;
 

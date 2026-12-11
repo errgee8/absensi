@@ -42,6 +42,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
   const [pendingRosterCount, setPendingRosterCount] = useState(0);
   const [onDutyExpanded, setOnDutyExpanded] = useState(false);
   const [todayRosterMap, setTodayRosterMap] = useState({});
+  const [approvedLeaveTodayKeys, setApprovedLeaveTodayKeys] = useState(() => new Set());
 
   useEffect(() => {
     setVisitedTabs((prev) => {
@@ -490,6 +491,25 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
         if (r.name) rMap[String(r.name).trim().toLowerCase()] = info;
       }
       setTodayRosterMap(rMap);
+      const leaveKeys = new Set();
+      for (const lv of cleanLeave) {
+        const stUpper = String(lv.status || '').toUpperCase();
+        if (stUpper !== 'APPROVED' && stUpper !== 'ADJUSTED') continue;
+        const typeUpper = String(lv.type || lv.category || 'IZIN').toUpperCase();
+        if (typeUpper === 'PULANG_AWAL' || typeUpper === 'IZIN_PULANG_AWAL' || typeUpper === 'TELAT') continue;
+        const sDate = String(lv.approved_start_date || lv.start_date || lv.date || '').slice(0, 10);
+        const eDate = String(lv.approved_end_date || lv.end_date || sDate).slice(0, 10);
+        if (!sDate || currentOpToday < sDate || currentOpToday > eDate) continue;
+        if (lv.staff_id) leaveKeys.add(String(lv.staff_id).toUpperCase());
+        if (lv.staff_uuid) leaveKeys.add(String(lv.staff_uuid).toUpperCase());
+        if (lv.staff_legacy_code) leaveKeys.add(String(lv.staff_legacy_code).toUpperCase());
+        if (lv.staff_name) leaveKeys.add(String(lv.staff_name).trim().toLowerCase());
+      }
+      for (const ex of detectedExcused) {
+        if (ex.staffId) leaveKeys.add(String(ex.staffId).toUpperCase());
+        if (ex.name) leaveKeys.add(String(ex.name).trim().toLowerCase());
+      }
+      setApprovedLeaveTodayKeys(leaveKeys);
       const rawOt = otRes?.logs || [];
       const cleanOt = rawOt.filter((ot) => {
         const d = String(ot.overtime_date || '').slice(0, 10);
@@ -602,12 +622,20 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
     });
   }, [shifts, shiftFilter, schedules]);
 
-  // Live Floor Staff (Sedang Bertugas Detik Ini)
+  // Live Floor Staff (Sedang Bertugas Detik Ini, kecualikan yang sedang izin/sakit/cuti ACC hari ini)
   const onDutyShifts = React.useMemo(() => {
-    return shifts.filter(
-      (s) => !s.checkout_time || s.status === 'IN_PROGRESS' || s.status === 'ON_DUTY' || s.status === 'ON_BREAK'
-    );
-  }, [shifts]);
+    return shifts.filter((s) => {
+      const isOpen = !s.checkout_time || s.status === 'IN_PROGRESS' || s.status === 'ON_DUTY' || s.status === 'ON_BREAK';
+      if (!isOpen) return false;
+      const keys = [
+        s.staff_id ? String(s.staff_id).toUpperCase() : '',
+        s.staff_uuid ? String(s.staff_uuid).toUpperCase() : '',
+        s.staff_name ? String(s.staff_name).trim().toLowerCase() : ''
+      ].filter(Boolean);
+      if (keys.some((k) => approvedLeaveTodayKeys.has(k))) return false;
+      return true;
+    });
+  }, [shifts, approvedLeaveTodayKeys]);
 
   const jpOnDuty = React.useMemo(() => onDutyShifts.filter((s) => s.staff_venue === 'JP Karaoke'), [onDutyShifts]);
   const lcOnDuty = React.useMemo(() => onDutyShifts.filter((s) => s.staff_venue !== 'JP Karaoke'), [onDutyShifts]);
