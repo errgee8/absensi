@@ -41,6 +41,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
   const [pendingSwapsCount, setPendingSwapsCount] = useState(0);
   const [pendingRosterCount, setPendingRosterCount] = useState(0);
   const [onDutyExpanded, setOnDutyExpanded] = useState(false);
+  const [todayRosterMap, setTodayRosterMap] = useState({});
 
   useEffect(() => {
     setVisitedTabs((prev) => {
@@ -471,6 +472,24 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
       }
       setMangkirAlerts(detectedMangkir);
       setExcusedMangkirAlerts(detectedExcused);
+      const rMap = {};
+      for (const r of auditTodayRes?.rows || []) {
+        const cell = r.dailyMatrix?.[currentOpToday];
+        if (!cell) continue;
+        const info = {
+          floor: cell.floor || '',
+          note: cell.note || '',
+          label: cell.label || '',
+          venue: r.venue || '',
+          division: r.division || '',
+          name: r.name || ''
+        };
+        if (r.staffId) rMap[String(r.staffId).toUpperCase()] = info;
+        if (r.staffUuid) rMap[String(r.staffUuid).toUpperCase()] = info;
+        if (r.legacyCode) rMap[String(r.legacyCode).toUpperCase()] = info;
+        if (r.name) rMap[String(r.name).trim().toLowerCase()] = info;
+      }
+      setTodayRosterMap(rMap);
       const rawOt = otRes?.logs || [];
       const cleanOt = rawOt.filter((ot) => {
         const d = String(ot.overtime_date || '').slice(0, 10);
@@ -1095,6 +1114,20 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
               </div>
 
               {onDutyExpanded && (() => {
+                const getRosterInfo = (s) =>
+                  todayRosterMap[String(s.staff_id || '').toUpperCase()] ||
+                  todayRosterMap[String(s.staff_uuid || '').toUpperCase()] ||
+                  todayRosterMap[String(s.staff_name || '').trim().toLowerCase()] ||
+                  {};
+
+                const getFloorBucket = (s) => {
+                  const rInfo = getRosterInfo(s);
+                  const rawFloor = `${rInfo.floor || ''} ${rInfo.label || ''} ${s.floor || ''}`.toLowerCase();
+                  if (rawFloor.includes('lt. 1') || rawFloor.includes('lt 1') || rawFloor.includes('lantai 1')) return 'Lt. 1';
+                  if (rawFloor.includes('lt. 3') || rawFloor.includes('lt 3') || rawFloor.includes('lantai 3')) return 'Lt. 3';
+                  return 'Umum / Non-Lantai';
+                };
+
                 const countByDivision = (list) => {
                   const map = {};
                   list.forEach((s) => {
@@ -1103,12 +1136,34 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                   });
                   return Object.entries(map).sort((a, b) => b[1] - a[1]);
                 };
+
                 const totalDivs = countByDivision(onDutyShifts);
                 const jpDivs = countByDivision(jpOnDuty);
-                const lcDivs = countByDivision(lcOnDuty);
+                const lcLt1 = lcOnDuty.filter((s) => getFloorBucket(s) === 'Lt. 1');
+                const lcLt3 = lcOnDuty.filter((s) => getFloorBucket(s) === 'Lt. 3');
+                const lcOther = lcOnDuty.filter((s) => getFloorBucket(s) === 'Umum / Non-Lantai');
+
+                const piketDutyList = onDutyShifts
+                  .map((s) => {
+                    const rInfo = getRosterInfo(s);
+                    const noteText = String(rInfo.note || '').trim();
+                    const lblText = String(rInfo.label || '').trim();
+                    const isPiket = noteText.toLowerCase().includes('piket') || lblText.toLowerCase().includes('piket');
+                    if (!isPiket) return null;
+                    return {
+                      id: s.id || s.staff_id,
+                      name: s.staff_name,
+                      venue: s.staff_venue === 'JP Karaoke' ? 'JP' : 'LC',
+                      division: s.staff_division || s.staff_role || '',
+                      floor: getFloorBucket(s),
+                      piketText: noteText || lblText
+                    };
+                  })
+                  .filter(Boolean);
 
                 return (
                   <div className="pt-3 border-t border-[#EFECE4] space-y-3 animate-fade-in">
+                    {/* Total per Divisi */}
                     <div>
                       <div className="text-[10px] font-bold uppercase tracking-wider text-[#71716A] mb-1.5">
                         Total Aktif Semua Outlet ({onDutyShifts.length} Orang)
@@ -1130,14 +1185,18 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                      <div className="p-2.5 rounded-lg bg-[#FAF9F6] border border-[#E7E5DE]">
-                        <div className="text-[10px] font-bold uppercase tracking-wider text-[#52524B] mb-1.5">
-                          JP Executive Karaoke ({jpOnDuty.length})
+                    {/* JP vs LuckyCat (Lt. 1, Lt. 3, & Umum) */}
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                      <div className="p-3 rounded-lg bg-[#FAF9F6] border border-[#E7E5DE] space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[11px] font-bold uppercase tracking-wider text-[#18181B]">
+                            JP Executive Karaoke
+                          </span>
+                          <span className="text-[11px] font-mono font-bold text-blue-700">{jpOnDuty.length} Orang</span>
                         </div>
                         <div className="flex flex-wrap gap-1.5">
                           {jpDivs.length === 0 ? (
-                            <span className="text-[11px] text-[#71716A]">-</span>
+                            <span className="text-[11px] text-[#71716A]">Belum ada staf aktif</span>
                           ) : (
                             jpDivs.map(([div, count]) => (
                               <span
@@ -1151,25 +1210,81 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                         </div>
                       </div>
 
-                      <div className="p-2.5 rounded-lg bg-[#FAF9F6] border border-[#E7E5DE]">
-                        <div className="text-[10px] font-bold uppercase tracking-wider text-[#52524B] mb-1.5">
-                          LuckyCat Billiard ({lcOnDuty.length})
+                      <div className="p-3 rounded-lg bg-[#FAF9F6] border border-[#E7E5DE] space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[11px] font-bold uppercase tracking-wider text-[#18181B]">
+                            LuckyCat Billiard (Lt. 1 &amp; Lt. 3)
+                          </span>
+                          <span className="text-[11px] font-mono font-bold text-emerald-700">{lcOnDuty.length} Orang</span>
                         </div>
-                        <div className="flex flex-wrap gap-1.5">
-                          {lcDivs.length === 0 ? (
-                            <span className="text-[11px] text-[#71716A]">-</span>
-                          ) : (
-                            lcDivs.map(([div, count]) => (
-                              <span
-                                key={div}
-                                className="px-2 py-0.5 rounded bg-white border border-[#E7E5DE] text-[11px] font-semibold text-[#18181B]"
-                              >
-                                {div}: <strong className="text-emerald-700">{count}</strong>
+                        <div className="space-y-1.5 text-[11px]">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="px-1.5 py-0.5 rounded bg-purple-100 text-purple-800 font-bold text-[10px]">
+                              Lt. 1 ({lcLt1.length})
+                            </span>
+                            {lcLt1.length === 0 ? (
+                              <span className="text-[#71716A]">-</span>
+                            ) : (
+                              countByDivision(lcLt1).map(([div, count]) => (
+                                <span key={div} className="px-2 py-0.5 rounded bg-white border border-[#E7E5DE] font-semibold text-[#18181B]">
+                                  {div}: <strong className="text-purple-700">{count}</strong>
+                                </span>
+                              ))
+                            )}
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="px-1.5 py-0.5 rounded bg-sky-100 text-sky-800 font-bold text-[10px]">
+                              Lt. 3 ({lcLt3.length})
+                            </span>
+                            {lcLt3.length === 0 ? (
+                              <span className="text-[#71716A]">-</span>
+                            ) : (
+                              countByDivision(lcLt3).map(([div, count]) => (
+                                <span key={div} className="px-2 py-0.5 rounded bg-white border border-[#E7E5DE] font-semibold text-[#18181B]">
+                                  {div}: <strong className="text-sky-700">{count}</strong>
+                                </span>
+                              ))
+                            )}
+                          </div>
+
+                          {lcOther.length > 0 && (
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-bold text-[10px]">
+                                Kitchen / Bar / Umum ({lcOther.length})
                               </span>
-                            ))
+                              {countByDivision(lcOther).map(([div, count]) => (
+                                <span key={div} className="px-2 py-0.5 rounded bg-white border border-[#E7E5DE] font-semibold text-[#18181B]">
+                                  {div}: <strong className="text-amber-800">{count}</strong>
+                                </span>
+                              ))}
+                            </div>
                           )}
                         </div>
                       </div>
+                    </div>
+
+                    {/* Petugas Piket Aktif Hari Ini */}
+                    <div className="p-3 rounded-lg bg-amber-50/70 border border-amber-200">
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-amber-900 mb-1.5">
+                        Petugas Piket Aktif Hari Ini ({piketDutyList.length})
+                      </div>
+                      {piketDutyList.length === 0 ? (
+                        <span className="text-[11px] text-[#71716A]">Belum ada petugas piket yang sedang on-duty.</span>
+                      ) : (
+                        <div className="flex flex-wrap gap-1.5">
+                          {piketDutyList.map((pk) => (
+                            <span
+                              key={pk.id}
+                              className="px-2.5 py-1 rounded bg-white border border-amber-300 text-[11px] font-semibold text-[#18181B]"
+                            >
+                              <strong>{pk.name}</strong> ({pk.venue} • {pk.division}
+                              {pk.floor !== 'Umum / Non-Lantai' ? ` • ${pk.floor}` : ''}) —{' '}
+                              <span className="text-amber-800 font-bold">{pk.piketText}</span>
+                            </span>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   </div>
                 );
