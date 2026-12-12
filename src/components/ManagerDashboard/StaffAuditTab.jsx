@@ -90,6 +90,7 @@ export default function StaffAuditTab({
   const [manualShiftOpen, setManualShiftOpen] = useState(false);
   const [overrideModal, setOverrideModal] = useState(null);
   const [overrideSaving, setOverrideSaving] = useState(false);
+  const [expandedKpi, setExpandedKpi] = useState(null);
 
   // Load staff directory once
   useEffect(() => {
@@ -560,44 +561,277 @@ export default function StaffAuditTab({
                 )}
               </div>
 
-              {/* 5 KPI Cards matching Excel Export */}
+              {/* 5 Clickable KPI Cards (Expand Details on Click) */}
               <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
-                <div className="p-3 rounded-2xl bg-[#11151d] border border-slate-800">
-                  <span className="text-[10px] font-black text-slate-400 uppercase block">Hari Kerja</span>
-                  <span className="text-lg font-black text-emerald-400">{staffData.totalDays} hr</span>
-                  {staffData.adjDays !== 0 && (
-                    <span className="text-[10px] text-amber-300 block">
-                      ({staffData.rawDays}{staffData.adjDays > 0 ? `+${staffData.adjDays}` : staffData.adjDays} koreksi)
-                    </span>
-                  )}
-                </div>
-                <div className="p-3 rounded-2xl bg-[#11151d] border border-slate-800">
-                  <span className="text-[10px] font-black text-slate-400 uppercase block">Telat (Excel)</span>
-                  <span className={`text-lg font-black ${staffData.totalLateMinutes > 0 ? 'text-rose-400' : 'text-slate-300'}`}>
-                    {staffData.totalLateMinutes} mnt
-                  </span>
-                  <span className="text-[10px] text-slate-400 block">{staffData.lateCount} kejadian</span>
-                </div>
-                <div className="p-3 rounded-2xl bg-[#11151d] border border-slate-800">
-                  <span className="text-[10px] font-black text-slate-400 uppercase block">Lembur ACC</span>
-                  <span className="text-lg font-black text-violet-300">
-                    {Math.floor(staffData.approvedOtMinutes / 60)}j {staffData.approvedOtMinutes % 60}m
-                  </span>
-                  <span className="text-[10px] text-slate-400 block">{staffData.overtime.length} riwayat</span>
-                </div>
-                <div className="p-3 rounded-2xl bg-[#11151d] border border-slate-800">
-                  <span className="text-[10px] font-black text-slate-400 uppercase block">Izin / Cuti</span>
-                  <span className="text-lg font-black text-sky-300">{staffData.approvedLeaveDays} hr</span>
-                  <span className="text-[10px] text-slate-400 block">{staffData.leave.length} pengajuan</span>
-                </div>
-                <div className="p-3 rounded-2xl bg-[#11151d] border border-slate-800">
-                  <span className="text-[10px] font-black text-slate-400 uppercase block">Total Poin</span>
-                  <span className={`text-lg font-black ${staffData.totalPoints < 0 ? 'text-rose-400' : 'text-amber-300'}`}>
-                    {staffData.totalPoints}
-                  </span>
-                  <span className="text-[10px] text-slate-400 block">{startDate} s/d {endDate}</span>
-                </div>
+                {[
+                  {
+                    key: 'DAYS',
+                    label: 'Hari Kerja',
+                    value: `${staffData.totalDays} hr`,
+                    valueCls: 'text-emerald-700',
+                    sub: staffData.adjDays !== 0
+                      ? `(${staffData.rawDays}${staffData.adjDays > 0 ? `+${staffData.adjDays}` : staffData.adjDays} koreksi)`
+                      : 'Klik lihat per tanggal'
+                  },
+                  {
+                    key: 'LATE',
+                    label: 'Telat (Excel)',
+                    value: `${staffData.totalLateMinutes} mnt`,
+                    valueCls: staffData.totalLateMinutes > 0 ? 'text-rose-700' : 'text-[#52524B]',
+                    sub: `${staffData.lateCount} kejadian`
+                  },
+                  {
+                    key: 'OVERTIME',
+                    label: 'Lembur ACC',
+                    value: `${Math.floor(staffData.approvedOtMinutes / 60)}j ${staffData.approvedOtMinutes % 60}m`,
+                    valueCls: 'text-violet-700',
+                    sub: `${staffData.overtime.length} riwayat`
+                  },
+                  {
+                    key: 'LEAVE',
+                    label: 'Izin / Cuti',
+                    value: `${staffData.approvedLeaveDays} hr`,
+                    valueCls: 'text-sky-700',
+                    sub: `${staffData.leave.length} pengajuan`
+                  },
+                  {
+                    key: 'POINTS',
+                    label: 'Total Poin',
+                    value: String(staffData.totalPoints),
+                    valueCls: staffData.totalPoints < 0 ? 'text-rose-700' : 'text-amber-700',
+                    sub: `${startDate} s/d ${endDate}`
+                  }
+                ].map((card) => {
+                  const isOpen = expandedKpi === card.key;
+                  return (
+                    <button
+                      key={card.key}
+                      type="button"
+                      onClick={() => setExpandedKpi((prev) => (prev === card.key ? null : card.key))}
+                      className={`p-3 rounded-xl border text-left transition cursor-pointer ${
+                        isOpen
+                          ? 'bg-[#FAF9F6] border-[#18181B] ring-1 ring-[#18181B]/20'
+                          : 'bg-white hover:bg-[#FAF9F6] border-[#E7E5DE]'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="text-[10px] font-bold text-[#71716A] uppercase">{card.label}</span>
+                        <span className="text-[10px] text-[#71716A]">{isOpen ? '▴' : '▾'}</span>
+                      </div>
+                      <span className={`text-lg font-black block mt-0.5 ${card.valueCls}`}>{card.value}</span>
+                      <span className="text-[10px] text-[#71716A] block truncate">{card.sub}</span>
+                    </button>
+                  );
+                })}
               </div>
+
+              {/* Expandable KPI Breakdown Drawer */}
+              {expandedKpi && (() => {
+                if (expandedKpi === 'DAYS') {
+                  const allDates = [];
+                  if (startDate && endDate && startDate <= endDate) {
+                    let cur = new Date(`${startDate}T12:00:00Z`);
+                    const endC = new Date(`${endDate}T12:00:00Z`);
+                    let guard = 0;
+                    while (cur <= endC && guard < 90) {
+                      allDates.push(cur.toISOString().slice(0, 10));
+                      cur.setUTCDate(cur.getUTCDate() + 1);
+                      guard++;
+                    }
+                  }
+                  const shiftByDate = new Map();
+                  for (const s of staffData.shifts) {
+                    const dk = String(s.shift_date || getWitaYmd(s.checkin_time)).slice(0, 10);
+                    if (dk && !shiftByDate.has(dk)) shiftByDate.set(dk, s);
+                  }
+                  const findLeaveOn = (ymd) =>
+                    staffData.leave.find((lr) => {
+                      const sD = String(lr.approved_start_date || lr.start_date || lr.date || '').slice(0, 10);
+                      const eD = String(lr.approved_end_date || lr.end_date || sD).slice(0, 10);
+                      return sD && ymd >= sD && ymd <= eD && String(lr.category || lr.type || '').toUpperCase() !== 'IZIN_PULANG_AWAL';
+                    });
+
+                  let hadirCnt = 0;
+                  let leaveCnt = 0;
+                  let absentCnt = 0;
+                  const rows = allDates.map((d) => {
+                    const sh = shiftByDate.get(d);
+                    const lv = findLeaveOn(d);
+                    if (sh) {
+                      hadirCnt++;
+                      return { date: d, status: 'HADIR', label: sh._info?.label || sh.shift_name || 'Hadir', detail: `${sh.checkin_time ? formatWitaTimeOnly(sh.checkin_time) : '-'} – ${sh.checkout_time ? formatWitaTimeOnly(sh.checkout_time) : 'Aktif/Auto'}` };
+                    }
+                    if (lv) {
+                      leaveCnt++;
+                      return { date: d, status: lv.status === 'APPROVED' ? 'IZIN_ACC' : 'IZIN_PENDING', label: `${lv.category || lv.type} (${lv.status})`, detail: lv.reason || '-' };
+                    }
+                    absentCnt++;
+                    return { date: d, status: 'KOSONG', label: 'Tanpa Absen / OFF', detail: 'Tidak ada check-in & izin pada tanggal ini' };
+                  });
+
+                  return (
+                    <div className="p-3.5 rounded-lg bg-[#FAF9F6] border border-[#E7E5DE] space-y-2.5 animate-fade-in">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <span className="font-bold text-[#18181B]">
+                          Rincian Hari Kerja ({allDates.length} hari: {startDate} s/d {endDate})
+                        </span>
+                        <div className="flex flex-wrap gap-1.5 text-[10.5px] font-bold">
+                          <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">Hadir: {hadirCnt}</span>
+                          <span className="px-2 py-0.5 rounded bg-sky-100 text-sky-800">Izin/Cuti: {leaveCnt}</span>
+                          <span className="px-2 py-0.5 rounded bg-rose-100 text-rose-800">Tanpa Absen/OFF: {absentCnt}</span>
+                          {staffData.adjDays !== 0 && (
+                            <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-800">Koreksi: {staffData.adjDays > 0 ? `+${staffData.adjDays}` : staffData.adjDays}</span>
+                          )}
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1.5 max-h-60 overflow-y-auto text-[11px]">
+                        {rows.map((r) => (
+                          <div
+                            key={r.date}
+                            className={`px-2.5 py-1.5 rounded border flex items-center justify-between gap-2 ${
+                              r.status === 'HADIR'
+                                ? 'bg-white border-emerald-200'
+                                : r.status === 'IZIN_ACC'
+                                ? 'bg-sky-50 border-sky-200'
+                                : r.status === 'IZIN_PENDING'
+                                ? 'bg-amber-50 border-amber-200'
+                                : 'bg-rose-50/60 border-rose-200'
+                            }`}
+                          >
+                            <div className="min-w-0">
+                              <div className="font-mono font-bold text-[#18181B]">{r.date}</div>
+                              <div className="text-[10px] text-[#71716A] truncate">{r.detail}</div>
+                            </div>
+                            <span className={`px-1.5 py-0.5 rounded text-[9.5px] font-bold shrink-0 ${
+                              r.status === 'HADIR'
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : r.status === 'IZIN_ACC'
+                                ? 'bg-sky-100 text-sky-800'
+                                : r.status === 'IZIN_PENDING'
+                                ? 'bg-amber-100 text-amber-800'
+                                : 'bg-rose-100 text-rose-800'
+                            }`}>
+                              {r.label}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                }
+
+                if (expandedKpi === 'LATE') {
+                  const lateShifts = staffData.shifts.filter(
+                    (s) => s._effectiveLate > 0 || s._rawLate > 10 || s._isExcused || s._isPartial || Boolean(s.late_status)
+                  );
+                  return (
+                    <div className="p-3.5 rounded-lg bg-[#FAF9F6] border border-[#E7E5DE] space-y-2 animate-fade-in text-xs">
+                      <div className="font-bold text-[#18181B]">Rincian Keterlambatan ({lateShifts.length} shift)</div>
+                      {lateShifts.length === 0 ? (
+                        <div className="text-[#71716A]">Tidak ada riwayat keterlambatan pada rentang tanggal ini.</div>
+                      ) : (
+                        <div className="space-y-1.5 max-h-56 overflow-y-auto">
+                          {lateShifts.map((s) => (
+                            <div key={s.id} className="px-3 py-2 rounded bg-white border border-[#E7E5DE] flex items-center justify-between gap-2">
+                              <div>
+                                <span className="font-mono font-bold">{s.shift_date}</span> • Raw: +{s._rawLate}m • Efektif: +{s._effectiveLate}m
+                                <div className="text-[11px] text-[#71716A]">{s.late_reason || s.late_status || '-'}</div>
+                              </div>
+                              <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                                s._isExcused ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'
+                              }`}>
+                                {s._isExcused ? 'ACC / Bebas' : s.late_status || 'Terhitung Telat'}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                }
+
+                if (expandedKpi === 'OVERTIME') {
+                  return (
+                    <div className="p-3.5 rounded-lg bg-[#FAF9F6] border border-[#E7E5DE] space-y-2 animate-fade-in text-xs">
+                      <div className="font-bold text-[#18181B]">Rincian Lembur ({staffData.overtime.length})</div>
+                      {staffData.overtime.length === 0 ? (
+                        <div className="text-[#71716A]">Tidak ada riwayat lembur pada rentang tanggal ini.</div>
+                      ) : (
+                        <div className="space-y-1.5 max-h-56 overflow-y-auto">
+                          {staffData.overtime.map((ot) => (
+                            <div key={ot.id} className="px-3 py-2 rounded bg-white border border-[#E7E5DE] flex items-center justify-between gap-2">
+                              <div>
+                                <span className="font-mono font-bold">{ot.overtime_date}</span> • {ot.reason || '-'}
+                              </div>
+                              <span className="px-2 py-0.5 rounded bg-violet-100 text-violet-800 text-[10px] font-bold">
+                                {ot.status} ({ot.approved_minutes ?? ot.requested_minutes ?? 0}m)
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                }
+
+                if (expandedKpi === 'LEAVE') {
+                  return (
+                    <div className="p-3.5 rounded-lg bg-[#FAF9F6] border border-[#E7E5DE] space-y-2 animate-fade-in text-xs">
+                      <div className="font-bold text-[#18181B]">Rincian Izin / Sakit / Cuti ({staffData.leave.length})</div>
+                      {staffData.leave.length === 0 ? (
+                        <div className="text-[#71716A]">Tidak ada pengajuan izin/cuti pada rentang tanggal ini.</div>
+                      ) : (
+                        <div className="space-y-1.5 max-h-56 overflow-y-auto">
+                          {staffData.leave.map((lr) => (
+                            <div key={lr.id} className="px-3 py-2 rounded bg-white border border-[#E7E5DE] flex items-center justify-between gap-2">
+                              <div>
+                                <span className="font-mono font-bold">{lr.start_date}</span> • {lr.category || lr.type} ({lr.approved_days ?? lr.total_days ?? 1} hr)
+                                <div className="text-[11px] text-[#71716A]">{lr.reason || '-'}</div>
+                              </div>
+                              <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                                lr.status === 'APPROVED' ? 'bg-emerald-100 text-emerald-800' : lr.status === 'REJECTED' ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-800'
+                              }`}>
+                                {lr.status}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                }
+
+                if (expandedKpi === 'POINTS') {
+                  return (
+                    <div className="p-3.5 rounded-lg bg-[#FAF9F6] border border-[#E7E5DE] space-y-2 animate-fade-in text-xs">
+                      <div className="font-bold text-[#18181B]">Rincian Poin ({staffData.points.length})</div>
+                      {staffData.points.length === 0 ? (
+                        <div className="text-[#71716A]">Tidak ada catatan poin pada rentang tanggal ini.</div>
+                      ) : (
+                        <div className="space-y-1.5 max-h-56 overflow-y-auto">
+                          {staffData.points.map((pt) => {
+                            const isPlus = pt.point_type === 'PLUS' || pt.type === 'PLUS';
+                            const val = Math.abs(Number(pt.points || 0));
+                            return (
+                              <div key={pt.id} className="px-3 py-2 rounded bg-white border border-[#E7E5DE] flex items-center justify-between gap-2">
+                                <div>
+                                  <span className="font-mono font-bold">{getWitaYmd(pt.created_at || pt.awarded_at || pt.date) || '-'}</span> • {pt.reason || '-'}
+                                </div>
+                                <span className={`px-2 py-0.5 rounded text-[10px] font-bold shrink-0 ${
+                                  isPlus ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'
+                                }`}>
+                                  {isPlus ? `+${val}` : `-${val}`}
+                                </span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  );
+                }
+                return null;
+              })()}
             </div>
 
             {/* Section 1: Attendance & Lateness Table */}
