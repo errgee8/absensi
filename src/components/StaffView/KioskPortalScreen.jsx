@@ -1027,16 +1027,23 @@ export default function KioskPortalScreen({
               </span>
             </button>
 
-            {/* Absen Pulang (Smart Lock H-30m) */}
+            {/* Absen Pulang (Hex fallback for older Android WebViews without oklch support) */}
             <button
               type="button"
               onClick={handleClickCheckOut}
+              style={
+                !activeShift
+                  ? { backgroundColor: '#FAF9F6', borderColor: '#EFECE4', color: '#A1A1AA' }
+                  : checkoutLock.locked
+                  ? { backgroundColor: '#FAF9F6', borderColor: '#DFDDD4', color: '#52524B' }
+                  : { backgroundColor: '#E11D48', borderColor: '#E11D48', color: '#FFFFFF' }
+              }
               className={`w-full px-4 py-2.5 rounded-xl flex items-center justify-between text-xs font-semibold transition border ${
                 !activeShift
-                  ? 'bg-[#FAF9F6] text-[#A1A1AA] border-[#EFECE4] cursor-not-allowed'
+                  ? 'cursor-not-allowed'
                   : checkoutLock.locked
-                  ? 'bg-[#FAF9F6] text-[#71716A] border-[#E7E5DE] cursor-not-allowed'
-                  : 'bg-rose-600 hover:bg-rose-700 text-white border-rose-600 shadow-sm active:scale-[0.98] cursor-pointer'
+                  ? 'cursor-not-allowed'
+                  : 'force-white-text shadow-sm active:scale-[0.98] cursor-pointer'
               }`}
             >
               <span className="flex items-center gap-2.5 min-w-0">

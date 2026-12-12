@@ -239,6 +239,15 @@ svg.animate-spin > * {
   color: #71716A !important;
 }
 
+/* Hex fallbacks for solid CTA buttons (supports older Android WebViews without oklch()) */
+.warm-light-scope .bg-rose-600 { background-color: #E11D48 !important; border-color: #E11D48 !important; }
+.warm-light-scope .bg-emerald-600 { background-color: #059669 !important; border-color: #059669 !important; }
+.warm-light-scope .bg-blue-600 { background-color: #2563EB !important; border-color: #2563EB !important; }
+.warm-light-scope .bg-amber-600 { background-color: #D97706 !important; border-color: #D97706 !important; }
+.warm-light-scope .bg-violet-600 { background-color: #7C3AED !important; border-color: #7C3AED !important; }
+.warm-light-scope .bg-purple-600 { background-color: #9333EA !important; border-color: #9333EA !important; }
+.warm-light-scope .bg-indigo-600 { background-color: #4F46E5 !important; border-color: #4F46E5 !important; }
+
 /* Keep crisp white text inside intentional dark/charcoal & solid colored CTA buttons */
 .warm-light-scope :is(
   .bg-\[\#18181B\],
