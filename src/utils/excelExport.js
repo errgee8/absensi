@@ -1768,6 +1768,14 @@ export async function exportMonthlyPayrollReport({
     }
   }
 
+  // Sheet 7: Data Detail Karyawan (Biodata, Status Aktif/Non-Aktif, & Berhak SC)
+  addBiodataSheetToWorkbook(workbook, {
+    staffList: allStaff || [],
+    biodataMap: biodataMap || {},
+    venueFilter: 'ALL',
+    refDateYmd: periodEnd
+  });
+
   // Generate buffer and trigger browser download
   const buffer = await workbook.xlsx.writeBuffer();
   if (typeof window !== 'undefined' && window.URL && window.document) {
@@ -1804,9 +1812,7 @@ export async function exportTimesheetToExcel({ shifts = [], venueName = 'JP Kara
   });
 }
 
-export async function exportStaffBiodataExcel({ staffList = [], biodataMap = {}, venueFilter = 'ALL' }) {
-  const workbook = new ExcelJS.Workbook();
-  workbook.creator = 'Staff Portal - HR Management';
+function addBiodataSheetToWorkbook(workbook, { staffList = [], biodataMap = {}, venueFilter = 'ALL', refDateYmd = '' }) {
   const sheet = workbook.addWorksheet('Data Detail Karyawan');
 
   sheet.columns = [
@@ -1849,7 +1855,10 @@ export async function exportStaffBiodataExcel({ staffList = [], biodataMap = {},
       return String(a.name || '').localeCompare(String(b.name || ''));
     });
 
-  const dateTag = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Makassar' }).format(new Date());
+  const dateTag =
+    refDateYmd && /^\d{4}-\d{2}-\d{2}$/.test(String(refDateYmd).slice(0, 10))
+      ? String(refDateYmd).slice(0, 10)
+      : new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Makassar' }).format(new Date());
 
   filtered.forEach((st, idx) => {
     const bio = biodataMap[String(st.id)] || (st.uuid ? biodataMap[String(st.uuid)] : null) || {};
@@ -1886,7 +1895,6 @@ export async function exportStaffBiodataExcel({ staffList = [], biodataMap = {},
     } else {
       row.getCell('empStatus').font = { bold: true, color: { argb: 'FF047857' } };
     }
-    // Force text format for NIK, phone, and bank account so Excel never uses scientific notation
     row.getCell('noKtp').numFmt = '@';
     row.getCell('telpDarurat').numFmt = '@';
     row.getCell('noRek').numFmt = '@';
@@ -1895,6 +1903,13 @@ export async function exportStaffBiodataExcel({ staffList = [], biodataMap = {},
       row.getCell('fotoKtp').font = { color: { argb: 'FF2563EB' }, underline: true };
     }
   });
+}
+
+export async function exportStaffBiodataExcel({ staffList = [], biodataMap = {}, venueFilter = 'ALL' }) {
+  const workbook = new ExcelJS.Workbook();
+  workbook.creator = 'Staff Portal - HR Management';
+  const dateTag = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Makassar' }).format(new Date());
+  addBiodataSheetToWorkbook(workbook, { staffList, biodataMap, venueFilter, refDateYmd: dateTag });
 
   const buffer = await workbook.xlsx.writeBuffer();
   const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });

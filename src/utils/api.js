@@ -1833,3 +1833,21 @@ export async function overrideLeaveRequest(id, payload) {
   if (!res.ok) throw new Error(data.error || 'Gagal mengubah pengajuan izin/cuti');
   return data;
 }
+
+export async function getMasterSettings() {
+  const res = await fetch(`${API_BASE}/admin/master-settings`);
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Gagal memuat Master Settings');
+  return data.settings || {};
+}
+
+export async function saveMasterSettings(settings, pin) {
+  const res = await fetch(`${API_BASE}/admin/master-settings`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ settings, pin })
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Gagal menyimpan Master Settings');
+  return data;
+}

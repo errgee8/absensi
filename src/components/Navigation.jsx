@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { ShieldCheck, Clock, Lock, LogOut, Eye, ShieldAlert } from 'lucide-react';
+import { ShieldCheck, Clock, Lock, LogOut, Eye, RefreshCw } from 'lucide-react';
 import { formatWitaTimeOnly } from '../utils/time';
 
 export default function Navigation({
@@ -11,6 +11,25 @@ export default function Navigation({
   onAdminLogout
 }) {
   const [timeStr, setTimeStr] = useState('');
+  const [refreshing, setRefreshing] = useState(false);
+
+  const handleMasterRefresh = async () => {
+    if (refreshing) return;
+    setRefreshing(true);
+    try {
+      if ('caches' in window) {
+        const keys = await window.caches.keys();
+        await Promise.all(keys.map((k) => window.caches.delete(k)));
+      }
+      if ('serviceWorker' in navigator) {
+        const regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.map((r) => r.update().catch(() => {})));
+      }
+    } catch {}
+    const url = new URL(window.location.href);
+    url.searchParams.set('_v', String(Date.now()));
+    window.location.replace(url.toString());
+  };
 
   useEffect(() => {
     const updateTime = () => {
@@ -53,6 +72,19 @@ export default function Navigation({
                 <span>{timeStr || 'Memuat...'}</span>
               </div>
             )}
+
+            {/* Master Refresh Button (clears cache & reloads latest app/data) */}
+            <button
+              type="button"
+              onClick={handleMasterRefresh}
+              disabled={refreshing}
+              className="flex items-center space-x-1.5 px-2.5 sm:px-3 py-1.5 text-[#3F3F3A] hover:text-[#18181B] bg-white hover:bg-[#FAF9F6] rounded-xl border border-[#E2E0D8] transition shadow-xs active:scale-95 cursor-pointer disabled:opacity-60"
+              title="Refresh Master (muat ulang aplikasi & data terbaru)"
+              aria-label="Refresh Master"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 text-[#52524B] ${refreshing ? 'animate-spin' : ''}`} />
+              <span className="hidden sm:inline text-xs font-semibold">Refresh</span>
+            </button>
 
             {/* In Manager View: Show Switcher to Return to Kiosk or Lock */}
             {currentView === 'manager' ? (

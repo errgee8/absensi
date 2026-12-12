@@ -26,12 +26,13 @@ import LatenessReviewTab from './LatenessReviewTab';
 import StaffAuditTab from './StaffAuditTab';
 import RosterAuditTab from './RosterAuditTab';
 import ExecutiveAnalyticsTab from './ExecutiveAnalyticsTab';
+import MasterSettingsTab from './MasterSettingsTab';
 import { exportMonthlyPayrollReport, exportTimesheetToExcel } from '../../utils/excelExport';
 import { getShifts, getStats, getShiftSchedules, getStaffList, getLeaveRequests, getAnnouncements, getAnnouncementReaders, getPoints, getStaffDayAdjustments, subscribeRealtimeEvents, sendPresenceHeartbeat, authorizeEarlyCheckout, getManagerOvertimeLogs, createManagerOvertimeLog, getRosterSwaps, getPendingRosterApprovals, getRosterAudit, getStaffReports, getAdminStaffSuggestions, getManagerStaffBiodata } from '../../utils/api';
 import { getOperationalDateYMD, getOperationalYesterdayYMD, getWitaDateYMD, getAppNow, formatWitaDateTime, formatWitaTimeOnly, formatDuration } from '../../utils/time';
 import { resolveShift, computeShiftLateMinutes } from '../../utils/shiftResolver';
 import { showToast } from '../Common/Toast';
-import { LayoutDashboard, Users, Clock, Radio, Building2, Sparkles, Eye, ShieldAlert, Trophy, FileText, Megaphone, Activity, Award, Unlock, AlertCircle, Star, RefreshCw, Timer, FileSpreadsheet, X, Calendar, ArrowLeftRight, TrendingUp, ChevronDown, ChevronUp } from 'lucide-react';
+import { LayoutDashboard, Users, Clock, Radio, Building2, Sparkles, Eye, ShieldAlert, Trophy, FileText, Megaphone, Activity, Award, Unlock, AlertCircle, Star, RefreshCw, Timer, FileSpreadsheet, X, Calendar, ArrowLeftRight, TrendingUp, ChevronDown, ChevronUp, Sliders } from 'lucide-react';
 
 export default function ManagerDashboard({ venueSettings, refreshSettings, adminAuth, isReadOnly = false, onOpenLeaderboard }) {
   const isStrictViewOnly = Boolean(adminAuth?.strictViewOnly);
@@ -872,7 +873,8 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                   items: [
                     { id: 'SCHEDULES', icon: Clock, label: 'Divisi & Jam Kerja' },
                     { id: 'STAFF', icon: Users, label: 'Pengaturan Staff & Captain' },
-                    { id: 'MONITORING', icon: Activity, label: 'Monitoring' }
+                    { id: 'MONITORING', icon: Activity, label: 'Monitoring' },
+                    { id: 'MASTER_SETTINGS', icon: Sliders, label: 'Master Settings' }
                   ]
                 }]
               : [])
@@ -1769,6 +1771,13 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
         {!isReadOnly && visitedTabs.has('MONITORING') && (
           <div className={activeTab === 'MONITORING' ? 'block' : 'hidden'}>
             <MonitoringAuditTab adminAuth={adminAuth} isReadOnly={isStrictViewOnly || isReadOnly} />
+          </div>
+        )}
+
+        {/* Tab 10: MASTER SETTINGS */}
+        {!isReadOnly && !isStrictViewOnly && visitedTabs.has('MASTER_SETTINGS') && (
+          <div className={activeTab === 'MASTER_SETTINGS' ? 'block' : 'hidden'}>
+            <MasterSettingsTab adminAuth={adminAuth} />
           </div>
         )}
 

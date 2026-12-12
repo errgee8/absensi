@@ -58,6 +58,7 @@ export const APP_SETTINGS_KEYS = {
   ROSTER_DIVISIONS_MAP: 'roster_divisions_map',
   SHIFT_SCHEDULE_FLOORS: 'shift_schedule_floors',
   SHIFT_SWAP_REQUESTS: 'shift_swap_requests',
+  MASTER_SETTINGS: 'master_settings',
   ROSTER_REMINDER_LOGS: 'roster_reminder_logs',
   TEAM_MOMENTS_POSTS: 'team_moments_posts',
   TEAM_MOMENTS_STORIES: 'team_moments_stories'

@@ -10958,4 +10958,114 @@ router.post('/admin/suggestions/:id/review', async (req, res) => {
   }
 });
 
+// ============================================================================
+// MASTER SETTINGS (Centralized App Configuration for Operational Manager)
+// ============================================================================
+const DEFAULT_MASTER_SETTINGS = {
+  assistant_manager_mode: 'PARTIAL_DECISION', // VIEW_ONLY | CAN_EDIT | PARTIAL_DECISION
+  assistant_manager_permissions: {
+    POINT: true,
+    LEAVE: false,
+    LATE_REVIEW: false,
+    OVERTIME: false,
+    ROSTER: false,
+    SWAPS: false,
+    SHIFT_EDIT: false,
+    REPORTS: true,
+    TOILET: true
+  },
+  point_cutoff_start_day: 13,
+  point_cutoff_end_day: 13,
+  leaderboard_reset_mode: 'MONTHLY_1ST', // MONTHLY_1ST | CUSTOM_DAY
+  leaderboard_cutoff_day: 1,
+  payroll_cutoff_mode: 'MONTH_FULL', // MONTH_FULL | CUSTOM_DAY
+  payroll_cutoff_start_day: 1,
+  payroll_cutoff_end_day: 31,
+  daily_cutoff_hour: 6,
+  missing_checkout_minutes: 540,
+  late_grace_minutes: 10,
+  late_penalty_interval_minutes: 10,
+  late_penalty_amount_rp: 50000,
+  point_minus_deduction_rp: 5000,
+  sc_eligibility_months: 3,
+  toilet_check_interval_minutes: 120,
+  portalgram_max_photos_per_day: 3,
+  portalgram_retention_days: 15,
+  require_selfie_checkin: true,
+  allow_early_checkout_request: true,
+  roster_reminder_minutes_before: 30
+};
+
+async function readMasterSettings() {
+  let saved = null;
+  if (isSupabaseConfigured && supabase) {
+    try {
+      const { data } = await supabase
+        .from('app_settings')
+        .select('value')
+        .eq('key', 'master_settings')
+        .maybeSingle();
+      if (data?.value) {
+        saved = typeof data.value === 'string' ? JSON.parse(data.value) : data.value;
+      }
+    } catch {}
+  }
+  if (!saved) {
+    try {
+      const local = getSetting('master_settings');
+      if (local) saved = typeof local === 'string' ? JSON.parse(local) : local;
+    } catch {}
+  }
+  return {
+    ...DEFAULT_MASTER_SETTINGS,
+    ...(saved && typeof saved === 'object' ? saved : {}),
+    assistant_manager_permissions: {
+      ...DEFAULT_MASTER_SETTINGS.assistant_manager_permissions,
+      ...(saved?.assistant_manager_permissions || {})
+    }
+  };
+}
+
+router.get('/admin/master-settings', async (req, res) => {
+  try {
+    const settings = await readMasterSettings();
+    res.json({ settings });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.post('/admin/master-settings', async (req, res) => {
+  try {
+    const pin = req.body?.pin || req.headers['x-admin-pin'] || req.headers['x-manager-pin'];
+    const auth = await verifyManagementAuth(pin);
+    if (!auth.authorized || (auth.role !== 'MANAGER' && auth.role !== 'FULL_ADMIN')) {
+      return res.status(403).json({ error: 'Hanya Operational Manager yang dapat mengubah Master Settings.' });
+    }
+    const incoming = req.body?.settings || {};
+    const current = await readMasterSettings();
+    const merged = {
+      ...current,
+      ...incoming,
+      assistant_manager_permissions: {
+        ...current.assistant_manager_permissions,
+        ...(incoming.assistant_manager_permissions || {})
+      },
+      updated_at: new Date().toISOString(),
+      updated_by: auth.reviewerName || 'Operational Manager'
+    };
+
+    try { setSetting('master_settings', JSON.stringify(merged)); } catch {}
+    if (isSupabaseConfigured && supabase) {
+      await supabase
+        .from('app_settings')
+        .upsert({ key: 'master_settings', value: JSON.stringify(merged) }, { onConflict: 'key' });
+    }
+    broadcastEvent('SETTINGS_UPDATE', { source: 'master_settings' });
+    res.json({ success: true, settings: merged });
+  } catch (err) {
+    res.status(500).json({ error: 'Gagal menyimpan Master Settings: ' + err.message });
+  }
+});
+
 export default router;
