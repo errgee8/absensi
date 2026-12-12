@@ -659,21 +659,45 @@ export default function StaffAuditTab({
                     const lv = findLeaveOn(d);
                     if (sh) {
                       hadirCnt++;
-                      return { date: d, status: 'HADIR', label: sh._info?.label || sh.shift_name || 'Hadir', detail: `${sh.checkin_time ? formatWitaTimeOnly(sh.checkin_time) : '-'} – ${sh.checkout_time ? formatWitaTimeOnly(sh.checkout_time) : 'Aktif/Auto'}` };
+                      return { date: d, status: 'HADIR', shift: sh, label: sh._info?.label || sh.shift_name || 'Hadir', detail: `${sh.checkin_time ? formatWitaTimeOnly(sh.checkin_time) : '-'} – ${sh.checkout_time ? formatWitaTimeOnly(sh.checkout_time) : 'Aktif/Auto'}` };
                     }
                     if (lv) {
                       leaveCnt++;
-                      return { date: d, status: lv.status === 'APPROVED' ? 'IZIN_ACC' : 'IZIN_PENDING', label: `${lv.category || lv.type} (${lv.status})`, detail: lv.reason || '-' };
+                      return { date: d, status: lv.status === 'APPROVED' ? 'IZIN_ACC' : 'IZIN_PENDING', leave: lv, label: `${lv.category || lv.type} (${lv.status})`, detail: lv.reason || '-' };
                     }
                     absentCnt++;
                     return { date: d, status: 'KOSONG', label: 'Tanpa Absen / OFF', detail: 'Tidak ada check-in & izin pada tanggal ini' };
                   });
+
+                  const handleDayClick = (r) => {
+                    if (isReadOnly) return;
+                    if (r.shift) {
+                      setEditingShift(r.shift);
+                    } else if (r.leave) {
+                      const lr = r.leave;
+                      setOverrideModal({
+                        kind: 'LEAVE',
+                        item: lr,
+                        form: {
+                          start_date: lr.start_date || '',
+                          category: lr.category || lr.type || 'IZIN',
+                          status: lr.status || 'PENDING',
+                          total_days: lr.approved_days ?? lr.total_days ?? 1,
+                          reason: lr.reason || '',
+                          manager_notes: lr.manager_notes || ''
+                        }
+                      });
+                    } else {
+                      setManualShiftOpen(true);
+                    }
+                  };
 
                   return (
                     <div className="p-3.5 rounded-lg bg-[#FAF9F6] border border-[#E7E5DE] space-y-2.5 animate-fade-in">
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                         <span className="font-bold text-[#18181B]">
                           Rincian Hari Kerja ({allDates.length} hari: {startDate} s/d {endDate})
+                          {!isReadOnly && <span className="font-normal text-[#71716A] ml-1.5">• Klik tanggal untuk buka/edit</span>}
                         </span>
                         <div className="flex flex-wrap gap-1.5 text-[10.5px] font-bold">
                           <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">Hadir: {hadirCnt}</span>
@@ -686,9 +710,13 @@ export default function StaffAuditTab({
                       </div>
                       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1.5 max-h-60 overflow-y-auto text-[11px]">
                         {rows.map((r) => (
-                          <div
+                          <button
                             key={r.date}
-                            className={`px-2.5 py-1.5 rounded border flex items-center justify-between gap-2 ${
+                            type="button"
+                            onClick={() => handleDayClick(r)}
+                            className={`px-2.5 py-1.5 rounded border flex items-center justify-between gap-2 text-left transition ${
+                              !isReadOnly ? 'cursor-pointer hover:border-[#18181B]/60' : ''
+                            } ${
                               r.status === 'HADIR'
                                 ? 'bg-white border-emerald-200'
                                 : r.status === 'IZIN_ACC'
@@ -713,7 +741,7 @@ export default function StaffAuditTab({
                             }`}>
                               {r.label}
                             </span>
-                          </div>
+                          </button>
                         ))}
                       </div>
                     </div>
@@ -726,23 +754,33 @@ export default function StaffAuditTab({
                   );
                   return (
                     <div className="p-3.5 rounded-lg bg-[#FAF9F6] border border-[#E7E5DE] space-y-2 animate-fade-in text-xs">
-                      <div className="font-bold text-[#18181B]">Rincian Keterlambatan ({lateShifts.length} shift)</div>
+                      <div className="font-bold text-[#18181B]">
+                        Rincian Keterlambatan ({lateShifts.length} shift)
+                        {!isReadOnly && <span className="font-normal text-[#71716A] ml-1.5">• Klik baris untuk ubah ACC</span>}
+                      </div>
                       {lateShifts.length === 0 ? (
                         <div className="text-[#71716A]">Tidak ada riwayat keterlambatan pada rentang tanggal ini.</div>
                       ) : (
                         <div className="space-y-1.5 max-h-56 overflow-y-auto">
                           {lateShifts.map((s) => (
-                            <div key={s.id} className="px-3 py-2 rounded bg-white border border-[#E7E5DE] flex items-center justify-between gap-2">
+                            <button
+                              key={s.id}
+                              type="button"
+                              onClick={() => !isReadOnly && (onReviewLateModal ? onReviewLateModal(s) : setEditingShift(s))}
+                              className={`w-full px-3 py-2 rounded bg-white border border-[#E7E5DE] flex items-center justify-between gap-2 text-left transition ${
+                                !isReadOnly ? 'cursor-pointer hover:border-[#18181B]/60' : ''
+                              }`}
+                            >
                               <div>
                                 <span className="font-mono font-bold">{s.shift_date}</span> • Raw: +{s._rawLate}m • Efektif: +{s._effectiveLate}m
                                 <div className="text-[11px] text-[#71716A]">{s.late_reason || s.late_status || '-'}</div>
                               </div>
-                              <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                              <span className={`px-2 py-0.5 rounded text-[10px] font-bold shrink-0 ${
                                 s._isExcused ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'
                               }`}>
                                 {s._isExcused ? 'ACC / Bebas' : s.late_status || 'Terhitung Telat'}
                               </span>
-                            </div>
+                            </button>
                           ))}
                         </div>
                       )}
@@ -753,20 +791,43 @@ export default function StaffAuditTab({
                 if (expandedKpi === 'OVERTIME') {
                   return (
                     <div className="p-3.5 rounded-lg bg-[#FAF9F6] border border-[#E7E5DE] space-y-2 animate-fade-in text-xs">
-                      <div className="font-bold text-[#18181B]">Rincian Lembur ({staffData.overtime.length})</div>
+                      <div className="font-bold text-[#18181B]">
+                        Rincian Lembur ({staffData.overtime.length})
+                        {!isReadOnly && <span className="font-normal text-[#71716A] ml-1.5">• Klik baris untuk edit/ACC</span>}
+                      </div>
                       {staffData.overtime.length === 0 ? (
                         <div className="text-[#71716A]">Tidak ada riwayat lembur pada rentang tanggal ini.</div>
                       ) : (
                         <div className="space-y-1.5 max-h-56 overflow-y-auto">
                           {staffData.overtime.map((ot) => (
-                            <div key={ot.id} className="px-3 py-2 rounded bg-white border border-[#E7E5DE] flex items-center justify-between gap-2">
+                            <button
+                              key={ot.id}
+                              type="button"
+                              onClick={() =>
+                                !isReadOnly &&
+                                setOverrideModal({
+                                  kind: 'OVERTIME',
+                                  item: ot,
+                                  form: {
+                                    overtime_date: ot.overtime_date || '',
+                                    status: ot.status || 'APPROVED',
+                                    approved_minutes: ot.approved_minutes ?? ot.requested_minutes ?? 0,
+                                    reason: ot.reason || '',
+                                    manager_note: ot.manager_note || ''
+                                  }
+                                })
+                              }
+                              className={`w-full px-3 py-2 rounded bg-white border border-[#E7E5DE] flex items-center justify-between gap-2 text-left transition ${
+                                !isReadOnly ? 'cursor-pointer hover:border-[#18181B]/60' : ''
+                              }`}
+                            >
                               <div>
                                 <span className="font-mono font-bold">{ot.overtime_date}</span> • {ot.reason || '-'}
                               </div>
-                              <span className="px-2 py-0.5 rounded bg-violet-100 text-violet-800 text-[10px] font-bold">
+                              <span className="px-2 py-0.5 rounded bg-violet-100 text-violet-800 text-[10px] font-bold shrink-0">
                                 {ot.status} ({ot.approved_minutes ?? ot.requested_minutes ?? 0}m)
                               </span>
-                            </div>
+                            </button>
                           ))}
                         </div>
                       )}
@@ -777,23 +838,47 @@ export default function StaffAuditTab({
                 if (expandedKpi === 'LEAVE') {
                   return (
                     <div className="p-3.5 rounded-lg bg-[#FAF9F6] border border-[#E7E5DE] space-y-2 animate-fade-in text-xs">
-                      <div className="font-bold text-[#18181B]">Rincian Izin / Sakit / Cuti ({staffData.leave.length})</div>
+                      <div className="font-bold text-[#18181B]">
+                        Rincian Izin / Sakit / Cuti ({staffData.leave.length})
+                        {!isReadOnly && <span className="font-normal text-[#71716A] ml-1.5">• Klik baris untuk buka &amp; ACC/edit</span>}
+                      </div>
                       {staffData.leave.length === 0 ? (
                         <div className="text-[#71716A]">Tidak ada pengajuan izin/cuti pada rentang tanggal ini.</div>
                       ) : (
                         <div className="space-y-1.5 max-h-56 overflow-y-auto">
                           {staffData.leave.map((lr) => (
-                            <div key={lr.id} className="px-3 py-2 rounded bg-white border border-[#E7E5DE] flex items-center justify-between gap-2">
+                            <button
+                              key={lr.id}
+                              type="button"
+                              onClick={() =>
+                                !isReadOnly &&
+                                setOverrideModal({
+                                  kind: 'LEAVE',
+                                  item: lr,
+                                  form: {
+                                    start_date: lr.start_date || '',
+                                    category: lr.category || lr.type || 'IZIN',
+                                    status: lr.status || 'PENDING',
+                                    total_days: lr.approved_days ?? lr.total_days ?? 1,
+                                    reason: lr.reason || '',
+                                    manager_notes: lr.manager_notes || ''
+                                  }
+                                })
+                              }
+                              className={`w-full px-3 py-2 rounded bg-white border border-[#E7E5DE] flex items-center justify-between gap-2 text-left transition ${
+                                !isReadOnly ? 'cursor-pointer hover:border-[#18181B]/60' : ''
+                              }`}
+                            >
                               <div>
                                 <span className="font-mono font-bold">{lr.start_date}</span> • {lr.category || lr.type} ({lr.approved_days ?? lr.total_days ?? 1} hr)
                                 <div className="text-[11px] text-[#71716A]">{lr.reason || '-'}</div>
                               </div>
-                              <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                              <span className={`px-2 py-0.5 rounded text-[10px] font-bold shrink-0 ${
                                 lr.status === 'APPROVED' ? 'bg-emerald-100 text-emerald-800' : lr.status === 'REJECTED' ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-800'
                               }`}>
                                 {lr.status}
                               </span>
-                            </div>
+                            </button>
                           ))}
                         </div>
                       )}
@@ -804,7 +889,10 @@ export default function StaffAuditTab({
                 if (expandedKpi === 'POINTS') {
                   return (
                     <div className="p-3.5 rounded-lg bg-[#FAF9F6] border border-[#E7E5DE] space-y-2 animate-fade-in text-xs">
-                      <div className="font-bold text-[#18181B]">Rincian Poin ({staffData.points.length})</div>
+                      <div className="font-bold text-[#18181B]">
+                        Rincian Poin ({staffData.points.length})
+                        {!isReadOnly && <span className="font-normal text-[#71716A] ml-1.5">• Klik baris untuk edit</span>}
+                      </div>
                       {staffData.points.length === 0 ? (
                         <div className="text-[#71716A]">Tidak ada catatan poin pada rentang tanggal ini.</div>
                       ) : (
@@ -813,7 +901,25 @@ export default function StaffAuditTab({
                             const isPlus = pt.point_type === 'PLUS' || pt.type === 'PLUS';
                             const val = Math.abs(Number(pt.points || 0));
                             return (
-                              <div key={pt.id} className="px-3 py-2 rounded bg-white border border-[#E7E5DE] flex items-center justify-between gap-2">
+                              <button
+                                key={pt.id}
+                                type="button"
+                                onClick={() =>
+                                  !isReadOnly &&
+                                  setOverrideModal({
+                                    kind: 'POINT',
+                                    item: pt,
+                                    form: {
+                                      point_type: isPlus ? 'PLUS' : 'MINUS',
+                                      points: val,
+                                      reason: pt.reason || ''
+                                    }
+                                  })
+                                }
+                                className={`w-full px-3 py-2 rounded bg-white border border-[#E7E5DE] flex items-center justify-between gap-2 text-left transition ${
+                                  !isReadOnly ? 'cursor-pointer hover:border-[#18181B]/60' : ''
+                                }`}
+                              >
                                 <div>
                                   <span className="font-mono font-bold">{getWitaYmd(pt.created_at || pt.awarded_at || pt.date) || '-'}</span> • {pt.reason || '-'}
                                 </div>
@@ -822,7 +928,7 @@ export default function StaffAuditTab({
                                 }`}>
                                   {isPlus ? `+${val}` : `-${val}`}
                                 </span>
-                              </div>
+                              </button>
                             );
                           })}
                         </div>
