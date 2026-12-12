@@ -11066,6 +11066,15 @@ async function readMasterSettings() {
 router.get('/admin/master-settings', async (req, res) => {
   try {
     const settings = await readMasterSettings();
+    // Hydrate live venue/security keys so UI always reflects active values
+    settings.venue_name = settings.venue_name || getSetting('venue_name') || 'JP Karaoke & LuckyCat Outlets';
+    settings.venue_lat = settings.venue_lat ?? getSetting('venue_lat') ?? -8.780981;
+    settings.venue_lng = settings.venue_lng ?? getSetting('venue_lng') ?? 115.176863;
+    settings.geofence_radius_meters = settings.geofence_radius_meters ?? getSetting('geofence_radius') ?? 150;
+    settings.enforce_wifi_check = settings.enforce_wifi_check ?? Boolean(getSetting('enforce_wifi'));
+    settings.allowed_subnets = Array.isArray(settings.allowed_subnets)
+      ? settings.allowed_subnets
+      : (Array.isArray(getSetting('allowed_subnets')) ? getSetting('allowed_subnets') : []);
     res.json({ settings });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -11093,6 +11102,17 @@ router.post('/admin/master-settings', async (req, res) => {
     };
 
     try { setSetting('master_settings', JSON.stringify(merged)); } catch {}
+    // Immediately sync live backend settings so changes take effect right away
+    try {
+      if (merged.venue_name) setSetting('venue_name', String(merged.venue_name));
+      if (merged.venue_lat != null && Number.isFinite(Number(merged.venue_lat))) setSetting('venue_lat', Number(merged.venue_lat));
+      if (merged.venue_lng != null && Number.isFinite(Number(merged.venue_lng))) setSetting('venue_lng', Number(merged.venue_lng));
+      if (merged.geofence_radius_meters != null) setSetting('geofence_radius', Math.max(20, Number(merged.geofence_radius_meters)));
+      if (merged.enforce_wifi_check != null) setSetting('enforce_wifi', merged.enforce_wifi_check ? 1 : 0);
+      if (Array.isArray(merged.allowed_subnets)) setSetting('allowed_subnets', merged.allowed_subnets);
+      if (merged.toilet_check_interval_minutes != null) setSetting('toilet_check_interval_minutes', Number(merged.toilet_check_interval_minutes));
+    } catch {}
+
     if (isSupabaseConfigured && supabase) {
       await supabase
         .from('app_settings')

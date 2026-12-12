@@ -1,22 +1,102 @@
-import React, { useState, useEffect } from 'react';
-import { Sliders, Shield, Calendar, Clock, AlertTriangle, Sparkles, Save, RefreshCw } from 'lucide-react';
+import React, { useState, useEffect, useMemo } from 'react';
+import {
+  MapPin,
+  Shield,
+  Calendar,
+  Clock,
+  AlertTriangle,
+  Users,
+  Sparkles,
+  Bell,
+  Save,
+  RotateCcw,
+  RefreshCw,
+  Check
+} from 'lucide-react';
 import { getMasterSettings, saveMasterSettings } from '../../utils/api';
 import { showToast } from '../Common/Toast';
 
-const PERMISSION_ITEMS = [
-  { key: 'POINT', label: 'Poin Plus / Minus' },
-  { key: 'LEAVE', label: 'Izin / Sakit / Cuti' },
-  { key: 'LATE_REVIEW', label: 'Review & ACC Telat' },
-  { key: 'OVERTIME', label: 'Lembur' },
-  { key: 'ROSTER', label: 'ACC Pengajuan Roster' },
-  { key: 'SWAPS', label: 'ACC Tukar Shift' },
-  { key: 'SHIFT_EDIT', label: 'Edit / Override Absensi' },
-  { key: 'REPORTS', label: 'Aduan, Ide & Bintang' },
-  { key: 'TOILET', label: 'Kebersihan Toilet (QR)' }
+const CATEGORIES = [
+  { id: 'GENERAL', label: 'Umum & Lokasi', icon: MapPin, desc: 'Identitas outlet, koordinat GPS, radius geofence, dan WiFi venue.' },
+  { id: 'PERMISSIONS', label: 'Hak Akses', icon: Shield, desc: 'Atur wewenang Assistant Manager untuk melihat atau menyetujui data.' },
+  { id: 'CUTOFF', label: 'Siklus Cut-Off', icon: Calendar, desc: 'Tanggal cut-off poin, leaderboard, payroll, dan jam reset harian.' },
+  { id: 'ATTENDANCE', label: 'Absensi & Keamanan', icon: Clock, desc: 'Aturan selfie, kecocokan wajah, shift fleksibel, istirahat, dan arsip foto.' },
+  { id: 'PENALTY', label: 'Denda & SC', icon: AlertTriangle, desc: 'Toleransi telat, potongan keterlambatan, potongan poin, dan kelayakan SC.' },
+  { id: 'ROSTER', label: 'Roster & Perizinan', icon: Users, desc: 'Alur persetujuan roster, tukar shift, cuti tahunan, dan lembur.' },
+  { id: 'PORTAL', label: 'Portal & Gamifikasi', icon: Sparkles, desc: 'Aktif/nonaktifkan fitur Staff Portal, kuis, Portalgram, dan companion.' },
+  { id: 'NOTIF_EXPORT', label: 'Notifikasi & Export', icon: Bell, desc: 'Pengaturan push notification dan format export Excel terpadu.' }
 ];
 
+const PERMISSION_ITEMS = [
+  { key: 'POINT', label: 'Poin Plus / Minus', desc: 'Izinkan memberi & mengedit poin staf.' },
+  { key: 'LEAVE', label: 'Izin / Sakit / Cuti', desc: 'Izinkan review & ACC pengajuan izin atau cuti.' },
+  { key: 'LATE_REVIEW', label: 'Review & ACC Telat', desc: 'Izinkan menyetujui atau menolak alasan telat.' },
+  { key: 'OVERTIME', label: 'Lembur', desc: 'Izinkan ACC penuh, partial, atau tolak lembur.' },
+  { key: 'ROSTER', label: 'ACC Pengajuan Roster', desc: 'Izinkan menerbitkan roster mingguan dari Captain.' },
+  { key: 'SWAPS', label: 'ACC Tukar Shift', desc: 'Izinkan menyetujui permintaan tukar shift.' },
+  { key: 'SHIFT_EDIT', label: 'Edit / Override Absensi', desc: 'Izinkan mengubah jam masuk/pulang staf secara manual.' },
+  { key: 'REPORTS', label: 'Aduan, Ide & Bintang', desc: 'Izinkan meninjau aduan dan saran masuk.' },
+  { key: 'TOILET', label: 'Kebersihan Toilet (QR)', desc: 'Izinkan memantau & mengelola QR toilet.' }
+];
+
+function SettingRow({ title, description, children }) {
+  return (
+    <div className="py-3.5 border-b border-[#EFECE4] last:border-b-0 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="min-w-0 flex-1 pr-2">
+        <div className="text-[13px] font-semibold text-[#18181B]">{title}</div>
+        {description && <div className="text-[11.5px] text-[#71716A] mt-0.5 leading-snug">{description}</div>}
+      </div>
+      <div className="shrink-0 flex items-center gap-2">{children}</div>
+    </div>
+  );
+}
+
+function Toggle({ checked, onChange }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      onClick={() => onChange(!checked)}
+      className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
+        checked ? 'bg-[#18181B]' : 'bg-[#D6D3C9]'
+      }`}
+    >
+      <span
+        className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow transition-transform ${
+          checked ? 'translate-x-[18px]' : 'translate-x-[3px]'
+        }`}
+      />
+    </button>
+  );
+}
+
+function NumberUnit({ value, onChange, unit, min = 0, max, step = 1, width = 'w-20' }) {
+  return (
+    <div className="inline-flex items-center border border-[#DFDDD4] bg-[#FAF9F6] rounded-md overflow-hidden">
+      <input
+        type="number"
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        onChange={(e) => onChange(Number(e.target.value))}
+        className={`${width} px-2.5 py-1.5 text-xs font-mono font-semibold text-[#18181B] bg-transparent focus:outline-none text-right`}
+      />
+      {unit && (
+        <span className="px-2 py-1.5 text-[11px] font-medium text-[#71716A] border-l border-[#E7E5DE] bg-white">
+          {unit}
+        </span>
+      )}
+    </div>
+  );
+}
+
 export default function MasterSettingsTab({ adminAuth }) {
+  const [activeCat, setActiveCat] = useState('GENERAL');
   const [settings, setSettings] = useState(null);
+  const [initialSnapshot, setInitialSnapshot] = useState('');
+  const [subnetsText, setSubnetsText] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
@@ -25,6 +105,11 @@ export default function MasterSettingsTab({ adminAuth }) {
     try {
       const data = await getMasterSettings();
       setSettings(data);
+      setSubnetsText(Array.isArray(data?.allowed_subnets) ? data.allowed_subnets.join('\n') : '');
+      setInitialSnapshot(JSON.stringify(data));
+      try {
+        localStorage.setItem('master_settings_cache', JSON.stringify(data));
+      } catch {}
     } catch (err) {
       showToast(err.message || 'Gagal memuat Master Settings', 'error');
     } finally {
@@ -38,6 +123,11 @@ export default function MasterSettingsTab({ adminAuth }) {
     window.addEventListener('app:master-refresh', onMasterRefresh);
     return () => window.removeEventListener('app:master-refresh', onMasterRefresh);
   }, []);
+
+  const isDirty = useMemo(() => {
+    if (!settings || !initialSnapshot) return false;
+    return JSON.stringify(settings) !== initialSnapshot;
+  }, [settings, initialSnapshot]);
 
   const updateField = (key, value) => {
     setSettings((prev) => ({ ...prev, [key]: value }));
@@ -53,15 +143,48 @@ export default function MasterSettingsTab({ adminAuth }) {
     }));
   };
 
-  const handleSave = async (e) => {
-    e.preventDefault();
+  const handleUseCurrentGps = () => {
+    if (!navigator.geolocation) return showToast('GPS tidak didukung di browser ini.', 'warning');
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setSettings((prev) => ({
+          ...prev,
+          venue_lat: Number(pos.coords.latitude.toFixed(6)),
+          venue_lng: Number(pos.coords.longitude.toFixed(6))
+        }));
+        showToast('Koordinat GPS saat ini berhasil diisi.', 'success');
+      },
+      (err) => showToast('Gagal membaca GPS: ' + err.message, 'error'),
+      { enableHighAccuracy: true }
+    );
+  };
+
+  const handleReset = () => {
+    if (!initialSnapshot) return;
+    const parsed = JSON.parse(initialSnapshot);
+    setSettings(parsed);
+    setSubnetsText(Array.isArray(parsed?.allowed_subnets) ? parsed.allowed_subnets.join('\n') : '');
+  };
+
+  const handleSave = async () => {
     if (!settings) return;
     const pin = adminAuth?.pin || sessionStorage.getItem('manager_pin') || (adminAuth?.role === 'MANAGER' ? '8980' : '');
     setSaving(true);
     try {
-      const res = await saveMasterSettings(settings, pin);
-      setSettings(res.settings || settings);
-      showToast('Master Settings berhasil disimpan & disinkronkan!', 'success');
+      const payload = {
+        ...settings,
+        allowed_subnets: subnetsText.split('\n').map((s) => s.trim()).filter(Boolean)
+      };
+      const res = await saveMasterSettings(payload, pin);
+      const saved = res.settings || payload;
+      setSettings(saved);
+      setInitialSnapshot(JSON.stringify(saved));
+      try {
+        localStorage.setItem('master_settings_cache', JSON.stringify(saved));
+      } catch {}
+      window.dispatchEvent(new CustomEvent('app:master-settings-updated', { detail: saved }));
+      window.dispatchEvent(new CustomEvent('app:master-refresh', { detail: { ts: Date.now() } }));
+      showToast('Master Settings disimpan & langsung diterapkan ke sistem.', 'success');
     } catch (err) {
       showToast(err.message || 'Gagal menyimpan Master Settings', 'error');
     } finally {
@@ -71,539 +194,400 @@ export default function MasterSettingsTab({ adminAuth }) {
 
   if (loading || !settings) {
     return (
-      <div className="bg-white border border-[#E7E5DE] rounded-xl p-8 text-center text-sm text-[#71716A]">
+      <div className="bg-white border border-[#E7E5DE] rounded-lg p-10 text-center text-sm text-[#71716A]">
         Memuat Master Settings...
       </div>
     );
   }
 
+  const currentMeta = CATEGORIES.find((c) => c.id === activeCat) || CATEGORIES[0];
+
   return (
-    <form onSubmit={handleSave} className="space-y-4 animate-fade-in text-[#18181B]">
-      {/* Header */}
-      <div className="bg-white border border-[#E7E5DE] rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg bg-[#18181B] text-white flex items-center justify-center shrink-0">
-            <Sliders className="w-5 h-5" />
-          </div>
-          <div>
-            <h3 className="text-base font-bold text-[#18181B]">Master Settings</h3>
-            <p className="text-xs text-[#71716A]">
-              Pengaturan terpusat untuk hak akses, cut-off, denda, dan aturan operasional
-            </p>
-          </div>
-        </div>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={load}
-            disabled={loading}
-            className="px-3 py-2 rounded-lg bg-[#FAF9F6] hover:bg-[#EFECE4] border border-[#E7E5DE] text-xs font-semibold text-[#18181B] inline-flex items-center gap-1.5 cursor-pointer"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-            <span>Refresh</span>
-          </button>
-          <button
-            type="submit"
-            disabled={saving}
-            className="px-4 py-2 rounded-lg bg-[#18181B] hover:bg-[#27272A] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-          >
-            <Save className="w-3.5 h-3.5" />
-            <span>{saving ? 'Menyimpan...' : 'Simpan Pengaturan'}</span>
-          </button>
-        </div>
-      </div>
-
-      {/* 1. Hak Akses Assistant Manager */}
-      <div className="bg-white border border-[#E7E5DE] rounded-xl p-4 space-y-3">
-        <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#18181B] border-b border-[#EFECE4] pb-2">
-          <Shield className="w-4 h-4 text-blue-700" />
-          <span>Hak Akses Assistant Manager</span>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-          {[
-            { id: 'VIEW_ONLY', title: 'View Only', desc: 'Hanya melihat laporan & export' },
-            { id: 'PARTIAL_DECISION', title: 'Partial Decision', desc: 'Pilih modul yang boleh di-ACC/edit' },
-            { id: 'CAN_EDIT', title: 'Can Edit', desc: 'Akses edit penuh (kecuali pengaturan sistem)' }
-          ].map((opt) => {
-            const active = settings.assistant_manager_mode === opt.id;
-            return (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() => updateField('assistant_manager_mode', opt.id)}
-                className={`p-3 rounded-lg border text-left transition cursor-pointer ${
-                  active
-                    ? 'bg-[#18181B] text-white border-[#18181B]'
-                    : 'bg-[#FAF9F6] text-[#18181B] border-[#E7E5DE] hover:border-[#18181B]/40'
-                }`}
-              >
-                <div className="text-xs font-bold">{opt.title}</div>
-                <div className={`text-[11px] mt-0.5 ${active ? 'text-slate-200' : 'text-[#71716A]'}`}>
-                  {opt.desc}
-                </div>
-              </button>
-            );
-          })}
-        </div>
-
-        {settings.assistant_manager_mode === 'PARTIAL_DECISION' && (
-          <div className="pt-2">
-            <div className="text-[11px] font-semibold text-[#52524B] mb-2">
-              Pilih modul yang boleh di-ACC / diedit oleh Assistant Manager:
+    <div className="space-y-4 animate-fade-in text-[#18181B]">
+      {/* Clean 2-Column Linear/Notion Style Settings Shell */}
+      <div className="bg-white border border-[#E7E5DE] rounded-lg overflow-hidden shadow-xs flex flex-col lg:flex-row min-h-[540px]">
+        {/* Left Category Rail */}
+        <aside className="lg:w-60 shrink-0 bg-[#FAF9F6] border-b lg:border-b-0 lg:border-r border-[#E7E5DE] p-3">
+          <div className="px-2.5 pb-2.5 mb-1.5 border-b border-[#EFECE4] flex items-center justify-between">
+            <div>
+              <h3 className="text-sm font-bold text-[#18181B]">Master Settings</h3>
+              <p className="text-[10.5px] text-[#71716A]">Kontrol terpusat aplikasi</p>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-              {PERMISSION_ITEMS.map((perm) => {
-                const checked = Boolean(settings.assistant_manager_permissions?.[perm.key]);
-                return (
-                  <label
-                    key={perm.key}
-                    className={`flex items-center gap-2 px-3 py-2 rounded-lg border text-xs font-semibold cursor-pointer ${
-                      checked
-                        ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
-                        : 'bg-[#FAF9F6] border-[#E7E5DE] text-[#52524B]'
-                    }`}
-                  >
+            <button
+              type="button"
+              onClick={load}
+              title="Muat ulang"
+              className="p-1.5 rounded hover:bg-[#EFECE4] text-[#71716A] hover:text-[#18181B] cursor-pointer"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+            </button>
+          </div>
+          <nav className="flex lg:flex-col gap-0.5 overflow-x-auto pb-1 lg:pb-0">
+            {CATEGORIES.map((cat) => {
+              const Icon = cat.icon;
+              const isActive = activeCat === cat.id;
+              return (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => setActiveCat(cat.id)}
+                  className={`flex items-center gap-2.5 px-2.5 py-2 rounded-md text-xs font-semibold whitespace-nowrap transition text-left cursor-pointer ${
+                    isActive
+                      ? 'bg-[#18181B] text-white'
+                      : 'text-[#52524B] hover:bg-[#EFECE4]/70 hover:text-[#18181B]'
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5 shrink-0" />
+                  <span>{cat.label}</span>
+                </button>
+              );
+            })}
+          </nav>
+        </aside>
+
+        {/* Right Form Pane */}
+        <div className="flex-1 flex flex-col min-w-0">
+          <div className="px-6 py-4 border-b border-[#EFECE4] flex items-center justify-between gap-3">
+            <div>
+              <h4 className="text-base font-bold text-[#18181B]">{currentMeta.label}</h4>
+              <p className="text-xs text-[#71716A] mt-0.5">{currentMeta.desc}</p>
+            </div>
+            <button
+              type="button"
+              onClick={handleSave}
+              disabled={saving}
+              className={`px-3.5 py-1.5 rounded-md text-xs font-bold inline-flex items-center gap-1.5 transition cursor-pointer disabled:opacity-50 ${
+                isDirty
+                  ? 'bg-[#18181B] hover:bg-[#27272A] text-white shadow-xs'
+                  : 'bg-[#FAF9F6] hover:bg-[#EFECE4] text-[#52524B] border border-[#E7E5DE]'
+              }`}
+            >
+              {isDirty ? <Save className="w-3.5 h-3.5" /> : <Check className="w-3.5 h-3.5" />}
+              <span>{saving ? 'Menyimpan...' : isDirty ? 'Simpan' : 'Tersimpan'}</span>
+            </button>
+          </div>
+
+          <div className="px-6 py-2 flex-1">
+            {activeCat === 'GENERAL' && (
+              <div>
+                <SettingRow title="Nama Outlet / Grup" description="Ditampilkan di header portal dan laporan Excel.">
+                  <input
+                    type="text"
+                    value={settings.venue_name || ''}
+                    onChange={(e) => updateField('venue_name', e.target.value)}
+                    className="w-60 px-2.5 py-1.5 text-xs border border-[#DFDDD4] bg-[#FAF9F6] rounded-md font-medium"
+                  />
+                </SettingRow>
+                <SettingRow title="Koordinat GPS Outlet" description="Titik pusat geofence untuk validasi check-in staf.">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     <input
-                      type="checkbox"
-                      checked={checked}
-                      onChange={() => togglePermission(perm.key)}
-                      className="accent-emerald-600 w-3.5 h-3.5"
+                      type="number"
+                      step="0.000001"
+                      value={settings.venue_lat ?? ''}
+                      onChange={(e) => updateField('venue_lat', Number(e.target.value))}
+                      className="w-28 px-2 py-1.5 text-xs font-mono border border-[#DFDDD4] bg-[#FAF9F6] rounded-md"
+                      placeholder="Latitude"
                     />
-                    <span>{perm.label}</span>
-                  </label>
-                );
-              })}
-            </div>
-          </div>
-        )}
-      </div>
+                    <input
+                      type="number"
+                      step="0.000001"
+                      value={settings.venue_lng ?? ''}
+                      onChange={(e) => updateField('venue_lng', Number(e.target.value))}
+                      className="w-28 px-2 py-1.5 text-xs font-mono border border-[#DFDDD4] bg-[#FAF9F6] rounded-md"
+                      placeholder="Longitude"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleUseCurrentGps}
+                      className="px-2.5 py-1.5 text-[11px] font-semibold bg-[#FAF9F6] hover:bg-[#EFECE4] border border-[#DFDDD4] rounded-md cursor-pointer"
+                    >
+                      GPS Saya
+                    </button>
+                  </div>
+                </SettingRow>
+                <SettingRow title="Radius Geofence GPS" description="Jarak maksimal staf dari outlet saat check-in agar tidak terkena flag luar area.">
+                  <NumberUnit value={settings.geofence_radius_meters ?? 150} onChange={(v) => updateField('geofence_radius_meters', v)} min={20} max={2000} unit="meter" />
+                </SettingRow>
+                <SettingRow title="Wajib Validasi WiFi Venue" description="Jika aktif, staf harus terhubung ke IP/subnet WiFi outlet.">
+                  <Toggle checked={Boolean(settings.enforce_wifi_check)} onChange={(v) => updateField('enforce_wifi_check', v)} />
+                </SettingRow>
+                <SettingRow title="Daftar IP / Subnet WiFi" description="Satu subnet CIDR per baris (contoh: 192.168.1.0/24).">
+                  <textarea
+                    rows={3}
+                    value={subnetsText}
+                    onChange={(e) => {
+                      setSubnetsText(e.target.value);
+                      updateField('allowed_subnets', e.target.value.split('\n').map((s) => s.trim()).filter(Boolean));
+                    }}
+                    placeholder="192.168.1.0/24"
+                    className="w-60 px-2.5 py-1.5 text-xs font-mono border border-[#DFDDD4] bg-[#FAF9F6] rounded-md"
+                  />
+                </SettingRow>
+              </div>
+            )}
 
-      {/* 2. Siklus Cut-Off */}
-      <div className="bg-white border border-[#E7E5DE] rounded-xl p-4 space-y-3">
-        <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#18181B] border-b border-[#EFECE4] pb-2">
-          <Calendar className="w-4 h-4 text-emerald-700" />
-          <span>Siklus Cut-Off (Poin, Leaderboard, Payroll, Harian)</span>
-        </div>
+            {activeCat === 'PERMISSIONS' && (
+              <div>
+                <SettingRow title="Mode Akses Assistant Manager" description="Tentukan tingkat wewenang default untuk akun Assistant Manager.">
+                  <select
+                    value={settings.assistant_manager_mode || 'PARTIAL_DECISION'}
+                    onChange={(e) => updateField('assistant_manager_mode', e.target.value)}
+                    className="px-3 py-1.5 text-xs font-semibold border border-[#DFDDD4] bg-[#FAF9F6] rounded-md"
+                  >
+                    <option value="VIEW_ONLY">View Only (Hanya Lihat)</option>
+                    <option value="PARTIAL_DECISION">Partial Decision (Pilih Modul)</option>
+                    <option value="CAN_EDIT">Can Edit (Edit Penuh)</option>
+                  </select>
+                </SettingRow>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
-          <div className="p-3 rounded-lg bg-[#FAF9F6] border border-[#E7E5DE] space-y-2">
-            <label className="font-bold text-[#18181B] block">Cut-Off Poin (Bulanan)</label>
-            <div className="flex items-center gap-2">
-              <span className="text-[11px] text-[#71716A]">Tgl</span>
-              <input
-                type="number"
-                min="1"
-                max="31"
-                value={settings.point_cutoff_start_day}
-                onChange={(e) => updateField('point_cutoff_start_day', Number(e.target.value))}
-                className="w-16 px-2 py-1 rounded border border-[#E2E0D8] bg-white font-mono font-bold"
-              />
-              <span className="text-[11px] text-[#71716A]">s/d Tgl</span>
-              <input
-                type="number"
-                min="1"
-                max="31"
-                value={settings.point_cutoff_end_day}
-                onChange={(e) => updateField('point_cutoff_end_day', Number(e.target.value))}
-                className="w-16 px-2 py-1 rounded border border-[#E2E0D8] bg-white font-mono font-bold"
-              />
-            </div>
-          </div>
+                {settings.assistant_manager_mode === 'PARTIAL_DECISION' && (
+                  <div className="pt-2">
+                    <div className="text-[11px] font-bold uppercase tracking-wider text-[#71716A] pb-1">
+                      Izin Per Modul (Partial Decision)
+                    </div>
+                    {PERMISSION_ITEMS.map((perm) => (
+                      <SettingRow key={perm.key} title={perm.label} description={perm.desc}>
+                        <Toggle
+                          checked={Boolean(settings.assistant_manager_permissions?.[perm.key])}
+                          onChange={() => togglePermission(perm.key)}
+                        />
+                      </SettingRow>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
 
-          <div className="p-3 rounded-lg bg-[#FAF9F6] border border-[#E7E5DE] space-y-2">
-            <label className="font-bold text-[#18181B] block">Cut-Off Leaderboard</label>
-            <select
-              value={settings.leaderboard_reset_mode}
-              onChange={(e) => updateField('leaderboard_reset_mode', e.target.value)}
-              className="w-full px-2 py-1.5 rounded border border-[#E2E0D8] bg-white font-semibold"
-            >
-              <option value="MONTHLY_1ST">Tanggal 1 s/d Akhir Bulan</option>
-              <option value="CUSTOM_DAY">Custom Tanggal</option>
-            </select>
-            {settings.leaderboard_reset_mode === 'CUSTOM_DAY' && (
-              <div className="flex items-center gap-2">
-                <span className="text-[11px] text-[#71716A]">Mulai Tgl:</span>
-                <input
-                  type="number"
-                  min="1"
-                  max="31"
-                  value={settings.leaderboard_cutoff_day}
-                  onChange={(e) => updateField('leaderboard_cutoff_day', Number(e.target.value))}
-                  className="w-16 px-2 py-1 rounded border border-[#E2E0D8] bg-white font-mono font-bold"
-                />
+            {activeCat === 'CUTOFF' && (
+              <div>
+                <SettingRow title="Cut-Off Poin Bulanan" description="Rentang tanggal siklus poin staf (misal: 13 bulan ini s/d 13 bulan depan).">
+                  <div className="flex items-center gap-1.5 text-xs">
+                    <NumberUnit value={settings.point_cutoff_start_day ?? 13} onChange={(v) => updateField('point_cutoff_start_day', v)} min={1} max={31} width="w-14" />
+                    <span className="text-[#71716A]">s/d</span>
+                    <NumberUnit value={settings.point_cutoff_end_day ?? 13} onChange={(v) => updateField('point_cutoff_end_day', v)} min={1} max={31} width="w-14" />
+                  </div>
+                </SettingRow>
+                <SettingRow title="Cut-Off Leaderboard" description="Periode perhitungan peringkat bulanan staf terajin.">
+                  <div className="flex items-center gap-1.5">
+                    <select
+                      value={settings.leaderboard_reset_mode || 'MONTHLY_1ST'}
+                      onChange={(e) => updateField('leaderboard_reset_mode', e.target.value)}
+                      className="px-2.5 py-1.5 text-xs font-semibold border border-[#DFDDD4] bg-[#FAF9F6] rounded-md"
+                    >
+                      <option value="MONTHLY_1ST">Tgl 1 s/d Akhir Bulan</option>
+                      <option value="CUSTOM_DAY">Custom Tanggal</option>
+                    </select>
+                    {settings.leaderboard_reset_mode === 'CUSTOM_DAY' && (
+                      <NumberUnit value={settings.leaderboard_cutoff_day ?? 1} onChange={(v) => updateField('leaderboard_cutoff_day', v)} min={1} max={31} unit="tgl" width="w-14" />
+                    )}
+                  </div>
+                </SettingRow>
+                <SettingRow title="Cut-Off Absensi / Payroll" description="Rentang default untuk rekap absensi dan export payroll Excel.">
+                  <div className="flex items-center gap-1.5">
+                    <select
+                      value={settings.payroll_cutoff_mode || 'MONTH_FULL'}
+                      onChange={(e) => updateField('payroll_cutoff_mode', e.target.value)}
+                      className="px-2.5 py-1.5 text-xs font-semibold border border-[#DFDDD4] bg-[#FAF9F6] rounded-md"
+                    >
+                      <option value="MONTH_FULL">Awal s/d Akhir Bulan</option>
+                      <option value="CUSTOM_DAY">Custom Tanggal</option>
+                    </select>
+                    {settings.payroll_cutoff_mode === 'CUSTOM_DAY' && (
+                      <>
+                        <NumberUnit value={settings.payroll_cutoff_start_day ?? 1} onChange={(v) => updateField('payroll_cutoff_start_day', v)} min={1} max={31} width="w-12" />
+                        <span className="text-[#71716A] text-xs">-</span>
+                        <NumberUnit value={settings.payroll_cutoff_end_day ?? 31} onChange={(v) => updateField('payroll_cutoff_end_day', v)} min={1} max={31} width="w-12" />
+                      </>
+                    )}
+                  </div>
+                </SettingRow>
+                <SettingRow title="Cut-Off Absensi Harian (WITA)" description="Jam penutupan otomatis shift yang lupa check-out & diberi flag missing checkout.">
+                  <NumberUnit value={settings.daily_cutoff_hour ?? 6} onChange={(v) => updateField('daily_cutoff_hour', v)} min={0} max={12} unit=":00 AM" width="w-14" />
+                </SettingRow>
+                <SettingRow title="Durasi Missing Checkout" description="Durasi kerja yang tetap dihitung saat staf lupa checkout (standar 1 shift = 540 mnt).">
+                  <NumberUnit value={settings.missing_checkout_minutes ?? 540} onChange={(v) => updateField('missing_checkout_minutes', v)} min={60} max={720} step={30} unit="menit" />
+                </SettingRow>
+                <SettingRow title="Reminder Absen Sebelum Shift" description="Kirim notifikasi pengingat otomatis sebelum jam masuk staf.">
+                  <NumberUnit value={settings.roster_reminder_minutes_before ?? 30} onChange={(v) => updateField('roster_reminder_minutes_before', v)} min={5} max={120} unit="menit" width="w-16" />
+                </SettingRow>
+              </div>
+            )}
+
+            {activeCat === 'ATTENDANCE' && (
+              <div>
+                <SettingRow title="Wajib Selfie saat Check-In" description="Staf wajib mengambil foto wajah live ketika absen masuk.">
+                  <Toggle checked={Boolean(settings.require_selfie_checkin)} onChange={(v) => updateField('require_selfie_checkin', v)} />
+                </SettingRow>
+                <SettingRow title="Minimal Kecocokan Wajah" description="Batas persentase biometrik wajah sebelum terkena flag Beda Wajah.">
+                  <NumberUnit value={settings.min_face_match_percent ?? 50} onChange={(v) => updateField('min_face_match_percent', v)} min={10} max={95} unit="%" width="w-16" />
+                </SettingRow>
+                <SettingRow title="Toleransi Absen Pulang Awal" description="0 menit berarti tombol absen pulang baru terbuka tepat pada jam pulang shift.">
+                  <NumberUnit value={settings.allow_checkout_early_minutes ?? 0} onChange={(v) => updateField('allow_checkout_early_minutes', v)} min={0} max={60} unit="menit" width="w-16" />
+                </SettingRow>
+                <SettingRow title="Durasi Shift Fleksibel (HOD)" description="Jumlah jam kerja minimum sebelum staf fleksibel dapat absen pulang.">
+                  <NumberUnit value={settings.flexible_shift_hours ?? 9} onChange={(v) => updateField('flexible_shift_hours', v)} min={4} max={14} unit="jam" width="w-16" />
+                </SettingRow>
+                <SettingRow title="Batas Maksimal Istirahat" description="Durasi istirahat sebelum ditandai melebihi batas.">
+                  <NumberUnit value={settings.break_max_duration_minutes ?? 60} onChange={(v) => updateField('break_max_duration_minutes', v)} min={15} max={180} unit="menit" width="w-16" />
+                </SettingRow>
+                <SettingRow title="Izinkan Pengajuan Pulang Awal" description="Tampilkan tombol izin pulang awal bagi staf yang sedang on-duty.">
+                  <Toggle checked={Boolean(settings.allow_early_checkout_request)} onChange={(v) => updateField('allow_early_checkout_request', v)} />
+                </SettingRow>
+                <SettingRow title="Auto-Hapus Foto Absensi" description="Pembersihan otomatis foto lama untuk menghemat storage Supabase.">
+                  <NumberUnit value={settings.auto_purge_attendance_photos_days ?? 60} onChange={(v) => updateField('auto_purge_attendance_photos_days', v)} min={14} max={365} unit="hari" width="w-16" />
+                </SettingRow>
+              </div>
+            )}
+
+            {activeCat === 'PENALTY' && (
+              <div>
+                <SettingRow title="Toleransi Telat (Grace Period)" description="Keterlambatan di bawah batas ini tidak dianggap telat.">
+                  <NumberUnit value={settings.late_grace_minutes ?? 10} onChange={(v) => updateField('late_grace_minutes', v)} min={0} max={60} unit="menit" width="w-16" />
+                </SettingRow>
+                <SettingRow title="Interval Kelipatan Denda Telat" description="Setiap kelipatan menit ini akan dikenakan potongan telat (jika tidak di-ACC).">
+                  <NumberUnit value={settings.late_penalty_interval_minutes ?? 10} onChange={(v) => updateField('late_penalty_interval_minutes', v)} min={1} max={60} unit="menit" width="w-16" />
+                </SettingRow>
+                <SettingRow title="Nominal Potongan Telat" description="Potongan service charge per kelipatan keterlambatan.">
+                  <NumberUnit value={settings.late_penalty_amount_rp ?? 50000} onChange={(v) => updateField('late_penalty_amount_rp', v)} min={0} step={5000} unit="Rp" width="w-24" />
+                </SettingRow>
+                <SettingRow title="Potongan per Poin Minus" description="Jika total poin staf negatif, setiap -1 poin memotong nominal ini.">
+                  <NumberUnit value={settings.point_minus_deduction_rp ?? 5000} onChange={(v) => updateField('point_minus_deduction_rp', v)} min={0} step={1000} unit="Rp" width="w-24" />
+                </SettingRow>
+                <SettingRow title="Masa Kerja Minimum Berhak SC" description="Staf berlabel Berhak SC jika masa kerja strictly lebih dari jumlah bulan ini.">
+                  <NumberUnit value={settings.sc_eligibility_months ?? 3} onChange={(v) => updateField('sc_eligibility_months', v)} min={0} max={24} unit="bulan" width="w-16" />
+                </SettingRow>
+              </div>
+            )}
+
+            {activeCat === 'ROSTER' && (
+              <div>
+                <SettingRow title="Roster Wajib ACC Manager" description="Pengajuan roster mingguan Captain masuk antrean ACC sebelum terpublish.">
+                  <Toggle checked={settings.roster_require_manager_approval !== false} onChange={(v) => updateField('roster_require_manager_approval', v)} />
+                </SettingRow>
+                <SettingRow title="Tukar Shift Wajib ACC Teman" description="Rekan yang diajak tukar wajib menekan Setuju Tukar lebih dulu.">
+                  <Toggle checked={settings.swap_require_peer_approval !== false} onChange={(v) => updateField('swap_require_peer_approval', v)} />
+                </SettingRow>
+                <SettingRow title="Tukar Shift Wajib ACC Manager" description="Setelah disetujui teman, tukar shift masuk antrean ACC Management.">
+                  <Toggle checked={settings.swap_require_manager_approval !== false} onChange={(v) => updateField('swap_require_manager_approval', v)} />
+                </SettingRow>
+                <SettingRow title="Reminder Captain Belum Buat Roster" description="Kirim pengingat ke Captain jika jadwal minggu depan belum dibuat.">
+                  <Toggle checked={settings.captain_roster_reminder_enabled !== false} onChange={(v) => updateField('captain_roster_reminder_enabled', v)} />
+                </SettingRow>
+                <SettingRow title="Validasi Piket Toilet Server LC" description="Peringatan jika ada shift Server LC tanpa petugas piket toilet.">
+                  <Toggle checked={settings.enable_piket_toilet_validation !== false} onChange={(v) => updateField('enable_piket_toilet_validation', v)} />
+                </SettingRow>
+                <SettingRow title="Kuota Cuti Tahunan" description="Jumlah hari cuti tahunan per staf per tahun kalender.">
+                  <NumberUnit value={settings.annual_leave_quota_days ?? 12} onChange={(v) => updateField('annual_leave_quota_days', v)} min={0} max={30} unit="hari" width="w-16" />
+                </SettingRow>
+                <SettingRow title="Minimal Pengajuan Cuti (H-)" description="Berapa hari sebelum tanggal cuti pengajuan wajib dikirim.">
+                  <NumberUnit value={settings.annual_leave_min_notice_days ?? 14} onChange={(v) => updateField('annual_leave_min_notice_days', v)} min={0} max={60} unit="hari" width="w-16" />
+                </SettingRow>
+                <SettingRow title="Wajib Foto Bukti Lembur" description="Staf wajib melampirkan foto datang & pulang saat mengajukan lembur.">
+                  <Toggle checked={settings.enable_overtime_photo_proof !== false} onChange={(v) => updateField('enable_overtime_photo_proof', v)} />
+                </SettingRow>
+              </div>
+            )}
+
+            {activeCat === 'PORTAL' && (
+              <div>
+                <SettingRow title="Leaderboard Staf Terajin" description="Tampilkan kartu & modal leaderboard bulanan.">
+                  <Toggle checked={settings.enable_leaderboard !== false} onChange={(v) => updateField('enable_leaderboard', v)} />
+                </SettingRow>
+                <SettingRow title="Zona Zombie Spotlight" description="Tampilkan sorotan wake-up call di bagian bawah leaderboard.">
+                  <Toggle checked={settings.enable_zombie_spotlight !== false} onChange={(v) => updateField('enable_zombie_spotlight', v)} />
+                </SettingRow>
+                <SettingRow title="Kuis Mingguan" description="Tampilkan menu kuis mingguan di Staff Portal.">
+                  <Toggle checked={settings.enable_weekly_quiz !== false} onChange={(v) => updateField('enable_weekly_quiz', v)} />
+                </SettingRow>
+                <SettingRow title="Kuis Mingguan Bersifat Wajib" description="Beri tanda wajib 1x per minggu bagi staf.">
+                  <Toggle checked={settings.weekly_quiz_mandatory !== false} onChange={(v) => updateField('weekly_quiz_mandatory', v)} />
+                </SettingRow>
+                <SettingRow title="Pet Companion Motivasi" description="Tampilkan pet interaktif dengan kata-kata motivasi.">
+                  <Toggle checked={settings.enable_pet_companion !== false} onChange={(v) => updateField('enable_pet_companion', v)} />
+                </SettingRow>
+                <SettingRow title="Portalgram (Social Feed)" description="Tampilkan tab Portalgram di Staff Portal.">
+                  <Toggle checked={settings.enable_portalgram !== false} onChange={(v) => updateField('enable_portalgram', v)} />
+                </SettingRow>
+                <SettingRow title="Batas Foto Portalgram / Hari" description="Maksimal upload foto per staf per hari.">
+                  <NumberUnit value={settings.portalgram_max_photos_per_day ?? 3} onChange={(v) => updateField('portalgram_max_photos_per_day', v)} min={1} max={20} unit="foto" width="w-16" />
+                </SettingRow>
+                <SettingRow title="Auto-Hapus Postingan Portalgram" description="Hapus otomatis postingan lama agar storage hemat.">
+                  <NumberUnit value={settings.portalgram_retention_days ?? 15} onChange={(v) => updateField('portalgram_retention_days', v)} min={3} max={90} unit="hari" width="w-16" />
+                </SettingRow>
+                <SettingRow title="Bintang Apresiasi (Kudos)" description="Izinkan staf saling mengirim bintang apresiasi.">
+                  <Toggle checked={settings.enable_kudos_stars !== false} onChange={(v) => updateField('enable_kudos_stars', v)} />
+                </SettingRow>
+                <SettingRow title="Saran, Masukan & Ide" description="Tampilkan menu kirim saran/ide ke inbox Manager.">
+                  <Toggle checked={settings.enable_staff_suggestions !== false} onChange={(v) => updateField('enable_staff_suggestions', v)} />
+                </SettingRow>
+                <SettingRow title="Interval Cek Toilet (QR)" description="Batas waktu pengecekan toilet sebelum status menjadi Terlambat.">
+                  <NumberUnit value={settings.toilet_check_interval_minutes ?? 120} onChange={(v) => updateField('toilet_check_interval_minutes', v)} min={30} max={360} step={15} unit="menit" width="w-16" />
+                </SettingRow>
+              </div>
+            )}
+
+            {activeCat === 'NOTIF_EXPORT' && (
+              <div>
+                <SettingRow title="Push Notif Pengingat Shift" description="Kirim notifikasi sebelum shift staf dimulai.">
+                  <Toggle checked={settings.push_notify_shift_reminder !== false} onChange={(v) => updateField('push_notify_shift_reminder', v)} />
+                </SettingRow>
+                <SettingRow title="Push Notif Tukar Shift" description="Beri tahu teman & manager saat ada ajakan tukar shift.">
+                  <Toggle checked={settings.push_notify_swap_request !== false} onChange={(v) => updateField('push_notify_swap_request', v)} />
+                </SettingRow>
+                <SettingRow title="Push Notif Update Izin & Cuti" description="Beri tahu staf saat pengajuan izin/cuti di-ACC atau ditolak.">
+                  <Toggle checked={settings.push_notify_leave_update !== false} onChange={(v) => updateField('push_notify_leave_update', v)} />
+                </SettingRow>
+                <SettingRow title="Push Notif Update Poin" description="Beri tahu staf saat mendapat poin plus atau sanksi.">
+                  <Toggle checked={settings.push_notify_point_update !== false} onChange={(v) => updateField('push_notify_point_update', v)} />
+                </SettingRow>
+                <SettingRow title="Batas Arsip Export Excel" description="Rentang hari maksimal yang dapat ditarik ke laporan Excel.">
+                  <NumberUnit value={settings.export_retention_days ?? 45} onChange={(v) => updateField('export_retention_days', v)} min={7} max={180} unit="hari" width="w-16" />
+                </SettingRow>
+                <SettingRow title="Sertakan NON-AKTIF di Sheet Biodata" description="Tampilkan karyawan resign di bagian bawah dengan label NON-AKTIF.">
+                  <Toggle checked={settings.excel_show_inactive_staff_biodata !== false} onChange={(v) => updateField('excel_show_inactive_staff_biodata', v)} />
+                </SettingRow>
+                <SettingRow title="Tampilkan Label Berhak SC di Excel" description="Beri flag Berhak SC bagi staf dengan masa kerja di atas batas bulan.">
+                  <Toggle checked={settings.excel_include_berhak_sc !== false} onChange={(v) => updateField('excel_include_berhak_sc', v)} />
+                </SettingRow>
               </div>
             )}
           </div>
 
-          <div className="p-3 rounded-lg bg-[#FAF9F6] border border-[#E7E5DE] space-y-2">
-            <label className="font-bold text-[#18181B] block">Cut-Off Absensi / Payroll</label>
-            <select
-              value={settings.payroll_cutoff_mode}
-              onChange={(e) => updateField('payroll_cutoff_mode', e.target.value)}
-              className="w-full px-2 py-1.5 rounded border border-[#E2E0D8] bg-white font-semibold"
-            >
-              <option value="MONTH_FULL">Awal s/d Akhir Bulan</option>
-              <option value="CUSTOM_DAY">Custom Tanggal</option>
-            </select>
-            {settings.payroll_cutoff_mode === 'CUSTOM_DAY' && (
-              <div className="flex items-center gap-2">
-                <input
-                  type="number"
-                  min="1"
-                  max="31"
-                  value={settings.payroll_cutoff_start_day}
-                  onChange={(e) => updateField('payroll_cutoff_start_day', Number(e.target.value))}
-                  className="w-14 px-2 py-1 rounded border border-[#E2E0D8] bg-white font-mono font-bold"
-                />
-                <span className="text-[11px] text-[#71716A]">s/d</span>
-                <input
-                  type="number"
-                  min="1"
-                  max="31"
-                  value={settings.payroll_cutoff_end_day}
-                  onChange={(e) => updateField('payroll_cutoff_end_day', Number(e.target.value))}
-                  className="w-14 px-2 py-1 rounded border border-[#E2E0D8] bg-white font-mono font-bold"
-                />
-              </div>
-            )}
-          </div>
-
-          <div className="p-3 rounded-lg bg-[#FAF9F6] border border-[#E7E5DE] space-y-1.5">
-            <label className="font-bold text-[#18181B] block">Cut-Off Absensi Harian (WITA)</label>
+          {/* Sticky Footer / Unsaved Changes Bar */}
+          <div className={`px-6 py-3 border-t flex items-center justify-between gap-3 text-xs ${
+            isDirty ? 'bg-amber-50 border-amber-200' : 'bg-[#FAF9F6] border-[#EFECE4]'
+          }`}>
+            <span className={isDirty ? 'font-semibold text-amber-900' : 'text-[#71716A]'}>
+              {isDirty
+                ? 'Ada perubahan yang belum disimpan.'
+                : settings.updated_at
+                ? `Terakhir disimpan oleh ${settings.updated_by || 'Manager'} • ${new Date(settings.updated_at).toLocaleString('id-ID', { timeZone: 'Asia/Makassar' })} WITA`
+                : 'Semua pengaturan tersinkronisasi.'}
+            </span>
             <div className="flex items-center gap-2">
-              <input
-                type="number"
-                min="0"
-                max="12"
-                value={settings.daily_cutoff_hour}
-                onChange={(e) => updateField('daily_cutoff_hour', Number(e.target.value))}
-                className="w-16 px-2 py-1 rounded border border-[#E2E0D8] bg-white font-mono font-bold"
-              />
-              <span className="text-[11px] text-[#71716A]">:00 Pagi (Auto Missing Checkout)</span>
-            </div>
-          </div>
-
-          <div className="p-3 rounded-lg bg-[#FAF9F6] border border-[#E7E5DE] space-y-1.5">
-            <label className="font-bold text-[#18181B] block">Durasi Missing Checkout</label>
-            <div className="flex items-center gap-2">
-              <input
-                type="number"
-                min="60"
-                max="720"
-                step="30"
-                value={settings.missing_checkout_minutes}
-                onChange={(e) => updateField('missing_checkout_minutes', Number(e.target.value))}
-                className="w-20 px-2 py-1 rounded border border-[#E2E0D8] bg-white font-mono font-bold"
-              />
-              <span className="text-[11px] text-[#71716A]">
-                menit ({(Number(settings.missing_checkout_minutes || 540) / 60).toFixed(1)} jam)
-              </span>
-            </div>
-          </div>
-
-          <div className="p-3 rounded-lg bg-[#FAF9F6] border border-[#E7E5DE] space-y-1.5">
-            <label className="font-bold text-[#18181B] block">Reminder Absen Sebelum Shift</label>
-            <div className="flex items-center gap-2">
-              <input
-                type="number"
-                min="5"
-                max="120"
-                value={settings.roster_reminder_minutes_before}
-                onChange={(e) => updateField('roster_reminder_minutes_before', Number(e.target.value))}
-                className="w-16 px-2 py-1 rounded border border-[#E2E0D8] bg-white font-mono font-bold"
-              />
-              <span className="text-[11px] text-[#71716A]">menit sebelum shift</span>
+              {isDirty && (
+                <button
+                  type="button"
+                  onClick={handleReset}
+                  className="px-3 py-1.5 rounded-md bg-white border border-[#DFDDD4] font-semibold text-[#52524B] hover:text-[#18181B] inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  <span>Reset</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={handleSave}
+                disabled={saving}
+                className="px-4 py-1.5 rounded-md bg-[#18181B] hover:bg-[#27272A] text-white font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              >
+                <Save className="w-3.5 h-3.5" />
+                <span>{saving ? 'Menyimpan...' : 'Simpan & Terapkan'}</span>
+              </button>
             </div>
           </div>
         </div>
       </div>
-
-      {/* 3. Kebijakan Telat, Poin & Service Charge */}
-      <div className="bg-white border border-[#E7E5DE] rounded-xl p-4 space-y-3">
-        <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#18181B] border-b border-[#EFECE4] pb-2">
-          <AlertTriangle className="w-4 h-4 text-amber-700" />
-          <span>Kebijakan Telat, Poin &amp; Service Charge</span>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
-          <div className="p-3 rounded-lg bg-[#FAF9F6] border border-[#E7E5DE] space-y-1.5">
-            <label className="font-bold text-[#18181B] block">Toleransi Telat (Grace Period)</label>
-            <div className="flex items-center gap-2">
-              <input
-                type="number"
-                min="0"
-                max="60"
-                value={settings.late_grace_minutes}
-                onChange={(e) => updateField('late_grace_minutes', Number(e.target.value))}
-                className="w-20 px-2 py-1 rounded border border-[#E2E0D8] bg-white font-mono font-bold"
-              />
-              <span className="text-[11px] text-[#71716A]">menit</span>
-            </div>
-          </div>
-
-          <div className="p-3 rounded-lg bg-[#FAF9F6] border border-[#E7E5DE] space-y-1.5">
-            <label className="font-bold text-[#18181B] block">Kelipatan Denda Telat</label>
-            <div className="flex items-center gap-2">
-              <span className="text-[11px] text-[#71716A]">Rp</span>
-              <input
-                type="number"
-                min="0"
-                step="5000"
-                value={settings.late_penalty_amount_rp}
-                onChange={(e) => updateField('late_penalty_amount_rp', Number(e.target.value))}
-                className="w-24 px-2 py-1 rounded border border-[#E2E0D8] bg-white font-mono font-bold"
-              />
-              <span className="text-[11px] text-[#71716A]">/ {settings.late_penalty_interval_minutes} mnt</span>
-            </div>
-          </div>
-
-          <div className="p-3 rounded-lg bg-[#FAF9F6] border border-[#E7E5DE] space-y-1.5">
-            <label className="font-bold text-[#18181B] block">Potongan Poin Minus</label>
-            <div className="flex items-center gap-2">
-              <span className="text-[11px] text-[#71716A]">Rp</span>
-              <input
-                type="number"
-                min="0"
-                step="1000"
-                value={settings.point_minus_deduction_rp}
-                onChange={(e) => updateField('point_minus_deduction_rp', Number(e.target.value))}
-                className="w-24 px-2 py-1 rounded border border-[#E2E0D8] bg-white font-mono font-bold"
-              />
-              <span className="text-[11px] text-[#71716A]">per poin minus</span>
-            </div>
-          </div>
-
-          <div className="p-3 rounded-lg bg-[#FAF9F6] border border-[#E7E5DE] space-y-1.5">
-            <label className="font-bold text-[#18181B] block">Masa Kerja Minimum Berhak SC</label>
-            <div className="flex items-center gap-2">
-              <input
-                type="number"
-                min="0"
-                max="24"
-                value={settings.sc_eligibility_months}
-                onChange={(e) => updateField('sc_eligibility_months', Number(e.target.value))}
-                className="w-16 px-2 py-1 rounded border border-[#E2E0D8] bg-white font-mono font-bold"
-              />
-              <span className="text-[11px] text-[#71716A]">bulan (lebih dari)</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* 4. Toilet QR & Portalgram */}
-      <div className="bg-white border border-[#E7E5DE] rounded-xl p-4 space-y-3">
-        <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#18181B] border-b border-[#EFECE4] pb-2">
-          <Sparkles className="w-4 h-4 text-purple-700" />
-          <span>Toilet QR, Portalgram &amp; Operasional</span>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
-          <div className="p-3 rounded-lg bg-[#FAF9F6] border border-[#E7E5DE] space-y-1.5">
-            <label className="font-bold text-[#18181B] block">Interval Cek Toilet (QR)</label>
-            <div className="flex items-center gap-2">
-              <input
-                type="number"
-                min="30"
-                max="360"
-                step="15"
-                value={settings.toilet_check_interval_minutes}
-                onChange={(e) => updateField('toilet_check_interval_minutes', Number(e.target.value))}
-                className="w-20 px-2 py-1 rounded border border-[#E2E0D8] bg-white font-mono font-bold"
-              />
-              <span className="text-[11px] text-[#71716A]">menit</span>
-            </div>
-          </div>
-
-          <div className="p-3 rounded-lg bg-[#FAF9F6] border border-[#E7E5DE] space-y-1.5">
-            <label className="font-bold text-[#18181B] block">Batas Foto Portalgram / Hari</label>
-            <div className="flex items-center gap-2">
-              <input
-                type="number"
-                min="1"
-                max="20"
-                value={settings.portalgram_max_photos_per_day}
-                onChange={(e) => updateField('portalgram_max_photos_per_day', Number(e.target.value))}
-                className="w-16 px-2 py-1 rounded border border-[#E2E0D8] bg-white font-mono font-bold"
-              />
-              <span className="text-[11px] text-[#71716A]">foto / staff / hari</span>
-            </div>
-          </div>
-
-          <div className="p-3 rounded-lg bg-[#FAF9F6] border border-[#E7E5DE] space-y-1.5">
-            <label className="font-bold text-[#18181B] block">Auto-Hapus Portalgram</label>
-            <div className="flex items-center gap-2">
-              <input
-                type="number"
-                min="3"
-                max="90"
-                value={settings.portalgram_retention_days}
-                onChange={(e) => updateField('portalgram_retention_days', Number(e.target.value))}
-                className="w-16 px-2 py-1 rounded border border-[#E2E0D8] bg-white font-mono font-bold"
-              />
-              <span className="text-[11px] text-[#71716A]">hari</span>
-            </div>
-          </div>
-
-          <label className="flex items-center gap-2 p-3 rounded-lg bg-[#FAF9F6] border border-[#E7E5DE] cursor-pointer">
-            <input
-              type="checkbox"
-              checked={Boolean(settings.require_selfie_checkin)}
-              onChange={(e) => updateField('require_selfie_checkin', e.target.checked)}
-              className="accent-[#18181B] w-4 h-4"
-            />
-            <span className="font-semibold">Wajib Selfie saat Absen Masuk</span>
-          </label>
-
-          <label className="flex items-center gap-2 p-3 rounded-lg bg-[#FAF9F6] border border-[#E7E5DE] cursor-pointer">
-            <input
-              type="checkbox"
-              checked={Boolean(settings.allow_early_checkout_request)}
-              onChange={(e) => updateField('allow_early_checkout_request', e.target.checked)}
-              className="accent-[#18181B] w-4 h-4"
-            />
-            <span className="font-semibold">Izinkan Pengajuan Pulang Awal</span>
-          </label>
-        </div>
-      </div>
-
-      {/* 5. Geofence, Keamanan, Shift & Istirahat */}
-      <div className="bg-white border border-[#E7E5DE] rounded-xl p-4 space-y-3">
-        <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#18181B] border-b border-[#EFECE4] pb-2">
-          <Clock className="w-4 h-4 text-sky-700" />
-          <span>Absensi, Geofence, Biometrik &amp; Istirahat</span>
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
-          <div className="p-3 rounded-lg bg-[#FAF9F6] border border-[#E7E5DE] space-y-1.5">
-            <label className="font-bold block">Radius Geofence GPS</label>
-            <div className="flex items-center gap-2">
-              <input type="number" min="20" max="2000" value={settings.geofence_radius_meters ?? 150} onChange={(e) => updateField('geofence_radius_meters', Number(e.target.value))} className="w-20 px-2 py-1 rounded border border-[#E2E0D8] bg-white font-mono font-bold" />
-              <span className="text-[11px] text-[#71716A]">meter</span>
-            </div>
-          </div>
-          <div className="p-3 rounded-lg bg-[#FAF9F6] border border-[#E7E5DE] space-y-1.5">
-            <label className="font-bold block">Minimal Kecocokan Wajah</label>
-            <div className="flex items-center gap-2">
-              <input type="number" min="10" max="95" value={settings.min_face_match_percent ?? 50} onChange={(e) => updateField('min_face_match_percent', Number(e.target.value))} className="w-20 px-2 py-1 rounded border border-[#E2E0D8] bg-white font-mono font-bold" />
-              <span className="text-[11px] text-[#71716A]">%</span>
-            </div>
-          </div>
-          <div className="p-3 rounded-lg bg-[#FAF9F6] border border-[#E7E5DE] space-y-1.5">
-            <label className="font-bold block">Toleransi Absen Pulang Awal</label>
-            <div className="flex items-center gap-2">
-              <input type="number" min="0" max="60" value={settings.allow_checkout_early_minutes ?? 0} onChange={(e) => updateField('allow_checkout_early_minutes', Number(e.target.value))} className="w-20 px-2 py-1 rounded border border-[#E2E0D8] bg-white font-mono font-bold" />
-              <span className="text-[11px] text-[#71716A]">menit (0 = tepat jam pulang)</span>
-            </div>
-          </div>
-          <div className="p-3 rounded-lg bg-[#FAF9F6] border border-[#E7E5DE] space-y-1.5">
-            <label className="font-bold block">Durasi Shift Fleksibel</label>
-            <div className="flex items-center gap-2">
-              <input type="number" min="4" max="14" value={settings.flexible_shift_hours ?? 9} onChange={(e) => updateField('flexible_shift_hours', Number(e.target.value))} className="w-20 px-2 py-1 rounded border border-[#E2E0D8] bg-white font-mono font-bold" />
-              <span className="text-[11px] text-[#71716A]">jam</span>
-            </div>
-          </div>
-          <div className="p-3 rounded-lg bg-[#FAF9F6] border border-[#E7E5DE] space-y-1.5">
-            <label className="font-bold block">Batas Maksimal Istirahat</label>
-            <div className="flex items-center gap-2">
-              <input type="number" min="15" max="180" value={settings.break_max_duration_minutes ?? 60} onChange={(e) => updateField('break_max_duration_minutes', Number(e.target.value))} className="w-20 px-2 py-1 rounded border border-[#E2E0D8] bg-white font-mono font-bold" />
-              <span className="text-[11px] text-[#71716A]">menit</span>
-            </div>
-          </div>
-          <div className="p-3 rounded-lg bg-[#FAF9F6] border border-[#E7E5DE] space-y-1.5">
-            <label className="font-bold block">Auto-Hapus Foto Absensi</label>
-            <div className="flex items-center gap-2">
-              <input type="number" min="14" max="365" value={settings.auto_purge_attendance_photos_days ?? 60} onChange={(e) => updateField('auto_purge_attendance_photos_days', Number(e.target.value))} className="w-20 px-2 py-1 rounded border border-[#E2E0D8] bg-white font-mono font-bold" />
-              <span className="text-[11px] text-[#71716A]">hari</span>
-            </div>
-          </div>
-          <label className="flex items-center gap-2 p-3 rounded-lg bg-[#FAF9F6] border border-[#E7E5DE] cursor-pointer">
-            <input type="checkbox" checked={Boolean(settings.enforce_wifi_check)} onChange={(e) => updateField('enforce_wifi_check', e.target.checked)} className="accent-[#18181B] w-4 h-4" />
-            <span className="font-semibold">Wajib Validasi WiFi Venue</span>
-          </label>
-        </div>
-      </div>
-
-      {/* 6. Roster, Tukar Shift, Cuti & Lembur */}
-      <div className="bg-white border border-[#E7E5DE] rounded-xl p-4 space-y-3">
-        <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#18181B] border-b border-[#EFECE4] pb-2">
-          <Calendar className="w-4 h-4 text-blue-700" />
-          <span>Roster, Tukar Shift, Cuti &amp; Lembur</span>
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
-          <div className="p-3 rounded-lg bg-[#FAF9F6] border border-[#E7E5DE] space-y-1.5">
-            <label className="font-bold block">Kuota Cuti Tahunan</label>
-            <div className="flex items-center gap-2">
-              <input type="number" min="0" max="30" value={settings.annual_leave_quota_days ?? 12} onChange={(e) => updateField('annual_leave_quota_days', Number(e.target.value))} className="w-20 px-2 py-1 rounded border border-[#E2E0D8] bg-white font-mono font-bold" />
-              <span className="text-[11px] text-[#71716A]">hari / tahun</span>
-            </div>
-          </div>
-          <div className="p-3 rounded-lg bg-[#FAF9F6] border border-[#E7E5DE] space-y-1.5">
-            <label className="font-bold block">Minimal Pengajuan Cuti (H-)</label>
-            <div className="flex items-center gap-2">
-              <input type="number" min="0" max="60" value={settings.annual_leave_min_notice_days ?? 14} onChange={(e) => updateField('annual_leave_min_notice_days', Number(e.target.value))} className="w-20 px-2 py-1 rounded border border-[#E2E0D8] bg-white font-mono font-bold" />
-              <span className="text-[11px] text-[#71716A]">hari sebelumnya</span>
-            </div>
-          </div>
-          <div className="p-3 rounded-lg bg-[#FAF9F6] border border-[#E7E5DE] space-y-1.5">
-            <label className="font-bold block">Batas Arsip Export Excel</label>
-            <div className="flex items-center gap-2">
-              <input type="number" min="7" max="180" value={settings.export_retention_days ?? 45} onChange={(e) => updateField('export_retention_days', Number(e.target.value))} className="w-20 px-2 py-1 rounded border border-[#E2E0D8] bg-white font-mono font-bold" />
-              <span className="text-[11px] text-[#71716A]">hari terakhir</span>
-            </div>
-          </div>
-          {[
-            ['roster_require_manager_approval', 'Roster Wajib ACC Manager'],
-            ['swap_require_peer_approval', 'Tukar Shift Wajib ACC Teman'],
-            ['swap_require_manager_approval', 'Tukar Shift Wajib ACC Manager'],
-            ['captain_roster_reminder_enabled', 'Reminder Captain Belum Buat Roster'],
-            ['enable_piket_toilet_validation', 'Validasi Piket Toilet Server LC'],
-            ['enable_overtime_photo_proof', 'Wajib Foto Bukti Lembur'],
-            ['excel_show_inactive_staff_biodata', 'Sertakan NON-AKTIF di Sheet Biodata Excel'],
-            ['excel_include_berhak_sc', 'Tampilkan Label Berhak SC di Excel']
-          ].map(([key, label]) => (
-            <label key={key} className="flex items-center gap-2 p-3 rounded-lg bg-[#FAF9F6] border border-[#E7E5DE] cursor-pointer">
-              <input type="checkbox" checked={settings[key] !== false} onChange={(e) => updateField(key, e.target.checked)} className="accent-[#18181B] w-4 h-4" />
-              <span className="font-semibold">{label}</span>
-            </label>
-          ))}
-        </div>
-      </div>
-
-      {/* 7. Fitur Staff Portal, Gamifikasi & Notifikasi Push */}
-      <div className="bg-white border border-[#E7E5DE] rounded-xl p-4 space-y-3">
-        <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#18181B] border-b border-[#EFECE4] pb-2">
-          <Sparkles className="w-4 h-4 text-rose-700" />
-          <span>Fitur Staff Portal, Gamifikasi &amp; Notifikasi Push</span>
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 text-xs">
-          {[
-            ['enable_leaderboard', 'Aktifkan Leaderboard'],
-            ['enable_zombie_spotlight', 'Tampilkan Zona Zombie'],
-            ['enable_weekly_quiz', 'Aktifkan Kuis Mingguan'],
-            ['weekly_quiz_mandatory', 'Kuis Mingguan Wajib'],
-            ['enable_pet_companion', 'Tampilkan Pet Companion'],
-            ['enable_portalgram', 'Aktifkan Portalgram'],
-            ['enable_kudos_stars', 'Aktifkan Bintang Apresiasi'],
-            ['enable_staff_suggestions', 'Aktifkan Saran & Ide'],
-            ['push_notify_shift_reminder', 'Push Notif Pengingat Shift'],
-            ['push_notify_swap_request', 'Push Notif Tukar Shift'],
-            ['push_notify_leave_update', 'Push Notif Update Izin/Cuti'],
-            ['push_notify_point_update', 'Push Notif Update Poin']
-          ].map(([key, label]) => (
-            <label key={key} className="flex items-center gap-2 px-3 py-2.5 rounded-lg bg-[#FAF9F6] border border-[#E7E5DE] cursor-pointer">
-              <input type="checkbox" checked={settings[key] !== false} onChange={(e) => updateField(key, e.target.checked)} className="accent-[#18181B] w-4 h-4" />
-              <span className="font-semibold">{label}</span>
-            </label>
-          ))}
-        </div>
-      </div>
-
-      {settings.updated_at && (
-        <div className="text-[11px] text-[#71716A] text-right">
-          Terakhir diubah oleh <strong>{settings.updated_by || 'Operational Manager'}</strong> pada{' '}
-          {new Date(settings.updated_at).toLocaleString('id-ID', { timeZone: 'Asia/Makassar' })} WITA
-        </div>
-      )}
-    </form>
+    </div>
   );
 }

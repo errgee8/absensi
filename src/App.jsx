@@ -32,6 +32,25 @@ export default function App() {
   // Staff Monthly Performance Leaderboard State
   const [leaderboardOpen, setLeaderboardOpen] = useState(false);
   const [visitedStaffId, setVisitedStaffId] = useState(null);
+  const [masterSettings, setMasterSettings] = useState(() => {
+    try {
+      const raw = localStorage.getItem('master_settings_cache');
+      return raw ? JSON.parse(raw) : {};
+    } catch {
+      return {};
+    }
+  });
+
+  useEffect(() => {
+    const onSettingsUpdated = (e) => {
+      if (e?.detail && typeof e.detail === 'object') {
+        setMasterSettings(e.detail);
+      }
+      loadAppData();
+    };
+    window.addEventListener('app:master-settings-updated', onSettingsUpdated);
+    return () => window.removeEventListener('app:master-settings-updated', onSettingsUpdated);
+  }, []);
 
   const loadAppData = async () => {
     try {
@@ -138,7 +157,7 @@ export default function App() {
           label={bootProgress < 100 ? 'Menyiapkan data & sinkronisasi waktu...' : 'Siap digunakan'}
         />
       )}
-      <PetCompanionOverlay />
+      {masterSettings?.enable_pet_companion !== false && <PetCompanionOverlay />}
       {/* PWA Home Screen Banner - Warm Light */}
       {!isInstalled && (
         <div className="no-print bg-[#FAF9F6] border-b border-[#E7E5DE] text-[#3F3F3A] px-4 py-2 flex items-center justify-between text-xs font-medium">
