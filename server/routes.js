@@ -10993,7 +10993,44 @@ const DEFAULT_MASTER_SETTINGS = {
   portalgram_retention_days: 15,
   require_selfie_checkin: true,
   allow_early_checkout_request: true,
-  roster_reminder_minutes_before: 30
+  roster_reminder_minutes_before: 30,
+  // Geofence, Keamanan & Biometrik
+  geofence_radius_meters: 150,
+  enforce_wifi_check: false,
+  min_face_match_percent: 50,
+  allow_checkout_early_minutes: 0,
+  flexible_shift_hours: 9,
+  break_max_duration_minutes: 60,
+  auto_purge_attendance_photos_days: 60,
+  // Roster, Tukar Shift & Pengingat Captain
+  roster_require_manager_approval: true,
+  swap_require_peer_approval: true,
+  swap_require_manager_approval: true,
+  captain_roster_reminder_enabled: true,
+  enable_piket_toilet_validation: true,
+  // Izin, Cuti & Lembur
+  annual_leave_quota_days: 12,
+  annual_leave_min_notice_days: 14,
+  enable_overtime_photo_proof: true,
+  overtime_auto_round_minutes: 0,
+  // Gamifikasi & Fitur Staff Portal
+  enable_leaderboard: true,
+  enable_zombie_spotlight: true,
+  enable_weekly_quiz: true,
+  weekly_quiz_mandatory: true,
+  enable_pet_companion: true,
+  enable_portalgram: true,
+  enable_kudos_stars: true,
+  enable_staff_suggestions: true,
+  // Export Excel & Arsip
+  export_retention_days: 45,
+  excel_show_inactive_staff_biodata: true,
+  excel_include_berhak_sc: true,
+  // Push Notifications
+  push_notify_shift_reminder: true,
+  push_notify_swap_request: true,
+  push_notify_leave_update: true,
+  push_notify_point_update: true
 };
 
 async function readMasterSettings() {

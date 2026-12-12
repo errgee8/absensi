@@ -166,6 +166,12 @@ export default function StaffAuditTab({
     loadRangeData();
   }, [loadRangeData]);
 
+  useEffect(() => {
+    const onMasterRefresh = () => loadRangeData();
+    window.addEventListener('app:master-refresh', onMasterRefresh);
+    return () => window.removeEventListener('app:master-refresh', onMasterRefresh);
+  }, [loadRangeData]);
+
   const applyPreset = (preset) => {
     const [y, m, d] = todayYmd.split('-').map(Number);
     if (preset === 'SINCE_RESET') {
@@ -676,16 +682,28 @@ export default function StaffAuditTab({
                                 >
                                   Edit Jam/Shift
                                 </button>
-                                {s._effectiveLate > 0 && (
+                                {(s._effectiveLate > 0 || s._rawLate > 10 || s._isExcused || s._isPartial || Boolean(s.late_status)) && (
                                   <>
-                                    <button
-                                      type="button"
-                                      disabled={isBusy}
-                                      onClick={() => handleQuickApproveLate(s)}
-                                      className="px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-black cursor-pointer transition"
-                                    >
-                                      ACC Telat
-                                    </button>
+                                    {onReviewLateModal && (
+                                      <button
+                                        type="button"
+                                        disabled={isBusy}
+                                        onClick={() => onReviewLateModal(s)}
+                                        className="px-2 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-[10px] font-black cursor-pointer transition"
+                                      >
+                                        Ubah ACC Telat
+                                      </button>
+                                    )}
+                                    {!s._isExcused && (
+                                      <button
+                                        type="button"
+                                        disabled={isBusy}
+                                        onClick={() => handleQuickApproveLate(s)}
+                                        className="px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-black cursor-pointer transition"
+                                      >
+                                        ACC Telat
+                                      </button>
+                                    )}
                                     <button
                                       type="button"
                                       disabled={isBusy}

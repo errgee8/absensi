@@ -34,6 +34,9 @@ export default function MasterSettingsTab({ adminAuth }) {
 
   useEffect(() => {
     load();
+    const onMasterRefresh = () => load();
+    window.addEventListener('app:master-refresh', onMasterRefresh);
+    return () => window.removeEventListener('app:master-refresh', onMasterRefresh);
   }, []);
 
   const updateField = (key, value) => {
@@ -461,6 +464,137 @@ export default function MasterSettingsTab({ adminAuth }) {
             />
             <span className="font-semibold">Izinkan Pengajuan Pulang Awal</span>
           </label>
+        </div>
+      </div>
+
+      {/* 5. Geofence, Keamanan, Shift & Istirahat */}
+      <div className="bg-white border border-[#E7E5DE] rounded-xl p-4 space-y-3">
+        <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#18181B] border-b border-[#EFECE4] pb-2">
+          <Clock className="w-4 h-4 text-sky-700" />
+          <span>Absensi, Geofence, Biometrik &amp; Istirahat</span>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+          <div className="p-3 rounded-lg bg-[#FAF9F6] border border-[#E7E5DE] space-y-1.5">
+            <label className="font-bold block">Radius Geofence GPS</label>
+            <div className="flex items-center gap-2">
+              <input type="number" min="20" max="2000" value={settings.geofence_radius_meters ?? 150} onChange={(e) => updateField('geofence_radius_meters', Number(e.target.value))} className="w-20 px-2 py-1 rounded border border-[#E2E0D8] bg-white font-mono font-bold" />
+              <span className="text-[11px] text-[#71716A]">meter</span>
+            </div>
+          </div>
+          <div className="p-3 rounded-lg bg-[#FAF9F6] border border-[#E7E5DE] space-y-1.5">
+            <label className="font-bold block">Minimal Kecocokan Wajah</label>
+            <div className="flex items-center gap-2">
+              <input type="number" min="10" max="95" value={settings.min_face_match_percent ?? 50} onChange={(e) => updateField('min_face_match_percent', Number(e.target.value))} className="w-20 px-2 py-1 rounded border border-[#E2E0D8] bg-white font-mono font-bold" />
+              <span className="text-[11px] text-[#71716A]">%</span>
+            </div>
+          </div>
+          <div className="p-3 rounded-lg bg-[#FAF9F6] border border-[#E7E5DE] space-y-1.5">
+            <label className="font-bold block">Toleransi Absen Pulang Awal</label>
+            <div className="flex items-center gap-2">
+              <input type="number" min="0" max="60" value={settings.allow_checkout_early_minutes ?? 0} onChange={(e) => updateField('allow_checkout_early_minutes', Number(e.target.value))} className="w-20 px-2 py-1 rounded border border-[#E2E0D8] bg-white font-mono font-bold" />
+              <span className="text-[11px] text-[#71716A]">menit (0 = tepat jam pulang)</span>
+            </div>
+          </div>
+          <div className="p-3 rounded-lg bg-[#FAF9F6] border border-[#E7E5DE] space-y-1.5">
+            <label className="font-bold block">Durasi Shift Fleksibel</label>
+            <div className="flex items-center gap-2">
+              <input type="number" min="4" max="14" value={settings.flexible_shift_hours ?? 9} onChange={(e) => updateField('flexible_shift_hours', Number(e.target.value))} className="w-20 px-2 py-1 rounded border border-[#E2E0D8] bg-white font-mono font-bold" />
+              <span className="text-[11px] text-[#71716A]">jam</span>
+            </div>
+          </div>
+          <div className="p-3 rounded-lg bg-[#FAF9F6] border border-[#E7E5DE] space-y-1.5">
+            <label className="font-bold block">Batas Maksimal Istirahat</label>
+            <div className="flex items-center gap-2">
+              <input type="number" min="15" max="180" value={settings.break_max_duration_minutes ?? 60} onChange={(e) => updateField('break_max_duration_minutes', Number(e.target.value))} className="w-20 px-2 py-1 rounded border border-[#E2E0D8] bg-white font-mono font-bold" />
+              <span className="text-[11px] text-[#71716A]">menit</span>
+            </div>
+          </div>
+          <div className="p-3 rounded-lg bg-[#FAF9F6] border border-[#E7E5DE] space-y-1.5">
+            <label className="font-bold block">Auto-Hapus Foto Absensi</label>
+            <div className="flex items-center gap-2">
+              <input type="number" min="14" max="365" value={settings.auto_purge_attendance_photos_days ?? 60} onChange={(e) => updateField('auto_purge_attendance_photos_days', Number(e.target.value))} className="w-20 px-2 py-1 rounded border border-[#E2E0D8] bg-white font-mono font-bold" />
+              <span className="text-[11px] text-[#71716A]">hari</span>
+            </div>
+          </div>
+          <label className="flex items-center gap-2 p-3 rounded-lg bg-[#FAF9F6] border border-[#E7E5DE] cursor-pointer">
+            <input type="checkbox" checked={Boolean(settings.enforce_wifi_check)} onChange={(e) => updateField('enforce_wifi_check', e.target.checked)} className="accent-[#18181B] w-4 h-4" />
+            <span className="font-semibold">Wajib Validasi WiFi Venue</span>
+          </label>
+        </div>
+      </div>
+
+      {/* 6. Roster, Tukar Shift, Cuti & Lembur */}
+      <div className="bg-white border border-[#E7E5DE] rounded-xl p-4 space-y-3">
+        <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#18181B] border-b border-[#EFECE4] pb-2">
+          <Calendar className="w-4 h-4 text-blue-700" />
+          <span>Roster, Tukar Shift, Cuti &amp; Lembur</span>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+          <div className="p-3 rounded-lg bg-[#FAF9F6] border border-[#E7E5DE] space-y-1.5">
+            <label className="font-bold block">Kuota Cuti Tahunan</label>
+            <div className="flex items-center gap-2">
+              <input type="number" min="0" max="30" value={settings.annual_leave_quota_days ?? 12} onChange={(e) => updateField('annual_leave_quota_days', Number(e.target.value))} className="w-20 px-2 py-1 rounded border border-[#E2E0D8] bg-white font-mono font-bold" />
+              <span className="text-[11px] text-[#71716A]">hari / tahun</span>
+            </div>
+          </div>
+          <div className="p-3 rounded-lg bg-[#FAF9F6] border border-[#E7E5DE] space-y-1.5">
+            <label className="font-bold block">Minimal Pengajuan Cuti (H-)</label>
+            <div className="flex items-center gap-2">
+              <input type="number" min="0" max="60" value={settings.annual_leave_min_notice_days ?? 14} onChange={(e) => updateField('annual_leave_min_notice_days', Number(e.target.value))} className="w-20 px-2 py-1 rounded border border-[#E2E0D8] bg-white font-mono font-bold" />
+              <span className="text-[11px] text-[#71716A]">hari sebelumnya</span>
+            </div>
+          </div>
+          <div className="p-3 rounded-lg bg-[#FAF9F6] border border-[#E7E5DE] space-y-1.5">
+            <label className="font-bold block">Batas Arsip Export Excel</label>
+            <div className="flex items-center gap-2">
+              <input type="number" min="7" max="180" value={settings.export_retention_days ?? 45} onChange={(e) => updateField('export_retention_days', Number(e.target.value))} className="w-20 px-2 py-1 rounded border border-[#E2E0D8] bg-white font-mono font-bold" />
+              <span className="text-[11px] text-[#71716A]">hari terakhir</span>
+            </div>
+          </div>
+          {[
+            ['roster_require_manager_approval', 'Roster Wajib ACC Manager'],
+            ['swap_require_peer_approval', 'Tukar Shift Wajib ACC Teman'],
+            ['swap_require_manager_approval', 'Tukar Shift Wajib ACC Manager'],
+            ['captain_roster_reminder_enabled', 'Reminder Captain Belum Buat Roster'],
+            ['enable_piket_toilet_validation', 'Validasi Piket Toilet Server LC'],
+            ['enable_overtime_photo_proof', 'Wajib Foto Bukti Lembur'],
+            ['excel_show_inactive_staff_biodata', 'Sertakan NON-AKTIF di Sheet Biodata Excel'],
+            ['excel_include_berhak_sc', 'Tampilkan Label Berhak SC di Excel']
+          ].map(([key, label]) => (
+            <label key={key} className="flex items-center gap-2 p-3 rounded-lg bg-[#FAF9F6] border border-[#E7E5DE] cursor-pointer">
+              <input type="checkbox" checked={settings[key] !== false} onChange={(e) => updateField(key, e.target.checked)} className="accent-[#18181B] w-4 h-4" />
+              <span className="font-semibold">{label}</span>
+            </label>
+          ))}
+        </div>
+      </div>
+
+      {/* 7. Fitur Staff Portal, Gamifikasi & Notifikasi Push */}
+      <div className="bg-white border border-[#E7E5DE] rounded-xl p-4 space-y-3">
+        <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#18181B] border-b border-[#EFECE4] pb-2">
+          <Sparkles className="w-4 h-4 text-rose-700" />
+          <span>Fitur Staff Portal, Gamifikasi &amp; Notifikasi Push</span>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 text-xs">
+          {[
+            ['enable_leaderboard', 'Aktifkan Leaderboard'],
+            ['enable_zombie_spotlight', 'Tampilkan Zona Zombie'],
+            ['enable_weekly_quiz', 'Aktifkan Kuis Mingguan'],
+            ['weekly_quiz_mandatory', 'Kuis Mingguan Wajib'],
+            ['enable_pet_companion', 'Tampilkan Pet Companion'],
+            ['enable_portalgram', 'Aktifkan Portalgram'],
+            ['enable_kudos_stars', 'Aktifkan Bintang Apresiasi'],
+            ['enable_staff_suggestions', 'Aktifkan Saran & Ide'],
+            ['push_notify_shift_reminder', 'Push Notif Pengingat Shift'],
+            ['push_notify_swap_request', 'Push Notif Tukar Shift'],
+            ['push_notify_leave_update', 'Push Notif Update Izin/Cuti'],
+            ['push_notify_point_update', 'Push Notif Update Poin']
+          ].map(([key, label]) => (
+            <label key={key} className="flex items-center gap-2 px-3 py-2.5 rounded-lg bg-[#FAF9F6] border border-[#E7E5DE] cursor-pointer">
+              <input type="checkbox" checked={settings[key] !== false} onChange={(e) => updateField(key, e.target.checked)} className="accent-[#18181B] w-4 h-4" />
+              <span className="font-semibold">{label}</span>
+            </label>
+          ))}
         </div>
       </div>
 

@@ -282,6 +282,35 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
       .catch(() => {});
   }, []);
 
+  // Listen to global Master Refresh button (refreshes all data in-place without logout/reload)
+  useEffect(() => {
+    const onMasterRefresh = () => {
+      loadData();
+      loadSchedules();
+      loadPendingLeaveCount();
+      loadPendingPointsCount();
+      loadPendingReportsAndSuggestionsCount();
+      loadActiveAnnouncement();
+      getRosterSwaps()
+        .then((list) => {
+          const pending = (Array.isArray(list) ? list : []).filter(
+            (sw) =>
+              sw.status === 'PENDING_MANAGER' ||
+              sw.status === 'PENDING_PEER' ||
+              sw.status === 'PENDING_CAPTAIN' ||
+              sw.status === 'PENDING'
+          ).length;
+          setPendingSwapsCount(pending);
+        })
+        .catch(() => {});
+      getPendingRosterApprovals()
+        .then((list) => setPendingRosterCount(Array.isArray(list) ? list.length : 0))
+        .catch(() => {});
+    };
+    window.addEventListener('app:master-refresh', onMasterRefresh);
+    return () => window.removeEventListener('app:master-refresh', onMasterRefresh);
+  }, []);
+
   const loadData = async () => {
     setLoading(true);
     try {

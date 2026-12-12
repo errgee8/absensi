@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { ShieldCheck, Clock, Lock, LogOut, Eye, RefreshCw } from 'lucide-react';
 import { formatWitaTimeOnly } from '../utils/time';
+import { showToast } from './Common/Toast';
 
 export default function Navigation({
   currentView,
@@ -17,18 +18,17 @@ export default function Navigation({
     if (refreshing) return;
     setRefreshing(true);
     try {
-      if ('caches' in window) {
-        const keys = await window.caches.keys();
-        await Promise.all(keys.map((k) => window.caches.delete(k)));
-      }
+      // Silently check for service worker updates without forcing reload/logout
       if ('serviceWorker' in navigator) {
-        const regs = await navigator.serviceWorker.getRegistrations();
-        await Promise.all(regs.map((r) => r.update().catch(() => {})));
+        navigator.serviceWorker.getRegistrations()
+          .then((regs) => Promise.all(regs.map((r) => r.update().catch(() => {}))))
+          .catch(() => {});
       }
+      // Dispatch global in-place data refresh across all open views & tabs (keeps login session!)
+      window.dispatchEvent(new CustomEvent('app:master-refresh', { detail: { ts: Date.now() } }));
+      showToast('Data seluruh halaman sedang disegarkan...', 'success');
     } catch {}
-    const url = new URL(window.location.href);
-    url.searchParams.set('_v', String(Date.now()));
-    window.location.replace(url.toString());
+    setTimeout(() => setRefreshing(false), 900);
   };
 
   useEffect(() => {
