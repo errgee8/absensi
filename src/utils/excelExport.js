@@ -94,6 +94,26 @@ function formatMinutesShort(mins) {
  * Builds a dedicated Payroll Recap sheet for a venue (JP Karaoke or LuckyCat),
  * grouped by division, displaying all staff month-to-date with late, leave, overtime (with reason), and points.
  */
+function isEligibleForServiceCharge(joinDateStr, refDateYmd) {
+  if (!joinDateStr) return false;
+  const cleanJoin = String(joinDateStr).trim().slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(cleanJoin)) return false;
+  const [jy, jm, jd] = cleanJoin.split('-').map(Number);
+  const refClean =
+    refDateYmd && /^\d{4}-\d{2}-\d{2}$/.test(String(refDateYmd).slice(0, 10))
+      ? String(refDateYmd).slice(0, 10)
+      : new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Makassar' }).format(new Date());
+
+  // Add exactly 3 calendar months to join date (clamped to end of month)
+  const targetYear = jy + Math.floor((jm - 1 + 3) / 12);
+  const targetMonth = ((jm - 1 + 3) % 12) + 1;
+  const maxDay = new Date(Date.UTC(targetYear, targetMonth, 0)).getUTCDate();
+  const threeMonthsDate = `${targetYear}-${String(targetMonth).padStart(2, '0')}-${String(Math.min(jd, maxDay)).padStart(2, '0')}`;
+
+  // Eligible ONLY if strictly more than 3 months (refDate > joinDate + 3 months)
+  return refClean > threeMonthsDate;
+}
+
 function buildVenuePayrollSheet({
   workbook,
   sheetName,
@@ -109,7 +129,8 @@ function buildVenuePayrollSheet({
   periodStart = '',
   periodEnd = '',
   exportTimestamp = '',
-  rosterAudit = null
+  rosterAudit = null,
+  biodataMap = {}
 }) {
   const worksheet = workbook.addWorksheet(sheetName, {
     views: [{ state: 'frozen', ySplit: 6, showGridLines: true }],
@@ -547,7 +568,17 @@ function buildVenuePayrollSheet({
         { formula: `IF(L${currentRowIdx}<0,L${currentRowIdx}*5000,0)`, result: metric.serviceChargeDeduction },
         { formula: `INT(F${currentRowIdx}/10)*-50000`, result: metric.lateDeduction },
         { formula: `M${currentRowIdx}+N${currentRowIdx}`, result: metric.totalDeduction },
-        metric.statusLabel
+        (() => {
+          const bio =
+            biodataMap[String(metric.staff.id)] ||
+            (metric.staff.uuid ? biodataMap[String(metric.staff.uuid)] : null) ||
+            {};
+          const scEligible = isEligibleForServiceCharge(bio.tanggal_bergabung, periodEnd);
+          if (!scEligible) return metric.statusLabel;
+          return metric.statusLabel && metric.statusLabel !== '-'
+            ? `${metric.statusLabel} • Berhak SC`
+            : 'Berhak SC';
+        })()
       ];
 
       for (let c = 1; c <= 16; c++) {
@@ -1595,7 +1626,8 @@ export async function exportMonthlyPayrollReport({
   periodStart = '',
   periodEnd = '',
   exportTimestamp = '',
-  rosterAudit = null
+  rosterAudit = null,
+  biodataMap = {}
 }) {
   const workbook = new ExcelJS.Workbook();
   workbook.creator = 'Staff Portal by RyanGerrit';
@@ -1663,7 +1695,8 @@ export async function exportMonthlyPayrollReport({
     schedules,
     periodStart,
     periodEnd,
-    exportTimestamp
+    exportTimestamp,
+    biodataMap
   });
 
   // Sheet 2: Rekap Gaji LuckyCat
@@ -1686,7 +1719,8 @@ export async function exportMonthlyPayrollReport({
     schedules,
     periodStart,
     periodEnd,
-    exportTimestamp
+    exportTimestamp,
+    biodataMap
   });
 
   // Sheet 3 & 4: Visual Color-Coded Roster Matrix + Expected vs Real Detail List
@@ -1783,6 +1817,7 @@ export async function exportStaffBiodataExcel({ staffList = [], biodataMap = {},
     { header: 'Outlet', key: 'outlet', width: 15 },
     { header: 'Divisi / Jabatan', key: 'division', width: 22 },
     { header: 'Tgl Mulai Bergabung', key: 'joinDate', width: 18 },
+    { header: 'Kategori SC', key: 'scEligible', width: 14 },
     { header: 'No. KTP (NIK)', key: 'noKtp', width: 22 },
     { header: 'Nama Lengkap (KTP)', key: 'fullName', width: 26 },
     { header: 'Alamat Sekarang', key: 'alamat', width: 38 },
@@ -1814,10 +1849,13 @@ export async function exportStaffBiodataExcel({ staffList = [], biodataMap = {},
       return String(a.name || '').localeCompare(String(b.name || ''));
     });
 
+  const dateTag = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Makassar' }).format(new Date());
+
   filtered.forEach((st, idx) => {
     const bio = biodataMap[String(st.id)] || (st.uuid ? biodataMap[String(st.uuid)] : null) || {};
     const isComplete = Boolean(bio.no_ktp && bio.nama_lengkap && bio.nomor_rekening && bio.foto_ktp_url);
     const inactive = isStaffInactive(st);
+    const scEligible = isEligibleForServiceCharge(bio.tanggal_bergabung, dateTag);
     const row = sheet.addRow({
       no: idx + 1,
       staffId: String(st.id || ''),
@@ -1826,6 +1864,7 @@ export async function exportStaffBiodataExcel({ staffList = [], biodataMap = {},
       outlet: bio.outlet || st.venue || '',
       division: `${st.division || ''}${st.role && st.role !== st.division ? ` (${st.role})` : ''}`,
       joinDate: bio.tanggal_bergabung || '-',
+      scEligible: scEligible ? 'Berhak SC' : '',
       noKtp: bio.no_ktp ? String(bio.no_ktp) : '-',
       fullName: bio.nama_lengkap || '-',
       alamat: bio.alamat_sekarang || '-',
@@ -1836,6 +1875,9 @@ export async function exportStaffBiodataExcel({ staffList = [], biodataMap = {},
       fotoKtp: bio.foto_ktp_url || '-',
       status: isComplete ? 'Lengkap' : 'Belum Diisi'
     });
+    if (scEligible && !inactive) {
+      row.getCell('scEligible').font = { bold: true, color: { argb: 'FF047857' } };
+    }
     if (inactive) {
       row.eachCell((cell) => {
         cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFF1F2' } };
@@ -1856,7 +1898,6 @@ export async function exportStaffBiodataExcel({ staffList = [], biodataMap = {},
 
   const buffer = await workbook.xlsx.writeBuffer();
   const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-  const dateTag = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Makassar' }).format(new Date());
   const url = window.URL.createObjectURL(blob);
   const anchor = document.createElement('a');
   anchor.href = url;
