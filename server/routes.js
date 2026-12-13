@@ -3741,7 +3741,29 @@ router.post('/checkout', async (req, res) => {
     }
   }
 
-  // Regular shift checkout lock: only allowed once exact shift end time is reached
+  // Regular shift checkout lock: always prefer live roster entry (covers approved swaps including already-swapped shifts!)
+  const opDateStrForLock = shift.shift_date || shift.date || getOperationalDateYMD(shift.checkin_time || new Date());
+  let effectiveSchedStart = scheduledStart;
+  let effectiveSchedEnd = scheduledEnd;
+  try {
+    if (opDateStrForLock && staff) {
+      const liveRosterEntry = await resolveRosterEntryForStaffDate(staff, opDateStrForLock);
+      if (
+        liveRosterEntry &&
+        !liveRosterEntry.isOff &&
+        liveRosterEntry.startTime &&
+        liveRosterEntry.endTime &&
+        liveRosterEntry.startTime !== 'FLEXIBLE' &&
+        liveRosterEntry.endTime !== 'FLEXIBLE'
+      ) {
+        effectiveSchedStart = liveRosterEntry.startTime;
+        effectiveSchedEnd = liveRosterEntry.endTime;
+      }
+    }
+  } catch (reErr) {
+    console.warn('Live roster checkout lock check note:', reErr.message);
+  }
+
   const staffRoleLower = String(staff?.role || '').toLowerCase();
   const isMgmtOrViewer =
     shift.division === 'Management' ||
@@ -3751,13 +3773,13 @@ router.post('/checkout', async (req, res) => {
     !isShiftFlex9h &&
     !isEarlyAuthorized &&
     !isMgmtOrViewer &&
-    scheduledEnd &&
-    scheduledEnd !== 'FLEXIBLE' &&
-    !(scheduledStart === '00:00' && scheduledEnd === '23:59')
+    effectiveSchedEnd &&
+    effectiveSchedEnd !== 'FLEXIBLE' &&
+    !(effectiveSchedStart === '00:00' && effectiveSchedEnd === '23:59')
   ) {
-    const [sH, sM] = String(scheduledStart || '13:00').split(':').map((n) => parseInt(n, 10) || 0);
-    const [eH, eM] = String(scheduledEnd).split(':').map((n) => parseInt(n, 10) || 0);
-    const opDateStr = shift.shift_date || shift.date || getOperationalDateYMD(shift.checkin_time || new Date());
+    const [sH, sM] = String(effectiveSchedStart || '13:00').split(':').map((n) => parseInt(n, 10) || 0);
+    const [eH, eM] = String(effectiveSchedEnd).split(':').map((n) => parseInt(n, 10) || 0);
+    const opDateStr = opDateStrForLock;
     if (opDateStr && /^\d{4}-\d{2}-\d{2}$/.test(opDateStr)) {
       const [y, m, d] = opDateStr.split('-').map(Number);
       const endDateObj = new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
@@ -3770,7 +3792,7 @@ router.post('/checkout', async (req, res) => {
       const shiftEndMs = new Date(`${endY}-${endM}-${endD}T${String(eH).padStart(2, '0')}:${String(eM).padStart(2, '0')}:00+08:00`).getTime();
       if (!isNaN(shiftEndMs) && Date.now() < (shiftEndMs - 60 * 1000)) {
         return res.status(403).json({
-          error: `Absen Pulang terkunci hingga ${scheduledEnd} WITA (tepat jam pulang shift). Gunakan Pengajuan → Izin Pulang Awal jika perlu pulang lebih awal.`
+          error: `Absen Pulang terkunci hingga ${effectiveSchedEnd} WITA (tepat jam pulang shift). Gunakan Pengajuan → Izin Pulang Awal jika perlu pulang lebih awal.`
         });
       }
     }
