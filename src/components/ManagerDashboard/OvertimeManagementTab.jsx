@@ -145,7 +145,12 @@ export default function OvertimeManagementTab({ adminAuth, isReadOnly = false, o
       const nextLogs = Array.isArray(res?.logs) ? res.logs : [];
       setLogs(nextLogs);
       if (onOvertimeChanged) {
-        onOvertimeChanged(nextLogs.filter((l) => l.status === 'PENDING').length);
+        onOvertimeChanged(
+          nextLogs.filter((l) => {
+            const st = String(l.status || '').toUpperCase();
+            return st === 'PENDING' || st === 'PENDING_REVIEW' || st === 'WAITING_APPROVAL';
+          }).length
+        );
       }
     } catch (err) {
       if (!silent) showToast('Gagal memuat log lembur: ' + err.message, 'error');
@@ -161,7 +166,12 @@ export default function OvertimeManagementTab({ adminAuth, isReadOnly = false, o
         loadOvertime(true);
       }
     });
-    return () => unsub();
+    const onMasterRefresh = () => loadOvertime(true);
+    window.addEventListener('app:master-refresh', onMasterRefresh);
+    return () => {
+      unsub();
+      window.removeEventListener('app:master-refresh', onMasterRefresh);
+    };
   }, [loadOvertime]);
 
   const filteredLogs = useMemo(() => {

@@ -83,6 +83,12 @@ export default function LatenessReviewTab({
     loadLateShifts();
   }, [loadLateShifts]);
 
+  useEffect(() => {
+    const onMasterRefresh = () => loadLateShifts();
+    window.addEventListener('app:master-refresh', onMasterRefresh);
+    return () => window.removeEventListener('app:master-refresh', onMasterRefresh);
+  }, [loadLateShifts]);
+
   // Extract all shifts that have any lateness flag / status / resolved lateness > 0
   const lateItems = useMemo(() => {
     const items = [];
@@ -104,7 +110,7 @@ export default function LatenessReviewTab({
       const isPartial =
         s.late_status === 'PARTIAL_APPROVED' || flags.includes('FLAG_LATE_PARTIAL');
       const isRejected = s.late_status === 'REJECTED';
-      const isPendingReview = s.late_status === 'PENDING_REVIEW';
+      const isPendingReview = String(s.late_status || '').toUpperCase() === 'PENDING_REVIEW';
       const hasLateFlag = flags.some((f) => String(f).toLowerCase().includes('late'));
 
       const isLateIncident =

@@ -289,6 +289,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
       loadSchedules();
       loadPendingLeaveCount();
       loadPendingPointsCount();
+      loadPendingOvertimeCount();
       loadPendingReportsAndSuggestionsCount();
       loadActiveAnnouncement();
       getRosterSwaps()
@@ -573,7 +574,10 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
     try {
       const res = await getManagerOvertimeLogs();
       const allOt = res?.logs || [];
-      const pending = allOt.filter((l) => l.status === 'PENDING').length;
+      const pending = allOt.filter((l) => {
+        const st = String(l.status || '').toUpperCase();
+        return st === 'PENDING' || st === 'PENDING_REVIEW' || st === 'WAITING_APPROVAL';
+      }).length;
       setPendingOvertimeCount(pending);
 
       const map = {};
