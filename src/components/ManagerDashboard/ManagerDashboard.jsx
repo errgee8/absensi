@@ -1045,8 +1045,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
               loading={loading}
               isCardsCollapsed={isCardsCollapsed}
               onToggleCards={handleToggleCards}
-              density={density}
-              onToggleDensity={handleToggleDensity}
+              density="compact"
             />
 
             {/* Official Management Announcement Compliance Bar */}

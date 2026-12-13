@@ -122,37 +122,6 @@ export default function DashboardHeader({
 
             {moreOpen && (
               <div className="absolute right-0 mt-2 w-60 rounded-2xl bg-white border border-[#E7E5DE] shadow-xl p-2 z-50 space-y-1 text-xs animate-fade-in">
-                {onToggleDensity && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onToggleDensity(density === 'compact' ? 'comfort' : 'compact');
-                      setMoreOpen(false);
-                    }}
-                    className="w-full px-3 py-2 rounded-xl hover:bg-[#FAF9F6] text-[#18181B] flex items-center justify-between transition cursor-pointer"
-                  >
-                    <span className="flex items-center gap-2">
-                      {density === 'compact' ? <Maximize2 className="w-3.5 h-3.5 text-indigo-400" /> : <Minimize2 className="w-3.5 h-3.5 text-indigo-400" />}
-                      <span>Mode Tabel: {density === 'compact' ? 'Compact' : 'Comfort'}</span>
-                    </span>
-                    <span className="text-[10px] font-bold text-indigo-300">Ubah</span>
-                  </button>
-                )}
-
-                {onToggleCards && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onToggleCards();
-                      setMoreOpen(false);
-                    }}
-                    className="w-full px-3 py-2 rounded-xl hover:bg-white/[0.06] text-slate-200 flex items-center gap-2 transition cursor-pointer"
-                  >
-                    {isCardsCollapsed ? <ChevronDown className="w-3.5 h-3.5 text-blue-400" /> : <ChevronUp className="w-3.5 h-3.5 text-slate-400" />}
-                    <span>{isCardsCollapsed ? 'Tampilkan Ringkasan KPI' : 'Lipat Ringkasan KPI'}</span>
-                  </button>
-                )}
-
                 {onOpenLeaderboard && (
                   <button
                     type="button"
