@@ -338,7 +338,8 @@ export default function KioskPortalScreen({
     staff,
     now,
     isManagement: isManagementRole || isMgmtShift,
-    hasApprovedEarlyLeave: hasApprovedEarlyLeaveToday
+    hasApprovedEarlyLeave: hasApprovedEarlyLeaveToday,
+    todayRosterEntry
   });
 
   const lateCount = staff?.monthlyStats?.lateCount ?? 0;

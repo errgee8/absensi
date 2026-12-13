@@ -225,7 +225,7 @@ export function getPointCycleInfo(date = getAppNow()) {
 /**
  * Evaluates whether Absen Pulang (Check-Out) is locked until exact shift end (or 9 full hours for Flexible 9h).
  */
-export function computeCheckoutLockState({ activeShift, staff, now = getAppNow(), isManagement = false, hasApprovedEarlyLeave = false }) {
+export function computeCheckoutLockState({ activeShift, staff, now = getAppNow(), isManagement = false, hasApprovedEarlyLeave = false, todayRosterEntry = null }) {
   if (!activeShift) {
     return { locked: true, unlockLabel: '🔒 Off', reason: 'Belum absen masuk.' };
   }
@@ -295,8 +295,20 @@ export function computeCheckoutLockState({ activeShift, staff, now = getAppNow()
     return { locked: false, unlockLabel: 'Foto →', reason: null, isEarlyAuthorized: false };
   }
 
-  const shiftStartStr = activeShift.scheduled_start || staff?.shift_start || '13:00';
-  const shiftEndStr = activeShift.scheduled_end || staff?.shift_end || '22:00';
+  // Prefer live todayRosterEntry (reflects immediately approved shift swaps!)
+  const hasRosterTimes =
+    todayRosterEntry &&
+    !todayRosterEntry.isOff &&
+    todayRosterEntry.startTime &&
+    todayRosterEntry.endTime &&
+    todayRosterEntry.startTime !== 'FLEXIBLE' &&
+    todayRosterEntry.endTime !== 'FLEXIBLE';
+  const shiftStartStr = hasRosterTimes
+    ? todayRosterEntry.startTime
+    : (activeShift.scheduled_start || staff?.shift_start || '13:00');
+  const shiftEndStr = hasRosterTimes
+    ? todayRosterEntry.endTime
+    : (activeShift.scheduled_end || staff?.shift_end || '22:00');
   if (!shiftEndStr || shiftEndStr === 'FLEXIBLE' || (shiftStartStr === '00:00' && shiftEndStr === '23:59')) {
     return { locked: false, unlockLabel: 'Foto →', reason: null };
   }

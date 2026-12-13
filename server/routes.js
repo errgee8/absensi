@@ -9875,6 +9875,55 @@ router.put('/roster/swaps/:id/review', async (req, res) => {
 
     broadcastEvent('ROSTER_SWAP_UPDATE', { action: 'REVIEWED', swap: updated });
     if (updated.status === 'APPROVED') {
+      // Immediately sync active/open shifts on swap.date so checkout lock & late audit use the NEW swapped schedule
+      try {
+        const syncOpenShift = async (targetId, newStart, newEnd, newLabel) => {
+          if (!targetId || !newStart || !newEnd || !updated.date) return;
+          if (isSupabaseConfigured && supabase) {
+            const { data: openLogs } = await supabase
+              .from('attendance_logs')
+              .select('id, notes')
+              .eq('staff_id', targetId)
+              .eq('shift_date', updated.date)
+              .neq('status', 'COMPLETED');
+            for (const row of openLogs || []) {
+              let parsed = {};
+              try {
+                parsed = typeof row.notes === 'string' && row.notes.startsWith('{') ? JSON.parse(row.notes) : {};
+              } catch {}
+              parsed.scheduled_start = newStart;
+              parsed.scheduled_end = newEnd;
+              if (newLabel) parsed.scheduled_shift_name = newLabel;
+              parsed.swap_synced_at = new Date().toISOString();
+              await supabase
+                .from('attendance_logs')
+                .update({ notes: JSON.stringify(parsed), updated_at: new Date().toISOString() })
+                .eq('id', row.id);
+            }
+          }
+          try {
+            const localRows = db.prepare(`SELECT id, notes FROM shifts WHERE staff_id = ? AND date = ? AND status != 'COMPLETED'`).all(targetId, updated.date);
+            for (const lr of localRows || []) {
+              let parsed = {};
+              try {
+                parsed = typeof lr.notes === 'string' && lr.notes.startsWith('{') ? JSON.parse(lr.notes) : {};
+              } catch {}
+              parsed.scheduled_start = newStart;
+              parsed.scheduled_end = newEnd;
+              if (newLabel) parsed.scheduled_shift_name = newLabel;
+              db.prepare(`UPDATE shifts SET notes = ?, updated_at = datetime('now') WHERE id = ?`).run(JSON.stringify(parsed), lr.id);
+            }
+          } catch {}
+        };
+
+        await Promise.all([
+          syncOpenShift(updated.requesterId, updated.toStartTime, updated.toEndTime, updated.toLabel),
+          syncOpenShift(updated.targetStaffId, updated.fromStartTime, updated.fromEndTime, updated.fromLabel)
+        ]);
+        broadcastEvent('SHIFT_UPDATE', { action: 'SWAP_SYNC', date: updated.date });
+      } catch (syncErr) {
+        console.warn('Swap open shift sync note:', syncErr.message);
+      }
       broadcastEvent('ROSTER_UPDATE', { date: updated.date });
     }
     res.json({ success: true, swap: updated });
