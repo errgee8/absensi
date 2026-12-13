@@ -1030,7 +1030,12 @@ function buildLatenessDetailSheet({ workbook, shifts = [], allStaff = [], export
       flagsArr = [];
     }
 
-    const isAcc = flagsArr.some((f) => String(f).includes('LATE_APPROVED')) || flagsArr.includes('FLAG_LATE_EXCUSED') || s.late_status === 'APPROVED' || s.late_excused === 1;
+    const isAcc =
+      flagsArr.some((f) => String(f).includes('LATE_APPROVED')) ||
+      flagsArr.includes('FLAG_LATE_EXCUSED') ||
+      s.late_status === 'APPROVED' ||
+      s.late_status === 'CLEARED_BY_MANAGER' ||
+      s.late_excused === 1;
     const isPartial = flagsArr.includes('FLAG_LATE_PARTIAL') || s.late_status === 'PARTIAL_APPROVED';
     const isRejected = flagsArr.some((f) => String(f).includes('LATE_REJECTED')) || s.late_status === 'REJECTED';
 
