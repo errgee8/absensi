@@ -1,4 +1,4 @@
-const CACHE_NAME = 'jp-checkin-v4';
+const CACHE_NAME = 'jp-checkin-v5';
 const STATIC_ASSETS = [
   '/manifest.json',
   '/favicon.svg',

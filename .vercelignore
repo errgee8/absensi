@@ -1,0 +1,14 @@
+.env
+.env.*
+!.env.example
+node_modules
+.git
+.vercel
+dist
+data
+backups
+database.sqlite
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+DAFTAR_PIN_KARYAWAN.txt

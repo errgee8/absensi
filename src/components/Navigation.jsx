@@ -119,12 +119,11 @@ export default function Navigation({
               <button
                 type="button"
                 onClick={onOpenAdminAuth}
-                className="flex items-center space-x-1.5 px-3.5 py-1.5 text-[#3F3F3A] hover:text-[#18181B] bg-white hover:bg-[#FAF9F6] rounded-xl border border-[#E2E0D8] transition shadow-xs active:scale-95 cursor-pointer"
+                className="flex items-center justify-center w-9 h-9 rounded-full text-[#3F3F3A] hover:text-white bg-white hover:bg-[#18181B] border border-[#E2E0D8] hover:border-[#18181B] transition shadow-xs active:scale-95 cursor-pointer"
                 title="Akses Khusus Manager & Assistant Manager"
                 aria-label="Akses Khusus Manager & Assistant Manager"
               >
-                <Lock className="w-3.5 h-3.5 text-[#71716A] stroke-[2]" />
-                <span className="text-xs font-semibold">Login Manager</span>
+                <Lock className="w-4 h-4 stroke-[2]" />
               </button>
             )}
           </div>
