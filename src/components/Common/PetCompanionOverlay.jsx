@@ -1,24 +1,52 @@
 import React, { useState, useEffect, useRef } from 'react';
 
-const HEARTFELT_QUOTES = [
+const GEN_Z_CORPORATE_QUOTES = [
   'Gapapa hari ini kerasa berat, suatu saat semuanya bakal indah pada waktunya 🤍',
-  'Kamu udah bertahan sejauh ini, itu aja udah hebat banget. Pelan-pelan ya ✨',
-  'Capek itu wajar, kamu manusia bukan robot. Habis shift jangan lupa istirahat yang cukup ya 🌙',
-  'Mungkin hari ini rasanya berat banget, tapi percayalah, dirimu di masa depan bakal berterima kasih karena kamu tetap melangkah 🌱',
+  'Minimal hari ini kamu udah hadir dan nggak ghosting shift, that\'s already a W 🏆',
+  'Burnout dikit wajar, tarik napas, minum es kopi, kita lanjut pelan-pelan ☕',
+  'Capek itu valid, kamu manusia bukan robot AI. Habis shift jangan lupa istirahat ya 🌙',
+  'Kerja keras hari ini bukan cuma buat target, tapi buat self-reward kamu akhir pekan nanti 🍜',
+  'Vibes kerja boleh hectic, tapi mental health & senyum kamu tetap nomor satu ✨',
+  'Mungkin hari ini rasanya berat banget, tapi dirimu di masa depan bakal berterima kasih karena kamu tetap melangkah 🌱',
   'Jangan terlalu keras sama diri sendiri. Kamu udah ngasih yang terbaik hari ini, dan itu sudah cukup 💛',
   'Kerja kerasmu mungkin gak selalu langsung terlihat hari ini, tapi usaha tulus gak pernah mengkhianati hasil 🌟',
-  'Tarik napas pelan... masalah hari ini cuma numpang lewat, bukan buat tinggal selamanya 🌤️',
+  'Tarik napas pelan... masalah di floor hari ini cuma numpang lewat, bukan buat tinggal selamanya 🌤️',
   'Kalau lagi capek atau ngerasa kurang, ingat: kamu berharga bukan cuma dari kerjaanmu, tapi dari ketulusan hatimu 🫂',
   'Badai paling kencang pun selalu punya batas waktu. Bertahan sebentar lagi ya, habis gelap pasti terang 🌈',
-  'Semoga rezekimu dilancarkan, hatimu ditenangkan, dan setiap lelahmu dibalas kebaikan berlipat 🤍',
+  'Semoga rezekimu dilancarkan, service charge aman, dan setiap lelahmu dibalas kebaikan berlipat 🤍',
   'Gapapa kalau hari ini cuma bisa jalan pelan, yang penting kamu gak berhenti melangkah 🐾',
-  'Pulang nanti jangan lupa makan enak ya, kamu pantas dapat hal-hal baik setelah kerja keras hari ini 🍜'
+  'Stay hydrated bestie, jangan sampai dehidrasi gara-gara ngejar closingan 💧',
+  'Healing boleh, tapi jangan lupa absen pulang tepat waktu biar nggak kena missing checkout ya 😉',
+  'Skill boleh terus upgrade, tapi ketulusanmu melayani tamu & tim itu yang bikin kamu beda ✨',
+  'Satu shift selesai = satu langkah lebih dekat ke tanggal gajian & hari libur. Semangat! 💪',
+  'Kalau hari ini ada komplain atau drama kecil, anggap aja side quest buat naikin level kesabaran 🎮',
+  'Nggak semua hari harus 100% produktif, kadang cukup bertahan dan selesaikan shift dengan rapi udah keren banget 👏',
+  'Tim yang solid itu bukan yang nggak pernah capek, tapi yang tetap saling support pas lagi rame 🫶',
+  'Senyum kamu hari ini mungkin jadi alasan tamu pulang dengan mood bagus. Keren sih kamu! 😊',
+  'Pulang nanti jangan lupa makan enak ya, kamu pantas dapat hal-hal baik setelah kerja keras hari ini 🍱',
+  'Focus on what you can control, sisanya serahin ke semesta dan manager kamu 😄',
+  'Ingat, istirahat juga bagian dari kerja profesional. Pas break, beneran istirahat ya! 🛋️',
+  'Pelan tapi pasti, semua capekmu hari ini lagi nabung hasil baik buat masa depanmu 🚀',
+  'Kamu nggak sendirian kok — seluruh tim lagi berjuang bareng di shift ini. You got this! 🔥',
+  'Good energy attracts good things. Terima kasih sudah bawa energi positif hari ini! 🌻'
+];
+
+const PET_POSITIONS = [
+  { bottom: '16px', right: '16px', align: 'items-end' },
+  { bottom: '16px', left: '16px', align: 'items-start' },
+  { bottom: '96px', right: '20px', align: 'items-end' },
+  { bottom: '88px', left: '20px', align: 'items-start' },
+  { bottom: '150px', right: '18px', align: 'items-end' }
 ];
 
 export default function PetCompanionOverlay() {
   const [quoteIdx, setQuoteIdx] = useState(null);
+  const [isDodgeMsg, setIsDodgeMsg] = useState(false);
+  const [dodged, setDodged] = useState(false);
+  const [posIdx, setPosIdx] = useState(0);
   const [bubbleVisible, setBubbleVisible] = useState(false);
   const [bounce, setBounce] = useState(false);
+  const seenRef = useRef(new Set());
   const timerRef = useRef(null);
 
   useEffect(() => {
@@ -27,27 +55,65 @@ export default function PetCompanionOverlay() {
     };
   }, []);
 
+  const pickNextQuote = () => {
+    if (seenRef.current.size >= GEN_Z_CORPORATE_QUOTES.length) {
+      seenRef.current.clear();
+    }
+    const available = [];
+    for (let i = 0; i < GEN_Z_CORPORATE_QUOTES.length; i++) {
+      if (!seenRef.current.has(i) && i !== quoteIdx) available.push(i);
+    }
+    const pool = available.length > 0 ? available : [0];
+    const picked = pool[Math.floor(Math.random() * pool.length)];
+    seenRef.current.add(picked);
+    return picked;
+  };
+
   const handlePetClick = () => {
     setBounce(true);
     setTimeout(() => setBounce(false), 380);
 
-    setQuoteIdx((prev) => {
-      let next = Math.floor(Math.random() * HEARTFELT_QUOTES.length);
-      if (HEARTFELT_QUOTES.length > 1 && next === prev) {
-        next = (next + 1) % HEARTFELT_QUOTES.length;
-      }
-      return next;
-    });
+    if (timerRef.current) clearTimeout(timerRef.current);
+
+    if (!dodged) {
+      // 1st click: playfully dodge to another spot and say "eitsss, ga kena"
+      setPosIdx((prev) => {
+        const choices = PET_POSITIONS.map((_, idx) => idx).filter((idx) => idx !== prev);
+        return choices[Math.floor(Math.random() * choices.length)];
+      });
+      setDodged(true);
+      setIsDodgeMsg(true);
+      setBubbleVisible(true);
+      timerRef.current = setTimeout(() => {
+        setBubbleVisible(false);
+        setDodged(false);
+      }, 6000);
+      return;
+    }
+
+    // 2nd click: deliver a non-repeating quote and reset dodge state for next round
+    const nextIdx = pickNextQuote();
+    setQuoteIdx(nextIdx);
+    setIsDodgeMsg(false);
+    setDodged(false);
     setBubbleVisible(true);
 
-    if (timerRef.current) clearTimeout(timerRef.current);
     timerRef.current = setTimeout(() => {
       setBubbleVisible(false);
-    }, 7000);
+    }, 8000);
+  };
+
+  const curPos = PET_POSITIONS[posIdx] || PET_POSITIONS[0];
+  const posStyle = {
+    bottom: curPos.bottom,
+    ...(curPos.left ? { left: curPos.left } : { right: curPos.right })
   };
 
   return (
-    <div className="no-print fixed bottom-3 right-3 sm:bottom-5 sm:right-5 z-40 pointer-events-none flex flex-col items-end gap-2">
+    <div
+      style={posStyle}
+      className={`keep-rounded no-print fixed z-40 pointer-events-none flex flex-col ${curPos.align} gap-2 transition-all duration-300 ease-out`}
+    >
       <style>{`
         @keyframes jplc-pet-float {
           0%, 100% { transform: translateY(0px); }
@@ -66,23 +132,40 @@ export default function PetCompanionOverlay() {
         }
       `}</style>
 
-      {/* Heartfelt Speech Bubble */}
-      {bubbleVisible && quoteIdx !== null && (
-        <div className="pointer-events-auto max-w-[250px] sm:max-w-[290px] bg-[#171c26]/95 backdrop-blur-md border border-amber-300/40 rounded-2xl rounded-br-sm px-3.5 py-2.5 shadow-2xl text-slate-100 animate-fade-in relative">
+      {/* Speech Bubble - High-Contrast Warm Light */}
+      {bubbleVisible && (isDodgeMsg || quoteIdx !== null) && (
+        <div
+          style={{ backgroundColor: '#FFFFFF', color: '#18181B', borderColor: '#F59E0B' }}
+          className="keep-rounded pointer-events-auto max-w-[260px] sm:max-w-[300px] border-2 rounded-2xl px-3.5 py-2.5 shadow-xl animate-fade-in relative"
+        >
           <button
             type="button"
             onClick={() => setBubbleVisible(false)}
-            className="absolute top-1.5 right-2 text-[10px] text-slate-400 hover:text-white cursor-pointer"
+            style={{ color: '#71716A' }}
+            className="absolute top-1.5 right-2 text-[11px] font-bold hover:opacity-75 cursor-pointer"
             aria-label="Tutup pesan"
           >
             ✕
           </button>
-          <p className="text-[11.5px] sm:text-xs font-semibold leading-relaxed pr-3 text-amber-50">
-            "{HEARTFELT_QUOTES[quoteIdx]}"
-          </p>
-          <div className="mt-1 text-[9.5px] text-amber-300/80 font-bold">
-            🐾 Tap lagi untuk kata penyemangat lain
-          </div>
+          {isDodgeMsg ? (
+            <>
+              <p style={{ color: '#18181B' }} className="text-xs sm:text-[13px] font-bold leading-snug pr-4">
+                "Eitsss, ga kena! 😜"
+              </p>
+              <div style={{ color: '#B45309' }} className="mt-1 text-[10px] font-bold">
+                🐾 Tangkap lagi buat dapet quotes penyemangat!
+              </div>
+            </>
+          ) : (
+            <>
+              <p style={{ color: '#18181B' }} className="text-[11.5px] sm:text-xs font-semibold leading-relaxed pr-4">
+                "{GEN_Z_CORPORATE_QUOTES[quoteIdx]}"
+              </p>
+              <div style={{ color: '#B45309' }} className="mt-1.5 text-[10px] font-bold">
+                🐾 Tap lagi kalau mau kejar quotes lainnya
+              </div>
+            </>
+          )}
         </div>
       )}
 
@@ -91,11 +174,12 @@ export default function PetCompanionOverlay() {
         type="button"
         onClick={handlePetClick}
         title="Ketuk aku untuk kata-kata semangat 🤍"
-        className={`pointer-events-auto group relative flex items-center justify-center w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-[#181e29]/90 hover:bg-[#1f2736] border border-amber-300/35 shadow-lg shadow-black/40 cursor-pointer transition-transform active:scale-90 ${
+        style={{ backgroundColor: '#FFFFFF', borderColor: '#FCD34D' }}
+        className={`keep-rounded pointer-events-auto group relative flex items-center justify-center w-12 h-12 sm:w-14 sm:h-14 rounded-full border-2 shadow-lg cursor-pointer transition-transform active:scale-90 ${
           bounce ? 'scale-110' : 'jplc-pet-idle'
         }`}
       >
-        <svg viewBox="0 0 64 64" className="w-9 h-9 sm:w-10 sm:h-10 drop-shadow">
+        <svg viewBox="0 0 64 64" className="w-9 h-9 sm:w-10 sm:h-10 drop-shadow-xs">
           {/* Ears */}
           <path d="M16 24 L13 9 L26 18 Z" fill="#fef3c7" stroke="#f59e0b" strokeWidth="2" strokeLinejoin="round" />
           <path d="M48 24 L51 9 L38 18 Z" fill="#fef3c7" stroke="#f59e0b" strokeWidth="2" strokeLinejoin="round" />
