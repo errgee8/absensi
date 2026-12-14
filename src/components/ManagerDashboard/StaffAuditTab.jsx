@@ -654,6 +654,7 @@ export default function StaffAuditTab({
                   let hadirCnt = 0;
                   let leaveCnt = 0;
                   let absentCnt = 0;
+                  const staffCreatedYmd = selectedStaff?.created_at ? getWitaYmd(selectedStaff.created_at) : '';
                   const rows = allDates.map((d) => {
                     const sh = shiftByDate.get(d);
                     const lv = findLeaveOn(d);
@@ -664,6 +665,9 @@ export default function StaffAuditTab({
                     if (lv) {
                       leaveCnt++;
                       return { date: d, status: lv.status === 'APPROVED' ? 'IZIN_ACC' : 'IZIN_PENDING', leave: lv, label: `${lv.category || lv.type} (${lv.status})`, detail: lv.reason || '-' };
+                    }
+                    if (staffCreatedYmd && d < staffCreatedYmd) {
+                      return { date: d, status: 'PRE_JOIN', label: 'Belum Terdaftar', detail: `Akun dibuat ${staffCreatedYmd}` };
                     }
                     absentCnt++;
                     return { date: d, status: 'KOSONG', label: 'Tanpa Absen / OFF', detail: 'Tidak ada check-in & izin pada tanggal ini' };

@@ -749,7 +749,21 @@ export function computeRosterAudit({
     const findings = [];
     const dailyMatrix = {};
 
+    let stCreatedYmd = '';
+    if (st.created_at) {
+      try {
+        const cDt = new Date(st.created_at);
+        if (!Number.isNaN(cDt.getTime())) {
+          stCreatedYmd = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Makassar' }).format(cDt);
+        }
+      } catch {}
+    }
+
     for (const d of dates) {
+      if (stCreatedYmd && d < stCreatedYmd) {
+        dailyMatrix[d] = { status: 'NONE', label: 'Belum Terdaftar', floor: '', startTime: '', note: '' };
+        continue;
+      }
       const mon = getMondayOfWeekYMD(d);
       const weekMap = allWeeks[mon] || {};
       let entry = null;

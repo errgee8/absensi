@@ -2511,7 +2511,7 @@ router.get('/staff/:id/attendance-history', async (req, res) => {
     }
   }
 
-  // 4. Identify Potential Unexcused Absences (Alpa)
+  // 4. Identify Potential Unexcused Absences (Alpa) — strictly starting from staff registration date (created_at)
   const currentOpDate = getOperationalDateYMD(new Date());
   const unexcusedAbsences = [];
   const isCurrentMonth = currentOpDate.startsWith(targetMonthKey);
@@ -2519,9 +2519,20 @@ router.get('/staff/:id/attendance-history', async (req, res) => {
     ? Math.max(1, parseInt(currentOpDate.split('-')[2], 10) - 1)
     : lastDay;
 
+  let accountStartYmd = '';
+  if (staff.created_at) {
+    try {
+      const cDt = new Date(staff.created_at);
+      if (!Number.isNaN(cDt.getTime())) {
+        accountStartYmd = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Makassar' }).format(cDt);
+      }
+    } catch {}
+  }
+
   if (staff.division !== 'Management' && staff.shift_start !== 'FLEXIBLE') {
     for (let d = 1; d <= maxDayToCheck; d++) {
       const dayStr = `${targetMonthKey}-${String(d).padStart(2, '0')}`;
+      if (accountStartYmd && dayStr < accountStartYmd) continue;
       if (!workedDates.has(dayStr) && !leaveDates.has(dayStr)) {
         unexcusedAbsences.push({
           id: `unexcused_${dayStr}`,
