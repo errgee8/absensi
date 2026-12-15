@@ -23,6 +23,7 @@ export default function ManagerStaffDirectoryView({
   const [monthShifts, setMonthShifts] = useState([]);
   const [pointsList, setPointsList] = useState([]);
   const [streaksMap, setStreaksMap] = useState({});
+  const [profilesMap, setProfilesMap] = useState({});
   const [search, setSearch] = useState('');
   const [divFilter, setDivFilter] = useState('ALL');
   const [loading, setLoading] = useState(true);
@@ -45,6 +46,7 @@ export default function ManagerStaffDirectoryView({
         const ptsArr = Array.isArray(pts?.points) ? pts.points : Array.isArray(pts) ? pts : [];
         setPointsList(ptsArr);
         setStreaksMap(settings?.staff_streaks || {});
+        setProfilesMap(settings?.staff_profiles || {});
         setMonthShifts(Array.isArray(sh) ? sh : []);
       })
       .finally(() => {
@@ -117,9 +119,15 @@ export default function ManagerStaffDirectoryView({
 
       const lastShift = myShifts[0];
       const lastActive = lastShift?.checkout_time || lastShift?.check_out_time || lastShift?.checkin_time || lastShift?.check_in_time;
+      const photoUrl =
+        profilesMap[idStr]?.photo_url ||
+        (uuidStr && profilesMap[uuidStr]?.photo_url) ||
+        lastShift?.staff_profile_photo_url ||
+        null;
 
       return {
         ...s,
+        photoUrl,
         points: myPoints,
         lateCount,
         workDays: new Set(monthShifts.map((m) => getSDate(m))).size,
@@ -129,7 +137,7 @@ export default function ManagerStaffDirectoryView({
         lastActiveText: lastActive ? formatWitaTimeOnly(lastActive) : '—'
       };
     });
-  }, [staffList, combinedShifts, pointsList, streaksMap, currentMonth, todayYmd]);
+  }, [staffList, combinedShifts, pointsList, streaksMap, profilesMap, currentMonth, todayYmd]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -225,8 +233,19 @@ export default function ManagerStaffDirectoryView({
                   <tr key={s.id}>
                     <td>
                       <div className="flex items-center gap-2.5 min-w-0">
-                        <span className="mc-ava" style={{ width: 30, height: 30, fontSize: 10.5 }}>
-                          {getInitials(s.name)}
+                        <span className="mc-ava" style={{ width: 32, height: 32, fontSize: 10.5 }}>
+                          {s.photoUrl ? (
+                            <img
+                              src={s.photoUrl}
+                              alt={s.name}
+                              className="w-full h-full object-cover"
+                              onError={(e) => {
+                                e.currentTarget.style.display = 'none';
+                              }}
+                            />
+                          ) : (
+                            getInitials(s.name)
+                          )}
                         </span>
                         <div className="min-w-0">
                           <b className="block text-[13px] font-bold leading-tight truncate">{s.name}</b>

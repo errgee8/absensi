@@ -54,6 +54,7 @@ export default function ManagerOverviewView({
 }) {
   const [nowMs, setNowMs] = useState(Date.now());
   const [recent14Shifts, setRecent14Shifts] = useState([]);
+  const [kpiFilter, setKpiFilter] = useState('ALL'); // 'ALL' | 'ON_DUTY' | 'ON_BREAK' | 'LATE'
   useEffect(() => {
     const t = setInterval(() => setNowMs(Date.now()), 1000);
     return () => clearInterval(t);
@@ -242,9 +243,12 @@ export default function ManagerOverviewView({
   }, [allStaffList]);
 
   const tableRows = useMemo(() => {
-    const list = [...activeOnDuty, ...completedToday].slice(0, 8);
+    let list = [...activeOnDuty, ...completedToday];
+    if (kpiFilter === 'ON_DUTY') list = activeOnDuty;
+    else if (kpiFilter === 'ON_BREAK') list = onBreakShifts;
+    else if (kpiFilter === 'LATE') list = lateToday;
     return list;
-  }, [activeOnDuty, completedToday]);
+  }, [activeOnDuty, completedToday, onBreakShifts, lateToday, kpiFilter]);
 
   const pendingDecisions = [
     { key: 'LEAVE', label: 'Izin & Cuti Menunggu', count: pendingLeaveCount, color: '#0E7C5B', abbr: 'IZ' },
@@ -257,35 +261,55 @@ export default function ManagerOverviewView({
   return (
     <div className="flex flex-col gap-4">
       <div className="mc-kpis">
-        <div className="mc-kpi">
+        <button
+          type="button"
+          onClick={() => setKpiFilter((f) => (f === 'ON_DUTY' ? 'ALL' : 'ON_DUTY'))}
+          className={`mc-kpi text-left cursor-pointer transition hover:border-[#0E7C5B] ${kpiFilter === 'ON_DUTY' ? 'ring-2 ring-[#0E7C5B]' : ''}`}
+        >
           <div className="l">Sedang bertugas</div>
           <div className="v">{activeOnDuty.length}</div>
-          <div className="d up">{todayShifts.length} total absen hari ini</div>
-        </div>
-        <div className="mc-kpi">
+          <div className="d up">{todayShifts.length} total absen hari ini · Klik filter</div>
+        </button>
+        <button
+          type="button"
+          onClick={() => setKpiFilter((f) => (f === 'ON_BREAK' ? 'ALL' : 'ON_BREAK'))}
+          className={`mc-kpi text-left cursor-pointer transition hover:border-[#B54708] ${kpiFilter === 'ON_BREAK' ? 'ring-2 ring-[#B54708]' : ''}`}
+        >
           <div className="l">Sedang istirahat</div>
           <div className="v">{onBreakShifts.length}</div>
-          <div className="d flat">Monitor break aktif</div>
-        </div>
-        <div className="mc-kpi">
+          <div className="d flat">Monitor break aktif · Klik filter</div>
+        </button>
+        <button
+          type="button"
+          onClick={() => setKpiFilter((f) => (f === 'LATE' ? 'ALL' : 'LATE'))}
+          className={`mc-kpi text-left cursor-pointer transition hover:border-[#B54708] ${kpiFilter === 'LATE' ? 'ring-2 ring-[#B54708]' : ''}`}
+        >
           <div className="l">Telat hari ini</div>
           <div className="v">{lateToday.length}</div>
           <div className={`d ${lateToday.length > lateYesterdayCount ? 'down' : 'flat'}`}>
-            Kemarin: {lateYesterdayCount} kejadian
+            Kemarin: {lateYesterdayCount} · Klik filter
           </div>
-        </div>
-        <div className="mc-kpi">
+        </button>
+        <button
+          type="button"
+          onClick={() => onNavigateTab('LEAVE')}
+          className="mc-kpi text-left cursor-pointer transition hover:border-[#175CD3]"
+        >
           <div className="l">Izin / tidak hadir</div>
           <div className="v">{leaveCountToday + alpaCount}</div>
-          <div className="d flat">{leaveCountToday} izin · {alpaCount} alpa</div>
-        </div>
-        <div className={`mc-kpi ${openAnomalies.length > 0 ? 'alert' : ''}`}>
+          <div className="d flat">{leaveCountToday} izin · {alpaCount} alpa · Buka</div>
+        </button>
+        <button
+          type="button"
+          onClick={() => onNavigateTab('AUDIT')}
+          className={`mc-kpi text-left cursor-pointer transition hover:border-[#D92D20] ${openAnomalies.length > 0 ? 'alert' : ''}`}
+        >
           <div className="l">Anomali terbuka</div>
           <div className="v">{openAnomalies.length}</div>
           <div className={`d ${openAnomalies.length > 0 ? 'down' : 'up'}`}>
-            {openAnomalies.length > 0 ? 'Perlu review manajer' : 'Semua aman'}
+            {openAnomalies.length > 0 ? 'Klik untuk review' : 'Semua aman'}
           </div>
-        </div>
+        </button>
       </div>
 
       <div className="mc-grid">
@@ -357,7 +381,20 @@ export default function ManagerOverviewView({
           <div className="mc-card">
             <div className="mc-panel">
               <div className="mc-panel-head">
-                <span className="mc-lbl">Staff berjalan hari ini</span>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="mc-lbl">
+                    Staff berjalan hari ini ({tableRows.length})
+                  </span>
+                  {kpiFilter !== 'ALL' && (
+                    <button
+                      type="button"
+                      onClick={() => setKpiFilter('ALL')}
+                      className="text-[11px] font-bold text-[#0A5C44] bg-[#E7F4EF] px-2 py-0.5 rounded-full cursor-pointer"
+                    >
+                      Filter: {kpiFilter === 'ON_DUTY' ? 'Bertugas' : kpiFilter === 'ON_BREAK' ? 'Istirahat' : 'Telat'} ×
+                    </button>
+                  )}
+                </div>
                 <button
                   type="button"
                   onClick={() => onNavigateTab('STAFF_DIRECTORY')}
@@ -372,7 +409,6 @@ export default function ManagerOverviewView({
                   <thead>
                     <tr>
                       <th>Staf</th>
-                      <th>Shift</th>
                       <th>Masuk</th>
                       <th>Status</th>
                       <th style={{ textAlign: 'right' }}>Aksi</th>
@@ -381,8 +417,8 @@ export default function ManagerOverviewView({
                   <tbody>
                     {tableRows.length === 0 ? (
                       <tr>
-                        <td colSpan={5} className="text-center text-xs text-[#7A828E] py-6">
-                          Belum ada absensi masuk hari ini.
+                        <td colSpan={4} className="text-center text-xs text-[#7A828E] py-6">
+                          Tidak ada staf pada filter ini.
                         </td>
                       </tr>
                     ) : (
@@ -395,15 +431,30 @@ export default function ManagerOverviewView({
                         };
                         const ci = getCheckIn(s);
                         const co = getCheckOut(s);
+                        const photoUrl = s.staff_profile_photo_url || s.checkin_photo || s.break_start_photo;
                         const isLate = (s.flags || []).some((f) => f.includes('LATE') && !f.includes('CLEARED'));
                         const isDone = Boolean(co);
                         const isBreak = !isDone && (s.break_status === 'ON_BREAK' || s.status === 'ON_BREAK');
                         return (
                           <tr key={s.id}>
                             <td>
-                              <div className="flex items-center gap-2.5 min-w-0">
-                                <span className="mc-ava" style={{ width: 30, height: 30, fontSize: 10.5 }}>
-                                  {getInitials(s.staff_name)}
+                              <div
+                                onClick={() => onOpenStaffTrail(staffObj)}
+                                className="flex items-center gap-2.5 min-w-0 cursor-pointer"
+                              >
+                                <span className="mc-ava" style={{ width: 32, height: 32, fontSize: 10.5 }}>
+                                  {photoUrl ? (
+                                    <img
+                                      src={photoUrl}
+                                      alt={s.staff_name}
+                                      className="w-full h-full object-cover"
+                                      onError={(e) => {
+                                        e.currentTarget.style.display = 'none';
+                                      }}
+                                    />
+                                  ) : (
+                                    getInitials(s.staff_name)
+                                  )}
                                 </span>
                                 <div className="min-w-0">
                                   <b className="block text-[13px] font-bold leading-tight truncate">{s.staff_name}</b>
@@ -413,11 +464,9 @@ export default function ManagerOverviewView({
                                 </div>
                               </div>
                             </td>
-                            <td className="mc-num text-xs">
-                              {s.shift_name || `Shift ${s.shift_number || 1}`}
-                            </td>
-                            <td className="mc-num text-xs">
-                              {ci ? formatWitaTimeOnly(ci) : '—'}
+                            <td className="mc-num text-xs whitespace-nowrap">
+                              <div>{ci ? formatWitaTimeOnly(ci).replace(' WITA', '') : '—'}</div>
+                              <div className="text-[10.5px] text-[#7A828E]">{s.shift_name || `Shift ${s.shift_number || 1}`}</div>
                             </td>
                             <td>
                               {isDone ? (
