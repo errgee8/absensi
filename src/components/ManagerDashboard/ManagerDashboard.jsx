@@ -54,6 +54,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
   const [pendingRosterCount, setPendingRosterCount] = useState(0);
   const [onDutyExpanded, setOnDutyExpanded] = useState(false);
   const [todayRosterMap, setTodayRosterMap] = useState({});
+  const [todayRosterExpected, setTodayRosterExpected] = useState([]);
   const [approvedLeaveTodayKeys, setApprovedLeaveTodayKeys] = useState(() => new Set());
 
   useEffect(() => {
@@ -517,6 +518,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
       setMangkirAlerts(detectedMangkir);
       setExcusedMangkirAlerts(detectedExcused);
       const rMap = {};
+      const expectedList = [];
       for (const r of auditTodayRes?.rows || []) {
         const cell = r.dailyMatrix?.[currentOpToday];
         if (!cell) continue;
@@ -524,6 +526,9 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
           floor: cell.floor || '',
           note: cell.note || '',
           label: cell.label || '',
+          status: cell.status || '',
+          startTime: cell.startTime || '',
+          endTime: cell.endTime || '',
           venue: r.venue || '',
           division: r.division || '',
           name: r.name || ''
@@ -532,8 +537,22 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
         if (r.staffUuid) rMap[String(r.staffUuid).toUpperCase()] = info;
         if (r.legacyCode) rMap[String(r.legacyCode).toUpperCase()] = info;
         if (r.name) rMap[String(r.name).trim().toLowerCase()] = info;
+        if (cell.status && !['OFF', 'IZIN', 'NONE'].includes(cell.status)) {
+          expectedList.push({
+            staffId: r.staffId,
+            staffUuid: r.staffUuid,
+            name: r.name || '',
+            venue: r.venue || '',
+            division: r.division || '',
+            floor: cell.floor || '',
+            label: cell.label || '',
+            note: cell.note || '',
+            startTime: cell.startTime || ''
+          });
+        }
       }
       setTodayRosterMap(rMap);
+      setTodayRosterExpected(expectedList);
       const leaveKeys = new Set();
       for (const lv of cleanLeave) {
         const stUpper = String(lv.status || '').toUpperCase();
@@ -685,6 +704,13 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
 
   const jpOnDuty = React.useMemo(() => onDutyShifts.filter((s) => s.staff_venue === 'JP Karaoke'), [onDutyShifts]);
   const lcOnDuty = React.useMemo(() => onDutyShifts.filter((s) => s.staff_venue !== 'JP Karaoke'), [onDutyShifts]);
+  const completedTodayShifts = React.useMemo(
+    () =>
+      shifts.filter(
+        (s) => Boolean(s.checkout_time) && s.status !== 'IN_PROGRESS' && s.status !== 'ON_DUTY' && s.status !== 'ON_BREAK'
+      ),
+    [shifts]
+  );
 
   const getExportDateBounds = () => {
     const CLEAN_RESET_DATE = '2026-11-23';
@@ -1371,16 +1397,24 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                     <Users className="w-5 h-5 stroke-[2]" />
                   </div>
                   <div>
-                    <div className="flex items-center space-x-2">
+                    <div className="flex items-center space-x-2 flex-wrap gap-y-1">
                       <span className="text-xs font-bold text-[#18181B] uppercase tracking-wide">
                         Sedang Bertugas di Lantai (Live On Duty)
                       </span>
                       <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-800">
-                        {onDutyShifts.length} Staf Aktif
+                        Real: {onDutyShifts.length} On Duty
                       </span>
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-700 border border-slate-200">
+                        Expected Roster: {todayRosterExpected.length}
+                      </span>
+                      {completedTodayShifts.length > 0 && (
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-800">
+                          Selesai Shift: {completedTodayShifts.length}
+                        </span>
+                      )}
                     </div>
                     <p className="text-[11px] text-[#71716A] font-medium mt-0.5">
-                      Monitoring staf yang saat ini aktif bertugas di masing-masing outlet
+                      Perbandingan jadwal Roster (Expected) vs staf aktif di lantai (Real) — selesai shift dipisah
                     </p>
                   </div>
                 </div>
@@ -1390,14 +1424,14 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                   <div className="px-3 py-1.5 rounded-xl bg-[#FAF9F6] border border-[#E7E5DE] flex items-center space-x-2">
                     <span className="text-xs font-semibold text-[#3F3F3A]">JP Karaoke:</span>
                     <span className="font-mono text-xs font-bold text-[#18181B] bg-white px-2 py-0.5 rounded border border-[#E7E5DE]">
-                      {jpOnDuty.length} Orang
+                      {jpOnDuty.length}/{todayRosterExpected.filter((e) => e.venue === 'JP Karaoke').length} Orang
                     </span>
                   </div>
 
                   <div className="px-3 py-1.5 rounded-xl bg-[#FAF9F6] border border-[#E7E5DE] flex items-center space-x-2">
                     <span className="text-xs font-semibold text-[#3F3F3A]">LuckyCat:</span>
                     <span className="font-mono text-xs font-bold text-[#18181B] bg-white px-2 py-0.5 rounded border border-[#E7E5DE]">
-                      {lcOnDuty.length} Orang
+                      {lcOnDuty.length}/{todayRosterExpected.filter((e) => e.venue !== 'JP Karaoke').length} Orang
                     </span>
                     {lcOnDuty.some((s) => s.break_status === 'ON_BREAK') && (
                       <span className="text-[10px] font-semibold text-sky-800 bg-sky-100 px-1.5 py-0.5 rounded">
@@ -1450,19 +1484,33 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                   return 'Umum / Non-Lantai';
                 };
 
+                const getExpectedFloorBucket = (e) => {
+                  const rawFloor = [e.floor, e.label, e.note].filter(Boolean).join(' ').toLowerCase();
+                  if (/(lt\.?\s*1|lantai\s*1|\blt1\b)/.test(rawFloor)) return 'Lt. 1';
+                  if (/(lt\.?\s*3|lantai\s*3|\blt3\b)/.test(rawFloor)) return 'Lt. 3';
+                  return 'Umum / Non-Lantai';
+                };
+
                 const countByDivision = (list) => {
                   const map = {};
                   list.forEach((s) => {
-                    const div = (s.staff_division || s.staff_department || s.staff_role || 'Lainnya').trim();
+                    const div = (s.staff_division || s.staff_department || s.staff_role || s.division || 'Lainnya').trim();
                     map[div] = (map[div] || 0) + 1;
                   });
                   return Object.entries(map).sort((a, b) => b[1] - a[1]);
                 };
 
-                const jpDivs = countByDivision(jpOnDuty);
+                const jpExpected = todayRosterExpected.filter((e) => e.venue === 'JP Karaoke');
+                const lcExpected = todayRosterExpected.filter((e) => e.venue !== 'JP Karaoke');
                 const lcLt1 = lcOnDuty.filter((s) => getFloorBucket(s) === 'Lt. 1');
                 const lcLt3 = lcOnDuty.filter((s) => getFloorBucket(s) === 'Lt. 3');
                 const lcOther = lcOnDuty.filter((s) => getFloorBucket(s) === 'Umum / Non-Lantai');
+                const lcLt1Exp = lcExpected.filter((e) => getExpectedFloorBucket(e) === 'Lt. 1');
+                const lcLt3Exp = lcExpected.filter((e) => getExpectedFloorBucket(e) === 'Lt. 3');
+                const lcOtherExp = lcExpected.filter((e) => getExpectedFloorBucket(e) === 'Umum / Non-Lantai');
+
+                const jpDone = completedTodayShifts.filter((s) => s.staff_venue === 'JP Karaoke');
+                const lcDone = completedTodayShifts.filter((s) => s.staff_venue !== 'JP Karaoke');
 
                 const piketDutyList = onDutyShifts
                   .map((s) => {
@@ -1482,62 +1530,86 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                   })
                   .filter(Boolean);
 
-                const renderInlineDivs = (list, accentCls) => {
-                  const divs = countByDivision(list);
-                  if (divs.length === 0) return <span className="text-[#71716A]">-</span>;
-                  return divs.map(([div, count], idx) => (
+                const renderInlineDivs = (realList, expList, accentCls) => {
+                  const realMap = Object.fromEntries(countByDivision(realList));
+                  const expMap = Object.fromEntries(countByDivision(expList || []));
+                  const allDivs = Array.from(new Set([...Object.keys(realMap), ...Object.keys(expMap)]));
+                  if (allDivs.length === 0) return <span className="text-[#71716A]">-</span>;
+                  return allDivs.map((div, idx) => (
                     <span key={div} className="text-xs text-[#18181B] font-medium">
                       {idx > 0 && <span className="text-[#D4D1C7] mx-1.5">•</span>}
-                      {div} <strong className={`font-mono ${accentCls}`}>{count}</strong>
+                      {div}{' '}
+                      <strong className={`font-mono ${accentCls}`}>
+                        {realMap[div] || 0}/{expMap[div] || 0}
+                      </strong>
                     </span>
                   ));
                 };
 
                 return (
                   <div className="pt-3 border-t border-[#EFECE4] space-y-2.5 animate-fade-in">
-                    {/* Compact 2-Column Outlet & Floor Table */}
+                    {/* Compact 2-Column Outlet & Floor Table (Real On-Duty / Expected Roster) */}
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
                       {/* JP Executive Karaoke */}
                       <div className="rounded-lg border border-[#E7E5DE] bg-[#FAF9F6] overflow-hidden">
                         <div className="px-3 py-2 bg-white border-b border-[#E7E5DE] flex items-center justify-between">
-                          <span className="text-xs font-bold text-[#18181B]">JP Executive Karaoke</span>
-                          <span className="text-xs font-mono font-bold text-blue-700">{jpOnDuty.length} Orang</span>
+                          <span className="text-xs font-bold text-[#18181B]">JP Executive Karaoke (On Duty / Exp)</span>
+                          <span className="text-xs font-mono font-bold text-blue-700">{jpOnDuty.length}/{jpExpected.length} Orang</span>
                         </div>
                         <div className="px-3 py-2.5 flex flex-wrap items-center gap-y-1">
-                          {renderInlineDivs(jpOnDuty, 'text-blue-700')}
+                          {renderInlineDivs(jpOnDuty, jpExpected, 'text-blue-700')}
                         </div>
                       </div>
 
                       {/* LuckyCat Billiard: Lt. 1, Lt. 3, Umum */}
                       <div className="rounded-lg border border-[#E7E5DE] bg-[#FAF9F6] overflow-hidden">
                         <div className="px-3 py-2 bg-white border-b border-[#E7E5DE] flex items-center justify-between">
-                          <span className="text-xs font-bold text-[#18181B]">LuckyCat Billiard</span>
-                          <span className="text-xs font-mono font-bold text-emerald-700">{lcOnDuty.length} Orang</span>
+                          <span className="text-xs font-bold text-[#18181B]">LuckyCat Billiard (On Duty / Exp)</span>
+                          <span className="text-xs font-mono font-bold text-emerald-700">{lcOnDuty.length}/{lcExpected.length} Orang</span>
                         </div>
                         <div className="divide-y divide-[#EFECE4] text-xs">
                           <div className="px-3 py-1.5 flex items-center justify-between gap-3">
                             <span className="font-bold text-purple-800 shrink-0 w-28">
-                              Lt. 1 <span className="font-mono">({lcLt1.length})</span>
+                              Lt. 1 <span className="font-mono">({lcLt1.length}/{lcLt1Exp.length})</span>
                             </span>
-                            <div className="flex flex-wrap justify-end">{renderInlineDivs(lcLt1, 'text-purple-700')}</div>
+                            <div className="flex flex-wrap justify-end">{renderInlineDivs(lcLt1, lcLt1Exp, 'text-purple-700')}</div>
                           </div>
                           <div className="px-3 py-1.5 flex items-center justify-between gap-3">
                             <span className="font-bold text-sky-800 shrink-0 w-28">
-                              Lt. 3 <span className="font-mono">({lcLt3.length})</span>
+                              Lt. 3 <span className="font-mono">({lcLt3.length}/{lcLt3Exp.length})</span>
                             </span>
-                            <div className="flex flex-wrap justify-end">{renderInlineDivs(lcLt3, 'text-sky-700')}</div>
+                            <div className="flex flex-wrap justify-end">{renderInlineDivs(lcLt3, lcLt3Exp, 'text-sky-700')}</div>
                           </div>
-                          {lcOther.length > 0 && (
+                          {(lcOther.length > 0 || lcOtherExp.length > 0) && (
                             <div className="px-3 py-1.5 flex items-center justify-between gap-3">
                               <span className="font-bold text-[#52524B] shrink-0 w-28">
-                                Bar/Kit/Umum <span className="font-mono">({lcOther.length})</span>
+                                Bar/Kit/Umum <span className="font-mono">({lcOther.length}/{lcOtherExp.length})</span>
                               </span>
-                              <div className="flex flex-wrap justify-end">{renderInlineDivs(lcOther, 'text-[#18181B]')}</div>
+                              <div className="flex flex-wrap justify-end">{renderInlineDivs(lcOther, lcOtherExp, 'text-[#18181B]')}</div>
                             </div>
                           )}
                         </div>
                       </div>
                     </div>
+
+                    {/* Separate Completed Shifts Today (Not mixed with On Duty) */}
+                    {completedTodayShifts.length > 0 && (
+                      <div className="px-3 py-2 rounded-lg bg-[#FAFBFC] border border-[#E6E8EC] flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-[11px] font-bold uppercase tracking-wider text-[#3D434D]">
+                            Selesai Shift Hari Ini ({completedTodayShifts.length}):
+                          </span>
+                          <span className="text-[#3D434D]">
+                            JP <strong className="font-mono text-[#171B21]">{jpDone.length}</strong>
+                            <span className="mx-1.5 text-[#D4D1C7]">•</span>
+                            LuckyCat <strong className="font-mono text-[#171B21]">{lcDone.length}</strong>
+                          </span>
+                        </div>
+                        <span className="text-[11px] text-[#7A828E]">
+                          {completedTodayShifts.map((s) => s.staff_name).join(', ')}
+                        </span>
+                      </div>
+                    )}
 
                     {/* Compact Piket Strip */}
                     {piketDutyList.length > 0 && (
