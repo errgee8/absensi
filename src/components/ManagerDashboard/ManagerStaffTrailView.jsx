@@ -143,18 +143,23 @@ export default function ManagerStaffTrailView({
         map.set(s.id, s);
       }
     }
-    return Array.from(map.values()).sort((a, b) => new Date(b.check_in_time || 0) - new Date(a.check_in_time || 0));
+    return Array.from(map.values()).sort(
+      (a, b) => new Date(b.checkin_time || b.check_in_time || 0) - new Date(a.checkin_time || a.check_in_time || 0)
+    );
   }, [shifts, historyShifts, staff]);
 
+  const getSDate = (s) => s.date || s.shift_date || (s.checkin_time || s.check_in_time || '').slice(0, 10);
   const todayShift = useMemo(
-    () => allMyShifts.find((s) => (s.shift_date || s.check_in_time?.slice(0, 10)) === todayYmd) || null,
+    () => allMyShifts.find((s) => getSDate(s) === todayYmd) || null,
     [allMyShifts, todayYmd]
   );
 
   useEffect(() => {
     if (todayShift) {
-      setCheckinInput(todayShift.check_in_time ? formatWitaTimeOnly(todayShift.check_in_time) : '');
-      setCheckoutInput(todayShift.check_out_time ? formatWitaTimeOnly(todayShift.check_out_time) : '');
+      const ci = todayShift.checkin_time || todayShift.check_in_time;
+      const co = todayShift.checkout_time || todayShift.check_out_time;
+      setCheckinInput(ci ? formatWitaTimeOnly(ci) : '');
+      setCheckoutInput(co ? formatWitaTimeOnly(co) : '');
       const hasLate = (todayShift.flags || []).some((f) => f.includes('LATE') && !f.includes('CLEARED'));
       setLateChoice(hasLate ? 'KEEP' : 'CLEAR');
     } else {
@@ -175,7 +180,7 @@ export default function ManagerStaffTrailView({
     for (let i = 13; i >= 0; i--) {
       const ymd = addDaysYmd(todayYmd, -i);
       const dObj = new Date(`${ymd}T12:00:00Z`);
-      const sh = allMyShifts.find((s) => (s.shift_date || s.check_in_time?.slice(0, 10)) === ymd);
+      const sh = allMyShifts.find((s) => getSDate(s) === ymd);
       let st = 'off';
       if (sh) {
         const isLate = (sh.flags || []).some((f) => f.includes('LATE') && !f.includes('CLEARED'));
@@ -196,67 +201,68 @@ export default function ManagerStaffTrailView({
     const steps = [];
     const flags = todayShift.flags || [];
     const isLate = flags.some((f) => f.includes('LATE') && !f.includes('CLEARED'));
+    const ci = todayShift.checkin_time || todayShift.check_in_time;
+    const co = todayShift.checkout_time || todayShift.check_out_time;
+    const distIn = todayShift.checkin_distance ?? todayShift.check_in_distance;
+    const wifiIn = todayShift.checkin_wifi_pass ?? todayShift.check_in_wifi_pass;
     steps.push({
       id: 'in',
       cls: isLate ? 'warn' : 'ok',
-      time: todayShift.check_in_time ? formatWitaTimeOnly(todayShift.check_in_time) : '—',
+      time: ci ? formatWitaTimeOnly(ci) : '—',
       title: 'Check-in masuk',
       desc: `${todayShift.shift_name || `Shift ${todayShift.shift_number || 1}`} · ${isLate ? 'Terlambat' : 'Tepat waktu'}`,
-      photo: todayShift.check_in_photo_url,
+      photo: todayShift.checkin_photo || todayShift.check_in_photo_url,
       chips: [
-        todayShift.check_in_distance != null ? `GPS ${Math.round(todayShift.check_in_distance)}m` : null,
-        todayShift.check_in_wifi_pass ? 'Wi-Fi venue' : null,
+        distIn != null ? `GPS ${Math.round(distIn)}m` : null,
+        wifiIn ? 'Wi-Fi venue' : null,
         flags.includes('FLAG_FACE_MISMATCH') ? 'Face mismatch' : 'Wajah terverifikasi'
       ].filter(Boolean)
     });
 
-    if (Array.isArray(todayShift.breaks)) {
-      for (const brk of todayShift.breaks) {
-        if (brk.break_start) {
-          steps.push({
-            id: `bs_${brk.id}`,
-            cls: 'brk',
-            time: formatWitaTimeOnly(brk.break_start),
-            title: 'Istirahat dimulai',
-            desc: brk.duration_minutes ? `Durasi ${brk.duration_minutes} menit` : 'Sedang istirahat',
-            photo: brk.break_start_photo_url,
-            chips: [brk.excess_minutes > 0 ? `Lebih ${brk.excess_minutes}m` : 'Dalam batas'].filter(Boolean)
-          });
-        }
-        if (brk.break_end) {
-          steps.push({
-            id: `be_${brk.id}`,
-            cls: 'in',
-            time: formatWitaTimeOnly(brk.break_end),
-            title: 'Kembali dari istirahat',
-            desc: 'Istirahat selesai',
-            photo: brk.break_end_photo_url,
-            chips: []
-          });
-        }
-      }
+    if (todayShift.break_start_time) {
+      steps.push({
+        id: 'bs_main',
+        cls: 'brk',
+        time: formatWitaTimeOnly(todayShift.break_start_time),
+        title: 'Istirahat dimulai',
+        desc: todayShift.break_duration_minutes ? `Durasi ${todayShift.break_duration_minutes} menit` : 'Sedang istirahat',
+        photo: todayShift.break_start_photo,
+        chips: []
+      });
+    }
+    if (todayShift.break_end_time) {
+      steps.push({
+        id: 'be_main',
+        cls: 'in',
+        time: formatWitaTimeOnly(todayShift.break_end_time),
+        title: 'Kembali dari istirahat',
+        desc: 'Istirahat selesai',
+        photo: todayShift.break_end_photo,
+        chips: []
+      });
     }
 
     if (flags.includes('FLAG_FACE_MISMATCH')) {
       steps.push({
         id: 'face_anom',
         cls: 'dng',
-        time: todayShift.check_in_time ? formatWitaTimeOnly(todayShift.check_in_time) : '—',
+        time: ci ? formatWitaTimeOnly(ci) : '—',
         title: 'Anomali: face mismatch',
         desc: 'Sistem menandai perbedaan wajah saat absen masuk untuk audit manajer',
         chips: ['Perlu review', 'Foto tersimpan']
       });
     }
 
-    if (todayShift.check_out_time) {
+    if (co) {
+      const distOut = todayShift.checkout_distance ?? todayShift.check_out_distance;
       steps.push({
         id: 'out',
         cls: 'ok',
-        time: formatWitaTimeOnly(todayShift.check_out_time),
+        time: formatWitaTimeOnly(co),
         title: 'Check-out pulang',
         desc: todayShift.duration_minutes ? `Total durasi ${Math.floor(todayShift.duration_minutes / 60)}j ${todayShift.duration_minutes % 60}m` : 'Shift selesai',
-        photo: todayShift.check_out_photo_url,
-        chips: [todayShift.check_out_distance != null ? `GPS ${Math.round(todayShift.check_out_distance)}m` : null].filter(Boolean)
+        photo: todayShift.checkout_photo || todayShift.check_out_photo_url,
+        chips: [distOut != null ? `GPS ${Math.round(distOut)}m` : null].filter(Boolean)
       });
     } else {
       steps.push({
@@ -475,7 +481,7 @@ export default function ManagerStaffTrailView({
           </div>
         </div>
         <div className="flex gap-2 flex-wrap items-center">
-          {todayShift && !todayShift.check_out_time ? (
+          {todayShift && !(todayShift.checkout_time || todayShift.check_out_time) ? (
             <span className="mc-tag run"><span className="dot" />Bertugas</span>
           ) : todayShift ? (
             <span className="mc-tag done"><span className="dot" />Selesai hari ini</span>
@@ -488,7 +494,7 @@ export default function ManagerStaffTrailView({
                 <Edit3 className="w-3.5 h-3.5" />
                 Reset PIN
               </button>
-              {todayShift && !todayShift.check_out_time && (
+              {todayShift && !(todayShift.checkout_time || todayShift.check_out_time) && (
                 <button type="button" onClick={handleForceCheckout} disabled={!!busyAction} className="mc-ghost dng">
                   Absen pulang paksa
                 </button>

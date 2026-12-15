@@ -1027,7 +1027,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                   <div className="mc-top-right">
                     <span className="mc-chip hidden sm:inline-flex">
                       <span className="dotg" />
-                      Live · {shifts.filter((s) => !s.check_out_time).length} bertugas
+                      Live · {shifts.filter((s) => !(s.checkout_time || s.check_out_time)).length} bertugas
                     </span>
                     <select
                       value={venue}

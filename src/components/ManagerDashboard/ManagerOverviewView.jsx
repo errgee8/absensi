@@ -82,23 +82,29 @@ export default function ManagerOverviewView({
     return Array.from(map.values());
   }, [recent14Shifts, shifts]);
 
+  const getShiftDate = (s) => s.date || s.shift_date || (s.checkin_time || s.check_in_time || '').slice(0, 10);
+  const getCheckIn = (s) => s.checkin_time || s.check_in_time;
+  const getCheckOut = (s) => s.checkout_time || s.check_out_time;
+  const getVenue = (s) => s.staff_venue || s.venue || '';
+  const getDivision = (s) => s.staff_division || s.division || 'Staff';
+
   const filteredShifts = useMemo(() => {
     if (!venue || venue === 'ALL') return combinedShifts;
-    return combinedShifts.filter((s) => String(s.venue || '').toLowerCase() === String(venue).toLowerCase());
+    return combinedShifts.filter((s) => String(getVenue(s)).toLowerCase() === String(venue).toLowerCase());
   }, [combinedShifts, venue]);
 
   const todayShifts = useMemo(
-    () => filteredShifts.filter((s) => (s.shift_date || s.check_in_time?.slice(0, 10)) === todayYmd),
+    () => filteredShifts.filter((s) => getShiftDate(s) === todayYmd),
     [filteredShifts, todayYmd]
   );
 
   const activeOnDuty = useMemo(
-    () => todayShifts.filter((s) => !s.check_out_time),
+    () => todayShifts.filter((s) => !getCheckOut(s)),
     [todayShifts]
   );
 
   const onBreakShifts = useMemo(
-    () => activeOnDuty.filter((s) => s.active_break || s.status === 'ON_BREAK'),
+    () => activeOnDuty.filter((s) => s.break_status === 'ON_BREAK' || s.status === 'ON_BREAK' || s.active_break),
     [activeOnDuty]
   );
 
@@ -111,14 +117,14 @@ export default function ManagerOverviewView({
     () =>
       filteredShifts.filter(
         (s) =>
-          (s.shift_date || s.check_in_time?.slice(0, 10)) === yesterdayYmd &&
+          getShiftDate(s) === yesterdayYmd &&
           (s.flags || []).some((f) => f.includes('LATE') && !f.includes('CLEARED') && !f.includes('APPROVED'))
       ).length,
     [filteredShifts, yesterdayYmd]
   );
 
   const completedToday = useMemo(
-    () => todayShifts.filter((s) => Boolean(s.check_out_time)),
+    () => todayShifts.filter((s) => Boolean(getCheckOut(s))),
     [todayShifts]
   );
 
@@ -126,14 +132,16 @@ export default function ManagerOverviewView({
     const items = [];
     for (const s of filteredShifts.slice(0, 120)) {
       const flags = s.flags || [];
-      const tm = s.check_in_time ? formatWitaTimeOnly(s.check_in_time) : '—';
+      const ci = getCheckIn(s);
+      const tm = ci ? formatWitaTimeOnly(ci) : '—';
+      const dist = s.checkin_distance ?? s.check_in_distance ?? 0;
       if (flags.includes('FLAG_FACE_MISMATCH')) {
         items.push({
           id: `face_${s.id}`,
           kind: 'dng',
           icon: AlertTriangle,
           title: 'Face mismatch saat check-in',
-          desc: `${s.staff_name || 'Staf'} · perlu verifikasi foto`,
+          desc: `${s.staff_name || 'Staf'} · kemiripan ${s.face_recog_similarity ?? '?'}%`,
           when: tm,
           staffId: s.staff_id,
           staffName: s.staff_name
@@ -145,7 +153,7 @@ export default function ManagerOverviewView({
           kind: 'wrn',
           icon: Clock,
           title: 'Istirahat melebihi batas',
-          desc: `${s.staff_name || 'Staf'} · ${s.venue || ''}`,
+          desc: `${s.staff_name || 'Staf'} · ${getVenue(s)}`,
           when: tm,
           staffId: s.staff_id,
           staffName: s.staff_name
@@ -157,7 +165,7 @@ export default function ManagerOverviewView({
           kind: 'blu',
           icon: MapPin,
           title: 'Check-in di luar geofence',
-          desc: `${s.staff_name || 'Staf'} · ${Math.round(s.check_in_distance || 0)}m dari venue`,
+          desc: `${s.staff_name || 'Staf'} · ${Math.round(dist)}m dari venue`,
           when: tm,
           staffId: s.staff_id,
           staffName: s.staff_name
@@ -183,7 +191,7 @@ export default function ManagerOverviewView({
     const days = [];
     for (let i = 13; i >= 0; i--) {
       const ymd = addDaysYmd(todayYmd, -i);
-      const dayShifts = filteredShifts.filter((s) => (s.shift_date || s.check_in_time?.slice(0, 10)) === ymd);
+      const dayShifts = filteredShifts.filter((s) => getShiftDate(s) === ymd);
       const late = dayShifts.filter((s) => (s.flags || []).some((f) => f.includes('LATE') && !f.includes('CLEARED'))).length;
       const onTime = Math.max(0, dayShifts.length - late);
       const total = dayShifts.length;
@@ -382,11 +390,14 @@ export default function ManagerOverviewView({
                         const staffObj = staffLookup.get(String(s.staff_id)) || {
                           id: s.staff_id,
                           name: s.staff_name,
-                          venue: s.venue,
-                          division: s.division
+                          venue: getVenue(s),
+                          division: getDivision(s)
                         };
+                        const ci = getCheckIn(s);
+                        const co = getCheckOut(s);
                         const isLate = (s.flags || []).some((f) => f.includes('LATE') && !f.includes('CLEARED'));
-                        const isDone = Boolean(s.check_out_time);
+                        const isDone = Boolean(co);
+                        const isBreak = !isDone && (s.break_status === 'ON_BREAK' || s.status === 'ON_BREAK');
                         return (
                           <tr key={s.id}>
                             <td>
@@ -397,7 +408,7 @@ export default function ManagerOverviewView({
                                 <div className="min-w-0">
                                   <b className="block text-[13px] font-bold leading-tight truncate">{s.staff_name}</b>
                                   <small className="block text-[11px] text-[#7A828E] truncate">
-                                    {s.division || 'Staff'} · {s.venue || '-'}
+                                    {getDivision(s)} · {getVenue(s) || '-'}
                                   </small>
                                 </div>
                               </div>
@@ -406,23 +417,28 @@ export default function ManagerOverviewView({
                               {s.shift_name || `Shift ${s.shift_number || 1}`}
                             </td>
                             <td className="mc-num text-xs">
-                              {s.check_in_time ? formatWitaTimeOnly(s.check_in_time) : '—'}
+                              {ci ? formatWitaTimeOnly(ci) : '—'}
                             </td>
                             <td>
                               {isDone ? (
                                 <span className="mc-tag done">
                                   <span className="dot" />
-                                  Selesai {formatWitaTimeOnly(s.check_out_time)}
+                                  Selesai {formatWitaTimeOnly(co)}
+                                </span>
+                              ) : isBreak ? (
+                                <span className="mc-tag brk">
+                                  <span className="dot" />
+                                  Istirahat
                                 </span>
                               ) : isLate ? (
                                 <span className="mc-tag late">
                                   <span className="dot" />
-                                  Telat · {formatLiveDuration(s.check_in_time, nowMs)}
+                                  Telat · {formatLiveDuration(ci, nowMs)}
                                 </span>
                               ) : (
                                 <span className="mc-tag run">
                                   <span className="dot" />
-                                  Bertugas <span className="mc-num">{formatLiveDuration(s.check_in_time, nowMs)}</span>
+                                  Bertugas <span className="mc-num">{formatLiveDuration(ci, nowMs)}</span>
                                 </span>
                               )}
                             </td>
