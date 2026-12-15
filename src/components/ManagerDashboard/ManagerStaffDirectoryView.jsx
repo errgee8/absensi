@@ -1,0 +1,280 @@
+import React, { useMemo, useState, useEffect } from 'react';
+import { Search, Plus, History, Edit3 } from 'lucide-react';
+import { getStaffList, getPoints, getSettings, getShifts } from '../../utils/api';
+import { getOperationalDateYMD, formatWitaTimeOnly } from '../../utils/time';
+
+function getInitials(name = '') {
+  return String(name)
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase() || '')
+    .join('') || 'ST';
+}
+
+export default function ManagerStaffDirectoryView({
+  shifts = [],
+  venue = 'ALL',
+  onOpenStaffTrail,
+  onNavigateTab,
+  isReadOnly = false
+}) {
+  const [staffList, setStaffList] = useState([]);
+  const [monthShifts, setMonthShifts] = useState([]);
+  const [pointsList, setPointsList] = useState([]);
+  const [streaksMap, setStreaksMap] = useState({});
+  const [search, setSearch] = useState('');
+  const [divFilter, setDivFilter] = useState('ALL');
+  const [loading, setLoading] = useState(true);
+
+  const todayYmd = getOperationalDateYMD();
+  const currentMonth = todayYmd.slice(0, 7);
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    Promise.all([
+      getStaffList(venue).catch(() => []),
+      getPoints().catch(() => []),
+      getSettings().catch(() => ({})),
+      getShifts({ startDate: `${currentMonth}-01`, endDate: todayYmd, venue: venue || 'ALL' }).catch(() => [])
+    ])
+      .then(([st, pts, settings, sh]) => {
+        if (!active) return;
+        setStaffList((Array.isArray(st) ? st : []).filter((s) => s.is_active !== false));
+        const ptsArr = Array.isArray(pts?.points) ? pts.points : Array.isArray(pts) ? pts : [];
+        setPointsList(ptsArr);
+        setStreaksMap(settings?.staff_streaks || {});
+        setMonthShifts(Array.isArray(sh) ? sh : []);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [venue, currentMonth, todayYmd]);
+
+  const combinedShifts = useMemo(() => {
+    const map = new Map();
+    for (const s of monthShifts) map.set(s.id, s);
+    for (const s of shifts) map.set(s.id, s);
+    return Array.from(map.values()).sort((a, b) => new Date(b.check_in_time || 0) - new Date(a.check_in_time || 0));
+  }, [monthShifts, shifts]);
+
+  const divisions = useMemo(() => {
+    const counts = new Map();
+    for (const s of staffList) {
+      const div = String(s.division || 'Staff').trim();
+      counts.set(div, (counts.get(div) || 0) + 1);
+    }
+    return Array.from(counts.entries()).sort((a, b) => b[1] - a[1]);
+  }, [staffList]);
+
+  const enrichedStaff = useMemo(() => {
+    return staffList.map((s) => {
+      const idStr = String(s.id);
+      const uuidStr = s.uuid ? String(s.uuid) : '';
+      const myShifts = combinedShifts.filter(
+        (sh) => String(sh.staff_id) === idStr || (uuidStr && String(sh.staff_id) === uuidStr)
+      );
+      const monthShifts = myShifts.filter((sh) => (sh.shift_date || '').startsWith(currentMonth));
+      const todayShift = myShifts.find((sh) => (sh.shift_date || sh.check_in_time?.slice(0, 10)) === todayYmd);
+      const lateCount = monthShifts.filter((sh) =>
+        (sh.flags || []).some((f) => f.includes('LATE') && !f.includes('CLEARED') && !f.includes('APPROVED'))
+      ).length;
+
+      const myPoints = pointsList
+        .filter((p) => String(p.staff_id) === idStr || (uuidStr && String(p.staff_id) === uuidStr))
+        .reduce((acc, p) => acc + (Number(p.points) || 0), 0);
+
+      const streak = streaksMap[idStr]?.current_streak ?? streaksMap[uuidStr]?.current_streak ?? 0;
+
+      let statusLabel = 'Belum masuk';
+      let statusCls = 'off';
+      if (todayShift) {
+        if (!todayShift.check_out_time) {
+          const isLate = (todayShift.flags || []).some((f) => f.includes('LATE') && !f.includes('CLEARED'));
+          if (todayShift.active_break || todayShift.status === 'ON_BREAK') {
+            statusLabel = 'Istirahat';
+            statusCls = 'brk';
+          } else if (isLate) {
+            statusLabel = 'Telat hari ini';
+            statusCls = 'late';
+          } else {
+            statusLabel = 'Bertugas';
+            statusCls = 'run';
+          }
+        } else {
+          statusLabel = 'Shift selesai';
+          statusCls = 'done';
+        }
+      }
+
+      const lastShift = myShifts[0];
+      const lastActive = lastShift?.check_out_time || lastShift?.check_in_time;
+
+      return {
+        ...s,
+        points: myPoints,
+        lateCount,
+        workDays: new Set(monthShifts.map((m) => m.shift_date)).size,
+        streak,
+        statusLabel,
+        statusCls,
+        lastActiveText: lastActive ? formatWitaTimeOnly(lastActive) : '—'
+      };
+    });
+  }, [staffList, combinedShifts, pointsList, streaksMap, currentMonth, todayYmd]);
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return enrichedStaff.filter((s) => {
+      if (divFilter !== 'ALL' && String(s.division || '').trim() !== divFilter) return false;
+      if (!q) return true;
+      return (
+        String(s.name || '').toLowerCase().includes(q) ||
+        String(s.division || '').toLowerCase().includes(q) ||
+        String(s.venue || '').toLowerCase().includes(q) ||
+        String(s.id || '').toLowerCase().includes(q)
+      );
+    });
+  }, [enrichedStaff, divFilter, search]);
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex items-center gap-2.5 flex-wrap">
+        <div className="flex items-center gap-2 flex-1 min-w-[220px] max-w-[340px] px-3 py-2 border border-[#E6E8EC] rounded-[10px] bg-white text-[#7A828E]">
+          <Search className="w-4 h-4 shrink-0" />
+          <input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Cari nama, divisi, atau venue…"
+            className="border-0 outline-none bg-transparent text-[13px] text-[#171B21] w-full"
+          />
+        </div>
+
+        <div className="flex gap-1.5 flex-wrap">
+          <button
+            type="button"
+            onClick={() => setDivFilter('ALL')}
+            className={`mc-fchip ${divFilter === 'ALL' ? 'on' : ''}`}
+          >
+            Semua ({staffList.length})
+          </button>
+          {divisions.map(([div, cnt]) => (
+            <button
+              key={div}
+              type="button"
+              onClick={() => setDivFilter(div)}
+              className={`mc-fchip ${divFilter === div ? 'on' : ''}`}
+            >
+              {div} ({cnt})
+            </button>
+          ))}
+        </div>
+
+        <span className="flex-1" />
+
+        {!isReadOnly && (
+          <button
+            type="button"
+            onClick={() => onNavigateTab('STAFF')}
+            className="mc-ghost acc"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            Kelola / Tambah Staf
+          </button>
+        )}
+      </div>
+
+      <div className="mc-card">
+        <div className="mc-panel pb-2 overflow-x-auto">
+          <table className="mc-table">
+            <thead>
+              <tr>
+                <th>Staf</th>
+                <th>Status</th>
+                <th>Poin</th>
+                <th>Telat</th>
+                <th>Hari</th>
+                <th>Streak</th>
+                <th>Terakhir aktif</th>
+                <th style={{ textAlign: 'right' }}>Aksi</th>
+              </tr>
+            </thead>
+            <tbody>
+              {loading ? (
+                <tr>
+                  <td colSpan={8} className="text-center text-xs text-[#7A828E] py-8">
+                    Memuat data staf…
+                  </td>
+                </tr>
+              ) : filtered.length === 0 ? (
+                <tr>
+                  <td colSpan={8} className="text-center text-xs text-[#7A828E] py-8">
+                    Tidak ada staf yang cocok.
+                  </td>
+                </tr>
+              ) : (
+                filtered.map((s) => (
+                  <tr key={s.id}>
+                    <td>
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span className="mc-ava" style={{ width: 30, height: 30, fontSize: 10.5 }}>
+                          {getInitials(s.name)}
+                        </span>
+                        <div className="min-w-0">
+                          <b className="block text-[13px] font-bold leading-tight truncate">{s.name}</b>
+                          <small className="block text-[11px] text-[#7A828E] truncate">
+                            {s.division || 'Staff'} · {s.venue || '-'}
+                          </small>
+                        </div>
+                      </div>
+                    </td>
+                    <td>
+                      <span className={`mc-tag ${s.statusCls}`}>
+                        <span className="dot" />
+                        {s.statusLabel}
+                      </span>
+                    </td>
+                    <td
+                      className="mc-num font-bold"
+                      style={{ color: s.points < 0 ? 'var(--mc-warn)' : 'var(--mc-accent-ink)' }}
+                    >
+                      {s.points > 0 ? `+${s.points}` : s.points}
+                    </td>
+                    <td className="mc-num">{s.lateCount}x</td>
+                    <td className="mc-num">{s.workDays}</td>
+                    <td className="mc-num">{s.streak} hr</td>
+                    <td className="mc-num text-xs text-[#7A828E]">{s.lastActiveText}</td>
+                    <td>
+                      <div className="flex gap-1.5 justify-end">
+                        <button
+                          type="button"
+                          onClick={() => onOpenStaffTrail(s)}
+                          className="mc-ghost"
+                        >
+                          <History className="w-3.5 h-3.5" />
+                          Jejak
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onOpenStaffTrail(s)}
+                          className="mc-ghost"
+                        >
+                          <Edit3 className="w-3.5 h-3.5" />
+                          Kelola
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}

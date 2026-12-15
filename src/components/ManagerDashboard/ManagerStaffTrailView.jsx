@@ -1,0 +1,903 @@
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import {
+  ChevronLeft,
+  Edit3,
+  Camera,
+  Clock,
+  CheckCircle2,
+  AlertTriangle,
+  XCircle
+} from 'lucide-react';
+import {
+  getStaffAttendanceHistory,
+  getStaffAuditTrail,
+  getPoints,
+  createStaffPoint,
+  getLeaveRequests,
+  reviewLeaveRequest,
+  getStaffDayAdjustments,
+  saveStaffDayAdjustment,
+  updateShiftRecord,
+  deleteShift,
+  updateStaffAssignmentApi,
+  resetStaffPin,
+  toggleStaffStatus
+} from '../../utils/api';
+import { getOperationalDateYMD, formatWitaTimeOnly, formatWitaDateOnly } from '../../utils/time';
+import { showToast } from '../Common/Toast';
+
+function getInitials(name = '') {
+  return String(name)
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase() || '')
+    .join('') || 'ST';
+}
+
+function addDaysYmd(ymd, delta) {
+  const d = new Date(`${ymd}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + delta);
+  return d.toISOString().slice(0, 10);
+}
+
+const DIVISIONS = ['Server', 'Cashier', 'Bar', 'Kitchen', 'Storage Staff', 'Cleaning Service', 'Security', 'Floor'];
+const VENUES = ['LuckyCat', 'JP Karaoke'];
+
+export default function ManagerStaffTrailView({
+  staff,
+  shifts = [],
+  adminPin = '',
+  isReadOnly = false,
+  isStrictViewOnly = false,
+  onBack,
+  onDataChanged,
+  onInspectPhoto
+}) {
+  const todayYmd = getOperationalDateYMD();
+  const monthKey = todayYmd.slice(0, 7);
+
+  const [historyShifts, setHistoryShifts] = useState([]);
+  const [auditLogs, setAuditLogs] = useState([]);
+  const [staffPoints, setStaffPoints] = useState([]);
+  const [pendingLeaves, setPendingLeaves] = useState([]);
+  const [dayAdjustment, setDayAdjustment] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [busyAction, setBusyAction] = useState('');
+
+  // Control states
+  const [checkinInput, setCheckinInput] = useState('');
+  const [checkoutInput, setCheckoutInput] = useState('');
+  const [lateChoice, setLateChoice] = useState('KEEP'); // 'KEEP' | 'CLEAR'
+  const [adjDaysInput, setAdjDaysInput] = useState(0);
+  const [adjReason, setAdjReason] = useState('Bonus hari (event)');
+  const [customPoints, setCustomPoints] = useState('');
+  const [customPointReason, setCustomPointReason] = useState('');
+  const [showCustomPts, setShowCustomPts] = useState(false);
+
+  const [editDiv, setEditDiv] = useState(staff?.division || 'Server');
+  const [editVenue, setEditVenue] = useState(staff?.venue || 'LuckyCat');
+  const [editRole, setEditRole] = useState(staff?.role || 'staff');
+
+  const canMutate = !isReadOnly && !isStrictViewOnly;
+
+  const loadStaffDetail = useCallback(async () => {
+    if (!staff?.id) return;
+    setLoading(true);
+    try {
+      const [hist, trail, pts, leaves, adjs] = await Promise.all([
+        getStaffAttendanceHistory(staff.id, monthKey).catch(() => ({ shifts: [] })),
+        getStaffAuditTrail(staff.id).catch(() => []),
+        getPoints().catch(() => []),
+        getLeaveRequests().catch(() => []),
+        getStaffDayAdjustments(monthKey).catch(() => [])
+      ]);
+
+      const histList = Array.isArray(hist?.shifts) ? hist.shifts : Array.isArray(hist) ? hist : [];
+      setHistoryShifts(histList);
+      const trailList = Array.isArray(trail?.logs) ? trail.logs : Array.isArray(trail?.auditLogs) ? trail.auditLogs : Array.isArray(trail) ? trail : [];
+      setAuditLogs(trailList);
+
+      const idStr = String(staff.id);
+      const uuidStr = staff.uuid ? String(staff.uuid) : '';
+
+      const ptsList = Array.isArray(pts?.points) ? pts.points : Array.isArray(pts) ? pts : [];
+      const myPts = ptsList.filter(
+        (p) => String(p.staff_id) === idStr || (uuidStr && String(p.staff_id) === uuidStr)
+      );
+      setStaffPoints(myPts);
+
+      const leavesList = Array.isArray(leaves?.requests) ? leaves.requests : Array.isArray(leaves) ? leaves : [];
+      const myPendingLeaves = leavesList.filter(
+        (l) =>
+          (String(l.staff_id) === idStr || (uuidStr && String(l.staff_id) === uuidStr)) &&
+          String(l.status || '').toUpperCase() === 'PENDING'
+      );
+      setPendingLeaves(myPendingLeaves);
+
+      const adjList = Array.isArray(adjs?.adjustments) ? adjs.adjustments : Array.isArray(adjs) ? adjs : [];
+      const myAdj = adjList.find(
+        (a) => String(a.staff_id) === idStr || (uuidStr && String(a.staff_id) === uuidStr)
+      );
+      const adjVal = Number(myAdj?.adjustment_days) || 0;
+      setDayAdjustment(adjVal);
+      setAdjDaysInput(adjVal);
+    } finally {
+      setLoading(false);
+    }
+  }, [staff?.id, staff?.uuid, monthKey]);
+
+  useEffect(() => {
+    setEditDiv(staff?.division || 'Server');
+    setEditVenue(staff?.venue || 'LuckyCat');
+    setEditRole(staff?.role || 'staff');
+    loadStaffDetail();
+  }, [staff, loadStaffDetail]);
+
+  const allMyShifts = useMemo(() => {
+    const idStr = String(staff?.id || '');
+    const uuidStr = staff?.uuid ? String(staff.uuid) : '';
+    const map = new Map();
+    for (const s of [...shifts, ...historyShifts]) {
+      if (String(s.staff_id) === idStr || (uuidStr && String(s.staff_id) === uuidStr)) {
+        map.set(s.id, s);
+      }
+    }
+    return Array.from(map.values()).sort((a, b) => new Date(b.check_in_time || 0) - new Date(a.check_in_time || 0));
+  }, [shifts, historyShifts, staff]);
+
+  const todayShift = useMemo(
+    () => allMyShifts.find((s) => (s.shift_date || s.check_in_time?.slice(0, 10)) === todayYmd) || null,
+    [allMyShifts, todayYmd]
+  );
+
+  useEffect(() => {
+    if (todayShift) {
+      setCheckinInput(todayShift.check_in_time ? formatWitaTimeOnly(todayShift.check_in_time) : '');
+      setCheckoutInput(todayShift.check_out_time ? formatWitaTimeOnly(todayShift.check_out_time) : '');
+      const hasLate = (todayShift.flags || []).some((f) => f.includes('LATE') && !f.includes('CLEARED'));
+      setLateChoice(hasLate ? 'KEEP' : 'CLEAR');
+    } else {
+      setCheckinInput('');
+      setCheckoutInput('');
+      setLateChoice('KEEP');
+    }
+  }, [todayShift]);
+
+  const pointsBalance = useMemo(
+    () => staffPoints.reduce((sum, p) => sum + (Number(p.points) || 0), 0),
+    [staffPoints]
+  );
+
+  const days14 = useMemo(() => {
+    const dayNames = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+    const list = [];
+    for (let i = 13; i >= 0; i--) {
+      const ymd = addDaysYmd(todayYmd, -i);
+      const dObj = new Date(`${ymd}T12:00:00Z`);
+      const sh = allMyShifts.find((s) => (s.shift_date || s.check_in_time?.slice(0, 10)) === ymd);
+      let st = 'off';
+      if (sh) {
+        const isLate = (sh.flags || []).some((f) => f.includes('LATE') && !f.includes('CLEARED'));
+        st = isLate ? 'late' : 'ok';
+      }
+      list.push({
+        ymd,
+        dn: dayNames[dObj.getUTCDay()],
+        dd: parseInt(ymd.slice(8, 10), 10),
+        st
+      });
+    }
+    return list;
+  }, [allMyShifts, todayYmd]);
+
+  const todaySteps = useMemo(() => {
+    if (!todayShift) return [];
+    const steps = [];
+    const flags = todayShift.flags || [];
+    const isLate = flags.some((f) => f.includes('LATE') && !f.includes('CLEARED'));
+    steps.push({
+      id: 'in',
+      cls: isLate ? 'warn' : 'ok',
+      time: todayShift.check_in_time ? formatWitaTimeOnly(todayShift.check_in_time) : '—',
+      title: 'Check-in masuk',
+      desc: `${todayShift.shift_name || `Shift ${todayShift.shift_number || 1}`} · ${isLate ? 'Terlambat' : 'Tepat waktu'}`,
+      photo: todayShift.check_in_photo_url,
+      chips: [
+        todayShift.check_in_distance != null ? `GPS ${Math.round(todayShift.check_in_distance)}m` : null,
+        todayShift.check_in_wifi_pass ? 'Wi-Fi venue' : null,
+        flags.includes('FLAG_FACE_MISMATCH') ? 'Face mismatch' : 'Wajah terverifikasi'
+      ].filter(Boolean)
+    });
+
+    if (Array.isArray(todayShift.breaks)) {
+      for (const brk of todayShift.breaks) {
+        if (brk.break_start) {
+          steps.push({
+            id: `bs_${brk.id}`,
+            cls: 'brk',
+            time: formatWitaTimeOnly(brk.break_start),
+            title: 'Istirahat dimulai',
+            desc: brk.duration_minutes ? `Durasi ${brk.duration_minutes} menit` : 'Sedang istirahat',
+            photo: brk.break_start_photo_url,
+            chips: [brk.excess_minutes > 0 ? `Lebih ${brk.excess_minutes}m` : 'Dalam batas'].filter(Boolean)
+          });
+        }
+        if (brk.break_end) {
+          steps.push({
+            id: `be_${brk.id}`,
+            cls: 'in',
+            time: formatWitaTimeOnly(brk.break_end),
+            title: 'Kembali dari istirahat',
+            desc: 'Istirahat selesai',
+            photo: brk.break_end_photo_url,
+            chips: []
+          });
+        }
+      }
+    }
+
+    if (flags.includes('FLAG_FACE_MISMATCH')) {
+      steps.push({
+        id: 'face_anom',
+        cls: 'dng',
+        time: todayShift.check_in_time ? formatWitaTimeOnly(todayShift.check_in_time) : '—',
+        title: 'Anomali: face mismatch',
+        desc: 'Sistem menandai perbedaan wajah saat absen masuk untuk audit manajer',
+        chips: ['Perlu review', 'Foto tersimpan']
+      });
+    }
+
+    if (todayShift.check_out_time) {
+      steps.push({
+        id: 'out',
+        cls: 'ok',
+        time: formatWitaTimeOnly(todayShift.check_out_time),
+        title: 'Check-out pulang',
+        desc: todayShift.duration_minutes ? `Total durasi ${Math.floor(todayShift.duration_minutes / 60)}j ${todayShift.duration_minutes % 60}m` : 'Shift selesai',
+        photo: todayShift.check_out_photo_url,
+        chips: [todayShift.check_out_distance != null ? `GPS ${Math.round(todayShift.check_out_distance)}m` : null].filter(Boolean)
+      });
+    } else {
+      steps.push({
+        id: 'out_wait',
+        cls: '',
+        time: '—',
+        title: 'Menunggu check-out',
+        desc: 'Staf masih aktif bertugas',
+        chips: []
+      });
+    }
+    return steps;
+  }, [todayShift]);
+
+  const handleSaveShiftTimes = async () => {
+    if (!todayShift || !canMutate) return;
+    setBusyAction('shift');
+    try {
+      const toIso = (hhmm) => {
+        if (!hhmm || hhmm === '—' || !/^\d{1,2}:\d{2}/.test(hhmm.trim())) return undefined;
+        const [hh, mm] = hhmm.trim().split(':').map((v) => String(parseInt(v, 10) || 0).padStart(2, '0'));
+        return `${todayYmd}T${hh}:${mm}:00+08:00`;
+      };
+      await updateShiftRecord(todayShift.id, {
+        pin: adminPin,
+        checkinTime: toIso(checkinInput),
+        checkoutTime: toIso(checkoutInput),
+        clearLate: lateChoice === 'CLEAR',
+        reason: 'Edit langsung dari Jejak & Kontrol Staf'
+      });
+      showToast('Jam shift berhasil diperbarui.', 'success');
+      await loadStaffDetail();
+      if (onDataChanged) onDataChanged();
+    } catch (e) {
+      showToast(e.message || 'Gagal menyimpan shift', 'error');
+    } finally {
+      setBusyAction('');
+    }
+  };
+
+  const handleQuickPoint = async (pts, reason) => {
+    if (!canMutate) return;
+    setBusyAction('point');
+    try {
+      await createStaffPoint({
+        staffId: staff.id,
+        points: pts,
+        reason,
+        pin: adminPin
+      });
+      showToast(`Poin ${pts > 0 ? `+${pts}` : pts} berhasil dicatat.`, 'success');
+      setShowCustomPts(false);
+      setCustomPoints('');
+      setCustomPointReason('');
+      await loadStaffDetail();
+      if (onDataChanged) onDataChanged();
+    } catch (e) {
+      showToast(e.message || 'Gagal memberi poin', 'error');
+    } finally {
+      setBusyAction('');
+    }
+  };
+
+  const handleSaveDayAdj = async () => {
+    if (!canMutate) return;
+    setBusyAction('adj');
+    try {
+      await saveStaffDayAdjustment({
+        pin: adminPin,
+        staffId: staff.id,
+        staffName: staff.name,
+        adjustmentDays: adjDaysInput,
+        reason: adjReason
+      });
+      setDayAdjustment(adjDaysInput);
+      showToast('Penyesuaian hari kerja disimpan.', 'success');
+      await loadStaffDetail();
+      if (onDataChanged) onDataChanged();
+    } catch (e) {
+      showToast(e.message || 'Gagal menyimpan penyesuaian hari', 'error');
+    } finally {
+      setBusyAction('');
+    }
+  };
+
+  const handleReviewLeave = async (leaveId, decision) => {
+    if (!canMutate) return;
+    setBusyAction('leave');
+    try {
+      await reviewLeaveRequest(leaveId, {
+        status: decision,
+        pin: adminPin,
+        reviewedBy: 'Operational Manager'
+      });
+      showToast(`Pengajuan izin ${decision === 'APPROVED' ? 'disetujui' : 'ditolak'}.`, 'success');
+      await loadStaffDetail();
+      if (onDataChanged) onDataChanged();
+    } catch (e) {
+      showToast(e.message || 'Gagal memproses izin', 'error');
+    } finally {
+      setBusyAction('');
+    }
+  };
+
+  const handleSaveAssignment = async () => {
+    if (!canMutate) return;
+    setBusyAction('assign');
+    try {
+      await updateStaffAssignmentApi(staff.id, {
+        venue: editVenue,
+        division: editDiv,
+        role: editRole
+      });
+      showToast('Penugasan staf diperbarui.', 'success');
+      if (onDataChanged) onDataChanged();
+    } catch (e) {
+      showToast(e.message || 'Gagal memperbarui penugasan', 'error');
+    } finally {
+      setBusyAction('');
+    }
+  };
+
+  const handleResetPin = async () => {
+    if (!canMutate) return;
+    const newPin = window.prompt(`Masukkan PIN baru 4 digit untuk ${staff.name}:`);
+    if (!newPin || !/^\d{4}$/.test(newPin.trim())) {
+      if (newPin !== null) showToast('PIN harus 4 digit angka.', 'error');
+      return;
+    }
+    setBusyAction('pin');
+    try {
+      await resetStaffPin(staff.id, newPin.trim());
+      showToast(`PIN ${staff.name} berhasil direset.`, 'success');
+      if (onDataChanged) onDataChanged();
+    } catch (e) {
+      showToast(e.message || 'Gagal reset PIN', 'error');
+    } finally {
+      setBusyAction('');
+    }
+  };
+
+  const handleForceCheckout = async () => {
+    if (!canMutate || !todayShift || todayShift.check_out_time) return;
+    if (!window.confirm(`Paksa absen pulang ${staff.name} sekarang?`)) return;
+    setBusyAction('force_out');
+    try {
+      await updateShiftRecord(todayShift.id, {
+        pin: adminPin,
+        checkoutTime: new Date().toISOString(),
+        status: 'COMPLETED',
+        reason: 'Absen pulang paksa oleh Manajer'
+      });
+      showToast('Absen pulang paksa berhasil.', 'success');
+      await loadStaffDetail();
+      if (onDataChanged) onDataChanged();
+    } catch (e) {
+      showToast(e.message || 'Gagal absen pulang paksa', 'error');
+    } finally {
+      setBusyAction('');
+    }
+  };
+
+  const handleDeleteTodayShift = async () => {
+    if (!canMutate || !todayShift) return;
+    if (!window.confirm(`Hapus shift hari ini milik ${staff.name}? Aksi ini tercatat di audit log.`)) return;
+    setBusyAction('del_shift');
+    try {
+      await deleteShift(todayShift.id);
+      showToast('Shift hari ini dihapus.', 'success');
+      await loadStaffDetail();
+      if (onDataChanged) onDataChanged();
+    } catch (e) {
+      showToast(e.message || 'Gagal menghapus shift', 'error');
+    } finally {
+      setBusyAction('');
+    }
+  };
+
+  const handleDeactivateStaff = async () => {
+    if (!canMutate) return;
+    if (!window.confirm(`Nonaktifkan akun ${staff.name}? Staf tidak akan bisa absen lagi.`)) return;
+    setBusyAction('deactivate');
+    try {
+      await toggleStaffStatus(staff.id, false);
+      showToast(`Akun ${staff.name} dinonaktifkan.`, 'success');
+      if (onDataChanged) onDataChanged();
+      if (onBack) onBack();
+    } catch (e) {
+      showToast(e.message || 'Gagal menonaktifkan akun', 'error');
+    } finally {
+      setBusyAction('');
+    }
+  };
+
+  if (!staff) return null;
+
+  return (
+    <div className="flex flex-col gap-4">
+      <button
+        type="button"
+        onClick={onBack}
+        className="inline-flex items-center gap-1.5 bg-transparent border-0 p-0 text-[12.5px] font-bold text-[#0A5C44] cursor-pointer hover:underline w-fit"
+      >
+        <ChevronLeft className="w-4 h-4" />
+        Kembali ke Data Staf
+      </button>
+
+      <div className="mc-card flex items-center gap-4 px-5 py-4 flex-wrap">
+        <span className="mc-ava" style={{ width: 52, height: 52, fontSize: 16 }}>
+          {getInitials(staff.name)}
+        </span>
+        <div className="flex-1 min-w-[220px]">
+          <h2 className="m-0 text-[18px] font-extrabold tracking-tight">{staff.name}</h2>
+          <div className="text-[12.5px] text-[#7A828E] mt-0.5">
+            <b className="text-[#3D434D] font-semibold">{staff.division || 'Staff'}</b> · {staff.venue || '-'} · ID {staff.id}
+          </div>
+        </div>
+        <div className="flex gap-2 flex-wrap items-center">
+          {todayShift && !todayShift.check_out_time ? (
+            <span className="mc-tag run"><span className="dot" />Bertugas</span>
+          ) : todayShift ? (
+            <span className="mc-tag done"><span className="dot" />Selesai hari ini</span>
+          ) : (
+            <span className="mc-tag off"><span className="dot" />Belum masuk</span>
+          )}
+          {canMutate && (
+            <>
+              <button type="button" onClick={handleResetPin} disabled={!!busyAction} className="mc-ghost">
+                <Edit3 className="w-3.5 h-3.5" />
+                Reset PIN
+              </button>
+              {todayShift && !todayShift.check_out_time && (
+                <button type="button" onClick={handleForceCheckout} disabled={!!busyAction} className="mc-ghost dng">
+                  Absen pulang paksa
+                </button>
+              )}
+              <button type="button" onClick={handleDeactivateStaff} disabled={!!busyAction} className="mc-ghost dng">
+                Nonaktifkan akun
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+
+      <div className="mc-grid">
+        {/* LEFT COLUMN: TIMELINE, 14-DAY HISTORY, AUDIT LOG */}
+        <div className="flex flex-col gap-4 min-w-0">
+          <div className="mc-card mc-panel">
+            <div className="mc-panel-head">
+              <span className="mc-lbl">Jejak hari ini — setiap langkah tercatat</span>
+              <span className="hint">Foto, lokasi, & verifikasi wajah</span>
+            </div>
+            {loading ? (
+              <p className="text-xs text-[#7A828E] py-4">Memuat jejak hari ini…</p>
+            ) : todaySteps.length === 0 ? (
+              <p className="text-xs text-[#7A828E] py-4">Belum ada catatan absensi untuk hari ini ({todayYmd}).</p>
+            ) : (
+              <ul className="mc-trail">
+                {todaySteps.map((st) => (
+                  <li key={st.id} className={st.cls}>
+                    <span className="tm">{st.time}</span>
+                    <span className="rail"><span className="pt" /></span>
+                    <div className="min-w-0">
+                      <div className="flex gap-2.5 items-start">
+                        {st.photo ? (
+                          <button
+                            type="button"
+                            onClick={() => onInspectPhoto && onInspectPhoto({ url: st.photo, title: `${staff.name} · ${st.title}` })}
+                            className="w-11 h-11 rounded-[9px] bg-[#E6E8EC] overflow-hidden shrink-0 border border-[#E6E8EC] cursor-pointer grid place-items-center"
+                            title="Lihat foto"
+                          >
+                            <Camera className="w-4 h-4 text-[#5A6B7C]" />
+                          </button>
+                        ) : (
+                          <span className="w-11 h-11 rounded-[9px] bg-[#F4F5F7] grid place-items-center text-[#5A6B7C] shrink-0">
+                            <Clock className="w-4 h-4" />
+                          </span>
+                        )}
+                        <div className="min-w-0">
+                          <b className="block text-[13px] font-bold">{st.title}</b>
+                          <small className="block text-[11.5px] text-[#7A828E] mt-0.5">{st.desc}</small>
+                        </div>
+                      </div>
+                      {st.chips.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5 mt-1.5">
+                          {st.chips.map((c, idx) => (
+                            <span
+                              key={idx}
+                              className="mc-num text-[10.5px] text-[#7A828E] bg-[#FAFBFC] border border-[#EEF0F3] rounded-[5px] px-1.5 py-0.5"
+                            >
+                              {c}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          <div className="mc-card mc-panel">
+            <div className="mc-panel-head">
+              <span className="mc-lbl">Riwayat 14 hari</span>
+              <span className="hint">Hijau tepat · kuning telat · abu off/belum</span>
+            </div>
+            <div className="grid grid-cols-7 gap-1.5 mt-1">
+              {days14.map((d) => (
+                <div key={d.ymd} className="border border-[#EEF0F3] rounded-lg py-1.5 text-center">
+                  <div className="text-[9.5px] font-bold text-[#A6ADB7] uppercase">{d.dn}</div>
+                  <div className="mc-num text-xs font-semibold mt-0.5">{d.dd}</div>
+                  <div
+                    className="w-[22px] h-1 rounded-full mx-auto mt-1.5"
+                    style={{
+                      background:
+                        d.st === 'ok'
+                          ? 'var(--mc-accent)'
+                          : d.st === 'late'
+                          ? '#E8A33D'
+                          : 'var(--mc-line)'
+                    }}
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="mc-card mc-panel">
+            <div className="mc-panel-head">
+              <span className="mc-lbl">Log aktivitas manajer atas staf ini</span>
+              <span className="hint">Perubahan tercatat permanen</span>
+            </div>
+            {auditLogs.length === 0 ? (
+              <p className="text-xs text-[#7A828E] py-3">Belum ada riwayat perubahan manajer.</p>
+            ) : (
+              <ul className="mc-trail">
+                {auditLogs.slice(0, 10).map((log, i) => (
+                  <li key={log.id || i} className="in">
+                    <span className="tm">{log.created_at ? formatWitaDateOnly(log.created_at).slice(0, 6) : '—'}</span>
+                    <span className="rail"><span className="pt" /></span>
+                    <div>
+                      <b className="block text-[13px] font-bold">{log.action || log.title || 'Aktivitas Manajer'}</b>
+                      <small className="block text-[11.5px] text-[#7A828E] mt-0.5">
+                        {log.actor || 'Manager'} · {log.reason || log.details || '-'}
+                      </small>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+
+        {/* RIGHT COLUMN: KONTROL PENUH STAF */}
+        <div className="flex flex-col gap-4 min-w-0">
+          <div className="mc-card p-4 flex flex-col gap-3.5">
+            <div className="mc-panel-head mb-0">
+              <span className="mc-lbl">Kontrol penuh staf</span>
+              <span className="hint">Semua aksi tercatat di audit log</span>
+            </div>
+
+            <div className="border border-[#EEF0F3] rounded-xl p-3">
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-xs font-extrabold">Jam shift hari ini</span>
+                {canMutate && todayShift && (
+                  <button type="button" onClick={handleSaveShiftTimes} disabled={!!busyAction} className="mc-ghost">
+                    Simpan
+                  </button>
+                )}
+              </div>
+              {!todayShift ? (
+                <p className="text-xs text-[#7A828E] py-1">Staf belum check-in hari ini.</p>
+              ) : (
+                <div className="space-y-2 text-xs">
+                  <div className="grid grid-cols-[110px_1fr] items-center gap-2">
+                    <label className="text-[#7A828E] font-semibold">Check-in</label>
+                    <input
+                      value={checkinInput}
+                      onChange={(e) => setCheckinInput(e.target.value)}
+                      disabled={!canMutate}
+                      placeholder="HH:MM"
+                      className="w-full px-2.5 py-1.5 border border-[#E6E8EC] rounded-lg bg-white mc-num"
+                    />
+                  </div>
+                  <div className="grid grid-cols-[110px_1fr] items-center gap-2">
+                    <label className="text-[#7A828E] font-semibold">Check-out</label>
+                    <input
+                      value={checkoutInput}
+                      onChange={(e) => setCheckoutInput(e.target.value)}
+                      disabled={!canMutate}
+                      placeholder="belum ada (HH:MM)"
+                      className="w-full px-2.5 py-1.5 border border-[#E6E8EC] rounded-lg bg-white mc-num"
+                    />
+                  </div>
+                  <div className="grid grid-cols-[110px_1fr] items-center gap-2">
+                    <label className="text-[#7A828E] font-semibold">Status telat</label>
+                    <select
+                      value={lateChoice}
+                      onChange={(e) => setLateChoice(e.target.value)}
+                      disabled={!canMutate}
+                      className="w-full px-2.5 py-1.5 border border-[#E6E8EC] rounded-lg bg-white"
+                    >
+                      <option value="CLEAR">Tepat waktu / Telat dibatalkan</option>
+                      <option value="KEEP">Telat</option>
+                    </select>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="border border-[#EEF0F3] rounded-xl p-3">
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-xs font-extrabold">Poin &amp; sanksi</span>
+              </div>
+              <div className="grid grid-cols-[110px_1fr] items-center gap-2 text-xs py-1">
+                <label className="text-[#7A828E] font-semibold">Saldo saat ini</label>
+                <span className="mc-num font-bold text-[#0A5C44]">
+                  {pointsBalance > 0 ? `+${pointsBalance}` : pointsBalance} poin
+                </span>
+              </div>
+              {canMutate && (
+                <div className="mt-2 flex gap-1.5 flex-wrap">
+                  <button
+                    type="button"
+                    onClick={() => handleQuickPoint(5, 'Apresiasi Manajer')}
+                    disabled={!!busyAction}
+                    className="mc-ghost acc"
+                  >
+                    +5 Apresiasi
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleQuickPoint(-3, 'Pelanggaran Operasional')}
+                    disabled={!!busyAction}
+                    className="mc-ghost dng"
+                  >
+                    −3 Pelanggaran
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowCustomPts((v) => !v)}
+                    className="mc-ghost"
+                  >
+                    Custom…
+                  </button>
+                </div>
+              )}
+              {showCustomPts && canMutate && (
+                <div className="mt-2.5 space-y-2 pt-2 border-t border-[#EEF0F3] text-xs">
+                  <input
+                    type="number"
+                    value={customPoints}
+                    onChange={(e) => setCustomPoints(e.target.value)}
+                    placeholder="Jumlah poin (mis. 10 atau -5)"
+                    className="w-full px-2.5 py-1.5 border border-[#E6E8EC] rounded-lg"
+                  />
+                  <input
+                    value={customPointReason}
+                    onChange={(e) => setCustomPointReason(e.target.value)}
+                    placeholder="Alasan pemberian/potongan poin"
+                    className="w-full px-2.5 py-1.5 border border-[#E6E8EC] rounded-lg"
+                  />
+                  <button
+                    type="button"
+                    disabled={!customPoints || !!busyAction}
+                    onClick={() => handleQuickPoint(Number(customPoints), customPointReason || 'Penyesuaian Manajer')}
+                    className="mc-ghost acc"
+                  >
+                    Simpan Poin
+                  </button>
+                </div>
+              )}
+            </div>
+
+            <div className="border border-[#EEF0F3] rounded-xl p-3">
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-xs font-extrabold">Penyesuaian hari kerja</span>
+                {canMutate && (
+                  <button type="button" onClick={handleSaveDayAdj} disabled={!!busyAction} className="mc-ghost">
+                    Simpan
+                  </button>
+                )}
+              </div>
+              <div className="space-y-2 text-xs">
+                <div className="grid grid-cols-[110px_1fr] items-center gap-2">
+                  <label className="text-[#7A828E] font-semibold">Penyesuaian</label>
+                  <div className="inline-flex items-center border border-[#E6E8EC] rounded-lg overflow-hidden w-fit">
+                    <button
+                      type="button"
+                      disabled={!canMutate}
+                      onClick={() => setAdjDaysInput((v) => v - 1)}
+                      className="w-8 h-8 border-0 bg-white font-bold cursor-pointer hover:bg-[#FAFBFC]"
+                    >
+                      −
+                    </button>
+                    <span className="min-w-[40px] text-center mc-num font-semibold border-x border-[#EEF0F3] py-1.5">
+                      {adjDaysInput > 0 ? `+${adjDaysInput}` : adjDaysInput}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={!canMutate}
+                      onClick={() => setAdjDaysInput((v) => v + 1)}
+                      className="w-8 h-8 border-0 bg-white font-bold cursor-pointer hover:bg-[#FAFBFC]"
+                    >
+                      +
+                    </button>
+                  </div>
+                </div>
+                <div className="grid grid-cols-[110px_1fr] items-center gap-2">
+                  <label className="text-[#7A828E] font-semibold">Alasan</label>
+                  <input
+                    value={adjReason}
+                    onChange={(e) => setAdjReason(e.target.value)}
+                    disabled={!canMutate}
+                    className="w-full px-2.5 py-1.5 border border-[#E6E8EC] rounded-lg bg-white"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="border border-[#EEF0F3] rounded-xl p-3">
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-xs font-extrabold">Izin &amp; cuti pending</span>
+              </div>
+              {pendingLeaves.length === 0 ? (
+                <p className="text-xs text-[#7A828E]">Tidak ada pengajuan izin pending.</p>
+              ) : (
+                <div className="space-y-2">
+                  {pendingLeaves.map((lv) => (
+                    <div key={lv.id} className="text-xs bg-[#FAFBFC] border border-[#EEF0F3] rounded-lg p-2.5 space-y-2">
+                      <div className="font-semibold text-[#171B21]">
+                        {lv.type || 'Izin'} · {lv.start_date} s/d {lv.end_date || lv.start_date}
+                      </div>
+                      <div className="text-[#7A828E]">{lv.reason || '-'}</div>
+                      {canMutate && (
+                        <div className="flex gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => handleReviewLeave(lv.id, 'APPROVED')}
+                            disabled={!!busyAction}
+                            className="mc-ghost acc"
+                          >
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            Setujui
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleReviewLeave(lv.id, 'REJECTED')}
+                            disabled={!!busyAction}
+                            className="mc-ghost dng"
+                          >
+                            <XCircle className="w-3.5 h-3.5" />
+                            Tolak
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="border border-[#EEF0F3] rounded-xl p-3">
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-xs font-extrabold">Akun &amp; penugasan</span>
+                {canMutate && (
+                  <button type="button" onClick={handleSaveAssignment} disabled={!!busyAction} className="mc-ghost">
+                    Simpan
+                  </button>
+                )}
+              </div>
+              <div className="space-y-2 text-xs">
+                <div className="grid grid-cols-[110px_1fr] items-center gap-2">
+                  <label className="text-[#7A828E] font-semibold">Divisi</label>
+                  <select
+                    value={editDiv}
+                    onChange={(e) => setEditDiv(e.target.value)}
+                    disabled={!canMutate}
+                    className="w-full px-2.5 py-1.5 border border-[#E6E8EC] rounded-lg bg-white"
+                  >
+                    {DIVISIONS.map((d) => (
+                      <option key={d} value={d}>{d}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="grid grid-cols-[110px_1fr] items-center gap-2">
+                  <label className="text-[#7A828E] font-semibold">Venue</label>
+                  <select
+                    value={editVenue}
+                    onChange={(e) => setEditVenue(e.target.value)}
+                    disabled={!canMutate}
+                    className="w-full px-2.5 py-1.5 border border-[#E6E8EC] rounded-lg bg-white"
+                  >
+                    {VENUES.map((v) => (
+                      <option key={v} value={v}>{v}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="grid grid-cols-[110px_1fr] items-center gap-2">
+                  <label className="text-[#7A828E] font-semibold">Role</label>
+                  <select
+                    value={editRole}
+                    onChange={(e) => setEditRole(e.target.value)}
+                    disabled={!canMutate}
+                    className="w-full px-2.5 py-1.5 border border-[#E6E8EC] rounded-lg bg-white"
+                  >
+                    <option value="staff">Staff</option>
+                    <option value="captain">Captain</option>
+                    <option value="supervisor">Supervisor</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            {canMutate && (
+              <div className="border border-[#F3C6C2] bg-[#FFF7F6] rounded-xl p-3">
+                <div className="text-xs font-extrabold text-[#D92D20] mb-2">Zona berbahaya</div>
+                <div className="flex gap-1.5 flex-wrap">
+                  {todayShift && !todayShift.check_out_time && (
+                    <button type="button" onClick={handleForceCheckout} disabled={!!busyAction} className="mc-ghost dng">
+                      Absen pulang paksa
+                    </button>
+                  )}
+                  {todayShift && (
+                    <button type="button" onClick={handleDeleteTodayShift} disabled={!!busyAction} className="mc-ghost dng">
+                      Hapus shift hari ini
+                    </button>
+                  )}
+                  <button type="button" onClick={handleDeactivateStaff} disabled={!!busyAction} className="mc-ghost dng">
+                    Nonaktifkan akun
+                  </button>
+                </div>
+                <small className="block mt-2 text-[11px] text-[#7A828E]">
+                  Semua aksi di zona ini tercatat permanen di audit log.
+                </small>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -27,18 +27,25 @@ import StaffAuditTab from './StaffAuditTab';
 import RosterAuditTab from './RosterAuditTab';
 import ExecutiveAnalyticsTab from './ExecutiveAnalyticsTab';
 import MasterSettingsTab from './MasterSettingsTab';
+import ManagerOverviewView from './ManagerOverviewView';
+import ManagerStaffDirectoryView from './ManagerStaffDirectoryView';
+import ManagerStaffTrailView from './ManagerStaffTrailView';
+import '../../styles/managerMockup.css';
 import { exportMonthlyPayrollReport, exportTimesheetToExcel } from '../../utils/excelExport';
 import { getShifts, getStats, getShiftSchedules, getStaffList, getLeaveRequests, getAnnouncements, getAnnouncementReaders, getPoints, getStaffDayAdjustments, subscribeRealtimeEvents, sendPresenceHeartbeat, authorizeEarlyCheckout, getManagerOvertimeLogs, createManagerOvertimeLog, getRosterSwaps, getPendingRosterApprovals, getRosterAudit, getStaffReports, getAdminStaffSuggestions, getManagerStaffBiodata } from '../../utils/api';
 import { getOperationalDateYMD, getOperationalYesterdayYMD, getWitaDateYMD, getAppNow, formatWitaDateTime, formatWitaTimeOnly, formatDuration } from '../../utils/time';
 import { resolveShift, computeShiftLateMinutes } from '../../utils/shiftResolver';
 import { showToast } from '../Common/Toast';
-import { LayoutDashboard, Users, Clock, Radio, Building2, Sparkles, Eye, ShieldAlert, Trophy, FileText, Megaphone, Activity, Award, Unlock, AlertCircle, Star, RefreshCw, Timer, FileSpreadsheet, X, Calendar, ArrowLeftRight, TrendingUp, ChevronDown, ChevronUp, Sliders } from 'lucide-react';
+import { LayoutDashboard, Users, Clock, Radio, Building2, Sparkles, Eye, ShieldAlert, Trophy, FileText, Megaphone, Activity, Award, Unlock, AlertCircle, Star, RefreshCw, Timer, FileSpreadsheet, X, Calendar, ArrowLeftRight, TrendingUp, ChevronDown, ChevronUp, Sliders, Menu } from 'lucide-react';
 
 export default function ManagerDashboard({ venueSettings, refreshSettings, adminAuth, isReadOnly = false, onOpenLeaderboard }) {
   const isStrictViewOnly = Boolean(adminAuth?.strictViewOnly);
-  // Tabs: 'AUDIT' | 'SCHEDULES' | 'STAFF' | 'TOILET'
-  const [activeTab, setActiveTab] = useState('AUDIT');
-  const [visitedTabs, setVisitedTabs] = useState(() => new Set(['AUDIT', 'LATE_REVIEW']));
+  // Tabs: 'OVERVIEW' | 'STAFF_DIRECTORY' | 'STAFF_TRAIL' | 'AUDIT' | 'SCHEDULES' | 'STAFF' | 'TOILET' ...
+  const [activeTab, setActiveTab] = useState('OVERVIEW');
+  const [visitedTabs, setVisitedTabs] = useState(() => new Set(['OVERVIEW', 'AUDIT', 'LATE_REVIEW']));
+  const [selectedTrailStaff, setSelectedTrailStaff] = useState(null);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [directoryStaffList, setDirectoryStaffList] = useState([]);
   const [pendingSwapsCount, setPendingSwapsCount] = useState(0);
   const [pendingRosterCount, setPendingRosterCount] = useState(0);
   const [onDutyExpanded, setOnDutyExpanded] = useState(false);
@@ -381,6 +388,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
         getRosterAudit({ startDate: currentOpToday, endDate: currentOpToday, venue: venue || 'ALL' }).catch(() => null),
         Promise.all(adjMonthKeys.map((ym) => getStaffDayAdjustments(ym).catch(() => ({ adjustments: [] }))))
       ]);
+      setDirectoryStaffList(Array.isArray(staffListData) ? staffListData : []);
 
       const nowWitaParts = (() => {
         const parts = new Intl.DateTimeFormat('en-CA', {
@@ -827,210 +835,294 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
     }
   }, [isReadOnly, activeTab]);
 
+  const handleOpenStaffTrail = (staffObj) => {
+    if (!staffObj) return;
+    setSelectedTrailStaff(staffObj);
+    setActiveTab('STAFF_TRAIL');
+    setMobileNavOpen(false);
+  };
+
   return (
-    <div className="warm-light-scope max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-      <div className="no-print space-y-6">
+    <div className="mc-root min-h-screen px-3 sm:px-6 py-4 sm:py-6">
+      <div className="no-print max-w-[1280px] mx-auto space-y-4">
         {/* View Only Mode Notification Banner */}
         {isReadOnly && (
-          <div className="bg-white border border-[#E7E5DE] text-[#18181B] p-4 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs animate-fade-in">
+          <div className="bg-white border border-[#E6E8EC] text-[#171B21] p-3.5 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
             <div className="flex items-center space-x-3">
-              <div className="w-10 h-10 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center shrink-0">
+              <div className="w-9 h-9 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center shrink-0">
                 <Eye className="w-5 h-5 stroke-[2]" />
               </div>
               <div>
                 <div className="flex items-center space-x-2">
-                  <span className="text-sm font-bold text-[#18181B]">
+                  <span className="text-sm font-bold text-[#171B21]">
                     {isStrictViewOnly ? 'Mode View Only (Divisi View Only)' : 'Mode Pengawas (Assistant Manager)'}
                   </span>
-                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold uppercase bg-[#F3F2ED] text-[#52524B] border border-[#E5E3DC]">
+                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold uppercase bg-[#F4F5F7] text-[#3D434D] border border-[#E6E8EC]">
                     Read Only
                   </span>
                 </div>
-                <p className="text-xs text-[#71716A] font-medium mt-0.5">
-                  Login: <span className="font-semibold text-[#18181B]">{adminAuth?.staffName || 'Assistant Manager'}</span> •{' '}
+                <p className="text-xs text-[#7A828E] font-medium mt-0.5">
+                  Login: <span className="font-semibold text-[#171B21]">{adminAuth?.staffName || 'Assistant Manager'}</span> •{' '}
                   {isStrictViewOnly
-                    ? 'Akses khusus melihat seluruh laporan, data dashboard Manager, dan Export Excel. Tidak dapat mengedit, menyetujui, menghapus, atau masuk pengaturan divisi & staff.'
-                    : 'Khusus monitoring laporan absensi, perizinan, dan pemberian poin. Akses pengaturan sistem dinonaktifkan.'}
+                    ? 'Akses khusus melihat laporan dan Export Excel.'
+                    : 'Khusus monitoring laporan absensi, perizinan, dan poin.'}
                 </p>
               </div>
-            </div>
-            <div className="text-[11px] font-semibold text-[#52524B] bg-[#FAF9F6] px-3 py-1.5 rounded-xl border border-[#E7E5DE] self-start sm:self-auto">
-              Akses Pengawasan
             </div>
           </div>
         )}
 
-        {/* Navigation Tabs Bar - Warm Light Sidebar & Mobile Nav */}
+        {/* Mockup Shell: 236px Sidebar + Main Column */}
         {(() => {
-          const UNIFORM_BADGE_CLS = 'bg-rose-100 text-rose-700 border border-rose-200';
           const tabGroups = [
             {
-              key: 'OPS',
-              label: 'Operasional & Roster',
-              badge: pendingSwapsCount + pendingRosterCount,
+              key: 'UTAMA',
+              label: '',
               items: [
-                { id: 'AUDIT', icon: LayoutDashboard, label: 'Riwayat & Audit Shift' },
-                ...(!isReadOnly && !isStrictViewOnly ? [{ id: 'ANALYTICS', icon: TrendingUp, label: 'Executive Analytics' }] : []),
-                { id: 'ROSTER_SUMMARY', icon: FileSpreadsheet, label: 'Rangkuman Roster (1-Klik)' },
-                { id: 'ROSTER', icon: Calendar, label: 'Roster & Auto-Audit', badge: pendingRosterCount, badgeCls: UNIFORM_BADGE_CLS },
-                { id: 'SWAPS', icon: ArrowLeftRight, label: 'Tukar Shift', badge: pendingSwapsCount, badgeCls: UNIFORM_BADGE_CLS },
+                { id: 'OVERVIEW', icon: LayoutDashboard, label: 'Ringkasan' },
+                { id: 'STAFF_DIRECTORY', icon: Users, label: 'Staf' },
+                { id: 'ROSTER', icon: Calendar, label: 'Roster', badge: pendingRosterCount },
+                { id: 'AUDIT', icon: ShieldAlert, label: 'Anomali & Audit' },
+                { id: 'LATE_REVIEW', icon: AlertCircle, label: 'Review Telat', badge: pendingLateCount },
                 { id: 'STAFF_AUDIT', icon: Users, label: 'Audit Staff' }
               ]
             },
             {
-              key: 'REVIEW',
-              label: 'Review & Perizinan',
-              badge: pendingLateCount + pendingLeaveCount + pendingOvertimeCount,
+              key: 'OPS',
+              label: 'Operasional',
               items: [
-                { id: 'LATE_REVIEW', icon: AlertCircle, label: 'Review Telat', badge: pendingLateCount, badgeCls: UNIFORM_BADGE_CLS },
-                { id: 'LEAVE', icon: FileText, label: 'Perizinan & Cuti', badge: pendingLeaveCount, badgeCls: UNIFORM_BADGE_CLS },
-                { id: 'OVERTIME', icon: Timer, label: 'Lembur', badge: pendingOvertimeCount, badgeCls: UNIFORM_BADGE_CLS }
-              ]
-            },
-            {
-              key: 'QUALITY',
-              label: 'Toilet, Point & Kuis',
-              badge: pendingPointsCount + pendingReportsCount,
-              items: [
-                { id: 'TOILET', icon: Sparkles, label: 'Kebersihan Toilet (QR)' },
-                { id: 'POINT', icon: Award, label: 'Point', badge: pendingPointsCount, badgeCls: UNIFORM_BADGE_CLS },
-                { id: 'REPORTS', icon: ShieldAlert, label: 'Aduan, Ide & Bintang', badge: pendingReportsCount, badgeCls: UNIFORM_BADGE_CLS },
-                { id: 'QUIZ', icon: Trophy, label: 'History Kuis (LC)' }
+                { id: 'LEAVE', icon: FileText, label: 'Izin & Cuti', badge: pendingLeaveCount },
+                { id: 'OVERTIME', icon: Timer, label: 'Lembur', badge: pendingOvertimeCount },
+                { id: 'POINT', icon: Award, label: 'Poin & Sanksi', badge: pendingPointsCount },
+                { id: 'SWAPS', icon: ArrowLeftRight, label: 'Tukar Shift', badge: pendingSwapsCount },
+                { id: 'TOILET', icon: Sparkles, label: 'Toilet QR' },
+                { id: 'REPORTS', icon: Star, label: 'Aduan & Saran', badge: pendingReportsCount },
+                { id: 'QUIZ', icon: Trophy, label: 'History Kuis' },
+                { id: 'ROSTER_SUMMARY', icon: FileSpreadsheet, label: 'Rangkuman Roster' }
               ]
             },
             ...(!isReadOnly
               ? [{
-                  key: 'SETTINGS',
-                  label: 'Pengaturan & Sistem',
-                  badge: 0,
+                  key: 'SISTEM',
+                  label: 'Sistem',
                   items: [
+                    ...(!isStrictViewOnly ? [{ id: 'ANALYTICS', icon: TrendingUp, label: 'Executive Analytics' }] : []),
                     { id: 'SCHEDULES', icon: Clock, label: 'Divisi & Jam Kerja' },
-                    { id: 'STAFF', icon: Users, label: 'Pengaturan Staff & Captain' },
+                    { id: 'STAFF', icon: Users, label: 'Pengaturan Staff' },
                     { id: 'MONITORING', icon: Activity, label: 'Monitoring' },
-                    { id: 'MASTER_SETTINGS', icon: Sliders, label: 'Master Settings' }
+                    { id: 'MASTER_SETTINGS', icon: Sliders, label: 'Pengaturan' }
                   ]
                 }]
               : [])
           ];
 
-          const currentGroup = tabGroups.find((g) => g.items.some((t) => t.id === activeTab)) || tabGroups[0];
+          const allItems = tabGroups.flatMap((g) => g.items);
+          const currentItem =
+            activeTab === 'STAFF_TRAIL'
+              ? { label: `Jejak & Kontrol Staf — ${selectedTrailStaff?.name || 'Staf'}` }
+              : allItems.find((t) => t.id === activeTab) || { label: 'Ringkasan Operasional' };
 
-          return (
-            <div className="flex flex-col lg:flex-row gap-6 items-start">
-              {/* LEFT SIDEBAR (Desktop) */}
-              <aside className="hidden lg:flex flex-col w-64 shrink-0 sticky top-20 max-h-[calc(100vh-6rem)] overflow-y-auto overscroll-contain bg-white border border-[#E7E5DE] rounded-2xl p-3.5 shadow-[0_1px_2px_rgba(20,20,19,0.04),0_8px_24px_-12px_rgba(20,20,19,0.06)] space-y-3.5">
-                <div className="flex items-center justify-between px-2 pt-1 pb-2 border-b border-[#EFECE4]">
-                  <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#71716A]">
-                    Menu Navigasi
-                  </span>
-                  <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-[10px] font-mono font-semibold text-emerald-700">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                    Live
-                  </span>
-                </div>
-
-                {tabGroups.map((grp) => (
-                  <div key={grp.key} className="space-y-1">
-                    <div className="px-2.5 py-1 text-[10.5px] font-semibold uppercase tracking-wider text-[#8E8E86]">
-                      <span>{grp.label}</span>
-                    </div>
-                    <div className="space-y-0.5">
-                      {grp.items.map((tab) => {
-                        const Icon = tab.icon;
-                        const isActive = activeTab === tab.id;
-                        return (
-                          <button
-                            key={tab.id}
-                            type="button"
-                            onClick={() => setActiveTab(tab.id)}
-                            className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-                              isActive
-                                ? 'bg-[#18181B] text-white shadow-xs'
-                                : 'text-[#52524B] hover:text-[#18181B] hover:bg-[#FAF9F6]'
-                            }`}
-                          >
-                            <span className="flex items-center gap-2.5 min-w-0">
-                              <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-white' : 'text-[#71716A]'}`} />
-                              <span className="truncate">{tab.label}</span>
-                            </span>
-                            {tab.badge > 0 && (
-                              <span className={`ml-1.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9.5px] font-black shrink-0 transition ${
-                                isActive ? 'bg-white text-blue-700 shadow-sm' : UNIFORM_BADGE_CLS
-                              }`}>
-                                <span className={`w-1.5 h-1.5 rounded-full animate-pulse ${isActive ? 'bg-blue-600' : 'bg-rose-400'}`} />
-                                {tab.badge}
-                              </span>
-                            )}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                ))}
-              </aside>
-
-              {/* MOBILE COMPACT NAV (< lg) */}
-              <div className="lg:hidden w-full space-y-2">
-                <div className="flex overflow-x-auto gap-1.5 pb-1 no-scrollbar">
-                  {tabGroups.map((grp) => {
-                    const isGrpActive = grp.key === currentGroup.key;
-                    return (
-                      <button
-                        key={grp.key}
-                        type="button"
-                        onClick={() => {
-                          if (!grp.items.some((t) => t.id === activeTab)) {
-                            setActiveTab(grp.items[0].id);
-                          }
-                        }}
-                        className={`shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border transition cursor-pointer ${
-                          isGrpActive
-                            ? 'bg-[#18181B] text-white border-[#18181B]'
-                            : 'bg-white text-[#52524B] border-[#E7E5DE]'
-                        }`}
-                      >
-                        <span>{grp.label}</span>
-                        {grp.badge > 0 && (
-                          <span className="px-1.5 py-0.2 rounded-full bg-amber-100 text-amber-900 text-[9.5px] font-bold">
-                            {grp.badge}
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-                <div className="flex overflow-x-auto gap-1.5 pb-1 no-scrollbar">
-                  {currentGroup.items.map((tab) => {
+          const renderNavList = (onSelectExtra) => (
+            <nav className="mc-nav">
+              {tabGroups.map((grp) => (
+                <React.Fragment key={grp.key}>
+                  {grp.label && <div className="mc-nav-sec">{grp.label}</div>}
+                  {grp.items.map((tab) => {
                     const Icon = tab.icon;
-                    const isActive = activeTab === tab.id;
+                    const isActive =
+                      activeTab === tab.id || (activeTab === 'STAFF_TRAIL' && tab.id === 'STAFF_DIRECTORY');
                     return (
                       <button
                         key={tab.id}
                         type="button"
-                        onClick={() => setActiveTab(tab.id)}
-                        className={`shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition cursor-pointer border ${
-                          isActive
-                            ? 'bg-[#18181B] text-white border-[#18181B] shadow-xs'
-                            : 'bg-white text-[#52524B] hover:text-[#18181B] border-[#E7E5DE]'
-                        }`}
+                        onClick={() => {
+                          setActiveTab(tab.id);
+                          if (onSelectExtra) onSelectExtra();
+                        }}
+                        className={`mc-nav-btn ${isActive ? 'on' : ''}`}
                       >
-                        <Icon className="w-3.5 h-3.5" />
-                        <span>{tab.label}</span>
-                        {tab.badge > 0 && (
-                          <span className={`px-1.5 py-0.2 rounded-full text-[9.5px] font-bold ${
-                            isActive ? 'bg-white text-[#18181B]' : tab.badgeCls
-                          }`}>
-                            {tab.badge}
-                          </span>
-                        )}
+                        <Icon className="w-[17px] h-[17px] shrink-0" style={{ color: isActive ? '#fff' : '#7A828E' }} />
+                        <span className="truncate">{tab.label}</span>
+                        {tab.badge > 0 && <span className="mc-bdg">{tab.badge}</span>}
                       </button>
                     );
                   })}
-                </div>
-              </div>
+                </React.Fragment>
+              ))}
+            </nav>
+          );
 
-              {/* MAIN CONTENT COLUMN */}
-              <div className="flex-1 min-w-0 w-full space-y-6">
+          const managerName = adminAuth?.staffName || 'Ryan Gerrit';
+          const managerRole = isReadOnly ? 'Assistant Manager' : 'Operational Manager';
+          const managerInitials = managerName
+            .split(/\s+/)
+            .slice(0, 2)
+            .map((p) => p[0]?.toUpperCase() || '')
+            .join('') || 'MG';
+
+          return (
+            <div className="mc-shell">
+              {/* LEFT SIDEBAR (Desktop) */}
+              <aside className="mc-side">
+                <div className="mc-brand">
+                  <div className="mc-mark">JP</div>
+                  <div>
+                    <div className="mc-t">Manager Console</div>
+                    <div className="mc-s">LuckyCat · JP Karaoke</div>
+                  </div>
+                </div>
+                {renderNavList()}
+                <div className="mc-side-foot">
+                  <div className="mc-user">
+                    <div className="mc-ava">{managerInitials}</div>
+                    <div className="min-w-0">
+                      <div className="text-[12.5px] font-bold leading-tight truncate">{managerName}</div>
+                      <div className="text-[10.5px] text-[#7A828E] truncate">{managerRole}</div>
+                    </div>
+                  </div>
+                </div>
+              </aside>
+
+              {/* MOBILE DRAWER */}
+              {mobileNavOpen && (
+                <div className="fixed inset-0 z-50 lg:hidden flex">
+                  <div className="fixed inset-0 bg-black/30" onClick={() => setMobileNavOpen(false)} />
+                  <div className="relative z-10 w-64 max-w-[82vw] bg-white h-full flex flex-col border-r border-[#E6E8EC]">
+                    <div className="mc-brand justify-between border-b border-[#EEF0F3]">
+                      <div className="flex items-center gap-2.5">
+                        <div className="mc-mark">JP</div>
+                        <div>
+                          <div className="mc-t">Manager Console</div>
+                          <div className="mc-s">LuckyCat · JP Karaoke</div>
+                        </div>
+                      </div>
+                      <button type="button" onClick={() => setMobileNavOpen(false)} className="mc-iconbtn">
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+                    {renderNavList(() => setMobileNavOpen(false))}
+                  </div>
+                </div>
+              )}
+
+              {/* MAIN COLUMN */}
+              <div className="mc-main">
+                <header className="mc-top">
+                  <button
+                    type="button"
+                    onClick={() => setMobileNavOpen(true)}
+                    className="mc-iconbtn lg:hidden"
+                    title="Menu"
+                  >
+                    <Menu className="w-4 h-4" />
+                  </button>
+                  <div className="min-w-0">
+                    <div className="mc-tt truncate">
+                      {activeTab === 'OVERVIEW' ? 'Ringkasan Operasional' : currentItem.label}
+                    </div>
+                    <div className="mc-td">
+                      {getOperationalDateYMD()} · LuckyCat &amp; JP Karaoke
+                    </div>
+                  </div>
+                  <div className="mc-top-right">
+                    <span className="mc-chip hidden sm:inline-flex">
+                      <span className="dotg" />
+                      Live · {shifts.filter((s) => !s.check_out_time).length} bertugas
+                    </span>
+                    <select
+                      value={venue}
+                      onChange={(e) => setVenue(e.target.value)}
+                      className="px-2.5 py-1.5 rounded-[10px] border border-[#E6E8EC] bg-white text-[12.5px] font-semibold text-[#3D434D] cursor-pointer"
+                    >
+                      <option value="ALL">Semua Venue</option>
+                      <option value="LuckyCat">LuckyCat</option>
+                      <option value="JP Karaoke">JP Karaoke</option>
+                    </select>
+                    <button
+                      type="button"
+                      onClick={handleOpenExportModal}
+                      disabled={isExporting}
+                      className="mc-ghost"
+                      title="Export Excel"
+                    >
+                      <FileSpreadsheet className="w-3.5 h-3.5" />
+                      <span className="hidden sm:inline">{isExporting ? 'Menyiapkan…' : 'Export Excel'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAnnouncementInitialTab('LIST');
+                        setAnnouncementsModalOpen(true);
+                      }}
+                      className="mc-ghost"
+                      title="Pengumuman"
+                    >
+                      <Megaphone className="w-3.5 h-3.5" />
+                      <span className="hidden md:inline">Pengumuman</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => loadData()}
+                      className="mc-iconbtn"
+                      title="Sinkron data"
+                    >
+                      <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+                    </button>
+                  </div>
+                </header>
+
+                <div className="mc-content space-y-6">
+                  {/* Tab 0: OVERVIEW (Ringkasan Operasional) */}
+                  {activeTab === 'OVERVIEW' && (
+                    <ManagerOverviewView
+                      shifts={shifts}
+                      allStaffList={directoryStaffList}
+                      mangkirAlerts={mangkirAlerts}
+                      approvedLeaveTodayKeys={approvedLeaveTodayKeys}
+                      pendingLateCount={pendingLateCount}
+                      pendingLeaveCount={pendingLeaveCount}
+                      pendingOvertimeCount={pendingOvertimeCount}
+                      pendingPointsCount={pendingPointsCount}
+                      pendingSwapsCount={pendingSwapsCount}
+                      venue={venue}
+                      onOpenStaffTrail={handleOpenStaffTrail}
+                      onEditShift={(s) => setEditingShift(s)}
+                      onNavigateTab={(tabId) => setActiveTab(tabId)}
+                    />
+                  )}
+
+                  {/* Tab 0b: STAFF_DIRECTORY (Data Staf) */}
+                  {activeTab === 'STAFF_DIRECTORY' && (
+                    <ManagerStaffDirectoryView
+                      shifts={shifts}
+                      venue={venue}
+                      isReadOnly={isReadOnly || isStrictViewOnly}
+                      onOpenStaffTrail={handleOpenStaffTrail}
+                      onNavigateTab={(tabId) => setActiveTab(tabId)}
+                    />
+                  )}
+
+                  {/* Tab 0c: STAFF_TRAIL (Jejak & Kontrol Staf) */}
+                  {activeTab === 'STAFF_TRAIL' && selectedTrailStaff && (
+                    <ManagerStaffTrailView
+                      staff={selectedTrailStaff}
+                      shifts={shifts}
+                      adminPin={adminAuth?.pin || ''}
+                      isReadOnly={isReadOnly}
+                      isStrictViewOnly={isStrictViewOnly}
+                      onBack={() => setActiveTab('STAFF_DIRECTORY')}
+                      onDataChanged={() => {
+                        loadData();
+                        loadPendingLeaveCount();
+                      }}
+                      onInspectPhoto={({ url, title }) =>
+                        setInspectData({
+                          shift: { staff_name: title, check_in_photo_url: url, check_in_time: new Date().toISOString() },
+                          type: 'checkin'
+                        })
+                      }
+                    />
+                  )}
 
         {/* Tab 1: AUDIT (Preserved in DOM for instant 0ms switching) */}
         <div className={activeTab === 'AUDIT' ? 'space-y-6 block' : 'hidden'}>
@@ -1823,6 +1915,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
             />
           </div>
         )}
+                </div>
               </div>
             </div>
           );
