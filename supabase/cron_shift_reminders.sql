@@ -10,7 +10,7 @@ select cron.schedule(
   '*/10 * * * *',
   $$
   select net.http_post(
-    url := 'https://<YOUR-DOMAIN>/api/cron/shift-reminders',
+    url := 'https://absensi-jplc.vercel.app/api/cron/shift-reminders',
     headers := '{"Content-Type":"application/json"}'::jsonb,
     body := '{}'::jsonb
   );
