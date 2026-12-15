@@ -196,8 +196,17 @@ export default function ManagerStaffDirectoryView({
       ).length;
 
       const myPoints = pointsList
-        .filter((p) => String(p.staff_id) === idStr || (uuidStr && String(p.staff_id) === uuidStr))
-        .reduce((acc, p) => acc + (Number(p.points) || 0), 0);
+        .filter(
+          (p) =>
+            String(p.staff_id) === idStr ||
+            String(p.staff_uuid || '') === idStr ||
+            (uuidStr && (String(p.staff_id) === uuidStr || String(p.staff_uuid || '') === uuidStr))
+        )
+        .reduce((acc, p) => {
+          const val = Number(p.points) || 0;
+          const signed = String(p.point_type || '').toUpperCase() === 'VIOLATION' ? -Math.abs(val) : val;
+          return acc + signed;
+        }, 0);
 
       const streak = streaksMap[idStr]?.current_streak ?? streaksMap[uuidStr]?.current_streak ?? 0;
 

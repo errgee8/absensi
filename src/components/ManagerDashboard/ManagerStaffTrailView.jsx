@@ -195,7 +195,12 @@ export default function ManagerStaffTrailView({
   }, [todayShift]);
 
   const pointsBalance = useMemo(
-    () => staffPoints.reduce((sum, p) => sum + (Number(p.points) || 0), 0),
+    () =>
+      staffPoints.reduce((sum, p) => {
+        const val = Number(p.points) || 0;
+        const signed = String(p.point_type || '').toUpperCase() === 'VIOLATION' ? -Math.abs(val) : val;
+        return sum + signed;
+      }, 0),
     [staffPoints]
   );
 
@@ -338,7 +343,8 @@ export default function ManagerStaffTrailView({
     try {
       await createStaffPoint({
         staffId: staff.id,
-        points: pts,
+        points: pts > 0 ? `+${pts}` : pts,
+        pointType: pts > 0 ? 'PLUS' : 'VIOLATION',
         reason,
         pin: adminPin
       });
