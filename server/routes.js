@@ -3929,8 +3929,12 @@ router.post('/checkout', async (req, res) => {
 });
 
 // 14. Manager Shifts List with Advanced Filters
+let lastShiftAuditAt = 0;
 router.get('/shifts', async (req, res) => {
-  await auditOpenShifts();
+  if (Date.now() - lastShiftAuditAt > 60000) {
+    lastShiftAuditAt = Date.now();
+    await auditOpenShifts();
+  }
 
   // Primary: Supabase Cloud (authoritative & persistent across serverless containers)
   if (isSupabaseConfigured) {

@@ -110,7 +110,7 @@ const SIGNED_URL_CACHE_BUFFER_MS = 10 * 60 * 1000;
 const signedPhotoCache = new Map();
 
 // High-performance In-Memory Settings Cache (reduces Vercel latency and DB roundtrips)
-const SETTING_CACHE_TTL_MS = 60 * 1000; // 60s TTL
+const SETTING_CACHE_TTL_MS = 20 * 1000;
 const settingCache = new Map();
 
 export function extractAttendancePhotoPath(url) {
@@ -1634,6 +1634,7 @@ export const cloudDb = {
       .maybeSingle();
 
     const list = Array.isArray(data?.value) ? data.value : [];
+    if (list.some(r => String(r.id) === String(newRequest.id))) return newRequest;
     const updatedList = [newRequest, ...list];
 
     const { error } = await supabase
