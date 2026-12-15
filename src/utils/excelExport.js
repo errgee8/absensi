@@ -281,21 +281,22 @@ function buildVenuePayrollSheet({
 
     (leaveRequests || []).forEach((req) => {
       if (!matchesStaff(req)) return;
-      if (req.status !== 'APPROVED') return;
+      const stUpper = String(req.status || '').toUpperCase();
+      if (stUpper !== 'APPROVED' && stUpper !== 'ADJUSTED') return;
 
-      const sYmd = String(req.start_date || '').slice(0, 10);
-      const eYmd = String(req.end_date || sYmd).slice(0, 10);
+      const sYmd = String(req.approved_start_date || req.start_date || '').slice(0, 10);
+      const eYmd = String(req.approved_end_date || req.end_date || sYmd).slice(0, 10);
       const overlapsRange = (!periodStart || eYmd >= periodStart) && (!periodEnd || sYmd <= periodEnd);
       if (!overlapsRange) return;
 
-      const days = Number(req.requested_days || req.days || 1);
+      if (req.category === 'EARLY_DEPARTURE' || req.type === 'PULANG_AWAL' || req.type === 'TELAT') return;
+      const days = Number(req.approved_days ?? req.requested_days ?? req.days ?? 1);
       const kind = req.category === 'SAKIT' ? 'Sakit' : req.type === 'CUTI' ? 'Cuti' : (req.category === 'IZIN_PULANG_AWAL' ? 'Pulang Awal' : 'Izin');
-      if (req.category === 'EARLY_DEPARTURE') return;
 
       totalIzinDays += days;
-      const dateLabel = req.end_date && req.end_date !== req.start_date
-        ? `${formatWitaDateOnly(req.start_date)}–${formatWitaDateOnly(req.end_date)}`
-        : formatWitaDateOnly(req.start_date);
+      const dateLabel = eYmd && eYmd !== sYmd
+        ? `${formatWitaDateOnly(sYmd)}–${formatWitaDateOnly(eYmd)}`
+        : formatWitaDateOnly(sYmd);
       leaveDetails.push(`• ${dateLabel}: ${kind} (${days} hr)`);
     });
 
