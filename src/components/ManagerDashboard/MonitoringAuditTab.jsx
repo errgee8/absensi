@@ -72,12 +72,12 @@ export default function MonitoringAuditTab({ adminAuth, isReadOnly = false }) {
 
   useEffect(() => {
     loadData();
-    // Auto-refresh periodically only while tab is active and visible (60s throttled)
+    // Auto-refresh periodically only while tab is active and visible (5m throttled to save egress)
     const interval = setInterval(() => {
       if (!document.hidden) {
         loadData(true);
       }
-    }, 60000);
+    }, 300000);
     return () => clearInterval(interval);
   }, [loadData]);
 

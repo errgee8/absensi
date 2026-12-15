@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import crypto from 'crypto';
 import dotenv from 'dotenv';
 import { getPointCycleInfo } from './shifts.js';
 import { getCanonicalSettingKey, APP_SETTINGS_KEYS } from './settingsKeys.js';
@@ -56,18 +57,59 @@ if (isSupabaseConfigured) {
   console.log('ℹ️ Supabase credentials not found in .env. Running on local SQLite database.');
 }
 
+async function uploadPhotoToCloudinary(base64Data, filenamePrefix = 'selfie') {
+  const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
+  const apiKey = process.env.CLOUDINARY_API_KEY;
+  const apiSecret = process.env.CLOUDINARY_API_SECRET;
+  if (!cloudName || !apiKey || !apiSecret) return null;
+  if (!base64Data || !base64Data.startsWith('data:image')) return null;
+
+  const timestamp = Math.floor(Date.now() / 1000);
+  const folder = 'attendance_photos';
+  const cleanPrefix = String(filenamePrefix || 'selfie').replace(/[^a-zA-Z0-9_-]/g, '');
+  const publicId = `${cleanPrefix}_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`;
+  const sigStr = `folder=${folder}&public_id=${publicId}&timestamp=${timestamp}${apiSecret}`;
+  const signature = crypto.createHash('sha1').update(sigStr).digest('hex');
+
+  const form = new URLSearchParams();
+  form.append('file', base64Data);
+  form.append('api_key', apiKey);
+  form.append('timestamp', String(timestamp));
+  form.append('folder', folder);
+  form.append('public_id', publicId);
+  form.append('signature', signature);
+
+  const res = await fetch(`https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/image/upload`, {
+    method: 'POST',
+    body: form
+  });
+  const data = await res.json();
+  if (!res.ok || !data?.secure_url) {
+    throw new Error(data?.error?.message || 'Cloudinary upload failed');
+  }
+  return data.secure_url;
+}
+
 /**
- * Uploads a base64 encoded photo to Supabase Storage bucket 'attendance-photos'
+ * Uploads a base64 encoded photo to Cloudinary (primary, 0 Supabase egress)
+ * or falls back to Supabase Storage bucket 'attendance-photos'
  * @param {string} base64Data 
  * @param {string} filenamePrefix 
  * @returns {Promise<string>} Public HTTPS URL of the uploaded image
  */
 export async function uploadPhotoToSupabase(base64Data, filenamePrefix = 'selfie') {
-  if (!isSupabaseConfigured || !supabase) {
+  if (!base64Data || !base64Data.startsWith('data:image')) {
     return null;
   }
 
-  if (!base64Data || !base64Data.startsWith('data:image')) {
+  try {
+    const cloudinaryUrl = await uploadPhotoToCloudinary(base64Data, filenamePrefix);
+    if (cloudinaryUrl) return cloudinaryUrl;
+  } catch (err) {
+    console.warn('Cloudinary attendance upload fallback to Supabase:', err.message);
+  }
+
+  if (!isSupabaseConfigured || !supabase) {
     return null;
   }
 
@@ -109,8 +151,8 @@ const SIGNED_URL_TTL_SECONDS = 3600;
 const SIGNED_URL_CACHE_BUFFER_MS = 10 * 60 * 1000;
 const signedPhotoCache = new Map();
 
-// High-performance In-Memory Settings Cache (reduces Vercel latency and DB roundtrips)
-const SETTING_CACHE_TTL_MS = 20 * 1000;
+// High-performance In-Memory Settings Cache (reduces Vercel latency and Supabase egress)
+const SETTING_CACHE_TTL_MS = 120 * 1000;
 const settingCache = new Map();
 
 export function extractAttendancePhotoPath(url) {

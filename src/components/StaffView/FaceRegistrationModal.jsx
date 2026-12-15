@@ -2,7 +2,6 @@ import React, { useRef, useState, useEffect } from 'react';
 import { Camera, X, CheckCircle2, AlertTriangle, RefreshCw, Smartphone, ShieldCheck, Upload, Sparkles, Eye } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { registerStaffBiometrics } from '../../utils/api';
-import { uploadAttendancePhotoClient } from '../../utils/supabaseClient';
 import DevicePermissionModal from './DevicePermissionModal';
 
 export default function FaceRegistrationModal({
@@ -204,14 +203,7 @@ export default function FaceRegistrationModal({
     } catch {}
 
     try {
-      // 1. Offload storage upload directly to client Supabase Storage when possible (super fast, prevents serverless function duration & memory limits)
-      let photoRef = photoBase64;
-      try {
-        const directUrl = await uploadAttendancePhotoClient(photoBase64, `biometric_${staff.id || 'staff'}`);
-        if (directUrl) photoRef = directUrl;
-      } catch (errUpload) {
-        console.warn('Client direct biometric upload note:', errUpload);
-      }
+      const photoRef = photoBase64;
 
       // 2. Call server endpoint with timeout race guard (never hang user)
       const registerPromise = registerStaffBiometrics(staff.id, {

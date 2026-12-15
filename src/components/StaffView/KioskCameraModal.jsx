@@ -3,7 +3,6 @@ import { Camera, X, CheckCircle2, AlertCircle, RefreshCw, Smartphone, Loader2, S
 import confetti from 'canvas-confetti';
 import { captureAndWatermark, watermarkFile } from '../../utils/watermark';
 import { checkIn, checkOut, startBreak, endBreak } from '../../utils/api';
-import { uploadAttendancePhotoClient } from '../../utils/supabaseClient';
 import { isWithinGeofence, calculateDistanceMeters } from '../../utils/distance';
 import { getAppNow } from '../../utils/time';
 import { enqueueOfflineAction } from '../../utils/offlineQueue';
@@ -305,24 +304,8 @@ export default function KioskCameraModal({
       const currentLat = userLocation?.lat ?? venueLat;
       const currentLng = userLocation?.lng ?? venueLng;
 
-      // Offload storage upload directly to client Supabase Storage when possible (reduces server function memory & duration)
-      let photoRef = watermarkedBase64;
-      try {
-        const clientUploadedUrl = await uploadAttendancePhotoClient(watermarkedBase64, `selfie_${staff.id}`);
-        if (clientUploadedUrl) {
-          photoRef = clientUploadedUrl;
-        }
-      } catch {}
-
-      let latePhotoRef = isCheckinLate ? latePhotoBase64 : null;
-      if (latePhotoRef && latePhotoRef.startsWith('data:image')) {
-        try {
-          const clientLateUrl = await uploadAttendancePhotoClient(latePhotoRef, `late_${staff.id}`);
-          if (clientLateUrl) {
-            latePhotoRef = clientLateUrl;
-          }
-        } catch {}
-      }
+      const photoRef = watermarkedBase64;
+      const latePhotoRef = isCheckinLate ? latePhotoBase64 : null;
 
       const payload = {
         staffId: staff.id,
