@@ -35,6 +35,7 @@ import {
   getPendingRosterApprovals
 } from '../../utils/api';
 import { showToast } from '../Common/Toast';
+import { readManagerCache, writeManagerCache } from '../../utils/managerLocalCache';
 
 function addDaysYMD(ymd, days) {
   const d = new Date(`${ymd}T12:00:00Z`);
@@ -93,24 +94,46 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
   const [pendingApprovals, setPendingApprovals] = useState([]);
 
   const loadRoster = async () => {
-    setLoading(true);
+    const rCacheKey = `roster_week_${weekStart}`;
+    const cached = readManagerCache(rCacheKey);
+    if (cached) {
+      setDates(cached.dates || []);
+      setEntriesByStaff(cached.entriesByStaff || {});
+      setSchedules(cached.schedules || []);
+      setSwaps(cached.swaps || []);
+      setApprovals(cached.approvals || {});
+      setPendingApprovals(cached.pendingArr || []);
+      setStaffList(cached.activeStaff || []);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
     try {
       const [rosterRes, allStaff, pendingList] = await Promise.all([
         getRosterWeek(weekStart),
         getAdminStaffList().catch(() => []),
         getPendingRosterApprovals().catch(() => [])
       ]);
+      const pendingArr = Array.isArray(pendingList) ? pendingList : [];
+      const activeStaff = (Array.isArray(allStaff) ? allStaff : []).filter((s) => s.is_active);
       setDates(rosterRes.dates || []);
       setEntriesByStaff(rosterRes.entriesByStaff || {});
       setSchedules(rosterRes.schedules || []);
       setSwaps(rosterRes.swaps || []);
       setApprovals(rosterRes.approvals || {});
-      const pendingArr = Array.isArray(pendingList) ? pendingList : [];
       setPendingApprovals(pendingArr);
       if (onPendingApprovalsChange) onPendingApprovalsChange(pendingArr.length);
-      const activeStaff = (Array.isArray(allStaff) ? allStaff : []).filter((s) => s.is_active);
       setStaffList(activeStaff);
       setDirtyEntries({});
+      writeManagerCache(rCacheKey, {
+        dates: rosterRes.dates || [],
+        entriesByStaff: rosterRes.entriesByStaff || {},
+        schedules: rosterRes.schedules || [],
+        swaps: rosterRes.swaps || [],
+        approvals: rosterRes.approvals || {},
+        pendingArr,
+        activeStaff
+      });
       if (onPendingSwapsChange) {
         const pending = (rosterRes.swaps || []).filter(
           (sw) =>
@@ -122,14 +145,21 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
         onPendingSwapsChange(pending);
       }
     } catch (err) {
-      showToast(err.message, 'error');
+      if (!cached) showToast(err.message, 'error');
     } finally {
       setLoading(false);
     }
   };
 
   const loadAudit = async () => {
-    setAuditLoading(true);
+    const aCacheKey = `roster_audit_${auditStart}_${auditEnd}_${venueFilter}_${divisionFilter}`;
+    const cachedAudit = readManagerCache(aCacheKey);
+    if (cachedAudit) {
+      setAuditData(cachedAudit);
+      setAuditLoading(false);
+    } else {
+      setAuditLoading(true);
+    }
     try {
       const res = await getRosterAudit({
         startDate: auditStart,
@@ -138,8 +168,9 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
         division: divisionFilter
       });
       setAuditData(res);
+      writeManagerCache(aCacheKey, res);
     } catch (err) {
-      showToast(err.message, 'error');
+      if (!cachedAudit) showToast(err.message, 'error');
     } finally {
       setAuditLoading(false);
     }

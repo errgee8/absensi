@@ -210,6 +210,38 @@ export default function ManagerStaffTrailView({
     [staffPoints]
   );
 
+  const combinedManagerLogs = useMemo(() => {
+    const items = [];
+    for (const log of auditLogs || []) {
+      items.push({
+        id: log.id || `aud_${items.length}`,
+        cls: 'in',
+        ts: new Date(log.created_at || 0).getTime(),
+        dateText: log.created_at ? formatWitaDateOnly(log.created_at).slice(0, 6) : '—',
+        title: log.action || log.title || 'Aktivitas Manajer',
+        desc: `${log.actor || 'Manager'} · ${log.reason || log.details || '-'}`
+      });
+    }
+    for (const pt of staffPoints || []) {
+      const isViolation = String(pt.point_type || '').toUpperCase() === 'VIOLATION';
+      const val = Math.abs(Number(pt.points) || 0);
+      const rawDate = pt.created_at || (pt.wita_date ? `${pt.wita_date}T12:00:00+08:00` : '');
+      items.push({
+        id: pt.id || `pt_${items.length}`,
+        cls: isViolation ? 'dng' : 'ok',
+        ts: rawDate ? new Date(rawDate).getTime() : 0,
+        dateText: pt.created_at
+          ? formatWitaDateOnly(pt.created_at).slice(0, 6)
+          : pt.wita_date
+          ? pt.wita_date.slice(5)
+          : '—',
+        title: `Poin ${isViolation ? `−${val}` : `+${val}`} (${isViolation ? 'Pelanggaran' : 'Apresiasi'})`,
+        desc: `${pt.given_by || 'Manager'} · ${pt.reason || '-'}`
+      });
+    }
+    return items.sort((a, b) => b.ts - a.ts);
+  }, [auditLogs, staffPoints]);
+
   const days14 = useMemo(() => {
     const dayNames = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
     const list = [];
@@ -669,21 +701,19 @@ export default function ManagerStaffTrailView({
           <div className="mc-card mc-panel">
             <div className="mc-panel-head">
               <span className="mc-lbl">Log aktivitas manajer atas staf ini</span>
-              <span className="hint">Perubahan tercatat permanen</span>
+              <span className="hint">Perubahan & poin tercatat permanen</span>
             </div>
-            {auditLogs.length === 0 ? (
+            {combinedManagerLogs.length === 0 ? (
               <p className="text-xs text-[#7A828E] py-3">Belum ada riwayat perubahan manajer.</p>
             ) : (
               <ul className="mc-trail">
-                {auditLogs.slice(0, 10).map((log, i) => (
-                  <li key={log.id || i} className="in">
-                    <span className="tm">{log.created_at ? formatWitaDateOnly(log.created_at).slice(0, 6) : '—'}</span>
+                {combinedManagerLogs.slice(0, 20).map((log) => (
+                  <li key={log.id} className={log.cls}>
+                    <span className="tm">{log.dateText}</span>
                     <span className="rail"><span className="pt" /></span>
                     <div>
-                      <b className="block text-[13px] font-bold">{log.action || log.title || 'Aktivitas Manajer'}</b>
-                      <small className="block text-[11.5px] text-[#7A828E] mt-0.5">
-                        {log.actor || 'Manager'} · {log.reason || log.details || '-'}
-                      </small>
+                      <b className="block text-[13px] font-bold">{log.title}</b>
+                      <small className="block text-[11.5px] text-[#7A828E] mt-0.5">{log.desc}</small>
                     </div>
                   </li>
                 ))}

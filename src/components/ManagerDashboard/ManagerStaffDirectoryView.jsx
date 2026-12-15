@@ -38,6 +38,9 @@ export default function ManagerStaffDirectoryView({
   const [profilesMap, setProfilesMap] = useState(() => initialCached?.profilesMap || {});
   const [search, setSearch] = useState('');
   const [divFilter, setDivFilter] = useState('ALL');
+  const [statusFilter, setStatusFilter] = useState('ALL'); // 'ALL' | 'run' | 'brk' | 'late' | 'done' | 'off'
+  const [sortBy, setSortBy] = useState('name'); // 'name' | 'status' | 'points' | 'late' | 'days' | 'streak' | 'lastActive'
+  const [sortDir, setSortDir] = useState('asc');
   const [loading, setLoading] = useState(() => !initialCached);
   const [syncing, setSyncing] = useState(false);
   const [preloadingAll, setPreloadingAll] = useState(false);
@@ -249,15 +252,30 @@ export default function ManagerStaffDirectoryView({
         streak,
         statusLabel,
         statusCls,
+        lastActiveMs: lastActive ? new Date(lastActive).getTime() : 0,
         lastActiveText: lastActive ? formatWitaTimeOnly(lastActive) : '—'
       };
     });
   }, [staffList, combinedShifts, pointsList, streaksMap, profilesMap, currentMonth, todayYmd]);
 
+  const statusOrder = { run: 1, brk: 2, late: 3, done: 4, off: 5 };
+
+  const handleSortClick = (col) => {
+    if (sortBy === col) {
+      setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortBy(col);
+      setSortDir(col === 'name' || col === 'status' ? 'asc' : 'desc');
+    }
+  };
+
+  const sortArrow = (col) => (sortBy === col ? (sortDir === 'asc' ? ' ↑' : ' ↓') : '');
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return enrichedStaff.filter((s) => {
+    const list = enrichedStaff.filter((s) => {
       if (divFilter !== 'ALL' && String(s.division || '').trim() !== divFilter) return false;
+      if (statusFilter !== 'ALL' && s.statusCls !== statusFilter) return false;
       if (!q) return true;
       return (
         String(s.name || '').toLowerCase().includes(q) ||
@@ -266,7 +284,17 @@ export default function ManagerStaffDirectoryView({
         String(s.id || '').toLowerCase().includes(q)
       );
     });
-  }, [enrichedStaff, divFilter, search]);
+    const mult = sortDir === 'asc' ? 1 : -1;
+    return [...list].sort((a, b) => {
+      if (sortBy === 'status') return ((statusOrder[a.statusCls] || 9) - (statusOrder[b.statusCls] || 9)) * mult;
+      if (sortBy === 'points') return (a.points - b.points) * mult;
+      if (sortBy === 'late') return (a.lateCount - b.lateCount) * mult;
+      if (sortBy === 'days') return (a.workDays - b.workDays) * mult;
+      if (sortBy === 'streak') return (a.streak - b.streak) * mult;
+      if (sortBy === 'lastActive') return (a.lastActiveMs - b.lastActiveMs) * mult;
+      return String(a.name || '').localeCompare(String(b.name || '')) * mult;
+    });
+  }, [enrichedStaff, divFilter, statusFilter, search, sortBy, sortDir]);
 
   return (
     <div className="flex flex-col gap-4">
@@ -332,18 +360,39 @@ export default function ManagerStaffDirectoryView({
         )}
       </div>
 
+      <div className="flex items-center gap-1.5 flex-wrap">
+        <span className="text-[11px] font-bold text-[#7A828E] mr-1">Filter Status:</span>
+        {[
+          { k: 'ALL', label: 'Semua Status' },
+          { k: 'run', label: 'Bertugas' },
+          { k: 'brk', label: 'Istirahat' },
+          { k: 'late', label: 'Telat' },
+          { k: 'done', label: 'Shift selesai' },
+          { k: 'off', label: 'Belum masuk' }
+        ].map((st) => (
+          <button
+            key={st.k}
+            type="button"
+            onClick={() => setStatusFilter(st.k)}
+            className={`mc-fchip ${statusFilter === st.k ? 'on' : ''}`}
+          >
+            {st.label}
+          </button>
+        ))}
+      </div>
+
       <div className="mc-card">
         <div className="mc-panel pb-2 overflow-x-auto">
           <table className="mc-table">
             <thead>
               <tr>
-                <th>Staf</th>
-                <th>Status</th>
-                <th>Poin</th>
-                <th>Telat</th>
-                <th>Hari</th>
-                <th>Streak</th>
-                <th>Terakhir aktif</th>
+                <th onClick={() => handleSortClick('name')} className="cursor-pointer select-none hover:text-[#171B21]">Staf{sortArrow('name')}</th>
+                <th onClick={() => handleSortClick('status')} className="cursor-pointer select-none hover:text-[#171B21]">Status{sortArrow('status')}</th>
+                <th onClick={() => handleSortClick('points')} className="cursor-pointer select-none hover:text-[#171B21]">Poin{sortArrow('points')}</th>
+                <th onClick={() => handleSortClick('late')} className="cursor-pointer select-none hover:text-[#171B21]">Telat{sortArrow('late')}</th>
+                <th onClick={() => handleSortClick('days')} className="cursor-pointer select-none hover:text-[#171B21]">Hari{sortArrow('days')}</th>
+                <th onClick={() => handleSortClick('streak')} className="cursor-pointer select-none hover:text-[#171B21]">Streak{sortArrow('streak')}</th>
+                <th onClick={() => handleSortClick('lastActive')} className="cursor-pointer select-none hover:text-[#171B21]">Terakhir aktif{sortArrow('lastActive')}</th>
                 <th style={{ textAlign: 'right' }}>Aksi</th>
               </tr>
             </thead>

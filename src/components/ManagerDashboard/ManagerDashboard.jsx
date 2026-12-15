@@ -32,11 +32,12 @@ import ManagerStaffDirectoryView from './ManagerStaffDirectoryView';
 import ManagerStaffTrailView from './ManagerStaffTrailView';
 import '../../styles/managerMockup.css';
 import { exportMonthlyPayrollReport, exportTimesheetToExcel } from '../../utils/excelExport';
-import { getShifts, getStats, getShiftSchedules, getStaffList, getLeaveRequests, getAnnouncements, getAnnouncementReaders, getPoints, getStaffDayAdjustments, subscribeRealtimeEvents, sendPresenceHeartbeat, authorizeEarlyCheckout, getManagerOvertimeLogs, createManagerOvertimeLog, getRosterSwaps, getPendingRosterApprovals, getRosterAudit, getStaffReports, getAdminStaffSuggestions, getManagerStaffBiodata } from '../../utils/api';
+import { getShifts, getStats, getShiftSchedules, getStaffList, getLeaveRequests, getAnnouncements, getAnnouncementReaders, getPoints, getStaffDayAdjustments, subscribeRealtimeEvents, sendPresenceHeartbeat, authorizeEarlyCheckout, getManagerOvertimeLogs, createManagerOvertimeLog, getRosterSwaps, getPendingRosterApprovals, getRosterAudit, getStaffReports, getAdminStaffSuggestions, getManagerStaffBiodata, getSettings, getRosterWeek, getAdminStaffList, getStaffAuditTrail } from '../../utils/api';
 import { getOperationalDateYMD, getOperationalYesterdayYMD, getWitaDateYMD, getAppNow, formatWitaDateTime, formatWitaTimeOnly, formatDuration } from '../../utils/time';
 import { resolveShift, computeShiftLateMinutes } from '../../utils/shiftResolver';
+import { readManagerCache, writeManagerCache, getManagerCacheStats } from '../../utils/managerLocalCache';
 import { showToast } from '../Common/Toast';
-import { LayoutDashboard, Users, Clock, Radio, Building2, Sparkles, Eye, ShieldAlert, Trophy, FileText, Megaphone, Activity, Award, Unlock, AlertCircle, Star, RefreshCw, Timer, FileSpreadsheet, X, Calendar, ArrowLeftRight, TrendingUp, ChevronDown, ChevronUp, Sliders, Menu } from 'lucide-react';
+import { LayoutDashboard, Users, Clock, Radio, Building2, Sparkles, Eye, ShieldAlert, Trophy, FileText, Megaphone, Activity, Award, Unlock, AlertCircle, Star, RefreshCw, Timer, FileSpreadsheet, X, Calendar, ArrowLeftRight, TrendingUp, ChevronDown, ChevronUp, Sliders, Menu, HardDriveDownload } from 'lucide-react';
 
 export default function ManagerDashboard({ venueSettings, refreshSettings, adminAuth, isReadOnly = false, onOpenLeaderboard }) {
   const isStrictViewOnly = Boolean(adminAuth?.strictViewOnly);
@@ -46,6 +47,9 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
   const [selectedTrailStaff, setSelectedTrailStaff] = useState(null);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [directoryStaffList, setDirectoryStaffList] = useState([]);
+  const [cachingAll, setCachingAll] = useState(false);
+  const [cacheProgressText, setCacheProgressText] = useState('');
+  const [cacheSizeLabel, setCacheSizeLabel] = useState(() => getManagerCacheStats().label);
   const [pendingSwapsCount, setPendingSwapsCount] = useState(0);
   const [pendingRosterCount, setPendingRosterCount] = useState(0);
   const [onDutyExpanded, setOnDutyExpanded] = useState(false);
@@ -842,6 +846,121 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
     setMobileNavOpen(false);
   };
 
+  useEffect(() => {
+    const id = setInterval(() => {
+      setCacheSizeLabel(getManagerCacheStats().label);
+    }, 5000);
+    return () => clearInterval(id);
+  }, []);
+
+  const handleCacheAllManagerData = async () => {
+    if (cachingAll) return;
+    setCachingAll(true);
+    setCacheProgressText('Mengunduh…');
+    try {
+      const todayYmd = getOperationalDateYMD();
+      const currentMonth = todayYmd.slice(0, 7);
+      const d14 = new Date(`${todayYmd}T12:00:00Z`);
+      d14.setUTCDate(d14.getUTCDate() - 13);
+      const start14 = d14.toISOString().slice(0, 10);
+
+      // Compute current Monday for Roster week
+      const dt = new Date(`${todayYmd}T12:00:00Z`);
+      const dow = dt.getUTCDay();
+      dt.setUTCDate(dt.getUTCDate() + (dow === 0 ? -6 : 1 - dow));
+      const weekStart = dt.toISOString().slice(0, 10);
+
+      const [stList, ptsRes, settingsRes, monthShifts, leavesRes, adjRes, rosterRes, adminStaff, pendingRoster] = await Promise.all([
+        getStaffList('ALL').catch(() => []),
+        getPoints().catch(() => ({ points: [] })),
+        getSettings().catch(() => ({})),
+        getShifts({ startDate: `${currentMonth}-01`, endDate: todayYmd, venue: 'ALL' }).catch(() => []),
+        getLeaveRequests().catch(() => []),
+        getStaffDayAdjustments(currentMonth).catch(() => []),
+        getRosterWeek(weekStart).catch(() => null),
+        getAdminStaffList().catch(() => []),
+        getPendingRosterApprovals().catch(() => [])
+      ]);
+
+      const cleanStaff = (Array.isArray(stList) ? stList : []).filter((s) => s.is_active !== false);
+      const ptsArr = Array.isArray(ptsRes?.points) ? ptsRes.points : Array.isArray(ptsRes) ? ptsRes : [];
+      const shArr = Array.isArray(monthShifts) ? monthShifts : [];
+      const leavesArr = Array.isArray(leavesRes?.requests) ? leavesRes.requests : Array.isArray(leavesRes) ? leavesRes : [];
+      const adjArr = Array.isArray(adjRes?.adjustments) ? adjRes.adjustments : Array.isArray(adjRes) ? adjRes : [];
+
+      writeManagerCache('overview_14d_ALL', shArr.filter((s) => (s.date || s.shift_date || '') >= start14));
+      writeManagerCache('staff_dir_ALL', {
+        staffList: cleanStaff,
+        pointsList: ptsArr,
+        streaksMap: settingsRes?.staff_streaks || {},
+        profilesMap: settingsRes?.staff_profiles || {},
+        monthShifts: shArr
+      });
+
+      if (rosterRes) {
+        writeManagerCache(`roster_week_${weekStart}`, {
+          dates: rosterRes.dates || [],
+          entriesByStaff: rosterRes.entriesByStaff || {},
+          schedules: rosterRes.schedules || [],
+          swaps: rosterRes.swaps || [],
+          approvals: rosterRes.approvals || {},
+          pendingArr: Array.isArray(pendingRoster) ? pendingRoster : [],
+          activeStaff: (Array.isArray(adminStaff) ? adminStaff : []).filter((s) => s.is_active)
+        });
+      }
+
+      let done = 0;
+      for (let i = 0; i < cleanStaff.length; i += 4) {
+        const batch = cleanStaff.slice(i, i + 4);
+        await Promise.all(
+          batch.map(async (s) => {
+            const idStr = String(s.id);
+            const uuidStr = s.uuid ? String(s.uuid) : '';
+            const trail = await getStaffAuditTrail(s.id).catch(() => []);
+            const trailList = Array.isArray(trail?.logs)
+              ? trail.logs
+              : Array.isArray(trail?.auditLogs)
+              ? trail.auditLogs
+              : Array.isArray(trail)
+              ? trail
+              : [];
+            const myShifts = shArr.filter((x) => String(x.staff_id) === idStr || (uuidStr && String(x.staff_id) === uuidStr));
+            const myPts = ptsArr.filter(
+              (p) =>
+                String(p.staff_id) === idStr ||
+                String(p.staff_uuid || '') === idStr ||
+                (uuidStr && (String(p.staff_id) === uuidStr || String(p.staff_uuid || '') === uuidStr))
+            );
+            const myLeaves = leavesArr.filter(
+              (l) =>
+                (String(l.staff_id) === idStr || (uuidStr && String(l.staff_id) === uuidStr)) &&
+                String(l.status || '').toUpperCase() === 'PENDING'
+            );
+            const myAdj = adjArr.find((a) => String(a.staff_id) === idStr || (uuidStr && String(a.staff_id) === uuidStr));
+            writeManagerCache(`staff_trail_${s.id}_${currentMonth}`, {
+              historyShifts: myShifts,
+              auditLogs: trailList,
+              staffPoints: myPts,
+              pendingLeaves: myLeaves,
+              dayAdjustment: Number(myAdj?.adjustment_days) || 0
+            });
+            done += 1;
+            setCacheProgressText(`${done}/${cleanStaff.length}`);
+          })
+        );
+      }
+
+      const statsAfter = getManagerCacheStats();
+      setCacheSizeLabel(statsAfter.label);
+      showToast(`Seluruh cache Manager (${statsAfter.label}, ${cleanStaff.length} staf & Roster) tersimpan lokal!`, 'success');
+    } catch (e) {
+      showToast(e.message || 'Gagal cache semua data', 'error');
+    } finally {
+      setCachingAll(false);
+      setCacheProgressText('');
+    }
+  };
+
   return (
     <div className="mc-root min-h-screen px-3 sm:px-6 py-4 sm:py-6">
       <div className="no-print max-w-[1280px] mx-auto space-y-4">
@@ -1038,6 +1157,18 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                       <option value="LuckyCat">LuckyCat</option>
                       <option value="JP Karaoke">JP Karaoke</option>
                     </select>
+                    <button
+                      type="button"
+                      onClick={handleCacheAllManagerData}
+                      disabled={cachingAll}
+                      className="mc-ghost acc"
+                      title="Simpan seluruh data Manager (Ringkasan, Semua Staf, Jejak, Roster) ke cache lokal perangkat ini"
+                    >
+                      <HardDriveDownload className={`w-3.5 h-3.5 ${cachingAll ? 'animate-pulse' : ''}`} />
+                      <span>
+                        {cachingAll ? `Cache ${cacheProgressText}` : `Cache All (${cacheSizeLabel})`}
+                      </span>
+                    </button>
                     <button
                       type="button"
                       onClick={handleOpenExportModal}

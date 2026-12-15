@@ -25,3 +25,25 @@ export function writeManagerCache(key, data) {
     // Ignore storage quota errors cleanly
   }
 }
+
+export function getManagerCacheStats() {
+  try {
+    let bytes = 0;
+    let count = 0;
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith(CACHE_PREFIX)) {
+        const val = localStorage.getItem(k) || '';
+        bytes += (k.length + val.length) * 2; // UTF-16 char size
+        count += 1;
+      }
+    }
+    const label =
+      bytes >= 1024 * 1024
+        ? `${(bytes / (1024 * 1024)).toFixed(2)} MB`
+        : `${Math.round(bytes / 1024)} KB`;
+    return { bytes, count, label };
+  } catch {
+    return { bytes: 0, count: 0, label: '0 KB' };
+  }
+}
