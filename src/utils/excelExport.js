@@ -240,17 +240,23 @@ function buildVenuePayrollSheet({
         flagsArr = [];
       }
 
+      const lateStatus = s.late_status || parsedNotes?.late_status || '';
+      const lateExcusedMins = Number(s.late_excused_minutes ?? parsedNotes?.late_excused_minutes ?? 0);
+      const lateRemainingMins = s.late_remaining_minutes ?? parsedNotes?.late_remaining_minutes;
+
       const isAcc =
-        s.late_status === 'APPROVED' ||
-        s.late_status === 'CLEARED_BY_MANAGER' ||
-        flagsArr.includes('FLAG_LATE_EXCUSED');
-      const isPartial = s.late_status === 'PARTIAL_APPROVED' || flagsArr.includes('FLAG_LATE_PARTIAL');
+        lateStatus === 'APPROVED' ||
+        lateStatus === 'CLEARED_BY_MANAGER' ||
+        s.late_excused === 1 ||
+        flagsArr.includes('FLAG_LATE_EXCUSED') ||
+        flagsArr.some((f) => String(f).includes('LATE_APPROVED'));
+      const isPartial = !isAcc && (lateStatus === 'PARTIAL_APPROVED' || flagsArr.includes('FLAG_LATE_PARTIAL'));
 
       if (!isAcc && (flagsArr.some((f) => String(f).toLowerCase().includes('late') && !String(f).includes('EXCUSED')) || isPartial || isLate)) {
         isLate = true;
         if (lateMinutes === 0) lateMinutes = 15;
         if (isPartial) {
-          const remM = s.late_remaining_minutes != null ? s.late_remaining_minutes : Math.max(0, lateMinutes - (s.late_excused_minutes || 0));
+          const remM = lateRemainingMins != null ? Number(lateRemainingMins) : Math.max(0, lateMinutes - lateExcusedMins);
           lateMinutes = remM;
         }
       } else if (isAcc) {
@@ -263,7 +269,7 @@ function buildVenuePayrollSheet({
           date: inWita.dateStr,
           minutes: lateMinutes,
           text: isPartial
-            ? `• ${inWita.dayName}, ${inWita.dateStr}: ${lateMinutes}m (Sisa Partial, Toleransi ${s.late_excused_minutes || 0}m)`
+            ? `• ${inWita.dayName}, ${inWita.dateStr}: ${lateMinutes}m (Sisa Partial, Toleransi ${lateExcusedMins}m)`
             : `• ${inWita.dayName}, ${inWita.dateStr}: ${lateMinutes}m (Masuk ${inWita.timeStr})`
         });
       }
@@ -1031,14 +1037,25 @@ function buildLatenessDetailSheet({ workbook, shifts = [], allStaff = [], export
       flagsArr = [];
     }
 
+    let parsedDetailNotes = {};
+    try {
+      parsedDetailNotes = typeof s.notes === 'string' ? JSON.parse(s.notes || '{}') : (s.notes || {});
+    } catch {
+      parsedDetailNotes = {};
+    }
+
+    const detailLateStatus = s.late_status || parsedDetailNotes?.late_status || '';
+    const detailExcusedMins = Number(s.late_excused_minutes ?? parsedDetailNotes?.late_excused_minutes ?? 0);
+    const detailRemainingMins = s.late_remaining_minutes ?? parsedDetailNotes?.late_remaining_minutes;
+
     const isAcc =
       flagsArr.some((f) => String(f).includes('LATE_APPROVED')) ||
       flagsArr.includes('FLAG_LATE_EXCUSED') ||
-      s.late_status === 'APPROVED' ||
-      s.late_status === 'CLEARED_BY_MANAGER' ||
+      detailLateStatus === 'APPROVED' ||
+      detailLateStatus === 'CLEARED_BY_MANAGER' ||
       s.late_excused === 1;
-    const isPartial = flagsArr.includes('FLAG_LATE_PARTIAL') || s.late_status === 'PARTIAL_APPROVED';
-    const isRejected = flagsArr.some((f) => String(f).includes('LATE_REJECTED')) || s.late_status === 'REJECTED';
+    const isPartial = !isAcc && (flagsArr.includes('FLAG_LATE_PARTIAL') || detailLateStatus === 'PARTIAL_APPROVED');
+    const isRejected = flagsArr.some((f) => String(f).includes('LATE_REJECTED')) || detailLateStatus === 'REJECTED';
 
     const hasLateFlag = flagsArr.some((f) => String(f).toLowerCase().includes('late') && !String(f).includes('EXCUSED')) || isPartial;
     if (hasLateFlag) {
@@ -1047,12 +1064,14 @@ function buildLatenessDetailSheet({ workbook, shifts = [], allStaff = [], export
     }
 
     if (isLate) {
-      const origMinutes = s.late_original_minutes || lateMinutes;
-      const effectiveLateMinutes = isPartial && s.late_remaining_minutes != null ? s.late_remaining_minutes : lateMinutes;
+      const origMinutes = s.late_original_minutes ?? parsedDetailNotes?.late_original_minutes ?? lateMinutes;
+      const effectiveLateMinutes = isPartial
+        ? (detailRemainingMins != null ? Number(detailRemainingMins) : Math.max(0, lateMinutes - detailExcusedMins))
+        : lateMinutes;
       const statusText = isAcc
         ? 'Di-ACC Manajer'
         : isPartial
-        ? `ACC Sebagian (Toleransi ${s.late_excused_minutes || 0}m)`
+        ? `ACC Sebagian (Toleransi ${detailExcusedMins}m)`
         : isRejected
         ? 'Ditolak'
         : 'Menunggu Review';
@@ -1156,7 +1175,7 @@ function buildLatenessDetailSheet({ workbook, shifts = [], allStaff = [], export
       `"${item.reason}"`,
       item.statusText,
       item.reviewer,
-      { formula: `IF(J${rowIdx}="Disetujui (ACC)",0,${Math.floor(item.lateMinutes / 10)}*-50000)`, result: lateDedResult }
+      { formula: `IF(J${rowIdx}="Di-ACC Manajer",0,${Math.floor(item.lateMinutes / 10)}*-50000)`, result: lateDedResult }
     ];
 
     for (let c = 1; c <= 12; c++) {
