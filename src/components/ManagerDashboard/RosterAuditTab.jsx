@@ -128,8 +128,8 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
         const sidKey = String(row.staffId || '');
         const dm = row.dailyMatrix || {};
         for (const [dKey, dVal] of Object.entries(dm)) {
-          if (dVal?.status === 'ALPA') {
-            if (sidKey) nextWeekAuditMap[`${sidKey}:${dKey}`] = true;
+          if (dVal?.status === 'ALPA' || dVal?.status === 'BACKUP_OFF' || dVal?.status === 'BEDA_SHIFT') {
+            if (sidKey) nextWeekAuditMap[`${sidKey}:${dKey}`] = dVal.status;
           }
         }
       }
@@ -1364,9 +1364,17 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
                             let bg = '#f1f5f9';
                             let title = '-';
                             let sub = '';
+                            let textColor = '#0f172a';
+                            let subColor = 'rgba(15, 23, 42, 0.88)';
+                            let cellBoxShadow;
+
+                            const auditSt = weekAuditMap[`${sid}:${d.date}`] || (st.uuid && weekAuditMap[`${st.uuid}:${d.date}`]) || null;
 
                             if (leaveLbl) {
                               bg = '#bae6fd';
+                              textColor = '#0c4a6e';
+                              subColor = '#0369a1';
+                              cellBoxShadow = 'inset 0 0 0 2px #0284c7';
                               title = `${leaveLbl} 🔒`;
                               sub = 'ACC Manager';
                             } else if (isFlexLocked) {
@@ -1376,22 +1384,35 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
                             } else if (cell?.isOff) {
                               bg = '#86efac';
                               title = 'Off';
+                              if (auditSt === 'BACKUP_OFF') {
+                                cellBoxShadow = 'inset 0 0 0 2px #ea580c';
+                                sub = 'Masuk di OFF';
+                              }
                             } else if (cell) {
                               const base = isMorning ? 'Morning' : isNight ? 'Night' : (cell.label || 'Middle');
-                              const isAlpaCell = Boolean(
-                                weekAuditMap[`${sid}:${d.date}`] ||
-                                (st.uuid && weekAuditMap[`${st.uuid}:${d.date}`])
-                              );
-                              if (isAlpaCell) {
-                                bg = '#fecaca';
+                              if (auditSt === 'ALPA') {
+                                bg = '#dc2626';
+                                textColor = '#ffffff';
+                                subColor = 'rgba(255, 255, 255, 0.92)';
+                                cellBoxShadow = 'inset 0 0 0 2px #7f1d1d';
                                 title = 'ALPHA';
                                 sub = `${base}${effFloor ? ` (${effFloor})` : ''} · Tidak Masuk`;
                               } else {
                                 bg = isMorning ? '#7dd3fc' : isLt1 ? '#e9d5ff' : '#fed7aa';
                                 const noteLower = String(cell.note || '').toLowerCase();
-                                if (noteLower.includes('lt 1') || noteLower.includes('lantai 1')) bg = '#f0abfc';
-                                else if (cell.note) bg = '#fde047';
-                                if (missingFloor) bg = '#fecaca';
+                                if (noteLower.includes('lt 1') || noteLower.includes('lantai 1')) {
+                                  bg = '#f0abfc';
+                                  cellBoxShadow = 'inset 0 0 0 2px #a21caf';
+                                } else if (cell.note) {
+                                  bg = '#fde047';
+                                  cellBoxShadow = 'inset 0 0 0 2px #b45309';
+                                }
+                                if (missingFloor) {
+                                  bg = '#fed7aa';
+                                  cellBoxShadow = 'inset 0 0 0 2px #ea580c';
+                                } else if (auditSt === 'BEDA_SHIFT') {
+                                  cellBoxShadow = 'inset 0 0 0 2px #ea580c';
+                                }
                                 title = missingFloor
                                   ? `${base} ⚠️`
                                   : isLt1
@@ -1399,7 +1420,7 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
                                     : isLt3
                                       ? `${base} (Lt. 3)`
                                       : base;
-                                sub = missingFloor ? 'Pilih Lt.1/3' : (cell.note || '');
+                                sub = missingFloor ? 'Pilih Lt.1/3' : (cell.note || (auditSt === 'BEDA_SHIFT' ? 'Beda Shift' : ''));
                               }
                             }
 
@@ -1418,14 +1439,14 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
                                   }
                                   setEditingCell({ staff: st, dateObj: d });
                                 }}
-                                style={{ background: bg }}
+                                style={{ background: bg, boxShadow: cellBoxShadow }}
                                 className={`border-r border-slate-300 py-2 px-1.5 text-center transition select-none ${
                                   isLocked ? 'cursor-not-allowed opacity-90' : 'cursor-pointer hover:ring-2 hover:ring-inset hover:ring-slate-900/40'
                                 }`}
                               >
-                                <div className="font-black text-[11px] text-slate-950">{title}</div>
+                                <div className="font-black text-[11px]" style={{ color: textColor }}>{title}</div>
                                 {sub && (
-                                  <div className="text-[9px] font-bold text-slate-900/90 mt-0.5 truncate max-w-[95px] mx-auto">{sub}</div>
+                                  <div className="text-[9px] font-bold mt-0.5 truncate max-w-[95px] mx-auto" style={{ color: subColor }}>{sub}</div>
                                 )}
                               </td>
                             );
