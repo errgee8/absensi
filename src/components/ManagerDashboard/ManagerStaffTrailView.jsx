@@ -24,6 +24,7 @@ import {
   toggleStaffStatus
 } from '../../utils/api';
 import { getOperationalDateYMD, formatWitaTimeOnly, formatWitaDateOnly } from '../../utils/time';
+import { readManagerCache, writeManagerCache } from '../../utils/managerLocalCache';
 import { showToast } from '../Common/Toast';
 
 function getInitials(name = '') {
@@ -57,12 +58,15 @@ export default function ManagerStaffTrailView({
   const todayYmd = getOperationalDateYMD();
   const monthKey = todayYmd.slice(0, 7);
 
-  const [historyShifts, setHistoryShifts] = useState([]);
-  const [auditLogs, setAuditLogs] = useState([]);
-  const [staffPoints, setStaffPoints] = useState([]);
-  const [pendingLeaves, setPendingLeaves] = useState([]);
-  const [dayAdjustment, setDayAdjustment] = useState(0);
-  const [loading, setLoading] = useState(true);
+  const trailCacheKey = staff?.id ? `staff_trail_${staff.id}_${monthKey}` : '';
+  const initialTrail = trailCacheKey ? readManagerCache(trailCacheKey) : null;
+
+  const [historyShifts, setHistoryShifts] = useState(() => initialTrail?.historyShifts || []);
+  const [auditLogs, setAuditLogs] = useState(() => initialTrail?.auditLogs || []);
+  const [staffPoints, setStaffPoints] = useState(() => initialTrail?.staffPoints || []);
+  const [pendingLeaves, setPendingLeaves] = useState(() => initialTrail?.pendingLeaves || []);
+  const [dayAdjustment, setDayAdjustment] = useState(() => initialTrail?.dayAdjustment || 0);
+  const [loading, setLoading] = useState(() => !initialTrail);
   const [busyAction, setBusyAction] = useState('');
 
   // Control states
@@ -83,7 +87,18 @@ export default function ManagerStaffTrailView({
 
   const loadStaffDetail = useCallback(async () => {
     if (!staff?.id) return;
-    setLoading(true);
+    const cached = trailCacheKey ? readManagerCache(trailCacheKey) : null;
+    if (cached) {
+      setHistoryShifts(cached.historyShifts || []);
+      setAuditLogs(cached.auditLogs || []);
+      setStaffPoints(cached.staffPoints || []);
+      setPendingLeaves(cached.pendingLeaves || []);
+      setDayAdjustment(cached.dayAdjustment || 0);
+      setAdjDaysInput(cached.dayAdjustment || 0);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
     try {
       const [hist, trail, pts, leaves, adjs] = await Promise.all([
         getStaffAttendanceHistory(staff.id, monthKey).catch(() => ({ shifts: [] })),
@@ -122,10 +137,20 @@ export default function ManagerStaffTrailView({
       const adjVal = Number(myAdj?.adjustment_days) || 0;
       setDayAdjustment(adjVal);
       setAdjDaysInput(adjVal);
+
+      if (trailCacheKey) {
+        writeManagerCache(trailCacheKey, {
+          historyShifts: histList,
+          auditLogs: trailList,
+          staffPoints: myPts,
+          pendingLeaves: myPendingLeaves,
+          dayAdjustment: adjVal
+        });
+      }
     } finally {
       setLoading(false);
     }
-  }, [staff?.id, staff?.uuid, monthKey]);
+  }, [staff?.id, staff?.uuid, monthKey, trailCacheKey]);
 
   useEffect(() => {
     setEditDiv(staff?.division || 'Server');

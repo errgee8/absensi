@@ -2,6 +2,7 @@ import React, { useMemo, useState, useEffect } from 'react';
 import { Search, Plus, History, Edit3 } from 'lucide-react';
 import { getStaffList, getPoints, getSettings, getShifts } from '../../utils/api';
 import { getOperationalDateYMD, formatWitaTimeOnly } from '../../utils/time';
+import { readManagerCache, writeManagerCache } from '../../utils/managerLocalCache';
 
 function getInitials(name = '') {
   return String(name)
@@ -19,21 +20,36 @@ export default function ManagerStaffDirectoryView({
   onNavigateTab,
   isReadOnly = false
 }) {
-  const [staffList, setStaffList] = useState([]);
-  const [monthShifts, setMonthShifts] = useState([]);
-  const [pointsList, setPointsList] = useState([]);
-  const [streaksMap, setStreaksMap] = useState({});
-  const [profilesMap, setProfilesMap] = useState({});
+  const dirCacheKey = `staff_dir_${venue || 'ALL'}`;
+  const initialCached = readManagerCache(dirCacheKey);
+
+  const [staffList, setStaffList] = useState(() => initialCached?.staffList || []);
+  const [monthShifts, setMonthShifts] = useState(() => initialCached?.monthShifts || []);
+  const [pointsList, setPointsList] = useState(() => initialCached?.pointsList || []);
+  const [streaksMap, setStreaksMap] = useState(() => initialCached?.streaksMap || {});
+  const [profilesMap, setProfilesMap] = useState(() => initialCached?.profilesMap || {});
   const [search, setSearch] = useState('');
   const [divFilter, setDivFilter] = useState('ALL');
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !initialCached);
+  const [syncing, setSyncing] = useState(false);
 
   const todayYmd = getOperationalDateYMD();
   const currentMonth = todayYmd.slice(0, 7);
 
   useEffect(() => {
     let active = true;
-    setLoading(true);
+    const cached = readManagerCache(dirCacheKey);
+    if (cached) {
+      setStaffList(cached.staffList || []);
+      setMonthShifts(cached.monthShifts || []);
+      setPointsList(cached.pointsList || []);
+      setStreaksMap(cached.streaksMap || {});
+      setProfilesMap(cached.profilesMap || {});
+      setLoading(false);
+      setSyncing(true);
+    } else {
+      setLoading(true);
+    }
     Promise.all([
       getStaffList(venue).catch(() => []),
       getPoints().catch(() => []),
@@ -42,20 +58,34 @@ export default function ManagerStaffDirectoryView({
     ])
       .then(([st, pts, settings, sh]) => {
         if (!active) return;
-        setStaffList((Array.isArray(st) ? st : []).filter((s) => s.is_active !== false));
+        const cleanStaff = (Array.isArray(st) ? st : []).filter((s) => s.is_active !== false);
         const ptsArr = Array.isArray(pts?.points) ? pts.points : Array.isArray(pts) ? pts : [];
+        const streaks = settings?.staff_streaks || {};
+        const profiles = settings?.staff_profiles || {};
+        const shArr = Array.isArray(sh) ? sh : [];
+        setStaffList(cleanStaff);
         setPointsList(ptsArr);
-        setStreaksMap(settings?.staff_streaks || {});
-        setProfilesMap(settings?.staff_profiles || {});
-        setMonthShifts(Array.isArray(sh) ? sh : []);
+        setStreaksMap(streaks);
+        setProfilesMap(profiles);
+        setMonthShifts(shArr);
+        writeManagerCache(dirCacheKey, {
+          staffList: cleanStaff,
+          pointsList: ptsArr,
+          streaksMap: streaks,
+          profilesMap: profiles,
+          monthShifts: shArr
+        });
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (active) {
+          setLoading(false);
+          setSyncing(false);
+        }
       });
     return () => {
       active = false;
     };
-  }, [venue, currentMonth, todayYmd]);
+  }, [venue, currentMonth, todayYmd, dirCacheKey]);
 
   const combinedShifts = useMemo(() => {
     const map = new Map();
@@ -187,6 +217,9 @@ export default function ManagerStaffDirectoryView({
         </div>
 
         <span className="flex-1" />
+        {syncing && (
+          <span className="text-[11px] font-semibold text-[#7A828E]">Menyinkronkan…</span>
+        )}
 
         {!isReadOnly && (
           <button

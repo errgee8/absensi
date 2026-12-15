@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { getOperationalDateYMD, formatWitaTimeOnly } from '../../utils/time';
 import { getShifts } from '../../utils/api';
+import { readManagerCache, writeManagerCache } from '../../utils/managerLocalCache';
 
 function getInitials(name = '') {
   return String(name)
@@ -53,7 +54,8 @@ export default function ManagerOverviewView({
   venue = 'ALL'
 }) {
   const [nowMs, setNowMs] = useState(Date.now());
-  const [recent14Shifts, setRecent14Shifts] = useState([]);
+  const overviewCacheKey = `overview_14d_${venue || 'ALL'}`;
+  const [recent14Shifts, setRecent14Shifts] = useState(() => readManagerCache(overviewCacheKey) || []);
   const [kpiFilter, setKpiFilter] = useState('ALL'); // 'ALL' | 'ON_DUTY' | 'ON_BREAK' | 'LATE'
   useEffect(() => {
     const t = setInterval(() => setNowMs(Date.now()), 1000);
@@ -66,15 +68,22 @@ export default function ManagerOverviewView({
 
   useEffect(() => {
     let active = true;
+    const cached = readManagerCache(overviewCacheKey);
+    if (Array.isArray(cached) && cached.length > 0) {
+      setRecent14Shifts(cached);
+    }
     getShifts({ startDate: start14Ymd, endDate: todayYmd, venue: venue || 'ALL' })
       .then((rows) => {
-        if (active && Array.isArray(rows)) setRecent14Shifts(rows);
+        if (active && Array.isArray(rows)) {
+          setRecent14Shifts(rows);
+          writeManagerCache(overviewCacheKey, rows);
+        }
       })
       .catch(() => {});
     return () => {
       active = false;
     };
-  }, [start14Ymd, todayYmd, venue]);
+  }, [start14Ymd, todayYmd, venue, overviewCacheKey]);
 
   const combinedShifts = useMemo(() => {
     const map = new Map();

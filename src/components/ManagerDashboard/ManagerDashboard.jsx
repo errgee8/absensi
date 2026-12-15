@@ -1072,34 +1072,38 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                 </header>
 
                 <div className="mc-content space-y-6">
-                  {/* Tab 0: OVERVIEW (Ringkasan Operasional) */}
-                  {activeTab === 'OVERVIEW' && (
-                    <ManagerOverviewView
-                      shifts={shifts}
-                      allStaffList={directoryStaffList}
-                      mangkirAlerts={mangkirAlerts}
-                      approvedLeaveTodayKeys={approvedLeaveTodayKeys}
-                      pendingLateCount={pendingLateCount}
-                      pendingLeaveCount={pendingLeaveCount}
-                      pendingOvertimeCount={pendingOvertimeCount}
-                      pendingPointsCount={pendingPointsCount}
-                      pendingSwapsCount={pendingSwapsCount}
-                      venue={venue}
-                      onOpenStaffTrail={handleOpenStaffTrail}
-                      onEditShift={(s) => setEditingShift(s)}
-                      onNavigateTab={(tabId) => setActiveTab(tabId)}
-                    />
+                  {/* Tab 0: OVERVIEW (Ringkasan Operasional - kept mounted for 0ms switching) */}
+                  {visitedTabs.has('OVERVIEW') && (
+                    <div className={activeTab === 'OVERVIEW' ? 'block' : 'hidden'}>
+                      <ManagerOverviewView
+                        shifts={shifts}
+                        allStaffList={directoryStaffList}
+                        mangkirAlerts={mangkirAlerts}
+                        approvedLeaveTodayKeys={approvedLeaveTodayKeys}
+                        pendingLateCount={pendingLateCount}
+                        pendingLeaveCount={pendingLeaveCount}
+                        pendingOvertimeCount={pendingOvertimeCount}
+                        pendingPointsCount={pendingPointsCount}
+                        pendingSwapsCount={pendingSwapsCount}
+                        venue={venue}
+                        onOpenStaffTrail={handleOpenStaffTrail}
+                        onEditShift={(s) => setEditingShift(s)}
+                        onNavigateTab={(tabId) => setActiveTab(tabId)}
+                      />
+                    </div>
                   )}
 
-                  {/* Tab 0b: STAFF_DIRECTORY (Data Staf) */}
-                  {activeTab === 'STAFF_DIRECTORY' && (
-                    <ManagerStaffDirectoryView
-                      shifts={shifts}
-                      venue={venue}
-                      isReadOnly={isReadOnly || isStrictViewOnly}
-                      onOpenStaffTrail={handleOpenStaffTrail}
-                      onNavigateTab={(tabId) => setActiveTab(tabId)}
-                    />
+                  {/* Tab 0b: STAFF_DIRECTORY (Data Staf - kept mounted for 0ms switching) */}
+                  {visitedTabs.has('STAFF_DIRECTORY') && (
+                    <div className={activeTab === 'STAFF_DIRECTORY' ? 'block' : 'hidden'}>
+                      <ManagerStaffDirectoryView
+                        shifts={shifts}
+                        venue={venue}
+                        isReadOnly={isReadOnly || isStrictViewOnly}
+                        onOpenStaffTrail={handleOpenStaffTrail}
+                        onNavigateTab={(tabId) => setActiveTab(tabId)}
+                      />
+                    </div>
                   )}
 
                   {/* Tab 0c: STAFF_TRAIL (Jejak & Kontrol Staf) */}
