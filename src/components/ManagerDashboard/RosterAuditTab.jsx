@@ -64,6 +64,7 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
   const [schedules, setSchedules] = useState(() => initialRosterCache?.schedules || []);
   const [swaps, setSwaps] = useState(() => initialRosterCache?.swaps || []);
   const [staffList, setStaffList] = useState(() => initialRosterCache?.activeStaff || []);
+  const [weekAuditMap, setWeekAuditMap] = useState(() => initialRosterCache?.weekAuditMap || {});
   const [loading, setLoading] = useState(() => !initialRosterCache);
   const [saving, setSaving] = useState(false);
   const [dirtyEntries, setDirtyEntries] = useState({});
@@ -107,18 +108,31 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
       setApprovals(cached.approvals || {});
       setPendingApprovals(cached.pendingArr || []);
       setStaffList(cached.activeStaff || []);
+      setWeekAuditMap(cached.weekAuditMap || {});
       setLoading(false);
     } else {
       setLoading(true);
     }
     try {
-      const [rosterRes, allStaff, pendingList] = await Promise.all([
+      const weekEnd = addDaysYMD(weekStart, 6);
+      const [rosterRes, allStaff, pendingList, weekAuditRes] = await Promise.all([
         getRosterWeek(weekStart),
         getAdminStaffList().catch(() => []),
-        getPendingRosterApprovals().catch(() => [])
+        getPendingRosterApprovals().catch(() => []),
+        getRosterAudit({ startDate: weekStart, endDate: weekEnd }).catch(() => null)
       ]);
       const pendingArr = Array.isArray(pendingList) ? pendingList : [];
       const activeStaff = (Array.isArray(allStaff) ? allStaff : []).filter((s) => s.is_active);
+      const nextWeekAuditMap = {};
+      for (const row of weekAuditRes?.rows || []) {
+        const sidKey = String(row.staffId || '');
+        const dm = row.dailyMatrix || {};
+        for (const [dKey, dVal] of Object.entries(dm)) {
+          if (dVal?.status === 'ALPA') {
+            if (sidKey) nextWeekAuditMap[`${sidKey}:${dKey}`] = true;
+          }
+        }
+      }
       setDates(rosterRes.dates || []);
       setEntriesByStaff(rosterRes.entriesByStaff || {});
       setSchedules(rosterRes.schedules || []);
@@ -127,6 +141,7 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
       setPendingApprovals(pendingArr);
       if (onPendingApprovalsChange) onPendingApprovalsChange(pendingArr.length);
       setStaffList(activeStaff);
+      setWeekAuditMap(nextWeekAuditMap);
       setDirtyEntries({});
       writeManagerCache(rCacheKey, {
         dates: rosterRes.dates || [],
@@ -135,7 +150,8 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
         swaps: rosterRes.swaps || [],
         approvals: rosterRes.approvals || {},
         pendingArr,
-        activeStaff
+        activeStaff,
+        weekAuditMap: nextWeekAuditMap
       });
       if (onPendingSwapsChange) {
         const pending = (rosterRes.swaps || []).filter(
@@ -1362,19 +1378,29 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
                               title = 'Off';
                             } else if (cell) {
                               const base = isMorning ? 'Morning' : isNight ? 'Night' : (cell.label || 'Middle');
-                              bg = isMorning ? '#7dd3fc' : isLt1 ? '#e9d5ff' : '#fed7aa';
-                              const noteLower = String(cell.note || '').toLowerCase();
-                              if (noteLower.includes('lt 1') || noteLower.includes('lantai 1')) bg = '#f0abfc';
-                              else if (cell.note) bg = '#fde047';
-                              if (missingFloor) bg = '#fecaca';
-                              title = missingFloor
-                                ? `${base} ⚠️`
-                                : isLt1
-                                  ? `${base} (Lt. 1)`
-                                  : isLt3
-                                    ? `${base} (Lt. 3)`
-                                    : base;
-                              sub = missingFloor ? 'Pilih Lt.1/3' : (cell.note || '');
+                              const isAlpaCell = Boolean(
+                                weekAuditMap[`${sid}:${d.date}`] ||
+                                (st.uuid && weekAuditMap[`${st.uuid}:${d.date}`])
+                              );
+                              if (isAlpaCell) {
+                                bg = '#fecaca';
+                                title = 'ALPHA';
+                                sub = `${base}${effFloor ? ` (${effFloor})` : ''} · Tidak Masuk`;
+                              } else {
+                                bg = isMorning ? '#7dd3fc' : isLt1 ? '#e9d5ff' : '#fed7aa';
+                                const noteLower = String(cell.note || '').toLowerCase();
+                                if (noteLower.includes('lt 1') || noteLower.includes('lantai 1')) bg = '#f0abfc';
+                                else if (cell.note) bg = '#fde047';
+                                if (missingFloor) bg = '#fecaca';
+                                title = missingFloor
+                                  ? `${base} ⚠️`
+                                  : isLt1
+                                    ? `${base} (Lt. 1)`
+                                    : isLt3
+                                      ? `${base} (Lt. 3)`
+                                      : base;
+                                sub = missingFloor ? 'Pilih Lt.1/3' : (cell.note || '');
+                              }
                             }
 
                             return (
