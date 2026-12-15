@@ -1,6 +1,14 @@
 import React, { useMemo, useState, useEffect } from 'react';
-import { Search, Plus, History, Edit3 } from 'lucide-react';
-import { getStaffList, getPoints, getSettings, getShifts } from '../../utils/api';
+import { Search, Plus, History, Edit3, HardDriveDownload } from 'lucide-react';
+import {
+  getStaffList,
+  getPoints,
+  getSettings,
+  getShifts,
+  getLeaveRequests,
+  getStaffDayAdjustments,
+  getStaffAuditTrail
+} from '../../utils/api';
 import { getOperationalDateYMD, formatWitaTimeOnly } from '../../utils/time';
 import { readManagerCache, writeManagerCache } from '../../utils/managerLocalCache';
 
@@ -32,6 +40,8 @@ export default function ManagerStaffDirectoryView({
   const [divFilter, setDivFilter] = useState('ALL');
   const [loading, setLoading] = useState(() => !initialCached);
   const [syncing, setSyncing] = useState(false);
+  const [preloadingAll, setPreloadingAll] = useState(false);
+  const [preloadProgress, setPreloadProgress] = useState('');
 
   const todayYmd = getOperationalDateYMD();
   const currentMonth = todayYmd.slice(0, 7);
@@ -54,15 +64,19 @@ export default function ManagerStaffDirectoryView({
       getStaffList(venue).catch(() => []),
       getPoints().catch(() => []),
       getSettings().catch(() => ({})),
-      getShifts({ startDate: `${currentMonth}-01`, endDate: todayYmd, venue: venue || 'ALL' }).catch(() => [])
+      getShifts({ startDate: `${currentMonth}-01`, endDate: todayYmd, venue: venue || 'ALL' }).catch(() => []),
+      getLeaveRequests().catch(() => []),
+      getStaffDayAdjustments(currentMonth).catch(() => [])
     ])
-      .then(([st, pts, settings, sh]) => {
+      .then(([st, pts, settings, sh, leavesRes, adjRes]) => {
         if (!active) return;
         const cleanStaff = (Array.isArray(st) ? st : []).filter((s) => s.is_active !== false);
         const ptsArr = Array.isArray(pts?.points) ? pts.points : Array.isArray(pts) ? pts : [];
         const streaks = settings?.staff_streaks || {};
         const profiles = settings?.staff_profiles || {};
         const shArr = Array.isArray(sh) ? sh : [];
+        const leavesArr = Array.isArray(leavesRes?.requests) ? leavesRes.requests : Array.isArray(leavesRes) ? leavesRes : [];
+        const adjArr = Array.isArray(adjRes?.adjustments) ? adjRes.adjustments : Array.isArray(adjRes) ? adjRes : [];
         setStaffList(cleanStaff);
         setPointsList(ptsArr);
         setStreaksMap(streaks);
@@ -75,6 +89,29 @@ export default function ManagerStaffDirectoryView({
           profilesMap: profiles,
           monthShifts: shArr
         });
+
+        // Pre-populate Jejak & Kontrol cache for ALL staff from bulk data so every staff opens instantly
+        for (const s of cleanStaff) {
+          const idStr = String(s.id);
+          const uuidStr = s.uuid ? String(s.uuid) : '';
+          const tKey = `staff_trail_${s.id}_${currentMonth}`;
+          const prev = readManagerCache(tKey) || {};
+          const myShifts = shArr.filter((x) => String(x.staff_id) === idStr || (uuidStr && String(x.staff_id) === uuidStr));
+          const myPts = ptsArr.filter((p) => String(p.staff_id) === idStr || (uuidStr && String(p.staff_id) === uuidStr));
+          const myLeaves = leavesArr.filter(
+            (l) =>
+              (String(l.staff_id) === idStr || (uuidStr && String(l.staff_id) === uuidStr)) &&
+              String(l.status || '').toUpperCase() === 'PENDING'
+          );
+          const myAdj = adjArr.find((a) => String(a.staff_id) === idStr || (uuidStr && String(a.staff_id) === uuidStr));
+          writeManagerCache(tKey, {
+            historyShifts: myShifts,
+            auditLogs: prev.auditLogs || [],
+            staffPoints: myPts,
+            pendingLeaves: myLeaves,
+            dayAdjustment: Number(myAdj?.adjustment_days) || 0
+          });
+        }
       })
       .finally(() => {
         if (active) {
@@ -95,6 +132,45 @@ export default function ManagerStaffDirectoryView({
       (a, b) => new Date(b.checkin_time || b.check_in_time || 0) - new Date(a.checkin_time || a.check_in_time || 0)
     );
   }, [monthShifts, shifts]);
+
+  const handlePreloadAllAuditLogs = async () => {
+    if (preloadingAll || staffList.length === 0) return;
+    setPreloadingAll(true);
+    let done = 0;
+    const total = staffList.length;
+    setPreloadProgress(`0/${total}`);
+    for (let i = 0; i < staffList.length; i += 4) {
+      const batch = staffList.slice(i, i + 4);
+      await Promise.all(
+        batch.map(async (s) => {
+          try {
+            const trail = await getStaffAuditTrail(s.id).catch(() => []);
+            const trailList = Array.isArray(trail?.logs)
+              ? trail.logs
+              : Array.isArray(trail?.auditLogs)
+              ? trail.auditLogs
+              : Array.isArray(trail)
+              ? trail
+              : [];
+            const tKey = `staff_trail_${s.id}_${currentMonth}`;
+            const prev = readManagerCache(tKey) || {};
+            writeManagerCache(tKey, {
+              historyShifts: prev.historyShifts || [],
+              auditLogs: trailList,
+              staffPoints: prev.staffPoints || [],
+              pendingLeaves: prev.pendingLeaves || [],
+              dayAdjustment: prev.dayAdjustment || 0
+            });
+          } finally {
+            done += 1;
+            setPreloadProgress(`${done}/${total}`);
+          }
+        })
+      );
+    }
+    setPreloadProgress(`Tersimpan (${total})`);
+    setPreloadingAll(false);
+  };
 
   const divisions = useMemo(() => {
     const counts = new Map();
@@ -220,6 +296,20 @@ export default function ManagerStaffDirectoryView({
         {syncing && (
           <span className="text-[11px] font-semibold text-[#7A828E]">Menyinkronkan…</span>
         )}
+        <button
+          type="button"
+          onClick={handlePreloadAllAuditLogs}
+          disabled={preloadingAll || staffList.length === 0}
+          className="mc-ghost"
+          title="Unduh & simpan cache jejak semua staf ke perangkat ini"
+        >
+          <HardDriveDownload className="w-3.5 h-3.5" />
+          {preloadingAll
+            ? `Menyimpan ${preloadProgress}…`
+            : preloadProgress
+            ? preloadProgress
+            : 'Cache Semua Staf'}
+        </button>
 
         {!isReadOnly && (
           <button
