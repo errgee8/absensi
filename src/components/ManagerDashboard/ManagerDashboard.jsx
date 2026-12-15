@@ -1405,7 +1405,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                         Real: {onDutyShifts.length} On Duty
                       </span>
                       <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-700 border border-slate-200">
-                        Expected Roster: {todayRosterExpected.length}
+                        Exp On Duty: {Math.max(0, todayRosterExpected.length - completedTodayShifts.length)} (Total Roster {getOperationalDateYMD()}: {todayRosterExpected.length})
                       </span>
                       {completedTodayShifts.length > 0 && (
                         <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-800">
@@ -1500,8 +1500,21 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                   return Object.entries(map).sort((a, b) => b[1] - a[1]);
                 };
 
-                const jpExpected = todayRosterExpected.filter((e) => e.venue === 'JP Karaoke');
-                const lcExpected = todayRosterExpected.filter((e) => e.venue !== 'JP Karaoke');
+                const completedKeySet = new Set();
+                completedTodayShifts.forEach((s) => {
+                  if (s.staff_id) completedKeySet.add(String(s.staff_id).toUpperCase());
+                  if (s.staff_uuid) completedKeySet.add(String(s.staff_uuid).toUpperCase());
+                  if (s.staff_name) completedKeySet.add(String(s.staff_name).trim().toLowerCase());
+                });
+                const isExpectedStillActive = (e) => {
+                  if (e.staffId && completedKeySet.has(String(e.staffId).toUpperCase())) return false;
+                  if (e.staffUuid && completedKeySet.has(String(e.staffUuid).toUpperCase())) return false;
+                  if (e.name && completedKeySet.has(String(e.name).trim().toLowerCase())) return false;
+                  return true;
+                };
+
+                const jpExpected = todayRosterExpected.filter((e) => e.venue === 'JP Karaoke' && isExpectedStillActive(e));
+                const lcExpected = todayRosterExpected.filter((e) => e.venue !== 'JP Karaoke' && isExpectedStillActive(e));
                 const lcLt1 = lcOnDuty.filter((s) => getFloorBucket(s) === 'Lt. 1');
                 const lcLt3 = lcOnDuty.filter((s) => getFloorBucket(s) === 'Lt. 3');
                 const lcOther = lcOnDuty.filter((s) => getFloorBucket(s) === 'Umum / Non-Lantai');
