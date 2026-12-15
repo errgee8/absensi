@@ -115,6 +115,7 @@ export default function ShiftTable({
     const isLateRejected = shift?.late_status === 'REJECTED';
 
     const nonLateFlags = (flags || []).filter(f => {
+      if (f === 'FLAG_FACE_MISMATCH') return false;
       if (isLateApproved && (f === 'FLAG_LATE_EXCUSED' || String(f).includes('Late Check-In'))) return false;
       if (isLatePartial && (f === 'FLAG_LATE_PARTIAL' || String(f).includes('Late Check-In'))) return false;
       if ((isLatePending || isLateRejected) && String(f).includes('Late Check-In')) return false;

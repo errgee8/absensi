@@ -864,13 +864,19 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
       d14.setUTCDate(d14.getUTCDate() - 13);
       const start14 = d14.toISOString().slice(0, 10);
 
-      // Compute current Monday for Roster week
-      const dt = new Date(`${todayYmd}T12:00:00Z`);
-      const dow = dt.getUTCDay();
-      dt.setUTCDate(dt.getUTCDate() + (dow === 0 ? -6 : 1 - dow));
-      const weekStart = dt.toISOString().slice(0, 10);
+      // Compute exact weekStart matching RosterAuditTab
+      const witaToday = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Makassar' }).format(new Date());
+      let weekStart;
+      if (witaToday >= '2026-12-01' && witaToday <= '2026-12-07') weekStart = '2026-12-01';
+      else if (witaToday >= '2026-12-08' && witaToday <= '2026-12-14') weekStart = '2026-12-08';
+      else {
+        const dt = new Date(`${witaToday}T12:00:00Z`);
+        const dow = dt.getUTCDay();
+        dt.setUTCDate(dt.getUTCDate() + (dow === 0 ? -6 : 1 - dow));
+        weekStart = dt.toISOString().slice(0, 10);
+      }
 
-      const [stList, ptsRes, settingsRes, monthShifts, leavesRes, adjRes, rosterRes, adminStaff, pendingRoster] = await Promise.all([
+      const [stList, ptsRes, settingsRes, monthShifts, leavesRes, adjRes, rosterRes, adminStaff, pendingRoster, otRes] = await Promise.all([
         getStaffList('ALL').catch(() => []),
         getPoints().catch(() => ({ points: [] })),
         getSettings().catch(() => ({})),
@@ -879,7 +885,8 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
         getStaffDayAdjustments(currentMonth).catch(() => []),
         getRosterWeek(weekStart).catch(() => null),
         getAdminStaffList().catch(() => []),
-        getPendingRosterApprovals().catch(() => [])
+        getPendingRosterApprovals().catch(() => []),
+        getManagerOvertimeLogs().catch(() => ({ logs: [] }))
       ]);
 
       const cleanStaff = (Array.isArray(stList) ? stList : []).filter((s) => s.is_active !== false);
@@ -887,6 +894,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
       const shArr = Array.isArray(monthShifts) ? monthShifts : [];
       const leavesArr = Array.isArray(leavesRes?.requests) ? leavesRes.requests : Array.isArray(leavesRes) ? leavesRes : [];
       const adjArr = Array.isArray(adjRes?.adjustments) ? adjRes.adjustments : Array.isArray(adjRes) ? adjRes : [];
+      const otArr = Array.isArray(otRes?.logs) ? otRes.logs : [];
 
       writeManagerCache('overview_14d_ALL', shArr.filter((s) => (s.date || s.shift_date || '') >= start14));
       writeManagerCache('staff_dir_ALL', {
@@ -896,6 +904,8 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
         profilesMap: settingsRes?.staff_profiles || {},
         monthShifts: shArr
       });
+      writeManagerCache('leave_requests', leavesArr);
+      writeManagerCache('overtime_logs', otArr);
 
       if (rosterRes) {
         writeManagerCache(`roster_week_${weekStart}`, {
@@ -1127,14 +1137,6 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
               {/* MAIN COLUMN */}
               <div className="mc-main">
                 <header className="mc-top">
-                  <button
-                    type="button"
-                    onClick={() => setMobileNavOpen(true)}
-                    className="mc-iconbtn lg:hidden"
-                    title="Menu"
-                  >
-                    <Menu className="w-4 h-4" />
-                  </button>
                   <div className="min-w-0">
                     <div className="mc-tt truncate">
                       {activeTab === 'OVERVIEW' ? 'Ringkasan Operasional' : currentItem.label}
@@ -1201,6 +1203,24 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                     </button>
                   </div>
                 </header>
+
+                {/* Mobile horizontal pill bar (< 1080px) */}
+                <div className="lg:hidden px-3 py-2 bg-white border-b border-[#E6E8EC] flex gap-1.5 overflow-x-auto no-scrollbar">
+                  {allItems.map((tab) => {
+                    const isAct = activeTab === tab.id || (activeTab === 'STAFF_TRAIL' && tab.id === 'STAFF_DIRECTORY');
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => setActiveTab(tab.id)}
+                        className={`mc-fchip shrink-0 ${isAct ? 'on' : ''}`}
+                      >
+                        {tab.label}
+                        {tab.badge > 0 ? ` (${tab.badge})` : ''}
+                      </button>
+                    );
+                  })}
+                </div>
 
                 <div className="mc-content space-y-6">
                   {/* Tab 0: OVERVIEW (Ringkasan Operasional - kept mounted for 0ms switching) */}
@@ -2388,8 +2408,8 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                   </button>
                 </div>
 
-                <div className="p-2.5 bg-amber-500/10 border border-amber-500/30 rounded-xl text-[11px] text-amber-200 flex items-start gap-2">
-                  <Calendar className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                <div className="p-2.5 bg-amber-50 border border-amber-200 rounded-xl text-[11px] text-amber-900 flex items-start gap-2">
+                  <Calendar className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
                   <span>
                     Sesuai kapasitas penyimpanan aplikasi (<strong>maksimal {EXPORT_RETENTION_DAYS} hari terakhir</strong>), data tersedia dari <strong>{minYmd}</strong> s/d <strong>{todayYmd}</strong>.
                   </span>
@@ -2399,21 +2419,21 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                   <button
                     type="button"
                     onClick={setThisMonth}
-                    className="py-1.5 px-2 rounded-lg bg-[#12161f] hover:bg-emerald-600/20 border border-slate-700 hover:border-emerald-500/40 text-[11px] font-bold text-slate-200 cursor-pointer"
+                    className="py-1.5 px-2 rounded-lg bg-[#FAFBFC] hover:bg-[#E7F4EF] border border-[#E6E8EC] hover:border-[#0E7C5B] text-[11px] font-bold text-[#171B21] cursor-pointer transition"
                   >
                     Bulan Ini
                   </button>
                   <button
                     type="button"
                     onClick={() => setPresetDays(7)}
-                    className="py-1.5 px-2 rounded-lg bg-[#12161f] hover:bg-emerald-600/20 border border-slate-700 hover:border-emerald-500/40 text-[11px] font-bold text-slate-200 cursor-pointer"
+                    className="py-1.5 px-2 rounded-lg bg-[#FAFBFC] hover:bg-[#E7F4EF] border border-[#E6E8EC] hover:border-[#0E7C5B] text-[11px] font-bold text-[#171B21] cursor-pointer transition"
                   >
                     7 Hari Terakhir
                   </button>
                   <button
                     type="button"
                     onClick={() => setPresetDays(30)}
-                    className="py-1.5 px-2 rounded-lg bg-[#12161f] hover:bg-emerald-600/20 border border-slate-700 hover:border-emerald-500/40 text-[11px] font-bold text-slate-200 cursor-pointer"
+                    className="py-1.5 px-2 rounded-lg bg-[#FAFBFC] hover:bg-[#E7F4EF] border border-[#E6E8EC] hover:border-[#0E7C5B] text-[11px] font-bold text-[#171B21] cursor-pointer transition"
                   >
                     30 Hari Terakhir
                   </button>
@@ -2421,25 +2441,25 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-bold text-slate-300 mb-1">Dari Tanggal</label>
+                    <label className="block text-xs font-bold text-[#3D434D] mb-1">Dari Tanggal</label>
                     <input
                       type="date"
                       value={exportStartDate}
                       min={minYmd}
                       max={exportEndDate || todayYmd}
                       onChange={(e) => setExportStartDate(e.target.value)}
-                      className="w-full px-3 py-2 bg-[#12161f] border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-emerald-500"
+                      className="w-full px-3 py-2 bg-white border border-[#E6E8EC] rounded-xl text-xs text-[#171B21] focus:outline-none focus:border-[#0E7C5B]"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-bold text-slate-300 mb-1">Sampai Tanggal</label>
+                    <label className="block text-xs font-bold text-[#3D434D] mb-1">Sampai Tanggal</label>
                     <input
                       type="date"
                       value={exportEndDate}
                       min={exportStartDate || minYmd}
                       max={todayYmd}
                       onChange={(e) => setExportEndDate(e.target.value)}
-                      className="w-full px-3 py-2 bg-[#12161f] border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-emerald-500"
+                      className="w-full px-3 py-2 bg-white border border-[#E6E8EC] rounded-xl text-xs text-[#171B21] focus:outline-none focus:border-[#0E7C5B]"
                     />
                   </div>
                 </div>
@@ -2448,7 +2468,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                   <button
                     type="button"
                     onClick={() => setExportModalOpen(false)}
-                    className="flex-1 py-2.5 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold cursor-pointer"
+                    className="flex-1 py-2.5 rounded-xl bg-[#F4F5F7] hover:bg-[#E6E8EC] text-[#3D434D] text-xs font-bold cursor-pointer"
                   >
                     Batal
                   </button>

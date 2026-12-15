@@ -283,8 +283,7 @@ export default function ManagerStaffTrailView({
       photoType: 'in',
       chips: [
         distIn != null ? `GPS ${Math.round(distIn)}m` : null,
-        wifiIn ? 'Wi-Fi venue' : null,
-        flags.includes('FLAG_FACE_MISMATCH') ? 'Face mismatch' : 'Wajah terverifikasi'
+        wifiIn ? 'Wi-Fi venue' : null
       ].filter(Boolean)
     });
 
@@ -310,17 +309,6 @@ export default function ManagerStaffTrailView({
         photo: selectedShift.break_end_photo,
         photoType: 'break_end',
         chips: []
-      });
-    }
-
-    if (flags.includes('FLAG_FACE_MISMATCH')) {
-      steps.push({
-        id: 'face_anom',
-        cls: 'dng',
-        time: ci ? formatWitaTimeOnly(ci) : '—',
-        title: 'Anomali: face mismatch',
-        desc: 'Sistem menandai perbedaan wajah saat absen masuk untuk audit manajer',
-        chips: ['Perlu review', 'Foto tersimpan']
       });
     }
 

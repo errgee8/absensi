@@ -23,10 +23,12 @@ import {
 import { getLeaveRequests, reviewLeaveRequest, deleteLeaveRequest } from '../../utils/api';
 import { formatWitaDateOnly, formatWitaDateTime } from '../../utils/time';
 import ZoomableImage from '../Common/ZoomableImage';
+import { readManagerCache, writeManagerCache } from '../../utils/managerLocalCache';
 
 export default function LeaveManagementTab({ adminAuth, isReadOnly = false, onRefreshData }) {
-  const [requests, setRequests] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const cachedLeaves = readManagerCache('leave_requests');
+  const [requests, setRequests] = useState(() => (Array.isArray(cachedLeaves) ? cachedLeaves : []));
+  const [loading, setLoading] = useState(() => !Array.isArray(cachedLeaves));
   const [filterType, setFilterType] = useState('ALL'); // 'ALL' | 'CUTI' | 'IZIN'
   const [filterStatus, setFilterStatus] = useState('PENDING'); // 'PENDING' | 'APPROVED' | 'ADJUSTED' | 'REJECTED' | 'ALL'
   const [search, setSearch] = useState('');
@@ -83,10 +85,13 @@ export default function LeaveManagementTab({ adminAuth, isReadOnly = false, onRe
   };
 
   const loadRequests = async () => {
-    setLoading(true);
+    const hasCache = Array.isArray(readManagerCache('leave_requests'));
+    if (!hasCache) setLoading(true);
     try {
       const data = await getLeaveRequests();
-      setRequests(data || []);
+      const next = Array.isArray(data?.requests) ? data.requests : Array.isArray(data) ? data : [];
+      setRequests(next);
+      writeManagerCache('leave_requests', next);
     } catch (e) {
       console.error('Failed to load leave requests:', e);
     } finally {

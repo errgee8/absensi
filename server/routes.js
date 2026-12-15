@@ -3063,18 +3063,7 @@ router.post('/checkin', async (req, res) => {
     console.warn('Error resolving staff biometric photo for face match:', err.message);
   }
 
-  let faceRecogResult = { verified: null, status: 'NO_REFERENCE', similarity: null, distance: null };
-  if (refBiometricPhoto && photoBase64) {
-    try {
-      faceRecogResult = await verifyFaceMatch(photoBase64, refBiometricPhoto);
-      if (faceRecogResult.status === 'MISMATCH') {
-        flags.push(FLAG_TYPES.FACE_MISMATCH);
-      }
-    } catch (err) {
-      console.warn('Face recognition error during checkin:', err.message);
-      faceRecogResult = { verified: null, status: 'ERROR', similarity: null, distance: null, message: err.message };
-    }
-  }
+  const faceRecogResult = { verified: true, status: 'DISABLED', similarity: null, distance: null };
 
   // Sync to Supabase Cloud if connected
   let supaShift = null;

@@ -57,12 +57,13 @@ function getDefaultRosterStartWita() {
 export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPendingApprovalsChange, initialSubTab = 'ROSTER', hideSubNav = false, initialVenueFilter = 'LuckyCat' }) {
   const [subTab, setSubTab] = useState(initialSubTab); // 'SUMMARY' | 'ROSTER' | 'AUDIT' | 'SWAPS'
   const [weekStart, setWeekStart] = useState(() => getDefaultRosterStartWita());
-  const [dates, setDates] = useState([]);
-  const [entriesByStaff, setEntriesByStaff] = useState({});
-  const [schedules, setSchedules] = useState([]);
-  const [swaps, setSwaps] = useState([]);
-  const [staffList, setStaffList] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const initialRosterCache = readManagerCache(`roster_week_${getDefaultRosterStartWita()}`);
+  const [dates, setDates] = useState(() => initialRosterCache?.dates || []);
+  const [entriesByStaff, setEntriesByStaff] = useState(() => initialRosterCache?.entriesByStaff || {});
+  const [schedules, setSchedules] = useState(() => initialRosterCache?.schedules || []);
+  const [swaps, setSwaps] = useState(() => initialRosterCache?.swaps || []);
+  const [staffList, setStaffList] = useState(() => initialRosterCache?.activeStaff || []);
+  const [loading, setLoading] = useState(() => !initialRosterCache);
   const [saving, setSaving] = useState(false);
   const [dirtyEntries, setDirtyEntries] = useState({});
 

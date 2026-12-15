@@ -145,18 +145,6 @@ export default function ManagerOverviewView({
       const ci = getCheckIn(s);
       const tm = ci ? formatWitaTimeOnly(ci) : '—';
       const dist = s.checkin_distance ?? s.check_in_distance ?? 0;
-      if (flags.includes('FLAG_FACE_MISMATCH')) {
-        items.push({
-          id: `face_${s.id}`,
-          kind: 'dng',
-          icon: AlertTriangle,
-          title: 'Face mismatch saat check-in',
-          desc: `${s.staff_name || 'Staf'} · kemiripan ${s.face_recog_similarity ?? '?'}%`,
-          when: tm,
-          staffId: s.staff_id,
-          staffName: s.staff_name
-        });
-      }
       if (flags.includes('FLAG_BREAK_EXCEEDED')) {
         items.push({
           id: `brk_${s.id}`,

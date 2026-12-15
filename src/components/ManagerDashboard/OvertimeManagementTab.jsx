@@ -26,6 +26,7 @@ import {
 } from '../../utils/api';
 import { formatWitaDateTime, formatWitaDateFull, formatWitaTimeOnly, getWitaDateYMD } from '../../utils/time';
 import { showToast } from '../Common/Toast';
+import { readManagerCache, writeManagerCache } from '../../utils/managerLocalCache';
 
 function formatMinutesLabel(mins) {
   const m = Math.max(0, Math.round(Number(mins) || 0));
@@ -37,8 +38,9 @@ function formatMinutesLabel(mins) {
 }
 
 export default function OvertimeManagementTab({ adminAuth, isReadOnly = false, onOvertimeChanged }) {
-  const [logs, setLogs] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const cachedOt = readManagerCache('overtime_logs');
+  const [logs, setLogs] = useState(() => (Array.isArray(cachedOt) ? cachedOt : []));
+  const [loading, setLoading] = useState(() => !Array.isArray(cachedOt));
   const [processingId, setProcessingId] = useState(null);
 
   // Filters
@@ -139,11 +141,13 @@ export default function OvertimeManagementTab({ adminAuth, isReadOnly = false, o
   };
 
   const loadOvertime = useCallback(async (silent = false) => {
-    if (!silent) setLoading(true);
+    const hasCache = Array.isArray(readManagerCache('overtime_logs'));
+    if (!silent && !hasCache) setLoading(true);
     try {
       const res = await getManagerOvertimeLogs();
       const nextLogs = Array.isArray(res?.logs) ? res.logs : [];
       setLogs(nextLogs);
+      writeManagerCache('overtime_logs', nextLogs);
       if (onOvertimeChanged) {
         onOvertimeChanged(
           nextLogs.filter((l) => {

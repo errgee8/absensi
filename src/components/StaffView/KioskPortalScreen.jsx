@@ -1068,8 +1068,8 @@ export default function KioskPortalScreen({
           </div>
         </section>
 
-        {/* Notice Peringatan Wajah Kurang Sesuai */}
-        {activeShift && ((activeShift.flags || []).includes('FLAG_FACE_MISMATCH') || activeShift.face_recog_status === 'MISMATCH') && (
+        {/* Face mismatch notice removed */}
+        {false && activeShift && ((activeShift.flags || []).includes('FLAG_FACE_MISMATCH') || activeShift.face_recog_status === 'MISMATCH') && (
           <div className="bg-amber-50 border border-amber-200 rounded-2xl p-3 flex items-center justify-between gap-2.5 animate-fade-in">
             <div className="flex items-center gap-2 min-w-0">
               <div className="w-7 h-7 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">

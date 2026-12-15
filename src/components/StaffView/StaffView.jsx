@@ -322,18 +322,6 @@ export default function StaffView({
           .catch(() => {});
       } catch {}
 
-      // Check if staff has NEVER registered official face biometrics (separated from profile photos)
-      const hasAnyFaceRef = Boolean(
-        data.staff?.face_biometrics_registered ||
-        data.staff?.biometric_photo_url ||
-        data.staff?.profile_photo_url ||
-        (data.staff?.id && typeof window !== 'undefined' && window.localStorage?.getItem(`staff_face_registered_${data.staff.id}`) === 'true') ||
-        (data.staff?.uuid && typeof window !== 'undefined' && window.localStorage?.getItem(`staff_face_registered_${data.staff.uuid}`) === 'true') ||
-        (data.staff?.name && typeof window !== 'undefined' && window.localStorage?.getItem(`staff_face_registered_${data.staff.name.toLowerCase().trim()}`) === 'true')
-      );
-      if (!hasAnyFaceRef) {
-        setFaceRegistrationModalOpen(true);
-      }
     } catch (err) {
       setError(err.message || 'PIN tidak terdaftar. Periksa kembali PIN Anda.');
       setPin('');
@@ -343,20 +331,6 @@ export default function StaffView({
   };
 
   const handleTriggerCamera = async (type, shift) => {
-    // If staff hasn't registered official face biometrics yet, require face registration first!
-    const hasBiometric = Boolean(
-      loggedInStaff?.face_biometrics_registered ||
-      loggedInStaff?.biometric_photo_url ||
-      loggedInStaff?.profile_photo_url ||
-      (loggedInStaff?.id && typeof window !== 'undefined' && window.localStorage?.getItem(`staff_face_registered_${loggedInStaff.id}`) === 'true') ||
-      (loggedInStaff?.uuid && typeof window !== 'undefined' && window.localStorage?.getItem(`staff_face_registered_${loggedInStaff.uuid}`) === 'true') ||
-      (loggedInStaff?.name && typeof window !== 'undefined' && window.localStorage?.getItem(`staff_face_registered_${loggedInStaff.name.toLowerCase().trim()}`) === 'true')
-    );
-    if (type === 'checkin' && !hasBiometric) {
-      setFaceRegistrationModalOpen(true);
-      return;
-    }
-
     setCameraActionType(type);
     setConfirmedShift(shift || null);
     setCameraModalOpen(true);
@@ -607,7 +581,7 @@ export default function StaffView({
       )}
 
       {/* Mandatory First-Time Face Biometrics Registration Modal */}
-      {faceRegistrationModalOpen && loggedInStaff && (
+      {false && faceRegistrationModalOpen && loggedInStaff && (
         <FaceRegistrationModal
           staff={loggedInStaff}
           isOpen={faceRegistrationModalOpen}
