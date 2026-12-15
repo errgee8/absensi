@@ -68,6 +68,7 @@ export default function ManagerStaffTrailView({
   const [dayAdjustment, setDayAdjustment] = useState(() => initialTrail?.dayAdjustment || 0);
   const [loading, setLoading] = useState(() => !initialTrail);
   const [busyAction, setBusyAction] = useState('');
+  const [selectedDate, setSelectedDate] = useState(todayYmd);
 
   // Control states
   const [checkinInput, setCheckinInput] = useState('');
@@ -156,8 +157,9 @@ export default function ManagerStaffTrailView({
     setEditDiv(staff?.division || 'Server');
     setEditVenue(staff?.venue || 'LuckyCat');
     setEditRole(staff?.role || 'staff');
+    setSelectedDate(todayYmd);
     loadStaffDetail();
-  }, [staff, loadStaffDetail]);
+  }, [staff, loadStaffDetail, todayYmd]);
 
   const allMyShifts = useMemo(() => {
     const idStr = String(staff?.id || '');
@@ -178,21 +180,25 @@ export default function ManagerStaffTrailView({
     () => allMyShifts.find((s) => getSDate(s) === todayYmd) || null,
     [allMyShifts, todayYmd]
   );
+  const selectedShift = useMemo(
+    () => allMyShifts.find((s) => getSDate(s) === selectedDate) || null,
+    [allMyShifts, selectedDate]
+  );
 
   useEffect(() => {
-    if (todayShift) {
-      const ci = todayShift.checkin_time || todayShift.check_in_time;
-      const co = todayShift.checkout_time || todayShift.check_out_time;
+    if (selectedShift) {
+      const ci = selectedShift.checkin_time || selectedShift.check_in_time;
+      const co = selectedShift.checkout_time || selectedShift.check_out_time;
       setCheckinInput(ci ? formatWitaTimeOnly(ci) : '');
       setCheckoutInput(co ? formatWitaTimeOnly(co) : '');
-      const hasLate = (todayShift.flags || []).some((f) => f.includes('LATE') && !f.includes('CLEARED'));
+      const hasLate = (selectedShift.flags || []).some((f) => f.includes('LATE') && !f.includes('CLEARED'));
       setLateChoice(hasLate ? 'KEEP' : 'CLEAR');
     } else {
       setCheckinInput('');
       setCheckoutInput('');
       setLateChoice('KEEP');
     }
-  }, [todayShift]);
+  }, [selectedShift]);
 
   const pointsBalance = useMemo(
     () =>
@@ -227,21 +233,21 @@ export default function ManagerStaffTrailView({
   }, [allMyShifts, todayYmd]);
 
   const todaySteps = useMemo(() => {
-    if (!todayShift) return [];
+    if (!selectedShift) return [];
     const steps = [];
-    const flags = todayShift.flags || [];
+    const flags = selectedShift.flags || [];
     const isLate = flags.some((f) => f.includes('LATE') && !f.includes('CLEARED'));
-    const ci = todayShift.checkin_time || todayShift.check_in_time;
-    const co = todayShift.checkout_time || todayShift.check_out_time;
-    const distIn = todayShift.checkin_distance ?? todayShift.check_in_distance;
-    const wifiIn = todayShift.checkin_wifi_pass ?? todayShift.check_in_wifi_pass;
+    const ci = selectedShift.checkin_time || selectedShift.check_in_time;
+    const co = selectedShift.checkout_time || selectedShift.check_out_time;
+    const distIn = selectedShift.checkin_distance ?? selectedShift.check_in_distance;
+    const wifiIn = selectedShift.checkin_wifi_pass ?? selectedShift.check_in_wifi_pass;
     steps.push({
       id: 'in',
       cls: isLate ? 'warn' : 'ok',
       time: ci ? formatWitaTimeOnly(ci) : '—',
       title: 'Check-in masuk',
-      desc: `${todayShift.shift_name || `Shift ${todayShift.shift_number || 1}`} · ${isLate ? 'Terlambat' : 'Tepat waktu'}`,
-      photo: todayShift.checkin_photo || todayShift.check_in_photo_url,
+      desc: `${selectedShift.shift_name || `Shift ${selectedShift.shift_number || 1}`} · ${isLate ? 'Terlambat' : 'Tepat waktu'}`,
+      photo: selectedShift.checkin_photo || selectedShift.check_in_photo_url,
       photoType: 'in',
       chips: [
         distIn != null ? `GPS ${Math.round(distIn)}m` : null,
@@ -250,26 +256,26 @@ export default function ManagerStaffTrailView({
       ].filter(Boolean)
     });
 
-    if (todayShift.break_start_time) {
+    if (selectedShift.break_start_time) {
       steps.push({
         id: 'bs_main',
         cls: 'brk',
-        time: formatWitaTimeOnly(todayShift.break_start_time),
+        time: formatWitaTimeOnly(selectedShift.break_start_time),
         title: 'Istirahat dimulai',
-        desc: todayShift.break_duration_minutes ? `Durasi ${todayShift.break_duration_minutes} menit` : 'Sedang istirahat',
-        photo: todayShift.break_start_photo,
+        desc: selectedShift.break_duration_minutes ? `Durasi ${selectedShift.break_duration_minutes} menit` : 'Sedang istirahat',
+        photo: selectedShift.break_start_photo,
         photoType: 'break_start',
         chips: []
       });
     }
-    if (todayShift.break_end_time) {
+    if (selectedShift.break_end_time) {
       steps.push({
         id: 'be_main',
         cls: 'in',
-        time: formatWitaTimeOnly(todayShift.break_end_time),
+        time: formatWitaTimeOnly(selectedShift.break_end_time),
         title: 'Kembali dari istirahat',
         desc: 'Istirahat selesai',
-        photo: todayShift.break_end_photo,
+        photo: selectedShift.break_end_photo,
         photoType: 'break_end',
         chips: []
       });
@@ -287,14 +293,14 @@ export default function ManagerStaffTrailView({
     }
 
     if (co) {
-      const distOut = todayShift.checkout_distance ?? todayShift.check_out_distance;
+      const distOut = selectedShift.checkout_distance ?? selectedShift.check_out_distance;
       steps.push({
         id: 'out',
         cls: 'ok',
         time: formatWitaTimeOnly(co),
         title: 'Check-out pulang',
-        desc: todayShift.duration_minutes ? `Total durasi ${Math.floor(todayShift.duration_minutes / 60)}j ${todayShift.duration_minutes % 60}m` : 'Shift selesai',
-        photo: todayShift.checkout_photo || todayShift.check_out_photo_url,
+        desc: selectedShift.duration_minutes ? `Total durasi ${Math.floor(selectedShift.duration_minutes / 60)}j ${selectedShift.duration_minutes % 60}m` : 'Shift selesai',
+        photo: selectedShift.checkout_photo || selectedShift.check_out_photo_url,
         photoType: 'out',
         chips: [distOut != null ? `GPS ${Math.round(distOut)}m` : null].filter(Boolean)
       });
@@ -304,23 +310,23 @@ export default function ManagerStaffTrailView({
         cls: '',
         time: '—',
         title: 'Menunggu check-out',
-        desc: 'Staf masih aktif bertugas',
+        desc: selectedDate === todayYmd ? 'Staf masih aktif bertugas' : 'Belum ada check-out pada tanggal ini',
         chips: []
       });
     }
     return steps;
-  }, [todayShift]);
+  }, [selectedShift, selectedDate, todayYmd]);
 
   const handleSaveShiftTimes = async () => {
-    if (!todayShift || !canMutate) return;
+    if (!selectedShift || !canMutate) return;
     setBusyAction('shift');
     try {
       const toIso = (hhmm) => {
         if (!hhmm || hhmm === '—' || !/^\d{1,2}:\d{2}/.test(hhmm.trim())) return undefined;
         const [hh, mm] = hhmm.trim().split(':').map((v) => String(parseInt(v, 10) || 0).padStart(2, '0'));
-        return `${todayYmd}T${hh}:${mm}:00+08:00`;
+        return `${selectedDate}T${hh}:${mm}:00+08:00`;
       };
-      await updateShiftRecord(todayShift.id, {
+      await updateShiftRecord(selectedShift.id, {
         pin: adminPin,
         checkinTime: toIso(checkinInput),
         checkoutTime: toIso(checkoutInput),
@@ -547,13 +553,28 @@ export default function ManagerStaffTrailView({
         <div className="flex flex-col gap-4 min-w-0">
           <div className="mc-card mc-panel">
             <div className="mc-panel-head">
-              <span className="mc-lbl">Jejak hari ini — setiap langkah tercatat</span>
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="mc-lbl">
+                  {selectedDate === todayYmd
+                    ? 'Jejak hari ini — setiap langkah tercatat'
+                    : `Jejak tanggal ${selectedDate} — setiap langkah tercatat`}
+                </span>
+                {selectedDate !== todayYmd && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedDate(todayYmd)}
+                    className="text-[11px] font-bold text-[#0A5C44] bg-[#E7F4EF] px-2 py-0.5 rounded-full cursor-pointer"
+                  >
+                    Kembali ke hari ini
+                  </button>
+                )}
+              </div>
               <span className="hint">Foto, lokasi, & verifikasi wajah</span>
             </div>
             {loading ? (
-              <p className="text-xs text-[#7A828E] py-4">Memuat jejak hari ini…</p>
+              <p className="text-xs text-[#7A828E] py-4">Memuat jejak…</p>
             ) : todaySteps.length === 0 ? (
-              <p className="text-xs text-[#7A828E] py-4">Belum ada catatan absensi untuk hari ini ({todayYmd}).</p>
+              <p className="text-xs text-[#7A828E] py-4">Belum ada catatan absensi pada tanggal {selectedDate}.</p>
             ) : (
               <ul className="mc-trail">
                 {todaySteps.map((st) => (
@@ -565,7 +586,7 @@ export default function ManagerStaffTrailView({
                         {st.photo ? (
                           <button
                             type="button"
-                            onClick={() => onInspectPhoto && onInspectPhoto({ shift: todayShift, type: st.photoType || 'in' })}
+                            onClick={() => onInspectPhoto && onInspectPhoto({ shift: selectedShift, type: st.photoType || 'in' })}
                             className="w-11 h-11 rounded-[9px] bg-[#E6E8EC] overflow-hidden shrink-0 border border-[#E6E8EC] cursor-pointer grid place-items-center hover:ring-2 hover:ring-[#0E7C5B] transition"
                             title="Klik untuk perbesar foto"
                           >
@@ -610,26 +631,38 @@ export default function ManagerStaffTrailView({
           <div className="mc-card mc-panel">
             <div className="mc-panel-head">
               <span className="mc-lbl">Riwayat 14 hari</span>
-              <span className="hint">Hijau tepat · kuning telat · abu off/belum</span>
+              <span className="hint">Klik tanggal untuk lihat jejak · hijau tepat · kuning telat</span>
             </div>
             <div className="grid grid-cols-7 gap-1.5 mt-1">
-              {days14.map((d) => (
-                <div key={d.ymd} className="border border-[#EEF0F3] rounded-lg py-1.5 text-center">
-                  <div className="text-[9.5px] font-bold text-[#A6ADB7] uppercase">{d.dn}</div>
-                  <div className="mc-num text-xs font-semibold mt-0.5">{d.dd}</div>
-                  <div
-                    className="w-[22px] h-1 rounded-full mx-auto mt-1.5"
-                    style={{
-                      background:
-                        d.st === 'ok'
-                          ? 'var(--mc-accent)'
-                          : d.st === 'late'
-                          ? '#E8A33D'
-                          : 'var(--mc-line)'
-                    }}
-                  />
-                </div>
-              ))}
+              {days14.map((d) => {
+                const isSelected = d.ymd === selectedDate;
+                return (
+                  <button
+                    key={d.ymd}
+                    type="button"
+                    onClick={() => setSelectedDate(d.ymd)}
+                    className={`border rounded-lg py-1.5 text-center cursor-pointer transition ${
+                      isSelected
+                        ? 'border-[#0E7C5B] bg-[#E7F4EF]/60 ring-2 ring-[#0E7C5B]/30'
+                        : 'border-[#EEF0F3] bg-white hover:bg-[#FAFBFC]'
+                    }`}
+                  >
+                    <div className="text-[9.5px] font-bold text-[#A6ADB7] uppercase">{d.dn}</div>
+                    <div className="mc-num text-xs font-semibold mt-0.5">{d.dd}</div>
+                    <div
+                      className="w-[22px] h-1 rounded-full mx-auto mt-1.5"
+                      style={{
+                        background:
+                          d.st === 'ok'
+                            ? 'var(--mc-accent)'
+                            : d.st === 'late'
+                            ? '#E8A33D'
+                            : 'var(--mc-line)'
+                      }}
+                    />
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -669,15 +702,17 @@ export default function ManagerStaffTrailView({
 
             <div className="border border-[#EEF0F3] rounded-xl p-3">
               <div className="flex items-center justify-between mb-2">
-                <span className="text-xs font-extrabold">Jam shift hari ini</span>
-                {canMutate && todayShift && (
+                <span className="text-xs font-extrabold">
+                  Jam shift ({selectedDate === todayYmd ? 'hari ini' : selectedDate})
+                </span>
+                {canMutate && selectedShift && (
                   <button type="button" onClick={handleSaveShiftTimes} disabled={!!busyAction} className="mc-ghost">
                     Simpan
                   </button>
                 )}
               </div>
-              {!todayShift ? (
-                <p className="text-xs text-[#7A828E] py-1">Staf belum check-in hari ini.</p>
+              {!selectedShift ? (
+                <p className="text-xs text-[#7A828E] py-1">Tidak ada shift pada tanggal {selectedDate}.</p>
               ) : (
                 <div className="space-y-2 text-xs">
                   <div className="grid grid-cols-[110px_1fr] items-center gap-2">
