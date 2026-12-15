@@ -36,6 +36,7 @@ import {
 } from '../../utils/api';
 import { showToast } from '../Common/Toast';
 import { readManagerCache, writeManagerCache } from '../../utils/managerLocalCache';
+import { ManualShiftModal } from './ShiftEditModals';
 
 function addDaysYMD(ymd, days) {
   const d = new Date(`${ymd}T12:00:00Z`);
@@ -93,6 +94,7 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
   const [briefingData, setBriefingData] = useState(null);
   const [briefingLoading, setBriefingLoading] = useState(false);
   const [pendingApprovals, setPendingApprovals] = useState([]);
+  const [manualShiftTarget, setManualShiftTarget] = useState(null);
 
   const loadRoster = async () => {
     const rCacheKey = `roster_week_${weekStart}`;
@@ -1636,22 +1638,37 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
                             </span>
                           ) : (
                             <div className="flex flex-wrap gap-1">
-                              {r.findings.map((f, idx) => (
-                                <span
-                                  key={idx}
-                                  className={`px-2 py-0.5 rounded text-[10px] font-black border ${
-                                    f.type === 'ALPA'
-                                      ? 'bg-rose-500/20 text-rose-300 border-rose-500/30'
-                                      : f.type === 'BACKUP_OFF'
+                              {r.findings.map((f, idx) =>
+                                f.type === 'ALPA' ? (
+                                  <button
+                                    key={idx}
+                                    type="button"
+                                    onClick={() =>
+                                      setManualShiftTarget({
+                                        staff: { id: r.staffId, name: r.name, venue: r.venue, division: r.division },
+                                        date: f.date
+                                      })
+                                    }
+                                    title="Klik untuk ubah ALPA menjadi Masuk (Tambah Shift Manual)"
+                                    className="px-2 py-0.5 rounded text-[10px] font-black border bg-rose-500/20 text-rose-300 border-rose-500/30 hover:bg-emerald-500/20 hover:text-emerald-200 hover:border-emerald-400/50 cursor-pointer transition"
+                                  >
+                                    {f.date.slice(5)}: ALPA ({f.rosterLabel}) · + Masuk
+                                  </button>
+                                ) : (
+                                  <span
+                                    key={idx}
+                                    className={`px-2 py-0.5 rounded text-[10px] font-black border ${
+                                      f.type === 'BACKUP_OFF'
                                         ? 'bg-amber-500/20 text-amber-300 border-amber-500/30'
                                         : f.type === 'IZIN'
                                           ? 'bg-sky-500/20 text-sky-300 border-sky-500/30'
                                           : 'bg-indigo-500/20 text-indigo-300 border-indigo-500/30'
-                                  }`}
-                                >
-                                  {f.date.slice(5)}: {f.type === 'ALPA' ? `ALPA (${f.rosterLabel})` : f.type === 'BACKUP_OFF' ? `Masuk di OFF (${f.actualLabel})` : f.type === 'IZIN' ? `IZIN (${f.actualLabel})` : `Beda Shift (${f.rosterLabel} ➔ ${f.actualLabel})`}
-                                </span>
-                              ))}
+                                    }`}
+                                  >
+                                    {f.date.slice(5)}: {f.type === 'BACKUP_OFF' ? `Masuk di OFF (${f.actualLabel})` : f.type === 'IZIN' ? `IZIN (${f.actualLabel})` : `Beda Shift (${f.rosterLabel} ➔ ${f.actualLabel})`}
+                                  </span>
+                                )
+                              )}
                             </div>
                           )}
                         </td>
@@ -1736,6 +1753,18 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
             </div>
           )}
         </div>
+      )}
+      {manualShiftTarget && (
+        <ManualShiftModal
+          staff={manualShiftTarget.staff}
+          initialDate={manualShiftTarget.date}
+          adminAuth={adminAuth}
+          onClose={() => setManualShiftTarget(null)}
+          onSuccess={() => {
+            setManualShiftTarget(null);
+            loadAudit();
+          }}
+        />
       )}
     </div>
   );

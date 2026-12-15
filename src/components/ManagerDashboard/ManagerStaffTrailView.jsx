@@ -25,6 +25,7 @@ import {
 } from '../../utils/api';
 import { getOperationalDateYMD, formatWitaTimeOnly, formatWitaDateOnly } from '../../utils/time';
 import { readManagerCache, writeManagerCache } from '../../utils/managerLocalCache';
+import { ManualShiftModal } from './ShiftEditModals';
 import { showToast } from '../Common/Toast';
 
 function getInitials(name = '') {
@@ -69,6 +70,7 @@ export default function ManagerStaffTrailView({
   const [loading, setLoading] = useState(() => !initialTrail);
   const [busyAction, setBusyAction] = useState('');
   const [selectedDate, setSelectedDate] = useState(todayYmd);
+  const [manualModalOpen, setManualModalOpen] = useState(false);
 
   // Control states
   const [checkinInput, setCheckinInput] = useState('');
@@ -730,7 +732,18 @@ export default function ManagerStaffTrailView({
                 )}
               </div>
               {!selectedShift ? (
-                <p className="text-xs text-[#7A828E] py-1">Tidak ada shift pada tanggal {selectedDate}.</p>
+                <div className="space-y-2 py-1">
+                  <p className="text-xs text-[#7A828E]">Tidak ada shift pada tanggal {selectedDate}.</p>
+                  {canMutate && (
+                    <button
+                      type="button"
+                      onClick={() => setManualModalOpen(true)}
+                      className="mc-ghost acc"
+                    >
+                      + Tambah Shift Manual ({selectedDate})
+                    </button>
+                  )}
+                </div>
               ) : (
                 <div className="space-y-2 text-xs">
                   <div className="grid grid-cols-[110px_1fr] items-center gap-2">
@@ -999,6 +1012,20 @@ export default function ManagerStaffTrailView({
           </div>
         </div>
       </div>
+
+      {manualModalOpen && (
+        <ManualShiftModal
+          staff={staff}
+          initialDate={selectedDate}
+          adminAuth={{ pin: adminPin }}
+          onClose={() => setManualModalOpen(false)}
+          onSuccess={() => {
+            setManualModalOpen(false);
+            loadStaffDetail();
+            if (onDataChanged) onDataChanged();
+          }}
+        />
+      )}
     </div>
   );
 }

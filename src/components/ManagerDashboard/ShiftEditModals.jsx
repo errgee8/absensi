@@ -255,9 +255,9 @@ export function EditShiftModal({ shift, adminAuth, onClose, onSuccess }) {
   );
 }
 
-export function ManualShiftModal({ staff, staffList = [], adminAuth, onClose, onSuccess }) {
+export function ManualShiftModal({ staff, staffList = [], initialDate = '', adminAuth, onClose, onSuccess }) {
   const [selectedStaffId, setSelectedStaffId] = useState('');
-  const [shiftDate, setShiftDate] = useState(getTodayWitaYmd());
+  const [shiftDate, setShiftDate] = useState(initialDate || getTodayWitaYmd());
   const [shiftNumber, setShiftNumber] = useState('1');
   const [checkinHm, setCheckinHm] = useState('10:00');
   const [checkoutHm, setCheckoutHm] = useState('19:00');
