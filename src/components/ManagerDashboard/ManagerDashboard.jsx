@@ -882,7 +882,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                 { id: 'OVERVIEW', icon: LayoutDashboard, label: 'Ringkasan' },
                 { id: 'STAFF_DIRECTORY', icon: Users, label: 'Staf' },
                 { id: 'ROSTER', icon: Calendar, label: 'Roster', badge: pendingRosterCount },
-                { id: 'AUDIT', icon: ShieldAlert, label: 'Anomali & Audit' },
+                { id: 'AUDIT', icon: ShieldAlert, label: 'Riwayat & Audit Shift' },
                 { id: 'LATE_REVIEW', icon: AlertCircle, label: 'Review Telat', badge: pendingLateCount },
                 { id: 'STAFF_AUDIT', icon: Users, label: 'Audit Staff' }
               ]
@@ -1115,11 +1115,8 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                         loadData();
                         loadPendingLeaveCount();
                       }}
-                      onInspectPhoto={({ url, title }) =>
-                        setInspectData({
-                          shift: { staff_name: title, check_in_photo_url: url, check_in_time: new Date().toISOString() },
-                          type: 'checkin'
-                        })
+                      onInspectPhoto={({ shift, type }) =>
+                        setInspectData({ shift, type: type || 'in' })
                       }
                     />
                   )}

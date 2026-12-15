@@ -212,6 +212,7 @@ export default function ManagerStaffTrailView({
       title: 'Check-in masuk',
       desc: `${todayShift.shift_name || `Shift ${todayShift.shift_number || 1}`} · ${isLate ? 'Terlambat' : 'Tepat waktu'}`,
       photo: todayShift.checkin_photo || todayShift.check_in_photo_url,
+      photoType: 'in',
       chips: [
         distIn != null ? `GPS ${Math.round(distIn)}m` : null,
         wifiIn ? 'Wi-Fi venue' : null,
@@ -227,6 +228,7 @@ export default function ManagerStaffTrailView({
         title: 'Istirahat dimulai',
         desc: todayShift.break_duration_minutes ? `Durasi ${todayShift.break_duration_minutes} menit` : 'Sedang istirahat',
         photo: todayShift.break_start_photo,
+        photoType: 'break_start',
         chips: []
       });
     }
@@ -238,6 +240,7 @@ export default function ManagerStaffTrailView({
         title: 'Kembali dari istirahat',
         desc: 'Istirahat selesai',
         photo: todayShift.break_end_photo,
+        photoType: 'break_end',
         chips: []
       });
     }
@@ -262,6 +265,7 @@ export default function ManagerStaffTrailView({
         title: 'Check-out pulang',
         desc: todayShift.duration_minutes ? `Total durasi ${Math.floor(todayShift.duration_minutes / 60)}j ${todayShift.duration_minutes % 60}m` : 'Shift selesai',
         photo: todayShift.checkout_photo || todayShift.check_out_photo_url,
+        photoType: 'out',
         chips: [distOut != null ? `GPS ${Math.round(distOut)}m` : null].filter(Boolean)
       });
     } else {
@@ -530,11 +534,18 @@ export default function ManagerStaffTrailView({
                         {st.photo ? (
                           <button
                             type="button"
-                            onClick={() => onInspectPhoto && onInspectPhoto({ url: st.photo, title: `${staff.name} · ${st.title}` })}
-                            className="w-11 h-11 rounded-[9px] bg-[#E6E8EC] overflow-hidden shrink-0 border border-[#E6E8EC] cursor-pointer grid place-items-center"
-                            title="Lihat foto"
+                            onClick={() => onInspectPhoto && onInspectPhoto({ shift: todayShift, type: st.photoType || 'in' })}
+                            className="w-11 h-11 rounded-[9px] bg-[#E6E8EC] overflow-hidden shrink-0 border border-[#E6E8EC] cursor-pointer grid place-items-center hover:ring-2 hover:ring-[#0E7C5B] transition"
+                            title="Klik untuk perbesar foto"
                           >
-                            <Camera className="w-4 h-4 text-[#5A6B7C]" />
+                            <img
+                              src={st.photo}
+                              alt={st.title}
+                              className="w-full h-full object-cover"
+                              onError={(e) => {
+                                e.currentTarget.style.display = 'none';
+                              }}
+                            />
                           </button>
                         ) : (
                           <span className="w-11 h-11 rounded-[9px] bg-[#F4F5F7] grid place-items-center text-[#5A6B7C] shrink-0">
