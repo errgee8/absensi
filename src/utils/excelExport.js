@@ -134,7 +134,8 @@ function buildVenuePayrollSheet({
 }) {
   const worksheet = workbook.addWorksheet(sheetName, {
     views: [{ state: 'frozen', ySplit: 6, showGridLines: true }],
-    pageSetup: { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 }
+    pageSetup: { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: '6:6' },
+    headerFooter: { oddFooter: 'Halaman &P dari &N  |  ' + sheetName }
   });
 
   const inDateRange = (ymd) => {
