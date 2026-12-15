@@ -254,6 +254,7 @@ export default function ManagerOverviewView({
   const tableRows = useMemo(() => {
     let list = [...activeOnDuty, ...completedToday];
     if (kpiFilter === 'ON_DUTY') list = activeOnDuty;
+    else if (kpiFilter === 'DONE') list = completedToday;
     else if (kpiFilter === 'ON_BREAK') list = onBreakShifts;
     else if (kpiFilter === 'LATE') list = lateToday;
     return list;
@@ -277,7 +278,16 @@ export default function ManagerOverviewView({
         >
           <div className="l">Sedang bertugas</div>
           <div className="v">{activeOnDuty.length}</div>
-          <div className="d up">{todayShifts.length} total absen hari ini · Klik filter</div>
+          <div className="d up">{todayShifts.length} total absen · Klik filter</div>
+        </button>
+        <button
+          type="button"
+          onClick={() => setKpiFilter((f) => (f === 'DONE' ? 'ALL' : 'DONE'))}
+          className={`mc-kpi text-left cursor-pointer transition hover:border-[#3D434D] ${kpiFilter === 'DONE' ? 'ring-2 ring-[#3D434D]' : ''}`}
+        >
+          <div className="l">Selesai shift</div>
+          <div className="v">{completedToday.length}</div>
+          <div className="d flat">Sudah pulang · Klik filter</div>
         </button>
         <button
           type="button"
@@ -400,7 +410,7 @@ export default function ManagerOverviewView({
                       onClick={() => setKpiFilter('ALL')}
                       className="text-[11px] font-bold text-[#0A5C44] bg-[#E7F4EF] px-2 py-0.5 rounded-full cursor-pointer"
                     >
-                      Filter: {kpiFilter === 'ON_DUTY' ? 'Bertugas' : kpiFilter === 'ON_BREAK' ? 'Istirahat' : 'Telat'} ×
+                      Filter: {kpiFilter === 'ON_DUTY' ? 'Bertugas' : kpiFilter === 'DONE' ? 'Selesai Shift' : kpiFilter === 'ON_BREAK' ? 'Istirahat' : 'Telat'} ×
                     </button>
                   )}
                 </div>
@@ -413,119 +423,102 @@ export default function ManagerOverviewView({
                   Semua staf
                 </button>
               </div>
-              <div className="overflow-x-auto">
-                <table className="mc-table">
-                  <thead>
-                    <tr>
-                      <th>Staf</th>
-                      <th>Masuk</th>
-                      <th>Status</th>
-                      <th style={{ textAlign: 'right' }}>Aksi</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {tableRows.length === 0 ? (
-                      <tr>
-                        <td colSpan={4} className="text-center text-xs text-[#7A828E] py-6">
-                          Tidak ada staf pada filter ini.
-                        </td>
-                      </tr>
-                    ) : (
-                      tableRows.map((s) => {
-                        const staffObj = staffLookup.get(String(s.staff_id)) || {
-                          id: s.staff_id,
-                          name: s.staff_name,
-                          venue: getVenue(s),
-                          division: getDivision(s)
-                        };
-                        const ci = getCheckIn(s);
-                        const co = getCheckOut(s);
-                        const photoUrl = s.staff_profile_photo_url || s.checkin_photo || s.break_start_photo;
-                        const isLate = (s.flags || []).some((f) => f.includes('LATE') && !f.includes('CLEARED'));
-                        const isDone = Boolean(co);
-                        const isBreak = !isDone && (s.break_status === 'ON_BREAK' || s.status === 'ON_BREAK');
-                        return (
-                          <tr key={s.id}>
-                            <td>
-                              <div
-                                onClick={() => onOpenStaffTrail(staffObj)}
-                                className="flex items-center gap-2.5 min-w-0 cursor-pointer"
-                              >
-                                <span className="mc-ava" style={{ width: 32, height: 32, fontSize: 10.5 }}>
-                                  {photoUrl ? (
-                                    <img
-                                      src={photoUrl}
-                                      alt={s.staff_name}
-                                      className="w-full h-full object-cover"
-                                      onError={(e) => {
-                                        e.currentTarget.style.display = 'none';
-                                      }}
-                                    />
-                                  ) : (
-                                    getInitials(s.staff_name)
-                                  )}
-                                </span>
-                                <div className="min-w-0">
-                                  <b className="block text-[13px] font-bold leading-tight truncate">{s.staff_name}</b>
-                                  <small className="block text-[11px] text-[#7A828E] truncate">
-                                    {getDivision(s)} · {getVenue(s) || '-'}
-                                  </small>
-                                </div>
-                              </div>
-                            </td>
-                            <td className="mc-num text-xs whitespace-nowrap">
-                              <div>{ci ? formatWitaTimeOnly(ci).replace(' WITA', '') : '—'}</div>
-                              <div className="text-[10.5px] text-[#7A828E]">{s.shift_name || `Shift ${s.shift_number || 1}`}</div>
-                            </td>
-                            <td>
-                              {isDone ? (
-                                <span className="mc-tag done">
-                                  <span className="dot" />
-                                  Selesai {formatWitaTimeOnly(co)}
-                                </span>
-                              ) : isBreak ? (
-                                <span className="mc-tag brk">
-                                  <span className="dot" />
-                                  Istirahat
-                                </span>
-                              ) : isLate ? (
-                                <span className="mc-tag late">
-                                  <span className="dot" />
-                                  Telat · {formatLiveDuration(ci, nowMs)}
-                                </span>
-                              ) : (
-                                <span className="mc-tag run">
-                                  <span className="dot" />
-                                  Bertugas <span className="mc-num">{formatLiveDuration(ci, nowMs)}</span>
-                                </span>
-                              )}
-                            </td>
-                            <td>
-                              <div className="flex gap-1.5 justify-end">
-                                <button
-                                  type="button"
-                                  className="mc-ghost"
-                                  onClick={() => onOpenStaffTrail(staffObj)}
-                                >
-                                  <History className="w-3.5 h-3.5" />
-                                  Jejak
-                                </button>
-                                <button
-                                  type="button"
-                                  className="mc-ghost"
-                                  onClick={() => onEditShift && onEditShift(s)}
-                                >
-                                  <Edit3 className="w-3.5 h-3.5" />
-                                  Edit
-                                </button>
-                              </div>
-                            </td>
-                          </tr>
-                        );
-                      })
-                    )}
-                  </tbody>
-                </table>
+              <div className="divide-y divide-[#EEF0F3]">
+                {tableRows.length === 0 ? (
+                  <div className="text-center text-xs text-[#7A828E] py-6">
+                    Tidak ada staf pada filter ini.
+                  </div>
+                ) : (
+                  tableRows.map((s) => {
+                    const staffObj = staffLookup.get(String(s.staff_id)) || {
+                      id: s.staff_id,
+                      name: s.staff_name,
+                      venue: getVenue(s),
+                      division: getDivision(s)
+                    };
+                    const ci = getCheckIn(s);
+                    const co = getCheckOut(s);
+                    const photoUrl = s.staff_profile_photo_url || s.checkin_photo || s.break_start_photo;
+                    const isLate = (s.flags || []).some((f) => f.includes('LATE') && !f.includes('CLEARED'));
+                    const isDone = Boolean(co);
+                    const isBreak = !isDone && (s.break_status === 'ON_BREAK' || s.status === 'ON_BREAK');
+                    return (
+                      <div
+                        key={s.id}
+                        className="flex items-center justify-between gap-2 py-2.5 hover:bg-[#FAFBFC] px-1 rounded-lg transition"
+                      >
+                        <div
+                          onClick={() => onOpenStaffTrail(staffObj)}
+                          className="flex items-center gap-2.5 min-w-0 flex-1 cursor-pointer"
+                        >
+                          <span className="mc-ava" style={{ width: 32, height: 32, fontSize: 10.5 }}>
+                            {photoUrl ? (
+                              <img
+                                src={photoUrl}
+                                alt={s.staff_name}
+                                className="w-full h-full object-cover"
+                                onError={(e) => {
+                                  e.currentTarget.style.display = 'none';
+                                }}
+                              />
+                            ) : (
+                              getInitials(s.staff_name)
+                            )}
+                          </span>
+                          <div className="min-w-0">
+                            <b className="block text-[13px] font-bold leading-tight truncate">{s.staff_name}</b>
+                            <small className="block text-[11px] text-[#7A828E] truncate">
+                              {getDivision(s)} · {getVenue(s) || '-'} · {ci ? formatWitaTimeOnly(ci).replace(' WITA', '') : '—'}
+                            </small>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
+                          {isDone ? (
+                            <span className="mc-tag done">
+                              <span className="dot" />
+                              Selesai {formatWitaTimeOnly(co).replace(' WITA', '')}
+                            </span>
+                          ) : isBreak ? (
+                            <span className="mc-tag brk">
+                              <span className="dot" />
+                              Istirahat
+                            </span>
+                          ) : isLate ? (
+                            <span className="mc-tag late">
+                              <span className="dot" />
+                              Telat · {formatLiveDuration(ci, nowMs)}
+                            </span>
+                          ) : (
+                            <span className="mc-tag run">
+                              <span className="dot" />
+                              <span className="mc-num">{formatLiveDuration(ci, nowMs)}</span>
+                            </span>
+                          )}
+
+                          <button
+                            type="button"
+                            className="mc-ghost"
+                            style={{ padding: '5px 8px' }}
+                            onClick={() => onOpenStaffTrail(staffObj)}
+                          >
+                            <History className="w-3.5 h-3.5" />
+                            Jejak
+                          </button>
+                          <button
+                            type="button"
+                            className="mc-ghost"
+                            style={{ padding: '5px 8px' }}
+                            onClick={() => onEditShift && onEditShift(s)}
+                            title="Edit shift"
+                          >
+                            <Edit3 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
               </div>
             </div>
           </div>
