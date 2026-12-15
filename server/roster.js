@@ -733,6 +733,12 @@ export function computeRosterAudit({
     cur = addDaysYMD(cur, 1);
   }
 
+  const nowWita = getWitaNowParts();
+  const toMins = (hhmm) => {
+    const m = String(hhmm || '').match(/^(\d{1,2}):(\d{2})/);
+    return m ? parseInt(m[1], 10) * 60 + parseInt(m[2], 10) : null;
+  };
+
   let totalMatched = 0;
   let totalAlpa = 0;
   let totalAnomalies = 0;
@@ -861,6 +867,23 @@ export function computeRosterAudit({
             reviewedAt: leaveMeta?.reviewedAt || ''
           };
         } else {
+          const expStartMins = toMins(expStart);
+          const isFutureOrNotStarted =
+            d > nowWita.ymd ||
+            (d === nowWita.ymd && expStartMins !== null && nowWita.totalMinutes < expStartMins);
+
+          if (!actualShift && isFutureOrNotStarted) {
+            dailyMatrix[d] = {
+              status: 'NONE',
+              label: `${expName}${expStart ? ` (${expStart})` : ''}`,
+              floor: expFloor,
+              startTime: expStart,
+              endTime: expEnd,
+              note: entry.note || ''
+            };
+            continue;
+          }
+
           expectedDays++;
           if (!actualShift) {
             alpaDays++;
