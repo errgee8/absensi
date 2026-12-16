@@ -56,6 +56,7 @@ export default function StaffManagementTab({ onStaffUpdated, adminAuth, globalVe
   const ROSTER_DIV_OPTIONS = ['Cashier', 'Server', 'Bar', 'Kitchen', 'Cleaning Service', 'Storage Staff', 'Sound / Operator', 'Management'];
   const VENUE_OPTIONS = ['LuckyCat', 'JP Karaoke'];
   const DIVISION_OPTIONS = ['Server', 'Cashier', 'Bar', 'Kitchen', 'Cleaning Service', 'Storage Staff', 'Sound / Operator', 'Management'];
+  const ROLE_OPTIONS = ['Server', 'Cashier', 'Bar', 'Kitchen', 'Cleaning Service', 'Storage Staff', 'Sound / Operator', 'Assistant Manager', 'HOD / Fleksibel 9 Jam', 'Management', 'Viewer (View Only)'];
 
   const handleUpdateStaffAssignment = async (staff, patch) => {
     setSavingDivId(staff.id);
@@ -65,7 +66,7 @@ export default function StaffManagementTab({ onStaffUpdated, adminAuth, globalVe
         prev.map((s) => (s.id === staff.id ? { ...s, ...patch, ...(patch.division ? { roster_division: patch.division } : {}) } : s))
       );
       if (onStaffUpdated) onStaffUpdated();
-      showToast(`Outlet/Divisi ${staff.name} berhasil diperbarui.`, 'success');
+      showToast(`Data ${staff.name} berhasil diperbarui.`, 'success');
     } catch (err) {
       showToast(err.message, 'error');
     } finally {
@@ -713,12 +714,12 @@ export default function StaffManagementTab({ onStaffUpdated, adminAuth, globalVe
                   >
                     <td className="py-3 px-3 font-mono font-bold text-slate-400">{staff.id}</td>
 
-                    <td className="py-3 px-3 space-y-1">
+                    <td className="py-3 px-3 space-y-1 min-w-[165px]">
                       <select
                         disabled={savingDivId === staff.id}
                         value={staff.venue || 'LuckyCat'}
                         onChange={(e) => handleUpdateStaffAssignment(staff, { venue: e.target.value })}
-                        className="block w-full max-w-[165px] bg-[#12161f] border border-slate-700 rounded-lg px-2 py-1 text-[11px] font-black text-slate-100 cursor-pointer"
+                        className="block w-full min-w-[150px] bg-[#12161f] border border-slate-700 rounded-lg px-2 py-1 text-[11px] font-black text-slate-100 cursor-pointer"
                         title="Ubah Outlet Staff"
                       >
                         {VENUE_OPTIONS.map((v) => (
@@ -729,7 +730,7 @@ export default function StaffManagementTab({ onStaffUpdated, adminAuth, globalVe
                         disabled={savingDivId === staff.id}
                         value={staff.division || ''}
                         onChange={(e) => handleUpdateStaffAssignment(staff, { division: e.target.value })}
-                        className="block w-full max-w-[165px] bg-[#12161f] border border-slate-700 rounded-lg px-2 py-1 text-[11px] font-bold text-blue-300 cursor-pointer"
+                        className="block w-full min-w-[150px] bg-[#12161f] border border-slate-700 rounded-lg px-2 py-1 text-[11px] font-bold text-blue-300 cursor-pointer"
                         title="Ubah Divisi Utama Staff (otomatis terhubung ke Roster)"
                       >
                         {Array.from(new Set([...DIVISION_OPTIONS, staff.division].filter(Boolean))).map((d) => (
@@ -739,7 +740,19 @@ export default function StaffManagementTab({ onStaffUpdated, adminAuth, globalVe
                     </td>
 
                     <td className="py-3 px-3 font-black text-slate-100 text-sm">{staff.name}</td>
-                    <td className="py-3 px-3 text-slate-300 font-bold">{staff.role}</td>
+                    <td className="py-3 px-3 min-w-[155px]">
+                      <select
+                        disabled={savingDivId === staff.id}
+                        value={staff.role || ''}
+                        onChange={(e) => handleUpdateStaffAssignment(staff, { role: e.target.value })}
+                        className="block w-full min-w-[140px] bg-[#12161f] border border-slate-700 rounded-lg px-2 py-1 text-[11px] font-bold text-slate-200 cursor-pointer"
+                        title="Ubah Posisi (Role) Staff"
+                      >
+                        {Array.from(new Set([...ROLE_OPTIONS, staff.role].filter(Boolean))).map((r) => (
+                          <option key={r} value={r}>{r}</option>
+                        ))}
+                      </select>
+                    </td>
 
                     {/* Assigned PIN */}
                     <td className="py-3 px-3">
