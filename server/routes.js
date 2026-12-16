@@ -3214,7 +3214,19 @@ async function getBreakAuthSettings() {
 
 async function getBreakAuthNonces() {
   let raw = null;
-  if (isSupabaseConfigured) {
+  if (isSupabaseConfigured && supabase) {
+    try {
+      const { data, error } = await supabase
+        .from('app_settings')
+        .select('value')
+        .eq('key', APP_SETTINGS_KEYS.BREAK_AUTH_NONCES)
+        .maybeSingle();
+      if (!error && data?.value !== undefined && data?.value !== null) {
+        raw = data.value;
+      }
+    } catch {}
+  }
+  if (!raw && isSupabaseConfigured) {
     try { raw = await cloudDb.getSetting(APP_SETTINGS_KEYS.BREAK_AUTH_NONCES); } catch {}
   }
   if (!raw) {
