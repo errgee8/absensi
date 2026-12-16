@@ -232,7 +232,7 @@ export async function submitRestroomInspection({
           {
             id: String(resolvedStaffId),
             name: staff?.name || 'Staff',
-            pin: String(staff?.pin || '0000'),
+            pin: String(staff?.pin || (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('staff_pin') || '' : '')),
             role: `${staff?.venue || ''} - ${staff?.division || staff?.role || 'Staff'}`.replace(/^\s*-\s*/, '').trim(),
             avatar_url: staff?.photo_url || null,
             is_active: true

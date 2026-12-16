@@ -1,4 +1,4 @@
-import React, { useState, useEffect, Suspense } from 'react';
+import React, { useState, useEffect, Suspense, useRef } from 'react';
 import { lazyWithRetry } from '../../utils/lazyWithRetry';
 import DashboardHeader from './DashboardHeader';
 import FilterBar from './FilterBar';
@@ -44,6 +44,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
   // Tabs: 'OVERVIEW' | 'STAFF_DIRECTORY' | 'STAFF_TRAIL' | 'AUDIT' | 'SCHEDULES' | 'STAFF' | 'TOILET' ...
   const [activeTab, setActiveTab] = useState('OVERVIEW');
   const [visitedTabs, setVisitedTabs] = useState(() => new Set(['OVERVIEW', 'AUDIT', 'LATE_REVIEW']));
+  const loadDataSeqRef = useRef(0);
   const [selectedTrailStaff, setSelectedTrailStaff] = useState(null);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [directoryStaffList, setDirectoryStaffList] = useState([]);
@@ -55,6 +56,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
   useEffect(() => {
     let active = true;
     const fetchCode = () => {
+      if (typeof document !== 'undefined' && document.hidden) return;
       getBreakAuthCode({ role: 'manager', pin: adminAuth?.pin })
         .then((res) => {
           if (active && res?.authorized) setMgrBreakCode(res);
@@ -278,7 +280,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
   const loadPendingReportsAndSuggestionsCount = async () => {
     try {
       const [reportsList, suggestionsList] = await Promise.all([
-        getStaffReports(adminAuth?.pin || '8980').catch(() => []),
+        getStaffReports(adminAuth?.pin || sessionStorage.getItem('manager_pin') || '').catch(() => []),
         getAdminStaffSuggestions().catch(() => [])
       ]);
       const pendingReports = (Array.isArray(reportsList) ? reportsList : []).filter(
@@ -347,6 +349,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
   }, []);
 
   const loadData = async () => {
+    const seq = ++loadDataSeqRef.current;
     setLoading(true);
     try {
       const now = new Date();
@@ -415,6 +418,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
         getRosterAudit({ startDate: currentOpToday, endDate: currentOpToday, venue: venue || 'ALL' }).catch(() => null),
         Promise.all(adjMonthKeys.map((ym) => getStaffDayAdjustments(ym).catch(() => ({ adjustments: [] }))))
       ]);
+      if (seq !== loadDataSeqRef.current) return;
       setDirectoryStaffList(Array.isArray(staffListData) ? staffListData : []);
 
       const nowWitaParts = (() => {
@@ -614,8 +618,13 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
       });
     } catch (err) {
       console.error('Failed to load dashboard data:', err);
+      if (seq === loadDataSeqRef.current) {
+        showToast(err?.message || 'Gagal memuat data dashboard. Periksa koneksi lalu coba lagi.', 'error');
+      }
     } finally {
-      setLoading(false);
+      if (seq === loadDataSeqRef.current) {
+        setLoading(false);
+      }
     }
   };
 
@@ -723,7 +732,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
     };
     sendBeat();
     // 3-minute keepalive instead of 30s aggressive polling
-    const interval = setInterval(sendBeat, 180000);
+    const interval = setInterval(sendBeat, 45000);
     return () => clearInterval(interval);
   }, [adminAuth, isReadOnly]);
 
@@ -925,11 +934,8 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
   };
 
   useEffect(() => {
-    const id = setInterval(() => {
-      setCacheSizeLabel(getManagerCacheStats().label);
-    }, 5000);
-    return () => clearInterval(id);
-  }, []);
+    setCacheSizeLabel(getManagerCacheStats().label);
+  }, [activeTab]);
 
   const handleCacheAllManagerData = async () => {
     if (cachingAll) return;

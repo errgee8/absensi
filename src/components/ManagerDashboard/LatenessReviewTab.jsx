@@ -190,7 +190,7 @@ export default function LatenessReviewTab({
     });
   }, [lateItems, statusFilter, venueFilter, search]);
 
-  const getPin = () => adminAuth?.pin || sessionStorage.getItem('manager_pin') || (adminAuth?.role === 'MANAGER' ? '8980' : '');
+  const getPin = () => adminAuth?.pin || sessionStorage.getItem('manager_pin') || '';
 
   const handleQuickDecision = async (item, action) => {
     const pin = getPin();

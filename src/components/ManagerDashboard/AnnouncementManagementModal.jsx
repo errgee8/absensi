@@ -52,7 +52,7 @@ export default function AnnouncementManagementModal({
   const [targetVenue, setTargetVenue] = useState('ALL');
   const [expiryPreset, setExpiryPreset] = useState('FOREVER'); // 'FOREVER' | '1D' | '3D' | '7D' | '14D' | '30D' | 'CUSTOM'
   const [customExpiresAt, setCustomExpiresAt] = useState('');
-  const [pin, setPin] = useState(adminAuth?.pin || (adminAuth?.role === 'MANAGER' ? '8980' : ''));
+  const [pin, setPin] = useState(adminAuth?.pin || sessionStorage.getItem('manager_pin') || '');
   const [submitting, setSubmitting] = useState(false);
   const [formSuccess, setFormSuccess] = useState(null);
 
@@ -88,7 +88,7 @@ export default function AnnouncementManagementModal({
   const [readerFilter, setReaderFilter] = useState('ALL'); // 'ALL' | 'READ' | 'UNREAD'
 
   // Operational Manager full privilege check
-  const isManager = adminAuth?.role === 'FULL_ADMIN' || adminAuth?.role === 'MANAGER' || adminAuth?.pin === '8980' || !isReadOnly;
+  const isManager = adminAuth?.role === 'FULL_ADMIN' || adminAuth?.role === 'MANAGER' || !isReadOnly;
   const [sendingPushId, setSendingPushId] = useState(null);
 
   const handleResendPush = async (ann) => {
@@ -96,7 +96,7 @@ export default function AnnouncementManagementModal({
       showToast('Hanya Operational Manager yang berwenang mengirim notifikasi push.', 'warning');
       return;
     }
-    const effectivePin = (pin || adminAuth?.pin || (adminAuth?.role === 'MANAGER' ? '8980' : '')).trim();
+    const effectivePin = (pin || adminAuth?.pin || sessionStorage.getItem('manager_pin') || '').trim();
     if (!effectivePin) {
       showToast('Silakan masukkan PIN Operational Manager untuk otorisasi.', 'warning');
       return;
@@ -261,7 +261,7 @@ export default function AnnouncementManagementModal({
 
     try {
       await updateAnnouncement(ann.id, {
-        pin: adminAuth?.pin || '8980',
+        pin: adminAuth?.pin || sessionStorage.getItem('manager_pin') || '',
         isActive: nextState
       });
       await loadData();

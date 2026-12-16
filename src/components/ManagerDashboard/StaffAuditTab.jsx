@@ -417,7 +417,7 @@ export default function StaffAuditTab({
   }, [selectedStaff, shifts, schedules, dayAdjustments, overtimeLogs, leaveRequests, pointsData, rosterAuditRows, startDate, endDate]);
 
   const getPin = () =>
-    adminAuth?.pin || sessionStorage.getItem('manager_pin') || (adminAuth?.role === 'MANAGER' ? '8980' : '');
+    adminAuth?.pin || sessionStorage.getItem('manager_pin') || '';
 
   const handleQuickClearLate = async (shift) => {
     const pin = getPin();

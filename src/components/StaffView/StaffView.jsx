@@ -14,7 +14,6 @@ import MandatoryNotificationModal from './MandatoryNotificationModal';
 import StaffPointNoticeModal from './StaffPointNoticeModal';
 import StaffPointHistoryModal from './StaffPointHistoryModal';
 import StaffAttendanceHistoryModal from './StaffAttendanceHistoryModal';
-import FaceRegistrationModal from './FaceRegistrationModal';
 import StaffReportModal from './StaffReportModal';
 import StaffQuizModal from './StaffQuizModal';
 import StaffOvertimeModal from './StaffOvertimeModal';
@@ -28,6 +27,7 @@ import { verifyStaffPin, getAnnouncements, acknowledgeAnnouncement, getLeaveRequ
 import { getOperationalDateYMD } from '../../utils/time';
 import { RESTROOM_LOCATIONS } from '../../utils/toiletService';
 import { CheckCircle2 } from 'lucide-react';
+import { showToast } from '../Common/Toast';
 
 export default function StaffView({
   venueSettings,
@@ -54,10 +54,8 @@ export default function StaffView({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
-  // Attendance Camera & Face Registration modal state
+  // Attendance Camera modal state
   const [cameraModalOpen, setCameraModalOpen] = useState(false);
-  const [faceRegistrationModalOpen, setFaceRegistrationModalOpen] = useState(false);
-  const [faceSuccessAlert, setFaceSuccessAlert] = useState(null);
   const [cameraActionType, setCameraActionType] = useState('checkin');
   const [confirmedShift, setConfirmedShift] = useState(null);
   const [shiftClearedData, setShiftClearedData] = useState(null);
@@ -107,7 +105,7 @@ export default function StaffView({
     };
     sendBeat();
     // 3-minute keepalive instead of 30s aggressive polling
-    const interval = setInterval(sendBeat, 180000);
+    const interval = setInterval(sendBeat, 45000);
     return () => clearInterval(interval);
   }, [loggedInStaff]);
 
@@ -251,13 +249,19 @@ export default function StaffView({
 
   const handleAcknowledgePoint = async (pointId) => {
     if (!loggedInStaff) return;
-    await acknowledgeStaffPoint(pointId, {
-      staffId: loggedInStaff.id,
-      staffUuid: loggedInStaff.uuid || '',
-      staffName: loggedInStaff.name,
-      agreedTerms: true
-    });
-    await loadStaffNotifications(loggedInStaff);
+    try {
+      await acknowledgeStaffPoint(pointId, {
+        staffId: loggedInStaff.id,
+        staffUuid: loggedInStaff.uuid || '',
+        staffName: loggedInStaff.name,
+        agreedTerms: true
+      });
+    } catch (e) {
+      showToast(e?.message || 'Gagal mencatat persetujuan poin. Silakan coba lagi.', 'error');
+    }
+    try {
+      await loadStaffNotifications(loggedInStaff);
+    } catch {}
   };
 
   const handleAcknowledgeAnnouncement = async (announcementId) => {
@@ -279,8 +283,11 @@ export default function StaffView({
       });
     } catch (e) {
       console.warn('acknowledgeAnnouncement error:', e);
+      showToast(e?.message || 'Gagal mencatat konfirmasi pengumuman. Silakan coba lagi.', 'error');
     }
-    await loadStaffNotifications(loggedInStaff);
+    try {
+      await loadStaffNotifications(loggedInStaff);
+    } catch {}
   };
 
   // Handle PIN submission on Screen 1
@@ -297,6 +304,9 @@ export default function StaffView({
 
       setLoggedInStaff(data.staff);
       setActiveShift(data.activeShift);
+      try {
+        sessionStorage.setItem('staff_pin', pinToVerify);
+      } catch {}
 
       // Check Mandatory Notification Permission
       const perm = getNotificationPermission();
@@ -325,10 +335,23 @@ export default function StaffView({
     } catch (err) {
       setError(err.message || 'PIN tidak terdaftar. Periksa kembali PIN Anda.');
       setPin('');
+      try {
+        sessionStorage.removeItem('staff_pin');
+      } catch {}
     } finally {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    let storedPin = '';
+    try {
+      storedPin = sessionStorage.getItem('staff_pin') || '';
+    } catch {}
+    if (storedPin && storedPin.length >= 4) {
+      handleLogin(storedPin);
+    }
+  }, []);
 
   const handleTriggerCamera = async (type, shift) => {
     setCameraActionType(type);
@@ -340,34 +363,12 @@ export default function StaffView({
     setStaffQuizModalOpen(false);
   };
 
-  const handleFaceRegistered = (newBiometricUrl, registeredStaff) => {
-    const targetStaff = registeredStaff || loggedInStaff;
-    try {
-      if (targetStaff?.id) window.localStorage?.setItem(`staff_face_registered_${targetStaff.id}`, 'true');
-      if (targetStaff?.uuid) window.localStorage?.setItem(`staff_face_registered_${targetStaff.uuid}`, 'true');
-      if (targetStaff?.name) window.localStorage?.setItem(`staff_face_registered_${targetStaff.name.toLowerCase().trim()}`, 'true');
-    } catch {}
-
-    setLoggedInStaff((prev) => (prev ? {
-      ...prev,
-      face_biometrics_registered: true,
-      biometric_photo_url: newBiometricUrl,
-      profile_photo_url: prev.profile_photo_url || newBiometricUrl
-    } : prev));
-    setFaceRegistrationModalOpen(false);
-
-    // Pendaftaran biometrik selesai: TIDAK langsung absensi!
-    // Staf tetap di menu portal dan baru absen saat menekan tombol absen.
-    setFaceSuccessAlert('✓ Pendaftaran Biometrik Wajah Berhasil! Wajah Anda telah terdaftar. Silakan tekan tombol Absen Masuk saat waktu shift Anda tiba.');
-    setTimeout(() => {
-      setFaceSuccessAlert(null);
-    }, 8000);
-  };
-
   // Reset to initial login screen for next staff
   const handleResetToLogin = () => {
+    try {
+      sessionStorage.removeItem('staff_pin');
+    } catch {}
     setCameraModalOpen(false);
-    setFaceRegistrationModalOpen(false);
     setToiletScannerOpen(false);
     setToiletChecklistOpen(false);
     setSelectedToiletLocation(null);
@@ -395,23 +396,6 @@ export default function StaffView({
 
   return (
     <div className={step === 'PORTAL' ? "w-full" : "w-full max-w-6xl mx-auto px-4 sm:px-6 py-4"}>
-      {/* Toast Notification for Biometric Registration Success */}
-      {faceSuccessAlert && (
-        <div className="mb-3 max-w-md mx-auto bg-emerald-950/90 border border-emerald-500/50 text-emerald-200 p-3.5 rounded-2xl flex items-center justify-between shadow-lg animate-fade-in">
-          <div className="flex items-center space-x-2.5 min-w-0">
-            <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
-            <span className="text-xs sm:text-sm font-bold leading-snug">{faceSuccessAlert}</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => setFaceSuccessAlert(null)}
-            className="text-xs font-bold text-emerald-400 hover:text-white ml-3 shrink-0 cursor-pointer p-1"
-          >
-            ✕
-          </button>
-        </div>
-      )}
-
       {/* Toast Notification for Toilet Submission Success */}
       {toiletSuccessAlert && (
         <div className="mb-3 max-w-md mx-auto bg-emerald-950/90 border border-emerald-500/50 text-emerald-200 p-3.5 rounded-2xl flex items-center justify-between shadow-md animate-fade-in">
@@ -526,7 +510,6 @@ export default function StaffView({
             }
           }}
           onTriggerCamera={handleTriggerCamera}
-          onOpenFaceRegistration={() => setFaceRegistrationModalOpen(true)}
           onLogout={handleResetToLogin}
           leaveUpdateCount={leaveUpdateCount}
           announcements={announcements}
@@ -577,16 +560,6 @@ export default function StaffView({
           }}
           onLogout={handleResetToLogin}
           onBackToPortal={() => setStep('PORTAL')}
-        />
-      )}
-
-      {/* Mandatory First-Time Face Biometrics Registration Modal */}
-      {false && faceRegistrationModalOpen && loggedInStaff && (
-        <FaceRegistrationModal
-          staff={loggedInStaff}
-          isOpen={faceRegistrationModalOpen}
-          onClose={() => setFaceRegistrationModalOpen(false)}
-          onFaceRegistered={handleFaceRegistered}
         />
       )}
 
@@ -689,15 +662,6 @@ export default function StaffView({
               setToiletChecklistOpen(true);
             }
             setStep('PORTAL');
-            const hasAnyFaceRef = Boolean(
-              loggedInStaff?.face_biometrics_registered ||
-              loggedInStaff?.biometric_photo_url ||
-              loggedInStaff?.profile_photo_url ||
-              (loggedInStaff?.id && typeof window !== 'undefined' && window.localStorage?.getItem(`staff_face_registered_${loggedInStaff.id}`) === 'true')
-            );
-            if (!hasAnyFaceRef) {
-              setFaceRegistrationModalOpen(true);
-            }
           }}
           onLogout={handleResetToLogin}
         />

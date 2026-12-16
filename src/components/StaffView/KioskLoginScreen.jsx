@@ -397,7 +397,7 @@ export default function KioskLoginScreen({
                       <li><strong>Foto Selfie Wajib</strong>: Foto langsung di outlet dengan pencahayaan cukup dan wajah terlihat jelas tanpa masker.</li>
                       <li><strong>GPS &amp; WiFi</strong>: Wajib mengaktifkan GPS dan terhubung ke jaringan outlet.</li>
                       <li><strong>Toleransi Keterlambatan (Grace Period 10 Menit)</strong>: Sistem memberikan toleransi 10 menit dari jam shift Anda. Jika lewat dari 10 menit, wajib mengisi form alasan telat dan foto bukti.</li>
-                      <li><strong>Absen Pulang</strong>: Tombol check-out otomatis terbuka <strong>30 menit sebelum shift berakhir</strong>. Jangan lupa check-out sebelum pulang.</li>
+                      <li><strong>Absen Pulang</strong>: Tombol check-out otomatis terbuka <strong>tepat pada jam pulang shift Anda berakhir</strong>. Jangan lupa check-out sebelum pulang.</li>
                     </ul>
                   </div>
 

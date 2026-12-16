@@ -413,7 +413,7 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
       });
       const alphaToPresent = list.filter((e) => e.convertAlphaToPresent && !e.isOff && !e.isAlpha);
       if (alphaToPresent.length > 0) {
-        const pin = adminAuth?.pin || sessionStorage.getItem('manager_pin') || (adminAuth?.role === 'MANAGER' ? '8980' : '');
+        const pin = adminAuth?.pin || sessionStorage.getItem('manager_pin') || '';
         for (const e of alphaToPresent) {
           const stTime = e.startTime && e.startTime !== 'FLEXIBLE' ? e.startTime : '13:00';
           const enTime = e.endTime && e.endTime !== 'FLEXIBLE' ? e.endTime : '22:00';

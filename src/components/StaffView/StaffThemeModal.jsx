@@ -265,8 +265,7 @@ export function getStaffTheme(staffId, staff = null) {
   const isVip = isVipStaff(staff) ||
     staffId === 'JP-MAN-5613695' ||
     staffId === 'ed5f6cd5-9564-490a-b2b0-bfae2cc21379' ||
-    String(staff?.name || '').toLowerCase().includes('ryan gerrit') ||
-    String(staff?.pin || '').trim() === '8894';
+    String(staff?.name || '').toLowerCase().includes('ryan gerrit');
 
   if (isVip) {
     try {

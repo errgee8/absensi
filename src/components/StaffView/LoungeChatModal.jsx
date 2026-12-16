@@ -52,9 +52,7 @@ export default function LoungeChatModal({
   const isVip = isVipStaff(currentStaff);
   const isSelfFounder =
     Boolean(currentStaff?.isFounder) ||
-    String(currentStaff?.pin || '').trim() === '8894' ||
     String(currentStaff?.name || '').toLowerCase().includes('ryan gerrit') ||
-    String(currentStaff?.id || '').includes('8894') ||
     isVip;
 
   const staffRole = currentStaff?.role || (isSelfFounder ? 'Founder & Owner' : (isManager ? 'Manager' : 'Staff'));
@@ -64,9 +62,7 @@ export default function LoungeChatModal({
     Boolean(isManager) ||
     managerDetected ||
     isVip ||
-    isSelfFounder ||
-    String(currentStaff?.pin || '').trim() === '8894' ||
-    String(currentStaff?.pin || '').trim() === '8980';
+    isSelfFounder;
 
   const scrollToBottom = () => {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -147,8 +143,8 @@ export default function LoungeChatModal({
       if (res?.mutedStaffIds && isMounted) setMutedStaffIds(res.mutedStaffIds);
     });
 
-    // Regular Heartbeat every 5 seconds (Fast sync & highly responsive)
     const interval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
       sendChatPresenceHeartbeat({
         staffId,
         name: staffName,
@@ -162,7 +158,7 @@ export default function LoungeChatModal({
         if (res?.onlineUsers && isMounted) setOnlineUsers(res.onlineUsers);
         if (res?.mutedStaffIds && isMounted) setMutedStaffIds(res.mutedStaffIds);
       });
-    }, 5000);
+    }, 30000);
 
     return () => {
       isMounted = false;
@@ -222,7 +218,7 @@ export default function LoungeChatModal({
       const res = await muteLoungeChatStaff({
         staffId: targetUser.staffId,
         staffName: targetUser.name,
-        managerPin: currentStaff?.pin || (isManager ? '8980' : ''),
+        managerPin: currentStaff?.pin || sessionStorage.getItem('manager_pin') || sessionStorage.getItem('staff_pin') || '',
         managerName: currentStaff?.name || 'Manager',
         isManager: true
       });
@@ -238,7 +234,7 @@ export default function LoungeChatModal({
       const res = await unmuteLoungeChatStaff({
         staffId: targetUser.staffId,
         staffName: targetUser.name,
-        managerPin: currentStaff?.pin || (isManager ? '8980' : ''),
+        managerPin: currentStaff?.pin || sessionStorage.getItem('manager_pin') || sessionStorage.getItem('staff_pin') || '',
         managerName: currentStaff?.name || 'Manager',
         isManager: true
       });
@@ -407,7 +403,6 @@ export default function LoungeChatModal({
                 messages.map((msg) => {
                   const isMsgFounder =
                     Boolean(msg.is_founder) ||
-                    String(msg.staff_id || '').includes('8894') ||
                     String(msg.staff_name || '').toLowerCase().includes('ryan gerrit') ||
                     Boolean(msg.is_vip);
 
@@ -578,7 +573,6 @@ export default function LoungeChatModal({
                   const isUserFounder =
                     Boolean(u.isFounder) ||
                     String(u.name || '').toLowerCase().includes('ryan gerrit') ||
-                    String(u.staffId || '').includes('8894') ||
                     Boolean(u.isVip);
 
                   const isSelf =

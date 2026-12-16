@@ -229,7 +229,7 @@ export default function KioskActionScreen({
                       <>
                         <Lock className="w-5 h-5 stroke-[2.5]" />
                         <span>
-                          CHECK-OUT TERKUNCI ({checkoutLock.unlockTimeStr ? `BUKA ${checkoutLock.unlockTimeStr}` : 'H-30M'})
+                          CHECK-OUT TERKUNCI ({checkoutLock.unlockTimeStr ? `BUKA ${checkoutLock.unlockTimeStr}` : 'SAAT JAM PULANG'})
                         </span>
                       </>
                     ) : (
@@ -277,7 +277,7 @@ export default function KioskActionScreen({
                       <>
                         <Lock className="w-6 h-6 stroke-[2.5]" />
                         <span className="tracking-wide text-sm sm:text-base">
-                          CHECK-OUT TERKUNCI ({checkoutLock.unlockTimeStr ? `BUKA ${checkoutLock.unlockTimeStr}` : 'H-30M'})
+                          CHECK-OUT TERKUNCI ({checkoutLock.unlockTimeStr ? `BUKA ${checkoutLock.unlockTimeStr}` : 'SAAT JAM PULANG'})
                         </span>
                       </>
                     ) : (

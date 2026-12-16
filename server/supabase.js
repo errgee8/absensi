@@ -1957,8 +1957,6 @@ export const cloudDb = {
   async saveSetting(key, value, description = '') {
     if (!supabase) return null;
     const canonicalKey = getCanonicalSettingKey(key);
-    settingCache.set(key, { value, expiresAt: Date.now() + SETTING_CACHE_TTL_MS });
-    settingCache.set(canonicalKey, { value, expiresAt: Date.now() + SETTING_CACHE_TTL_MS });
 
     try {
       const { error } = await supabase
@@ -1988,9 +1986,14 @@ export const cloudDb = {
         }, { onConflict: 'key' }).catch(() => {});
       }
 
+      settingCache.set(key, { value, expiresAt: Date.now() + SETTING_CACHE_TTL_MS });
+      settingCache.set(canonicalKey, { value, expiresAt: Date.now() + SETTING_CACHE_TTL_MS });
+
       return value;
     } catch (e) {
       console.warn(`Failed to save setting ${key} to Supabase:`, e.message);
+      settingCache.delete(key);
+      settingCache.delete(canonicalKey);
       return null;
     }
   },
@@ -2428,7 +2431,7 @@ export const cloudDb = {
         upserts.push({
           id,
           name: ms.name.trim(),
-          pin: ms.pin || '1234',
+          pin: ms.pin || '',
           role: roleStr,
           is_active: ms.is_active !== false && ms.is_active !== 0
         });

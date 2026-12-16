@@ -75,7 +75,7 @@ export default function StaffReportsTab({ adminAuth, isReadOnly = false, onCount
   const [targetReport, setTargetReport] = useState(null);
   const [rewardPoints, setRewardPoints] = useState(10);
   const [rewardNote, setRewardNote] = useState('Apresiasi laporan valid & integritas SOP manajemen');
-  const [rewardPin, setRewardPin] = useState(adminAuth?.pin || '8980');
+  const [rewardPin, setRewardPin] = useState(adminAuth?.pin || sessionStorage.getItem('manager_pin') || '');
   const [rewardSubmitting, setRewardSubmitting] = useState(false);
   const [rewardError, setRewardError] = useState(null);
 
@@ -84,14 +84,14 @@ export default function StaffReportsTab({ adminAuth, isReadOnly = false, onCount
   const [statusTargetReport, setStatusTargetReport] = useState(null);
   const [newStatus, setNewStatus] = useState('INVESTIGATING');
   const [statusNote, setStatusNote] = useState('');
-  const [statusPin, setStatusPin] = useState(adminAuth?.pin || '8980');
+  const [statusPin, setStatusPin] = useState(adminAuth?.pin || sessionStorage.getItem('manager_pin') || '');
   const [statusSubmitting, setStatusSubmitting] = useState(false);
 
   const fetchReports = async () => {
     setLoading(true);
     setErrorMsg(null);
     try {
-      const data = await getStaffReports('8980');
+      const data = await getStaffReports(adminAuth?.pin || sessionStorage.getItem('manager_pin') || '');
       setReports(Array.isArray(data) ? data : []);
     } catch (err) {
       setErrorMsg(err.message || 'Gagal memuat daftar laporan staf.');
@@ -121,7 +121,7 @@ export default function StaffReportsTab({ adminAuth, isReadOnly = false, onCount
     setTargetReport(report);
     setRewardPoints(10);
     setRewardNote(`Apresiasi validitas laporan: ${report.title}`);
-    setRewardPin(adminAuth?.pin || '8980');
+    setRewardPin(adminAuth?.pin || sessionStorage.getItem('manager_pin') || '');
     setRewardError(null);
     setRewardModalOpen(true);
   };
@@ -136,8 +136,8 @@ export default function StaffReportsTab({ adminAuth, isReadOnly = false, onCount
         points: finalPoints,
         note: rewardNote,
         managerName: adminAuth?.staffName || 'Operational Manager',
-        pin: (rewardPin || '8980').trim(),
-        managerPin: (rewardPin || '8980').trim()
+        pin: (rewardPin || sessionStorage.getItem('manager_pin') || '').trim(),
+        managerPin: (rewardPin || sessionStorage.getItem('manager_pin') || '').trim()
       });
       setRewardModalOpen(false);
       setTargetReport(null);
@@ -154,7 +154,7 @@ export default function StaffReportsTab({ adminAuth, isReadOnly = false, onCount
     setStatusTargetReport(report);
     setNewStatus(defaultStatus || report.status || 'INVESTIGATING');
     setStatusNote(report.management_note || report.manager_note || '');
-    setStatusPin(adminAuth?.pin || '8980');
+    setStatusPin(adminAuth?.pin || sessionStorage.getItem('manager_pin') || '');
     setStatusModalOpen(true);
   };
 
@@ -165,8 +165,8 @@ export default function StaffReportsTab({ adminAuth, isReadOnly = false, onCount
       await updateStaffReportStatus(statusTargetReport.id, {
         status: newStatus,
         managerNote: statusNote,
-        pin: (statusPin || '8980').trim(),
-        managerPin: (statusPin || '8980').trim()
+        pin: (statusPin || sessionStorage.getItem('manager_pin') || '').trim(),
+        managerPin: (statusPin || sessionStorage.getItem('manager_pin') || '').trim()
       });
       setStatusModalOpen(false);
       setStatusTargetReport(null);
@@ -1095,7 +1095,7 @@ export default function StaffReportsTab({ adminAuth, isReadOnly = false, onCount
                   maxLength={6}
                   value={rewardPin}
                   onChange={(e) => setRewardPin(e.target.value)}
-                  placeholder="PIN Manajer (default: 8980)"
+                  placeholder="Masukkan PIN Manajer"
                   className="w-full bg-[#11141c] border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-400 font-mono tracking-widest"
                 />
               </div>
@@ -1166,7 +1166,7 @@ export default function StaffReportsTab({ adminAuth, isReadOnly = false, onCount
                   maxLength={6}
                   value={statusPin}
                   onChange={(e) => setStatusPin(e.target.value)}
-                  placeholder="PIN Manajer (default: 8980)"
+                  placeholder="Masukkan PIN Manajer"
                   className="w-full bg-[#11141c] border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-400 font-mono tracking-widest"
                 />
               </div>

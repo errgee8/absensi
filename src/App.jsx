@@ -8,7 +8,7 @@ import ToastContainer, { showToast } from './components/Common/Toast';
 import ErrorBoundary from './components/Common/ErrorBoundary';
 import PetCompanionOverlay from './components/Common/PetCompanionOverlay';
 import StaffPortalLoader from './components/Common/StaffPortalLoader';
-import { getNetworkStatus, getStaffList, getSettings, getServerTime } from './utils/api';
+import { getNetworkStatus, getStaffList, getSettings, getServerTime, verifyAdminPin } from './utils/api';
 import { Smartphone, Download } from 'lucide-react';
 
 const ManagerDashboard = lazyWithRetry(() => import('./components/ManagerDashboard/ManagerDashboard'));
@@ -122,28 +122,74 @@ export default function App() {
   };
 
   const handleAdminSuccess = (authData) => {
-    setAdminAuth(authData || { role: 'MANAGER', canEdit: true });
+    const auth = authData || { role: 'MANAGER', canEdit: true };
+    setAdminAuth(auth);
     setIsAdminAuthenticated(true);
     setAdminModalOpen(false);
     setView('manager');
+    try {
+      if (auth.pin) sessionStorage.setItem('manager_pin', auth.pin);
+      sessionStorage.setItem('admin_auth', JSON.stringify(auth));
+    } catch {}
   };
 
   const handleAdminLogout = () => {
     setAdminAuth(null);
     setIsAdminAuthenticated(false);
     setView('staff');
+    try {
+      sessionStorage.removeItem('manager_pin');
+      sessionStorage.removeItem('admin_auth');
+    } catch {}
   };
 
   const handleOpenViewOnly = (staff) => {
-    setAdminAuth({
+    const auth = {
       role: 'VIEW_ONLY',
       canEdit: false,
       staffName: staff?.name || 'Assistant Manager',
       pin: staff?.pin || ''
-    });
+    };
+    setAdminAuth(auth);
     setIsAdminAuthenticated(true);
     setView('manager');
+    try {
+      if (auth.pin) sessionStorage.setItem('manager_pin', auth.pin);
+      sessionStorage.setItem('admin_auth', JSON.stringify(auth));
+    } catch {}
   };
+
+  useEffect(() => {
+    let active = true;
+    try {
+      const raw = sessionStorage.getItem('admin_auth');
+      if (!raw) return;
+      const saved = JSON.parse(raw);
+      const savedPin = saved?.pin || sessionStorage.getItem('manager_pin') || '';
+      if (!savedPin) return;
+      verifyAdminPin(savedPin)
+        .then((authData) => {
+          if (!active) return;
+          const auth = { ...authData, pin: savedPin };
+          setAdminAuth(auth);
+          setIsAdminAuthenticated(true);
+          try {
+            sessionStorage.setItem('manager_pin', savedPin);
+            sessionStorage.setItem('admin_auth', JSON.stringify(auth));
+          } catch {}
+        })
+        .catch(() => {
+          if (!active) return;
+          try {
+            sessionStorage.removeItem('manager_pin');
+            sessionStorage.removeItem('admin_auth');
+          } catch {}
+        });
+    } catch {}
+    return () => {
+      active = false;
+    };
+  }, []);
 
   return (
     <div className="min-h-screen warm-light-scope bg-[#F5F4F0] bg-[radial-gradient(700px_circle_at_12%_0%,rgba(217,119,6,0.06),transparent_55%),radial-gradient(600px_circle_at_90%_10%,rgba(16,185,129,0.05),transparent_50%)] text-[#18181B] flex flex-col font-sans selection:bg-[#18181B] selection:text-white">

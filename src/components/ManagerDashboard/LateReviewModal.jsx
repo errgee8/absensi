@@ -54,7 +54,7 @@ export default function LateReviewModal({ shift, schedules = [], adminAuth, onCl
   const isRejected = shift.late_status === 'REJECTED';
   const isPending = !isApproved && !isPartial && !isRejected;
 
-  const [pin, setPin] = useState(adminAuth?.pin || (adminAuth?.role === 'MANAGER' ? '8980' : ''));
+  const [pin, setPin] = useState(adminAuth?.pin || sessionStorage.getItem('manager_pin') || '');
   const [managerNotes, setManagerNotes] = useState(shift.late_manager_note || '');
   const [reviewMode, setReviewMode] = useState(() => (
     isPartial ? 'PARTIAL' : (isApproved ? 'FULL' : (isRejected ? 'REJECT' : 'FULL'))
@@ -73,7 +73,7 @@ export default function LateReviewModal({ shift, schedules = [], adminAuth, onCl
   const effectiveRemainingMinutes = Math.max(0, (diffMinutes || 0) - parsedTolerated);
 
   const handleDecision = async (actionType) => {
-    const activePin = pin.trim() || adminAuth?.pin || '8980';
+    const activePin = pin.trim() || adminAuth?.pin || sessionStorage.getItem('manager_pin') || '';
     if (!activePin) {
       setError('Masukkan PIN Manager / Assistant Manager untuk otorisasi review.');
       return;

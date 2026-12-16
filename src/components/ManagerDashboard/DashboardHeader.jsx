@@ -129,9 +129,9 @@ export default function DashboardHeader({
                       onOpenLeaderboard();
                       setMoreOpen(false);
                     }}
-                    className="w-full px-3 py-2 rounded-xl hover:bg-amber-500/10 text-amber-200 flex items-center gap-2 transition cursor-pointer"
+                    className="w-full px-3 py-2 rounded-xl hover:bg-amber-50 text-amber-800 flex items-center gap-2 transition cursor-pointer"
                   >
-                    <Trophy className="w-3.5 h-3.5 text-amber-400" />
+                    <Trophy className="w-3.5 h-3.5 text-amber-600" />
                     <span>Leaderboard Bonus</span>
                   </button>
                 )}
@@ -143,25 +143,25 @@ export default function DashboardHeader({
                       onPrint();
                       setMoreOpen(false);
                     }}
-                    className="w-full px-3 py-2 rounded-xl hover:bg-white/[0.06] text-slate-200 flex items-center gap-2 transition cursor-pointer"
+                    className="w-full px-3 py-2 rounded-xl hover:bg-[#FAF9F6] text-[#18181B] flex items-center gap-2 transition cursor-pointer"
                   >
-                    <Printer className="w-3.5 h-3.5 text-blue-400" />
+                    <Printer className="w-3.5 h-3.5 text-blue-600" />
                     <span>Print / Export PDF</span>
                   </button>
                 )}
 
                 {!isReadOnly && (
                   <>
-                    <div className="my-1 border-t border-white/[0.08]" />
+                    <div className="my-1 border-t border-[#E7E5DE]" />
                     <button
                       type="button"
                       onClick={() => {
                         onOpenSettings();
                         setMoreOpen(false);
                       }}
-                      className="w-full px-3 py-2 rounded-xl hover:bg-white/[0.06] text-slate-200 flex items-center gap-2 transition cursor-pointer"
+                      className="w-full px-3 py-2 rounded-xl hover:bg-[#FAF9F6] text-[#18181B] flex items-center gap-2 transition cursor-pointer"
                     >
-                      <Settings className="w-3.5 h-3.5 text-slate-300" />
+                      <Settings className="w-3.5 h-3.5 text-[#52524B]" />
                       <span>Pengaturan Venue &amp; Gatekeeper</span>
                     </button>
 
@@ -172,9 +172,9 @@ export default function DashboardHeader({
                           onOpenRecovery();
                           setMoreOpen(false);
                         }}
-                        className="w-full px-3 py-2 rounded-xl hover:bg-blue-500/10 text-blue-300 flex items-center gap-2 transition cursor-pointer"
-                      >
-                        <Shield className="w-3.5 h-3.5 text-blue-400" />
+                          className="w-full px-3 py-2 rounded-xl hover:bg-blue-50 text-blue-700 flex items-center gap-2 transition cursor-pointer"
+                        >
+                          <Shield className="w-3.5 h-3.5 text-blue-600" />
                         <span>Recovery &amp; Health Switch</span>
                       </button>
                     )}
@@ -186,9 +186,9 @@ export default function DashboardHeader({
                           onOpenResetLeaderboard();
                           setMoreOpen(false);
                         }}
-                        className="w-full px-3 py-2 rounded-xl hover:bg-rose-500/15 text-rose-300 flex items-center gap-2 transition cursor-pointer"
-                      >
-                        <RotateCcw className="w-3.5 h-3.5 text-rose-400" />
+                          className="w-full px-3 py-2 rounded-xl hover:bg-rose-50 text-rose-700 flex items-center gap-2 transition cursor-pointer"
+                        >
+                          <RotateCcw className="w-3.5 h-3.5 text-rose-600" />
                         <span>Master Reset / Wipe Data</span>
                       </button>
                     )}

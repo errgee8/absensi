@@ -22,6 +22,7 @@ export default function KioskCameraModal({
   const streamRef = useRef(null);
   const fileInputRef = useRef(null);
   const lastResponseRef = useRef(null);
+  const countdownTimerRef = useRef(null);
 
   const [cameraActive, setCameraActive] = useState(false);
   const [cameraLoading, setCameraLoading] = useState(true);
@@ -298,7 +299,13 @@ export default function KioskCameraModal({
 
   useEffect(() => {
     startCamera('user');
-    return () => stopCamera();
+    return () => {
+      stopCamera();
+      if (countdownTimerRef.current != null) {
+        clearInterval(countdownTimerRef.current);
+        countdownTimerRef.current = null;
+      }
+    };
   }, []);
 
   // Action status labels
@@ -324,22 +331,21 @@ export default function KioskCameraModal({
     setSubmitting(true);
     setSubmitError(null);
 
+    let payload = null;
     try {
-      const venueLat = venueSettings?.venue_lat ?? -8.780981;
-      const venueLng = venueSettings?.venue_lng ?? 115.176863;
-      const currentLat = userLocation?.lat ?? venueLat;
-      const currentLng = userLocation?.lng ?? venueLng;
+      const currentLat = userLocation?.lat ?? null;
+      const currentLng = userLocation?.lng ?? null;
 
       const photoRef = watermarkedBase64;
       const latePhotoRef = isCheckinLate ? latePhotoBase64 : null;
 
-      const payload = {
+      payload = {
         staffId: staff.id,
-        pin: staff.pin,
+        pin: staff.pin || (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('staff_pin') || '' : ''),
         shiftId: activeShift?.id,
         lat: currentLat,
         lng: currentLng,
-        accuracy: userLocation?.accuracy ?? 10,
+        accuracy: userLocation?.accuracy ?? null,
         photoBase64: photoRef,
         timestamp: new Date().toISOString(),
         confirmedShift: confirmedShift || null,
@@ -385,11 +391,15 @@ export default function KioskCameraModal({
         // If checkout, pause briefly before triggering celebration modal
         let count = isMismatch ? 5 : (actionType === 'checkout' ? 2 : 3);
         setCountdown(count);
-        const timer = setInterval(() => {
+        if (countdownTimerRef.current != null) clearInterval(countdownTimerRef.current);
+        countdownTimerRef.current = setInterval(() => {
           count -= 1;
           setCountdown(count);
           if (count <= 0) {
-            clearInterval(timer);
+            if (countdownTimerRef.current != null) {
+              clearInterval(countdownTimerRef.current);
+              countdownTimerRef.current = null;
+            }
             if (actionType === 'checkout' && onCheckoutCompleted) {
               onCheckoutCompleted(res?.shift || res);
             } else {
@@ -400,13 +410,22 @@ export default function KioskCameraModal({
       }, 1200);
 
     } catch (err) {
+      if (err?.status === 413) {
+        setFlashing(false);
+        setSubmitting(false);
+        setSubmitError('Ukuran foto terlalu besar. Silakan ambil ulang foto.');
+        return;
+      }
       // Check if user is offline or fetch failed due to connectivity drop
       const errMsg = String(err?.message || '');
       if (
         !navigator.onLine ||
+        err?.code === 'FETCH_TIMEOUT' ||
+        err?.name === 'AbortError' ||
         errMsg.includes('Failed to fetch') ||
         errMsg.includes('NetworkError') ||
-        errMsg.includes('Load failed')
+        errMsg.includes('Load failed') ||
+        errMsg.includes('aborted')
       ) {
         try {
           const endpointUrl = `/api/${actionType === 'checkout' ? 'checkout' : actionType.startsWith('break') ? (actionType === 'break_start' ? 'break/start' : 'break/end') : 'checkin'}`;
@@ -430,11 +449,15 @@ export default function KioskCameraModal({
           });
 
           let count = 3;
-          const timer = setInterval(() => {
+          if (countdownTimerRef.current != null) clearInterval(countdownTimerRef.current);
+          countdownTimerRef.current = setInterval(() => {
             count -= 1;
             setCountdown(count);
             if (count <= 0) {
-              clearInterval(timer);
+              if (countdownTimerRef.current != null) {
+                clearInterval(countdownTimerRef.current);
+                countdownTimerRef.current = null;
+              }
               onCompleteAndAutoLogout();
             }
           }, 1000);
@@ -471,8 +494,8 @@ export default function KioskCameraModal({
       const venueLng = venueSettings?.venue_lng ?? 115.176863;
       const radius = venueSettings?.geofence_radius ?? 150;
 
-      const currentLat = userLocation?.lat ?? venueLat;
-      const currentLng = userLocation?.lng ?? venueLng;
+      const currentLat = userLocation?.lat ?? null;
+      const currentLng = userLocation?.lng ?? null;
       const geoCheck = isWithinGeofence(currentLat, currentLng, venueLat, venueLng, radius);
 
       // Burn hardcoded watermark
@@ -518,8 +541,8 @@ export default function KioskCameraModal({
       const venueLat = venueSettings?.venue_lat ?? -8.780981;
       const venueLng = venueSettings?.venue_lng ?? 115.176863;
       const radius = venueSettings?.geofence_radius ?? 150;
-      const currentLat = userLocation?.lat ?? venueLat;
-      const currentLng = userLocation?.lng ?? venueLng;
+      const currentLat = userLocation?.lat ?? null;
+      const currentLng = userLocation?.lng ?? null;
       const geoCheck = isWithinGeofence(currentLat, currentLng, venueLat, venueLng, radius);
 
       const watermarkedBase64 = await watermarkFile(file, {
@@ -625,6 +648,10 @@ export default function KioskCameraModal({
               <button
                 type="button"
                 onClick={() => {
+                  if (countdownTimerRef.current != null) {
+                    clearInterval(countdownTimerRef.current);
+                    countdownTimerRef.current = null;
+                  }
                   if (actionType === 'checkout' && onCheckoutCompleted && lastResponseRef.current) {
                     onCheckoutCompleted(lastResponseRef.current?.shift || lastResponseRef.current);
                   } else {

@@ -82,7 +82,9 @@ export default function OvertimeManagementTab({ adminAuth, isReadOnly = false, o
             .filter((s) => s.is_active !== 0 && s.is_active !== false)
             .sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')))
         );
-      } catch {}
+      } catch (err) {
+        showToast('Gagal memuat daftar karyawan: ' + (err?.message || 'Periksa koneksi lalu coba lagi.'), 'error');
+      }
     }
   };
 

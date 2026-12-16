@@ -112,7 +112,7 @@ export default function MasterSettingsTab({ adminAuth }) {
   const [initialBreakSnapshot, setInitialBreakSnapshot] = useState('');
 
   const getEffectivePin = () =>
-    adminAuth?.pin || sessionStorage.getItem('manager_pin') || (adminAuth?.role === 'MANAGER' ? '8980' : '');
+    adminAuth?.pin || sessionStorage.getItem('manager_pin') || '';
 
   const load = async () => {
     setLoading(true);

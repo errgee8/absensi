@@ -22,7 +22,6 @@ import {
   ShieldAlert,
   BookOpen,
   Sparkles,
-  Smile,
   Crown,
   Quote,
   Palette,
@@ -62,6 +61,7 @@ function BreakAuthGeneratorCard({ staffId }) {
 
   const loadCode = () => {
     if (!staffId) return;
+    if (typeof document !== 'undefined' && document.hidden) return;
     getBreakAuthCode({ staffId })
       .then((res) => {
         setInfo(res?.authorized ? res : null);
@@ -162,7 +162,6 @@ export default function KioskPortalScreen({
   onOpenSuggestionModal,
   onProfilePhotoUpdated,
   onMoodUpdated,
-  onOpenFaceRegistration,
   onOpenStaffReportModal,
   onOpenStaffQuizModal,
   activeOvertime = null,
@@ -350,15 +349,6 @@ export default function KioskPortalScreen({
     staff?.division === 'Management' ||
     (shiftStartLabel === '00:00' && shiftEndLabel === '23:59');
 
-  const hasRegisteredBiometrics = Boolean(
-    staff?.face_biometrics_registered ||
-    staff?.biometric_photo_url ||
-    staff?.profile_photo_url ||
-    (staff?.id && typeof window !== 'undefined' && window.localStorage?.getItem(`staff_face_registered_${staff.id}`) === 'true') ||
-    (staff?.uuid && typeof window !== 'undefined' && window.localStorage?.getItem(`staff_face_registered_${staff.uuid}`) === 'true') ||
-    (staff?.name && typeof window !== 'undefined' && window.localStorage?.getItem(`staff_face_registered_${staff.name.toLowerCase()}`) === 'true')
-  );
-
   const breakStatus = activeShift?.break_status || 'NONE';
   const isOnBreak = Boolean(
     activeShift && (breakStatus === 'ON_BREAK' || (activeShift.break_start_at && !activeShift.break_end_at))
@@ -412,6 +402,7 @@ export default function KioskPortalScreen({
 
   const handleGalleryFileChange = async (e) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
     setPhotoError('');
     try {
@@ -801,29 +792,6 @@ export default function KioskPortalScreen({
               <div className="min-w-0">
                 <div className="text-[11px] font-semibold leading-tight truncate">Foto Profil</div>
                 <div className="text-[9.5px] text-[#71716A] truncate">Ganti Foto</div>
-              </div>
-            </button>
-
-            <button
-              type="button"
-              onClick={onOpenFaceRegistration}
-              className={`py-2 px-2.5 rounded-xl border text-left transition cursor-pointer active:scale-95 flex items-center gap-2 ${
-                hasRegisteredBiometrics
-                  ? 'bg-[#FAF9F6] border-[#E7E5DE] text-[#18181B] hover:bg-white'
-                  : 'bg-rose-50 border-rose-200 text-rose-900 hover:bg-rose-100/70'
-              }`}
-              title="Daftar / Perbarui master biometrik wajah Anda"
-            >
-              <div className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 ${hasRegisteredBiometrics ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}`}>
-                <Smile className="w-3.5 h-3.5" />
-              </div>
-              <div className="min-w-0">
-                <div className="text-[11px] font-semibold leading-tight truncate">
-                  {hasRegisteredBiometrics ? 'Wajah' : 'Daftar Wajah'}
-                </div>
-                <div className="text-[9.5px] text-[#71716A] truncate">
-                  {hasRegisteredBiometrics ? 'Terdaftar' : 'Wajib 1x'}
-                </div>
               </div>
             </button>
           </div>
@@ -1755,7 +1723,6 @@ export default function KioskPortalScreen({
         onClose={() => setBioModalOpen(false)}
         onSuccess={(newBio) => {
           setStaffBio(newBio);
-          if (staff) staff.bio = newBio;
           setToastMessage('Bio profil berhasil diperbarui! ✨');
         }}
       />

@@ -23,6 +23,7 @@ import {
 import QRCode from 'qrcode';
 import { getToiletLocations, getRecentToiletInspections } from '../../utils/toiletService';
 import ZoomableImage from '../Common/ZoomableImage';
+import { showToast } from '../Common/Toast';
 
 export default function ToiletInspectionTab({ isReadOnly = false }) {
   const getUniqueInspectionPhotos = (ins) => {
@@ -167,6 +168,7 @@ export default function ToiletInspectionTab({ isReadOnly = false }) {
       setCurrentTime(Date.now());
     } catch (err) {
       console.error('Failed to load toilet inspection data:', err);
+      showToast(err?.message || 'Gagal memuat data inspeksi toilet. Klik Muat Ulang untuk mencoba lagi.', 'error');
     } finally {
       setLoading(false);
     }

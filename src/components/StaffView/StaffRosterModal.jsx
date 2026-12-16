@@ -293,7 +293,8 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
       await saveRosterBulk({
         weekStart,
         entries: list,
-        updatedBy: `Captain ${staff.name}`
+        updatedBy: `Captain ${staff.name}`,
+        staffId: staff.id
       });
       setDirtyEntries({});
       showToast(`Draft roster disimpan (${list.length} jadwal). Klik Ajukan ACC Manager jika sudah lengkap!`, 'success');
@@ -343,7 +344,8 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
         await saveRosterBulk({
           weekStart,
           entries: list,
-          updatedBy: `Captain ${staff.name}`
+          updatedBy: `Captain ${staff.name}`,
+          staffId: staff.id
         });
         setDirtyEntries({});
       }
@@ -351,7 +353,8 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
         weekStart,
         venue: staff.venue,
         division: activeEditDivision,
-        submittedBy: `Captain ${staff.name}`
+        submittedBy: `Captain ${staff.name}`,
+        staffId: staff.id
       });
       await loadData();
       showToast('Roster 1 minggu berhasil diajukan ke Manager untuk ACC & Publish!', 'success');
@@ -368,7 +371,8 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
       const res = await copyPreviousWeekRoster({
         weekStart,
         staffIds: activeEditStaff.map((s) => String(s.id)),
-        updatedBy: `Captain ${staff.name}`
+        updatedBy: `Captain ${staff.name}`,
+        staffId: staff.id
       });
       await loadData();
       showToast(`Berhasil salin ${res.copiedCount || 0} jadwal minggu lalu!`, 'success');

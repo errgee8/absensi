@@ -312,10 +312,15 @@ export const setSetting = (key, value) => {
   db.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)').run(key, JSON.stringify(value));
 };
 
+const hasSupabaseEnv = Boolean(
+  process.env.SUPABASE_URL &&
+    (process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_KEY || process.env.SUPABASE_ANON_KEY)
+);
+
 const initSettings = () => {
   const defaults = {
     venue_name: 'JP Karaoke & LuckyCat Outlets',
-    admin_pin: '8980',
+    ...(process.env.ADMIN_PIN ? { admin_pin: String(process.env.ADMIN_PIN).trim() } : {}),
     venue_lat: -8.780981,
     venue_lng: 115.176863,
     geofence_radius: 150,
@@ -534,7 +539,9 @@ const initPointDeletionLogs = () => {
 
 initSettings();
 initShiftSchedules();
-seedExactStaffRoster();
+if (!hasSupabaseEnv) {
+  seedExactStaffRoster();
+}
 initPointDeletionLogs();
 
 export { db, uploadsDir };

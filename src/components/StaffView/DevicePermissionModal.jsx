@@ -2,8 +2,6 @@ import React, { useState, useEffect } from 'react';
 import { MapPin, Camera, X, CheckCircle2, AlertTriangle, RefreshCw, Smartphone, ShieldCheck, ExternalLink } from 'lucide-react';
 
 export default function DevicePermissionModal({ isOpen, onClose, onPermissionsGranted }) {
-  if (!isOpen) return null;
-
   const [locStatus, setLocStatus] = useState('checking'); // 'checking' | 'granted' | 'prompt' | 'denied' | 'unavailable'
   const [camStatus, setCamStatus] = useState('checking'); // 'checking' | 'granted' | 'prompt' | 'denied' | 'unavailable'
   const [requesting, setRequesting] = useState(false);
@@ -42,6 +40,7 @@ export default function DevicePermissionModal({ isOpen, onClose, onPermissionsGr
   };
 
   useEffect(() => {
+    if (!isOpen) return;
     checkStatus();
   }, [isOpen]);
 
@@ -114,6 +113,8 @@ export default function DevicePermissionModal({ isOpen, onClose, onPermissionsGr
 
   const isAllGranted = locStatus === 'granted' && camStatus === 'granted';
   const hasDenied = locStatus === 'denied' || camStatus === 'denied';
+
+  if (!isOpen) return null;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fade-in text-slate-100">

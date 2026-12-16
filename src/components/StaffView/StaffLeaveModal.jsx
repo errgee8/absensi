@@ -252,7 +252,7 @@ export default function StaffLeaveModal({ isOpen, onClose, staff, onRefreshShift
     try {
       const res = await submitLeaveRequest({
         staffId: staff.id,
-        pin: staff.pin,
+        pin: staff.pin || (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('staff_pin') || '' : ''),
         type: 'CUTI',
         category: 'CUTI_TAHUNAN',
         startDate: cutiStart,
@@ -312,7 +312,7 @@ export default function StaffLeaveModal({ isOpen, onClose, staff, onRefreshShift
     try {
       const res = await submitLeaveRequest({
         staffId: staff.id,
-        pin: staff.pin,
+        pin: staff.pin || (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('staff_pin') || '' : ''),
         type: 'IZIN',
         category: izinCategory,
         startDate: finalStart,

@@ -11,10 +11,12 @@ export default function MandatoryNotificationModal({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [permissionDenied, setPermissionDenied] = useState(getNotificationPermission() === 'denied');
+  const [hasAttempted, setHasAttempted] = useState(false);
 
   const handleEnableNotification = async () => {
     setLoading(true);
     setError(null);
+    setHasAttempted(true);
 
     try {
       await subscribeStaffToPush(staff.id);
@@ -38,6 +40,13 @@ export default function MandatoryNotificationModal({
     } finally {
       setLoading(false);
     }
+  };
+
+  const permNow = getNotificationPermission();
+  const canSkip = permissionDenied || permNow === 'unsupported' || (hasAttempted && !!error);
+
+  const handleSkip = () => {
+    onSuccess();
   };
 
   return (
@@ -136,6 +145,17 @@ export default function MandatoryNotificationModal({
               *Pilih opsi <strong>"Izinkan" (Allow)</strong> pada dialog popup browser yang muncul.
             </p>
           </div>
+        )}
+
+        {canSkip && (
+          <button
+            type="button"
+            onClick={handleSkip}
+            disabled={loading}
+            className="w-full py-2.5 px-4 bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 font-bold text-xs rounded-xl shadow-sm transition flex items-center justify-center space-x-2 cursor-pointer disabled:opacity-50"
+          >
+            <span>Lanjut tanpa notifikasi</span>
+          </button>
         )}
 
         {/* Footer Logout Option */}

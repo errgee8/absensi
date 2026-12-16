@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Lock, X, AlertCircle } from 'lucide-react';
 import { verifyAdminPin } from '../../utils/api';
 
@@ -6,6 +6,13 @@ export default function AdminPinModal({ isOpen, onClose, onSuccess }) {
   const [pin, setPin] = useState('');
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (isOpen) {
+      setPin('');
+      setError(null);
+    }
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -60,7 +67,10 @@ export default function AdminPinModal({ isOpen, onClose, onSuccess }) {
               pattern="[0-9]*"
               maxLength={8}
               value={pin}
-              onChange={(e) => setPin(e.target.value)}
+              onChange={(e) => {
+                setPin(e.target.value);
+                if (error) setError(null);
+              }}
               placeholder="••••"
               className="w-full bg-[#FAF9F6] border border-[#DFDDD4] rounded-xl px-3 py-2.5 text-center text-2xl font-mono tracking-widest text-[#18181B] font-bold focus:outline-none focus:border-[#18181B]"
               autoFocus

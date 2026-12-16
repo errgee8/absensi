@@ -177,8 +177,96 @@ router.get('/health', async (req, res) => {
   });
 });
 
+const pinAttemptMap = new Map();
+const PIN_RATE_WINDOW_MS = 10 * 60 * 1000;
+const PIN_RATE_MAX_FAILS = 10;
+
+function getPinRateKey(req, scope) {
+  const ip = getClientIp(req) || 'unknown';
+  return `${scope}:${ip}`;
+}
+
+function isPinRateLimited(req, scope) {
+  const key = getPinRateKey(req, scope);
+  const rec = pinAttemptMap.get(key);
+  if (!rec) return false;
+  if (Date.now() > rec.resetAt) {
+    pinAttemptMap.delete(key);
+    return false;
+  }
+  return rec.fails >= PIN_RATE_MAX_FAILS;
+}
+
+function recordPinFailure(req, scope) {
+  const key = getPinRateKey(req, scope);
+  const now = Date.now();
+  const rec = pinAttemptMap.get(key);
+  if (!rec || now > rec.resetAt) {
+    pinAttemptMap.set(key, { fails: 1, resetAt: now + PIN_RATE_WINDOW_MS });
+  } else {
+    rec.fails += 1;
+  }
+}
+
+function clearPinFailures(req, scope) {
+  pinAttemptMap.delete(getPinRateKey(req, scope));
+}
+
+function extractManagerPin(req) {
+  return String(
+    req.headers['x-manager-pin'] ||
+      req.headers['x-admin-pin'] ||
+      req.body?.pin ||
+      req.body?.managerPin ||
+      req.query?.pin ||
+      ''
+  ).trim();
+}
+
+async function requireManager(req, res, next) {
+  const pin = extractManagerPin(req);
+  const auth = await verifyManagementAuth(pin);
+  if (!auth.authorized) {
+    return res.status(403).json({ error: 'Akses ditolak: Otorisasi Manager diperlukan.' });
+  }
+  req.managerAuth = auth;
+  return next();
+}
+
+async function requireManagerOrCaptain(req, res, next) {
+  const mgrPin = extractManagerPin(req);
+  if (mgrPin) {
+    const auth = await verifyManagementAuth(mgrPin);
+    if (auth.authorized) {
+      req.managerAuth = auth;
+      return next();
+    }
+  }
+  const staffId = req.body?.staffId || req.headers['x-staff-id'];
+  const staffPin = String(req.body?.staffPin || req.headers['x-staff-pin'] || '').trim();
+  if (staffId && staffPin) {
+    try {
+      const captains = await getRosterCaptains();
+      const capSet = new Set((captains || []).map((c) => String(c).trim().toUpperCase()));
+      let st = null;
+      if (isSupabaseConfigured) {
+        st = await findStaffInSupabase(staffId);
+      }
+      if (!st) {
+        st = db.prepare('SELECT * FROM staff WHERE (id = ? OR uuid = ?) AND is_active = 1').get(String(staffId), String(staffId));
+      }
+      const keys = st ? [st.id, st.legacy_code, st.uuid].filter(Boolean).map((k) => String(k).trim().toUpperCase()) : [];
+      if (st && st.is_active !== false && st.is_active !== 0 && String(st.pin || '').trim() === staffPin && keys.some((k) => capSet.has(k))) {
+        req.captainAuth = { staffId: st.legacy_code || st.id, name: st.name };
+        return next();
+      }
+    } catch {}
+  }
+  return res.status(403).json({ error: 'Akses ditolak: Diperlukan otorisasi Manager atau Captain.' });
+}
+
 // 2. List Disaster Recovery Backups
-router.get('/admin/backups', async (req, res) => {
+router.get('/admin/backups', requireManager, async (req, res) => {
   try {
     const backups = await listSystemBackups();
     res.json({ success: true, backups });
@@ -266,7 +354,7 @@ router.post('/admin/emergency-bypass', async (req, res) => {
         staff.division || 'Server and Cashier',
         staff.role || 'Staff',
         staff.department || staff.division || 'Floor',
-        staff.pin || '1234',
+        staff.pin || '',
         staff.shift_start || '13:00',
         staff.shift_end || '22:00',
         staff.standard_hours || 8.5,
@@ -284,7 +372,7 @@ router.post('/admin/emergency-bypass', async (req, res) => {
           staff.division || 'Server and Cashier',
           staff.role || 'Staff',
           staff.department || staff.division || 'Floor',
-          staff.pin || '1234',
+          staff.pin || '',
           staff.shift_start || '13:00',
           staff.shift_end || '22:00',
           staff.standard_hours || 8.5,
@@ -546,26 +634,35 @@ async function recordAdminLogin({ role, staffName, req }) {
 
 // 1. Admin PIN Verification Endpoint (Full Manager PIN: 8980 | Assistant Manager / View Only PIN: 7070 or Management Staff PIN)
 router.post('/admin/verify', async (req, res) => {
+  if (isPinRateLimited(req, 'admin_verify')) {
+    return res.status(429).json({ error: 'Terlalu banyak percobaan PIN gagal. Coba lagi dalam 10 menit.' });
+  }
   const { pin } = req.body;
   if (!pin || !pin.trim()) {
     return res.status(400).json({ error: 'PIN wajib diisi.' });
   }
 
   const cleanPin = pin.trim();
-  let adminPin = process.env.ADMIN_PIN || getSetting('admin_pin') || '8980';
+  let adminPin = (process.env.ADMIN_PIN || getSetting('admin_pin') || '').trim();
+  let supervisorPin = (process.env.SUPERVISOR_PIN || getSetting('supervisor_pin') || '').trim();
   if (isSupabaseConfigured) {
     try {
-      const { data: supaPin } = await supabase.from('app_settings').select('value').eq('key', 'admin_pin').maybeSingle();
-      if (supaPin?.value) {
-        adminPin = typeof supaPin.value === 'string' ? supaPin.value.replace(/"/g, '') : String(supaPin.value);
+      const { data: supaPins } = await supabase
+        .from('app_settings')
+        .select('key, value')
+        .in('key', ['admin_pin', 'supervisor_pin']);
+      for (const row of supaPins || []) {
+        const val = typeof row.value === 'string' ? row.value.replace(/"/g, '').trim() : String(row.value || '').trim();
+        if (!val) continue;
+        if (row.key === 'admin_pin') adminPin = val;
+        if (row.key === 'supervisor_pin') supervisorPin = val;
       }
     } catch {}
   }
-  const supervisorPin = getSetting('supervisor_pin') || '7070';
 
-  // 1. Full Manager Check (PIN 8980 or PIN 8894)
-  if (cleanPin === adminPin.trim() || cleanPin === '8894') {
-    const mgrName = cleanPin === '8894' ? 'Ryan Gerrit' : 'Operational Manager';
+  if (adminPin && cleanPin === adminPin) {
+    clearPinFailures(req, 'admin_verify');
+    const mgrName = 'Operational Manager';
     recordAdminLogin({ role: 'OPERATIONAL_MANAGER', staffName: mgrName, req });
     return res.json({
       success: true,
@@ -577,8 +674,8 @@ router.post('/admin/verify', async (req, res) => {
     });
   }
 
-  // 2. Supervisor View-Only PIN (PIN 7070)
-  if (cleanPin === supervisorPin.trim()) {
+  if (supervisorPin && cleanPin === supervisorPin) {
+    clearPinFailures(req, 'admin_verify');
     recordAdminLogin({ role: 'ASSISTANT_MANAGER', staffName: 'Assistant Manager', req });
     return res.json({
       success: true,
@@ -1003,7 +1100,7 @@ router.get('/schedules', async (req, res) => {
   res.json(schedules);
 });
 
-router.post('/schedules', async (req, res) => {
+router.post('/schedules', requireManager, async (req, res) => {
   schedulesCache = { data: null, ts: 0 };
   const { venue, division, shift_number, name, start_time, end_time, is_flexible_checkout, allows_break, max_break_end, break_start_time, floor } = req.body;
 
@@ -1087,7 +1184,7 @@ router.post('/schedules', async (req, res) => {
   }
 });
 
-router.put('/schedules/:id', async (req, res) => {
+router.put('/schedules/:id', requireManager, async (req, res) => {
   schedulesCache = { data: null, ts: 0 };
   const { id } = req.params;
   const { venue, division, name, start_time, end_time, is_flexible_checkout, allows_break, max_break_end, break_start_time, floor } = req.body;
@@ -1179,7 +1276,7 @@ router.put('/schedules/:id', async (req, res) => {
   }
 });
 
-router.delete('/schedules/:id', async (req, res) => {
+router.delete('/schedules/:id', requireManager, async (req, res) => {
   schedulesCache = { data: null, ts: 0 };
   const { id } = req.params;
   try {
@@ -1432,6 +1529,9 @@ router.get('/staff/admin', async (req, res) => {
 
 // 6. Kiosk PIN Verification (PIN Only or StaffId + PIN)
 router.post('/staff/verify-pin', async (req, res) => {
+  if (isPinRateLimited(req, 'staff_verify')) {
+    return res.status(429).json({ error: 'Terlalu banyak percobaan PIN gagal. Coba lagi dalam 10 menit.' });
+  }
   const { staffId, pin } = req.body;
 
   if (!pin || !pin.trim()) {
@@ -1448,17 +1548,8 @@ router.post('/staff/verify-pin', async (req, res) => {
     staff = cachedStaff.data;
   }
 
-  // 1. Ultra-fast path: Check local SQLite cache first (0.2ms latency)
-  if (!staff) {
-    if (staffId) {
-      staff = db.prepare('SELECT * FROM staff WHERE (id = ? OR uuid = ?) AND is_active = 1').get(staffId, staffId);
-    } else {
-      staff = db.prepare('SELECT * FROM staff WHERE pin = ? AND is_active = 1').get(cleanPin);
-    }
-  }
-
-  // 2. If not found in SQLite or missing UUID, query Supabase Cloud
-  if ((!staff || !staff.uuid) && isSupabaseConfigured) {
+  // 1. Authoritative Cloud Lookup when Supabase is configured (never fall back to SQLite seed)
+  if (!staff && isSupabaseConfigured) {
     try {
       if (staffId) {
         const supa = await findStaffInSupabase(staffId);
@@ -1483,7 +1574,6 @@ router.post('/staff/verify-pin', async (req, res) => {
       }
 
       if (staff) {
-        // Upsert to SQLite to ensure future logins are instant
         try {
           db.prepare(`
             INSERT OR REPLACE INTO staff (id, name, venue, division, role, department, pin, shift_start, shift_end, standard_hours, is_active, uuid)
@@ -1509,7 +1599,17 @@ router.post('/staff/verify-pin', async (req, res) => {
     }
   }
 
+  // 2. Local SQLite fallback ONLY when Supabase is NOT configured
+  if (!staff && !isSupabaseConfigured) {
+    if (staffId) {
+      staff = db.prepare('SELECT * FROM staff WHERE (id = ? OR uuid = ?) AND is_active = 1').get(staffId, staffId);
+    } else {
+      staff = db.prepare('SELECT * FROM staff WHERE pin = ? AND is_active = 1').get(cleanPin);
+    }
+  }
+
   if (!staff) {
+    recordPinFailure(req, 'staff_verify');
     return res.status(401).json({ error: 'PIN tidak terdaftar. Pastikan 4 digit PIN Anda benar.' });
   }
 
@@ -1520,8 +1620,10 @@ router.post('/staff/verify-pin', async (req, res) => {
   }
 
   if (staff.pin !== cleanPin) {
+    recordPinFailure(req, 'staff_verify');
     return res.status(401).json({ error: 'PIN salah. Silakan coba lagi.' });
   }
+  clearPinFailures(req, 'staff_verify');
 
   // Cache valid staff record in memory
   const pinCacheEntry = { data: staff, expiresAt: Date.now() + STAFF_PIN_CACHE_TTL_MS };
@@ -1830,7 +1932,6 @@ router.post('/staff/verify-pin', async (req, res) => {
 
   const isVip = (
     String(staff.name || '').toLowerCase().includes('ryan gerrit') ||
-    String(staff.pin || '') === '8894' ||
     staff.id === 'JP-MAN-5613695' ||
     staff.uuid === 'ed5f6cd5-9564-490a-b2b0-bfae2cc21379'
   );
@@ -1861,7 +1962,6 @@ router.post('/staff/verify-pin', async (req, res) => {
     roster_division: resolveEffectiveRosterDivision(staff, rosterDivMap),
     role: staff.role,
     department: staff.department,
-    pin: staff.pin,
     is_captain: Boolean(isStaffCaptain),
     shift_start: detectedShift?.start_time || staff.shift_start || '13:00',
     shift_end: detectedShift?.end_time || staff.shift_end || '22:00',
@@ -1905,7 +2005,7 @@ router.post('/staff/verify-pin', async (req, res) => {
 });
 
 // 7. Manager Admin: Add New Staff Member
-router.post('/staff', async (req, res) => {
+router.post('/staff', requireManager, async (req, res) => {
   const { name, venue, division, role, department, pin, is_active, shift_start, shift_end, standard_hours } = req.body;
   if (!name || (!role && !division)) {
     return res.status(400).json({ error: 'Name and Division/Role are required' });
@@ -2010,7 +2110,7 @@ router.post('/staff', async (req, res) => {
 });
 
 // 8. Manager Admin: Reset Staff PIN
-router.put('/staff/:id/pin', async (req, res) => {
+router.put('/staff/:id/pin', requireManager, async (req, res) => {
   const { id } = req.params;
   const { pin } = req.body;
 
@@ -2039,7 +2139,7 @@ router.put('/staff/:id/pin', async (req, res) => {
 });
 
 // 9. Manager Admin: Toggle Staff Active/Suspended Status
-router.put('/staff/:id/status', async (req, res) => {
+router.put('/staff/:id/status', requireManager, async (req, res) => {
   const { id } = req.params;
   const { is_active } = req.body;
 
@@ -2065,7 +2165,7 @@ router.put('/staff/:id/status', async (req, res) => {
 });
 
 // 9b. Manager Admin: Delete Staff Member
-router.delete('/staff/:id', async (req, res) => {
+router.delete('/staff/:id', requireManager, async (req, res) => {
   const { id } = req.params;
 
   if (isSupabaseConfigured) {
@@ -2851,12 +2951,20 @@ export async function updateStaffStreak(staff, isLate, checkinTime) {
 }
 
 // 10. Staff Check-In
+const checkinInFlight = new Set();
 router.post('/checkin', async (req, res) => {
   const { staffId, pin, lat, lng, accuracy, photoBase64, timestamp, confirmedShift, lateReason, latePhotoBase64 } = req.body;
 
   if (!staffId) return res.status(400).json({ error: 'Karyawan wajib dipilih.' });
   if (!photoBase64) return res.status(400).json({ error: 'Foto selfie langsung wajib diambil.' });
 
+  const checkinLockKey = String(staffId);
+  if (checkinInFlight.has(checkinLockKey)) {
+    return res.status(409).json({ error: 'Check-in sedang diproses. Mohon tunggu sebentar lalu coba lagi.' });
+  }
+  checkinInFlight.add(checkinLockKey);
+
+  try {
   let staff = db.prepare('SELECT * FROM staff WHERE id = ?').get(staffId);
   if (!staff && isSupabaseConfigured) {
     const supaStaff = await findStaffInSupabase(staffId);
@@ -3140,46 +3248,59 @@ router.post('/checkin', async (req, res) => {
     face_recog_distance: faceRecogResult.distance
   });
 
-  const result = db.prepare(`
-    INSERT INTO shifts (
-      staff_id, date, scheduled_start, scheduled_end,
-      checkin_time, checkin_lat, checkin_lng, checkin_accuracy,
-      checkin_distance, checkin_photo, checkin_ip, checkin_wifi_pass,
-      status, flags, supabase_id, notes
-    ) VALUES (
-      ?, ?, ?, ?,
-      ?, ?, ?, ?,
-      ?, ?, ?, ?,
-      'IN_PROGRESS', ?, ?, ?
-    )
-  `).run(
-    staff.id,
-    dateStr,
-    scheduledStart,
-    scheduledEnd,
-    checkinTime,
-    userLat,
-    userLng,
-    accuracy || null,
-    distance,
-    photoUrl,
-    clientIp,
-    wifiValidation.isMatch ? 1 : 0,
-    JSON.stringify(flags),
-    supaShift?.id || null,
-    shiftNotesJson
-  );
+  let newShift = null;
+  try {
+    const result = db.prepare(`
+      INSERT INTO shifts (
+        staff_id, date, scheduled_start, scheduled_end,
+        checkin_time, checkin_lat, checkin_lng, checkin_accuracy,
+        checkin_distance, checkin_photo, checkin_ip, checkin_wifi_pass,
+        status, flags, supabase_id, notes
+      ) VALUES (
+        ?, ?, ?, ?,
+        ?, ?, ?, ?,
+        ?, ?, ?, ?,
+        'IN_PROGRESS', ?, ?, ?
+      )
+    `).run(
+      staff.id,
+      dateStr,
+      scheduledStart,
+      scheduledEnd,
+      checkinTime,
+      userLat,
+      userLng,
+      accuracy || null,
+      distance,
+      photoUrl,
+      clientIp,
+      wifiValidation.isMatch ? 1 : 0,
+      JSON.stringify(flags),
+      supaShift?.id || null,
+      shiftNotesJson
+    );
 
-  const newShift = db.prepare(`
-    SELECT s.*, st.name as staff_name, st.venue, st.division, st.role, st.department
-    FROM shifts s
-    JOIN staff st ON s.staff_id = st.id
-    WHERE s.id = ?
-  `).get(result.lastInsertRowid);
-  if (newShift) newShift.flags = flags;
+    newShift = db.prepare(`
+      SELECT s.*, st.name as staff_name, st.venue, st.division, st.role, st.department
+      FROM shifts s
+      JOIN staff st ON s.staff_id = st.id
+      WHERE s.id = ?
+    `).get(result.lastInsertRowid);
+    if (newShift) newShift.flags = flags;
+  } catch (localErr) {
+    if (supaShift) {
+      console.warn('Local check-in insert failed but Supabase succeeded; continuing with cloud record:', localErr.message);
+    } else {
+      throw localErr;
+    }
+  }
 
-  // Calculate and persist On-Time Streak
-  const streakRecord = await updateStaffStreak(staff, isLate, checkinTime);
+  let streakRecord = { currentStreak: 0 };
+  try {
+    streakRecord = await updateStaffStreak(staff, isLate, checkinTime);
+  } catch (streakErr) {
+    console.warn('Streak update failed (non-critical):', streakErr.message);
+  }
 
   const shiftResponse = newShift || supaShift;
   if (shiftResponse) {
@@ -3203,6 +3324,14 @@ router.post('/checkin', async (req, res) => {
     flags,
     faceRecog: faceRecogResult
   });
+  } catch (err) {
+    console.error('Check-in error:', err);
+    if (!res.headersSent) {
+      res.status(500).json({ error: 'Gagal memproses check-in. Silakan coba lagi.' });
+    }
+  } finally {
+    checkinInFlight.delete(checkinLockKey);
+  }
 });
 
 // 11. Staff Start Break
@@ -3267,7 +3396,8 @@ async function bumpBreakAuthNonce(authorizerId) {
 }
 
 function computeBreakTotpCode(authorizerId, nonce) {
-  const secret = process.env.ADMIN_PIN || process.env.SUPABASE_SERVICE_ROLE_KEY || 'jplc-break-totp-secret';
+  const secret = process.env.ADMIN_PIN || process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!secret) throw new Error('Break TOTP secret is not configured');
   const digest = crypto.createHmac('sha256', secret).update(`${String(authorizerId)}:nonce:${Number(nonce) || 1}`).digest();
   const num = ((digest[0] << 24) | (digest[1] << 16) | (digest[2] << 8) | digest[3]) >>> 0;
   return String(num % 10000).padStart(4, '0');
@@ -3515,7 +3645,7 @@ router.post('/break/start', async (req, res) => {
         shift = {
           id: cloudShift.id,
           supabase_id: cloudShift.id,
-          staff_id: staff.id,
+          staff_id: cloudShift.staff_id,
           status: cloudShift.status,
           break_status: cloudShift.status === 'ON_BREAK' ? 'ON_BREAK' : (completedOrActiveBreak ? 'COMPLETED' : 'NONE'),
           break_count: supaBreaks.length,
@@ -3564,7 +3694,7 @@ router.post('/break/start', async (req, res) => {
         shift = {
           id: data.id,
           supabase_id: data.id,
-          staff_id: staff.id,
+          staff_id: data.staff_id,
           status: data.status,
           break_status: data.status === 'ON_BREAK' ? 'ON_BREAK' : (completedOrActiveBreak ? 'COMPLETED' : 'NONE'),
           break_count: supaBreaks.length,
@@ -3580,6 +3710,12 @@ router.post('/break/start', async (req, res) => {
 
   if (!shift) return res.status(404).json({ error: 'Shift aktif tidak ditemukan.' });
 
+  const staffOwnerKeys = [staff?.id, staff?.uuid, staff?.legacy_code].filter(Boolean).map(String);
+  const shiftOwnerKeys = [shift.staff_id, shift.staff_uuid].filter(Boolean).map(String);
+  if (shiftOwnerKeys.length > 0 && staffOwnerKeys.length > 0 && !shiftOwnerKeys.some((k) => staffOwnerKeys.includes(k))) {
+    return res.status(403).json({ error: 'Shift ini bukan milik Anda.' });
+  }
+
   // STRICT RULE: Break is only allowed 1 time per shift (max 1 hour duration enforced)
   if (shift.break_count >= 1 || shift.break_start_time || shift.break_status === 'COMPLETED' || shift.break_status === 'ON_BREAK') {
     return res.status(400).json({ error: 'Istirahat hanya diperbolehkan 1 kali per shift dan sudah pernah diambil.' });
@@ -3591,14 +3727,20 @@ router.post('/break/start', async (req, res) => {
   const startTime = timestamp || new Date().toISOString();
 
   try {
-    db.prepare(`
-      UPDATE shifts SET
-        break_status = 'ON_BREAK',
-        break_start_time = ?,
-        break_start_photo = ?,
-        updated_at = datetime('now')
-      WHERE id = ?
-    `).run(startTime, photoUrl, shift.id);
+    const localExists = db.prepare('SELECT 1 FROM shifts WHERE id = ?').get(shift.id);
+    if (localExists) {
+      const upd = db.prepare(`
+        UPDATE shifts SET
+          break_status = 'ON_BREAK',
+          break_start_time = ?,
+          break_start_photo = ?,
+          updated_at = datetime('now')
+        WHERE id = ? AND (break_status IS NULL OR break_status = 'NONE') AND COALESCE(break_count, 0) = 0
+      `).run(startTime, photoUrl, shift.id);
+      if (upd.changes === 0) {
+        return res.status(400).json({ error: 'Istirahat hanya diperbolehkan 1 kali per shift dan sudah pernah diambil.' });
+      }
+    }
   } catch {}
 
   if (isSupabaseConfigured) {
@@ -3709,9 +3851,9 @@ router.post('/break/end', async (req, res) => {
         shift = {
           id: cloudShift.id,
           supabase_id: cloudShift.id,
-          staff_id: staff?.id || staffId,
+          staff_id: cloudShift.staff_id,
           status: cloudShift.status,
-          break_status: 'ON_BREAK',
+          break_status: cloudShift.status === 'ON_BREAK' ? 'ON_BREAK' : 'NONE',
           break_start_time: supaBreakStart || cloudShift.break_start_time || null,
           scheduled_start: parsedNotes.scheduled_start || staff?.shift_start || '13:00',
           scheduled_end: parsedNotes.scheduled_end || staff?.shift_end || '22:00',
@@ -3759,7 +3901,7 @@ router.post('/break/end', async (req, res) => {
         shift = {
           id: data.id,
           supabase_id: data.id,
-          staff_id: staff.id,
+          staff_id: data.staff_id,
           status: data.status,
           break_status: 'ON_BREAK',
           break_start_time: supaBreakStart || data.break_start_time || null,
@@ -3772,6 +3914,13 @@ router.post('/break/end', async (req, res) => {
   }
 
   if (!shift) return res.status(404).json({ error: 'Shift aktif tidak ditemukan.' });
+
+  const staffOwnerKeysEnd = [staff?.id, staff?.uuid, staff?.legacy_code].filter(Boolean).map(String);
+  const shiftOwnerKeysEnd = [shift.staff_id, shift.staff_uuid].filter(Boolean).map(String);
+  if (shiftOwnerKeysEnd.length > 0 && staffOwnerKeysEnd.length > 0 && !shiftOwnerKeysEnd.some((k) => staffOwnerKeysEnd.includes(k))) {
+    return res.status(403).json({ error: 'Shift ini bukan milik Anda.' });
+  }
+
   if (shift.break_status !== 'ON_BREAK') {
     return res.status(400).json({ error: 'Anda belum memulai waktu istirahat.' });
   }
@@ -3808,17 +3957,23 @@ router.post('/break/end', async (req, res) => {
   });
 
   try {
-    db.prepare(`
-      UPDATE shifts SET
-        break_status = 'COMPLETED',
-        break_end_time = ?,
-        break_end_photo = ?,
-        break_duration_minutes = ?,
-        break_count = 1,
-        flags = ?,
-        updated_at = datetime('now')
-      WHERE id = ?
-    `).run(endTime, photoUrl, durationMinutes, JSON.stringify(updatedFlags), shift.id);
+    const localExistsEnd = db.prepare('SELECT 1 FROM shifts WHERE id = ?').get(shift.id);
+    if (localExistsEnd) {
+      const updEnd = db.prepare(`
+        UPDATE shifts SET
+          break_status = 'COMPLETED',
+          break_end_time = ?,
+          break_end_photo = ?,
+          break_duration_minutes = ?,
+          break_count = 1,
+          flags = ?,
+          updated_at = datetime('now')
+        WHERE id = ? AND break_status = 'ON_BREAK'
+      `).run(endTime, photoUrl, durationMinutes, JSON.stringify(updatedFlags), shift.id);
+      if (updEnd.changes === 0) {
+        return res.status(400).json({ error: 'Anda belum memulai waktu istirahat.' });
+      }
+    }
   } catch {}
 
   if (isSupabaseConfigured) {
@@ -4612,7 +4767,7 @@ router.post('/admin/wipe-leaderboard', async (req, res) => {
   const { pin, mode = 'reset_only', scope = 'all', targetMonth = null } = req.body || {};
 
   const cleanPin = (pin || '').trim();
-  let adminPin = (process.env.ADMIN_PIN || getSetting('admin_pin') || '8980').trim();
+  let adminPin = (process.env.ADMIN_PIN || getSetting('admin_pin') || '').trim();
   if (isSupabaseConfigured) {
     try {
       const { data: supaPin } = await supabase.from('app_settings').select('value').eq('key', 'admin_pin').maybeSingle();
@@ -4741,29 +4896,33 @@ router.post('/admin/wipe-leaderboard', async (req, res) => {
 // Helper: Verify Management (Manager & Assistant Manager) Authorization
 const verifyManagementAuth = async (pin) => {
   if (!pin) return { authorized: false };
-  const cleanPin = pin.trim();
-  let adminPin = (process.env.ADMIN_PIN || getSetting('admin_pin') || '8980').trim();
+  const cleanPin = String(pin).trim();
+  if (!cleanPin) return { authorized: false };
+  let adminPin = (process.env.ADMIN_PIN || getSetting('admin_pin') || '').trim();
+  let supervisorPin = (process.env.SUPERVISOR_PIN || getSetting('supervisor_pin') || '').trim();
   if (isSupabaseConfigured) {
     try {
-      const { data: supaPin } = await supabase.from('app_settings').select('value').eq('key', 'admin_pin').maybeSingle();
-      if (supaPin?.value) {
-        adminPin = typeof supaPin.value === 'string' ? supaPin.value.replace(/"/g, '') : String(supaPin.value);
+      const { data: supaPins } = await supabase
+        .from('app_settings')
+        .select('key, value')
+        .in('key', ['admin_pin', 'supervisor_pin']);
+      for (const row of supaPins || []) {
+        const val = typeof row.value === 'string' ? row.value.replace(/"/g, '').trim() : String(row.value || '').trim();
+        if (!val) continue;
+        if (row.key === 'admin_pin') adminPin = val;
+        if (row.key === 'supervisor_pin') supervisorPin = val;
       }
     } catch {}
   }
-  const supervisorPin = (getSetting('supervisor_pin') || '7070').trim();
 
-  // 1. Full Manager (PIN 8980 or Ryan Gerrit PIN 8894)
-  if (cleanPin === adminPin || cleanPin === '8894') {
-    return { authorized: true, role: 'MANAGER', reviewerName: cleanPin === '8894' ? 'Ryan Gerrit (Operational Manager)' : 'Operational Manager' };
+  if (adminPin && cleanPin === adminPin) {
+    return { authorized: true, role: 'MANAGER', reviewerName: 'Operational Manager' };
   }
 
-  // 2. Assistant Manager Default PIN (PIN 7070)
-  if (cleanPin === supervisorPin) {
+  if (supervisorPin && cleanPin === supervisorPin) {
     return { authorized: true, role: 'ASSISTANT_MANAGER', reviewerName: 'Assistant Manager' };
   }
 
-  // 3. Management staff member PIN check in Supabase
   if (isSupabaseConfigured) {
     try {
       const { data: supaStaffList } = await supabase
@@ -4777,10 +4936,10 @@ const verifyManagementAuth = async (pin) => {
           const div = (st.division || '').trim().toLowerCase();
           const role = (st.role || '').trim().toLowerCase();
           const isStrictViewer = div === 'view only' || div.includes('view only') || role.includes('view only') || role.includes('viewer');
-          if (isStrictViewer && cleanPin !== '8894' && cleanPin !== adminPin) {
+          if (isStrictViewer) {
             return { authorized: false, strictViewOnly: true };
           }
-          const isFullManager = cleanPin === '8894' || cleanPin === adminPin || role === 'manager' || role === 'operational manager' || role.includes('general manager');
+          const isFullManager = role === 'manager' || role === 'operational manager' || role.includes('general manager');
           if (isFullManager) {
             return { authorized: true, role: 'MANAGER', reviewerName: st.name };
           }
@@ -4798,17 +4957,16 @@ const verifyManagementAuth = async (pin) => {
     } catch (e) {}
   }
 
-  // 4. Management staff member PIN check in SQLite
   try {
     const localStaff = db.prepare('SELECT * FROM staff WHERE pin = ? AND is_active = 1').all(cleanPin);
     for (const st of localStaff) {
       const div = (st.division || '').trim().toLowerCase();
       const role = (st.role || '').trim().toLowerCase();
       const isStrictViewer = div === 'view only' || div.includes('view only') || role.includes('view only') || role.includes('viewer');
-      if (isStrictViewer && cleanPin !== '8894' && cleanPin !== adminPin) {
+      if (isStrictViewer) {
         return { authorized: false, strictViewOnly: true };
       }
-      const isFullManager = cleanPin === '8894' || cleanPin === adminPin || role === 'manager' || role === 'operational manager' || role.includes('general manager');
+      const isFullManager = role === 'manager' || role === 'operational manager' || role.includes('general manager');
       if (isFullManager) {
         return { authorized: true, role: 'MANAGER', reviewerName: st.name };
       }
@@ -7790,9 +7948,7 @@ function getActiveChatUsers() {
     } else {
       const isFounder =
         Boolean(user.isFounder) ||
-        String(user.pin || '').trim() === '8894' ||
         String(user.name || '').toLowerCase().includes('ryan gerrit') ||
-        String(user.staffId || '').toLowerCase().includes('8894') ||
         Boolean(user.isVip);
 
       // GHOST MODE: Manager & Management TIDAK dimunculkan di daftar nama online KECUALI akun Founder/Owner (PIN 8894 / Ryan Gerrit)
@@ -7868,7 +8024,6 @@ router.get('/staff/:id/public-profile', async (req, res) => {
 
     const isVip = (
       String(staff.name || '').toLowerCase().includes('ryan gerrit') ||
-      String(staff.pin || '') === '8894' ||
       staffId === 'JP-MAN-5613695' ||
       staffUuid === 'ed5f6cd5-9564-490a-b2b0-bfae2cc21379'
     );
@@ -8144,10 +8299,10 @@ router.post('/lounge/chat/mute', async (req, res) => {
   const { staffId, staffName, managerPin, managerName } = req.body || {};
   if (!staffId) return res.status(400).json({ error: 'staffId wajib disertakan.' });
 
-  const cleanPin = String(managerPin || '').trim();
-  const isMgr = cleanPin === '8894' || cleanPin === '8980' || Boolean(req.body.isManager) || String(managerName || '').toLowerCase().includes('manager');
-  if (!isMgr) {
-    return res.status(403).json({ error: 'Hanya Manager (PIN 8894 / 8980) yang dapat membisukan staf.' });
+  const cleanPin = String(managerPin || req.headers['x-manager-pin'] || req.headers['x-admin-pin'] || '').trim();
+  const mgrAuth = await verifyManagementAuth(cleanPin);
+  if (!mgrAuth.authorized) {
+    return res.status(403).json({ error: 'Hanya Manager yang dapat membisukan staf.' });
   }
 
   const cleanName = staffName || 'Staf';
@@ -8192,10 +8347,10 @@ router.post('/lounge/chat/unmute', async (req, res) => {
   const { staffId, staffName, managerPin, managerName } = req.body || {};
   if (!staffId) return res.status(400).json({ error: 'staffId wajib disertakan.' });
 
-  const cleanPin = String(managerPin || '').trim();
-  const isMgr = cleanPin === '8894' || cleanPin === '8980' || Boolean(req.body.isManager) || String(managerName || '').toLowerCase().includes('manager');
-  if (!isMgr) {
-    return res.status(403).json({ error: 'Hanya Manager (PIN 8894 / 8980) yang dapat memulihkan suara staf.' });
+  const cleanPin = String(managerPin || req.headers['x-manager-pin'] || req.headers['x-admin-pin'] || '').trim();
+  const mgrAuth = await verifyManagementAuth(cleanPin);
+  if (!mgrAuth.authorized) {
+    return res.status(403).json({ error: 'Hanya Manager yang dapat memulihkan suara staf.' });
   }
 
   const cleanName = staffName || 'Staf';
@@ -8278,9 +8433,7 @@ router.post('/lounge/chat/messages', async (req, res) => {
     const roleClean = String(staffRole || '').toLowerCase();
     const founderDetected =
       Boolean(isFounder) ||
-      cleanPin === '8894' ||
       nameClean.includes('ryan gerrit') ||
-      sIdStr.includes('8894') ||
       Boolean(isVip);
 
     const managerDetected = Boolean(isManager) || roleClean.includes('manager') || roleClean.includes('management');
@@ -8336,9 +8489,7 @@ router.post('/lounge/chat/presence', async (req, res) => {
   const roleClean = String(role || '').toLowerCase();
   const founderDetected =
     Boolean(isFounder) ||
-    cleanPin === '8894' ||
     nameClean.includes('ryan gerrit') ||
-    String(staffId).includes('8894') ||
     Boolean(isVip);
 
   const managerDetected = Boolean(isManager) || roleClean.includes('manager') || roleClean.includes('management');
@@ -8735,7 +8886,7 @@ router.post('/quiz/submit', async (req, res) => {
 });
 
 // 16d. Reset Staff Quiz Completions (Manager / Admin Action)
-router.post('/quiz/reset', async (req, res) => {
+router.post('/quiz/reset', requireManager, async (req, res) => {
   try {
     if (isSupabaseConfigured) {
       await cloudDb.saveSetting('staff_quiz_completions', [], 'Admin reset all staff quiz completions');
@@ -9416,7 +9567,7 @@ router.post('/staff/overtime/retroactive', async (req, res) => {
 });
 
 // 18e. Manager: Get all overtime logs
-router.get('/manager/overtime', async (req, res) => {
+router.get('/manager/overtime', requireManager, async (req, res) => {
   try {
     const allLogs = await getAllOvertimeLogs({ bypassCache: true });
     const sorted = [...allLogs].sort((a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime());
@@ -9433,7 +9584,7 @@ router.get('/manager/overtime', async (req, res) => {
 });
 
 // 18f. Manager: Review overtime request (APPROVE_FULL | APPROVE_PARTIAL | REJECT | SILENT_CANCEL)
-router.post('/manager/overtime/:id/review', async (req, res) => {
+router.post('/manager/overtime/:id/review', requireManager, async (req, res) => {
   const targetId = String(req.params.id || '').trim();
   const { action, approvedMinutes, managerNote, reviewedBy } = req.body;
 
@@ -9514,7 +9665,7 @@ router.post('/manager/overtime/:id/review', async (req, res) => {
 });
 
 // 18g. Manager: Manual Overtime Entry / Grant Overtime (for early arrival, verbal approvals, etc.)
-router.post('/manager/overtime/manual', async (req, res) => {
+router.post('/manager/overtime/manual', requireManager, async (req, res) => {
   const { staffId, overtimeDate, startTime, endTime, durationMinutes: rawDurationMins, reason, approvedMinutes, managerNote, reviewedBy } = req.body;
   const cleanDate = String(overtimeDate || '').trim();
   let cleanStart = String(startTime || '').trim();
@@ -9604,7 +9755,7 @@ router.post('/manager/overtime/manual', async (req, res) => {
 });
 
 // 18h. Manager: Delete an overtime log entry
-router.delete('/manager/overtime/:id', async (req, res) => {
+router.delete('/manager/overtime/:id', requireManager, async (req, res) => {
   const targetId = String(req.params.id || '').trim();
   try {
     const allLogs = await getAllOvertimeLogs({ bypassCache: true });
@@ -9619,7 +9770,7 @@ router.delete('/manager/overtime/:id', async (req, res) => {
 });
 
 // 18i. Manager Override: Edit Overtime, Points, and Leave/Cuti/Izin
-router.patch('/manager/overtime/:id', async (req, res) => {
+router.patch('/manager/overtime/:id', requireManager, async (req, res) => {
   const targetId = String(req.params.id || '').trim();
   const pin = req.body?.pin || req.headers['x-admin-pin'] || req.headers['x-manager-pin'];
   const auth = await verifyManagementAuth(pin);
@@ -9812,7 +9963,7 @@ router.get('/roster/captains', async (req, res) => {
   }
 });
 
-router.post('/roster/captains', async (req, res) => {
+router.post('/roster/captains', requireManager, async (req, res) => {
   try {
     const { staffIds, staffId, isCaptain } = req.body || {};
     let updated;
@@ -9833,14 +9984,11 @@ router.post('/roster/captains', async (req, res) => {
   }
 });
 
-router.post('/roster/staff-division', async (req, res) => {
+router.post('/roster/staff-division', requireManager, async (req, res) => {
   try {
     const { staffId, rosterDivision } = req.body || {};
     if (!staffId) return res.status(400).json({ error: 'staffId wajib diisi.' });
     const divisionsMap = await setStaffRosterDivision(staffId, rosterDivision);
-    if (division) {
-      await setStaffRosterDivision(id, '').catch(() => {});
-    }
 
     staffPinCache.clear();
     broadcastEvent('STAFF_UPDATE', { action: 'ROSTER_DIVISION_UPDATED', staffId, rosterDivision });
@@ -9850,7 +9998,7 @@ router.post('/roster/staff-division', async (req, res) => {
   }
 });
 
-router.put('/staff/:id/assignment', async (req, res) => {
+router.put('/staff/:id/assignment', requireManager, async (req, res) => {
   const { id } = req.params;
   const { venue, division, role } = req.body || {};
   try {
@@ -9933,7 +10081,7 @@ router.get('/roster', async (req, res) => {
 });
 
 // 19c. Bulk Save Weekly Roster (Captain / Manager)
-router.post('/roster/bulk', async (req, res) => {
+router.post('/roster/bulk', requireManagerOrCaptain, async (req, res) => {
   try {
     const { weekStart, entries, updatedBy, isManager } = req.body || {};
     if (!Array.isArray(entries)) {
@@ -9979,7 +10127,7 @@ router.post('/roster/bulk', async (req, res) => {
 });
 
 // 19c2. Captain Submit Weekly Roster for Manager Approval
-router.post('/roster/submit', async (req, res) => {
+router.post('/roster/submit', requireManagerOrCaptain, async (req, res) => {
   try {
     const { weekStart, venue, division, submittedBy } = req.body || {};
     if (!weekStart || !division) {
@@ -10007,7 +10155,7 @@ router.post('/roster/submit', async (req, res) => {
 });
 
 // 19c3. Manager Approve & Publish (or Request Revision) Weekly Roster
-router.post('/roster/approve', async (req, res) => {
+router.post('/roster/approve', requireManager, async (req, res) => {
   try {
     const { weekStart, venue, division, decision, approvedBy, note } = req.body || {};
     if (!weekStart || !division) {
@@ -10065,7 +10213,7 @@ router.get('/roster/pending-approvals', async (req, res) => {
 });
 
 // 19d. Copy Previous Week Roster
-router.post('/roster/copy-prev', async (req, res) => {
+router.post('/roster/copy-prev', requireManagerOrCaptain, async (req, res) => {
   try {
     const { weekStart, staffIds, updatedBy } = req.body || {};
     const result = await copyPreviousWeekRoster({
@@ -10249,7 +10397,7 @@ router.put('/roster/swaps/:id/peer-respond', async (req, res) => {
   }
 });
 
-router.put('/roster/swaps/:id/review', async (req, res) => {
+router.put('/roster/swaps/:id/review', requireManager, async (req, res) => {
   try {
     const { id } = req.params;
     const { decision, reviewedBy, reviewNote } = req.body || {};

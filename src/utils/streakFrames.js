@@ -15,13 +15,11 @@
 export function isVipStaff(staff) {
   if (!staff) return false;
   const name = String(staff.name || '').trim().toLowerCase();
-  const pin = String(staff.pin || '').trim();
   const id = String(staff.id || '').trim();
   const uuid = String(staff.uuid || '').trim();
   return (
     name === 'ryan gerrit' ||
     name.includes('ryan gerrit') ||
-    pin === '8894' ||
     id === 'JP-MAN-5613695' ||
     uuid === 'ed5f6cd5-9564-490a-b2b0-bfae2cc21379'
   );

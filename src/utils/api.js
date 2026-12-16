@@ -3,9 +3,57 @@ import { supabase, isSupabaseClientConfigured, fetchSettingFromSupabase } from '
 
 const API_BASE = '/api';
 
+async function parseJsonSafe(res) {
+  const text = await res.text();
+  if (!text) return {};
+  try {
+    return JSON.parse(text);
+  } catch {
+    return {};
+  }
+}
+
+function throwHttpError(message, status) {
+  const err = new Error(message);
+  err.status = status;
+  throw err;
+}
+
+const nativeFetch = window.fetch.bind(window);
+
+async function fetchWithTimeout(url, options = {}, timeoutMs = 30000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const headers = new Headers(options.headers || {});
+  try {
+    if (typeof sessionStorage !== 'undefined') {
+      const mgrPin = sessionStorage.getItem('manager_pin');
+      if (mgrPin && !headers.has('x-manager-pin') && !headers.has('x-admin-pin')) {
+        headers.set('x-manager-pin', mgrPin);
+      }
+      const staffPin = sessionStorage.getItem('staff_pin');
+      if (staffPin && !headers.has('x-staff-pin')) {
+        headers.set('x-staff-pin', staffPin);
+      }
+    }
+  } catch {}
+  try {
+    return await nativeFetch(url, { ...options, headers, signal: controller.signal });
+  } catch (err) {
+    if (err?.name === 'AbortError') {
+      const timeoutErr = new Error('Permintaan ke server terlalu lama. Periksa koneksi internet Anda lalu coba lagi.');
+      timeoutErr.code = 'FETCH_TIMEOUT';
+      throw timeoutErr;
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export async function getServerTime() {
   try {
-    const res = await fetch(`${API_BASE}/server-time`);
+    const res = await fetchWithTimeout(`${API_BASE}/server-time`);
     if (res.ok) {
       const data = await res.json();
       if (data?.serverTime) {
@@ -20,7 +68,7 @@ export async function getServerTime() {
 }
 
 export async function verifyAdminPin(pin) {
-  const res = await fetch(`${API_BASE}/admin/verify`, {
+  const res = await fetchWithTimeout(`${API_BASE}/admin/verify`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ pin })
@@ -31,7 +79,7 @@ export async function verifyAdminPin(pin) {
 }
 
 export async function getNetworkStatus() {
-  const res = await fetch(`${API_BASE}/network-status`);
+  const res = await fetchWithTimeout(`${API_BASE}/network-status`);
   if (!res.ok) throw new Error('Failed to check network status');
   const data = await res.json();
   if (data?.serverTime) {
@@ -59,7 +107,7 @@ export async function getStaffList(venue = 'ALL', options = {}) {
   }
 
   const query = venue && venue !== 'ALL' ? `?venue=${encodeURIComponent(venue)}` : '';
-  const res = await fetch(`${API_BASE}/staff${query}`, { cache: 'no-store' });
+  const res = await fetchWithTimeout(`${API_BASE}/staff${query}`, { cache: 'no-store' });
   if (!res.ok) throw new Error('Gagal memuat daftar karyawan');
   const data = await res.json();
   staffListCache.set(cacheKey, { data, timestamp: now });
@@ -67,7 +115,7 @@ export async function getStaffList(venue = 'ALL', options = {}) {
 }
 
 export async function getAdminStaffList() {
-  const res = await fetch(`${API_BASE}/staff/admin`);
+  const res = await fetchWithTimeout(`${API_BASE}/staff/admin`);
   if (!res.ok) throw new Error('Failed to load admin staff roster');
   return res.json();
 }
@@ -81,7 +129,7 @@ export async function getShiftSchedules(forceRefresh = false) {
   if (!forceRefresh && schedulesCache.data && Date.now() < schedulesCache.expiresAt) {
     return schedulesCache.data;
   }
-  const res = await fetch(`${API_BASE}/schedules`);
+  const res = await fetchWithTimeout(`${API_BASE}/schedules`);
   if (!res.ok) throw new Error('Failed to load shift schedules');
   const data = await res.json();
   schedulesCache = { data, expiresAt: Date.now() + 60000 };
@@ -90,7 +138,7 @@ export async function getShiftSchedules(forceRefresh = false) {
 
 export async function updateShiftSchedule(id, payload) {
   invalidateSchedulesCache();
-  const res = await fetch(`${API_BASE}/schedules/${id}`, {
+  const res = await fetchWithTimeout(`${API_BASE}/schedules/${id}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload)
@@ -102,7 +150,7 @@ export async function updateShiftSchedule(id, payload) {
 
 export async function createShiftSchedule(payload) {
   invalidateSchedulesCache();
-  const res = await fetch(`${API_BASE}/schedules`, {
+  const res = await fetchWithTimeout(`${API_BASE}/schedules`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload)
@@ -113,7 +161,7 @@ export async function createShiftSchedule(payload) {
 }
 
 export async function deleteShiftSchedule(id) {
-  const res = await fetch(`${API_BASE}/schedules/${id}`, {
+  const res = await fetchWithTimeout(`${API_BASE}/schedules/${id}`, {
     method: 'DELETE'
   });
   const data = await res.json();
@@ -122,14 +170,14 @@ export async function deleteShiftSchedule(id) {
 }
 
 export async function getFlexible9hSettings() {
-  const res = await fetch(`${API_BASE}/shift-schedules/flexible-9h`);
+  const res = await fetchWithTimeout(`${API_BASE}/shift-schedules/flexible-9h`);
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || 'Gagal memuat template shift fleksibel');
   return data;
 }
 
 export async function updateFlexible9hEligibleStaff(staffIds) {
-  const res = await fetch(`${API_BASE}/shift-schedules/flexible-9h/eligible-staff`, {
+  const res = await fetchWithTimeout(`${API_BASE}/shift-schedules/flexible-9h/eligible-staff`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ staffIds })
@@ -140,7 +188,7 @@ export async function updateFlexible9hEligibleStaff(staffIds) {
 }
 
 export async function verifyStaffPin({ staffId, pin }) {
-  const res = await fetch(`${API_BASE}/staff/verify-pin`, {
+  const res = await fetchWithTimeout(`${API_BASE}/staff/verify-pin`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ staffId, pin })
@@ -151,7 +199,7 @@ export async function verifyStaffPin({ staffId, pin }) {
 }
 
 export async function createStaff(staffData) {
-  const res = await fetch(`${API_BASE}/staff`, {
+  const res = await fetchWithTimeout(`${API_BASE}/staff`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(staffData)
@@ -163,7 +211,7 @@ export async function createStaff(staffData) {
 }
 
 export async function resetStaffPin(staffId, newPin) {
-  const res = await fetch(`${API_BASE}/staff/${staffId}/pin`, {
+  const res = await fetchWithTimeout(`${API_BASE}/staff/${staffId}/pin`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ pin: newPin })
@@ -175,7 +223,7 @@ export async function resetStaffPin(staffId, newPin) {
 }
 
 export async function toggleStaffStatus(staffId, isActive) {
-  const res = await fetch(`${API_BASE}/staff/${staffId}/status`, {
+  const res = await fetchWithTimeout(`${API_BASE}/staff/${staffId}/status`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ is_active: isActive })
@@ -187,7 +235,7 @@ export async function toggleStaffStatus(staffId, isActive) {
 }
 
 export async function deleteStaff(staffId) {
-  const res = await fetch(`${API_BASE}/staff/${staffId}`, {
+  const res = await fetchWithTimeout(`${API_BASE}/staff/${staffId}`, {
     method: 'DELETE'
   });
   const data = await res.json();
@@ -197,51 +245,55 @@ export async function deleteStaff(staffId) {
 }
 
 export async function checkIn(payload) {
-  const res = await fetch(`${API_BASE}/checkin`, {
+  const res = await fetchWithTimeout(`${API_BASE}/checkin`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload)
   });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error || 'Check-in gagal');
+  if (res.status === 413) throwHttpError('Ukuran foto terlalu besar. Silakan ambil ulang foto.', 413);
+  const data = await parseJsonSafe(res);
+  if (!res.ok) throwHttpError(data.error || 'Check-in gagal', res.status);
   return data;
 }
 
 export async function checkOut(payload) {
-  const res = await fetch(`${API_BASE}/checkout`, {
+  const res = await fetchWithTimeout(`${API_BASE}/checkout`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload)
   });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error || 'Check-out gagal');
+  if (res.status === 413) throwHttpError('Ukuran foto terlalu besar. Silakan ambil ulang foto.', 413);
+  const data = await parseJsonSafe(res);
+  if (!res.ok) throwHttpError(data.error || 'Check-out gagal', res.status);
   return data;
 }
 
 export async function startBreak(payload) {
-  const res = await fetch(`${API_BASE}/break/start`, {
+  const res = await fetchWithTimeout(`${API_BASE}/break/start`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload)
   });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error || 'Gagal memulai istirahat');
+  if (res.status === 413) throwHttpError('Ukuran foto terlalu besar. Silakan ambil ulang foto.', 413);
+  const data = await parseJsonSafe(res);
+  if (!res.ok) throwHttpError(data.error || 'Gagal memulai istirahat', res.status);
   return data;
 }
 
 export async function endBreak(payload) {
-  const res = await fetch(`${API_BASE}/break/end`, {
+  const res = await fetchWithTimeout(`${API_BASE}/break/end`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload)
   });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error || 'Gagal mengakhiri istirahat');
+  if (res.status === 413) throwHttpError('Ukuran foto terlalu besar. Silakan ambil ulang foto.', 413);
+  const data = await parseJsonSafe(res);
+  if (!res.ok) throwHttpError(data.error || 'Gagal mengakhiri istirahat', res.status);
   return data;
 }
 
 export async function getBreakAuthConfig() {
-  const res = await fetch(`${API_BASE}/breaks/auth-config`);
+  const res = await fetchWithTimeout(`${API_BASE}/breaks/auth-config`);
   if (!res.ok) return { enabled: false, requiredDivisions: [], authorizerNames: [], authorizerText: 'Team Management' };
   return res.json();
 }
@@ -252,14 +304,14 @@ export async function getBreakAuthCode({ staffId, role, pin } = {}) {
   if (role) q.append('role', role);
   const headers = {};
   if (pin) headers['x-admin-pin'] = pin;
-  const res = await fetch(`${API_BASE}/breaks/auth-code?${q.toString()}`, { headers });
+  const res = await fetchWithTimeout(`${API_BASE}/breaks/auth-code?${q.toString()}`, { headers });
   if (!res.ok) return { authorized: false };
   return res.json();
 }
 
 export async function getAdminBreakAuthSettings(pin) {
   const headers = pin ? { 'x-admin-pin': pin } : {};
-  const res = await fetch(`${API_BASE}/admin/break-auth-settings`, { headers });
+  const res = await fetchWithTimeout(`${API_BASE}/admin/break-auth-settings`, { headers });
   if (!res.ok) throw new Error('Gagal memuat pengaturan PIN istirahat');
   return res.json();
 }
@@ -267,7 +319,7 @@ export async function getAdminBreakAuthSettings(pin) {
 export async function saveAdminBreakAuthSettings(pin, payload) {
   const headers = { 'Content-Type': 'application/json' };
   if (pin) headers['x-admin-pin'] = pin;
-  const res = await fetch(`${API_BASE}/admin/break-auth-settings`, {
+  const res = await fetchWithTimeout(`${API_BASE}/admin/break-auth-settings`, {
     method: 'PUT',
     headers,
     body: JSON.stringify({ ...payload, pin })
@@ -286,13 +338,13 @@ export async function getShifts(params = {}) {
   if (params.flagFilter && params.flagFilter !== 'ALL') query.append('flagFilter', params.flagFilter);
   if (params.search) query.append('search', params.search);
 
-  const res = await fetch(`${API_BASE}/shifts?${query.toString()}`);
+  const res = await fetchWithTimeout(`${API_BASE}/shifts?${query.toString()}`);
   if (!res.ok) throw new Error('Failed to fetch shifts');
   return res.json();
 }
 
 export async function getStats() {
-  const res = await fetch(`${API_BASE}/stats`);
+  const res = await fetchWithTimeout(`${API_BASE}/stats`);
   if (!res.ok) throw new Error('Failed to load stats');
   return res.json();
 }
@@ -306,7 +358,7 @@ export async function getSettings(forceRefresh = false) {
   if (!forceRefresh && settingsCache.data && Date.now() < settingsCache.expiresAt) {
     return settingsCache.data;
   }
-  const res = await fetch(`${API_BASE}/settings`);
+  const res = await fetchWithTimeout(`${API_BASE}/settings`);
   if (!res.ok) throw new Error('Failed to load settings');
   const data = await res.json();
   settingsCache = { data, expiresAt: Date.now() + 60000 };
@@ -315,7 +367,7 @@ export async function getSettings(forceRefresh = false) {
 
 export async function updateSettings(settings) {
   invalidateSettingsCache();
-  const res = await fetch(`${API_BASE}/settings`, {
+  const res = await fetchWithTimeout(`${API_BASE}/settings`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(settings)
@@ -326,7 +378,7 @@ export async function updateSettings(settings) {
 }
 
 export async function wipeLeaderboardData({ pin, mode = 'reset_only', scope = 'all', targetMonth = null }) {
-  const res = await fetch(`${API_BASE}/admin/wipe-leaderboard`, {
+  const res = await fetchWithTimeout(`${API_BASE}/admin/wipe-leaderboard`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ pin, mode, scope, targetMonth })
@@ -343,20 +395,20 @@ export async function getLeaveRequests(params = {}) {
   if (params.type && params.type !== 'ALL') query.append('type', params.type);
   if (params.year) query.append('year', params.year);
 
-  const res = await fetch(`${API_BASE}/leave-requests?${query.toString()}`);
+  const res = await fetchWithTimeout(`${API_BASE}/leave-requests?${query.toString()}`);
   if (!res.ok) throw new Error('Gagal memuat pengajuan cuti/izin');
   return res.json();
 }
 
 export async function getStaffLeaveBalance(staffId, year) {
   const q = year ? `?year=${year}` : '';
-  const res = await fetch(`${API_BASE}/leave-balance/${encodeURIComponent(staffId)}${q}`);
+  const res = await fetchWithTimeout(`${API_BASE}/leave-balance/${encodeURIComponent(staffId)}${q}`);
   if (!res.ok) throw new Error('Gagal memuat sisa kuota cuti');
   return res.json();
 }
 
 export async function submitLeaveRequest(payload) {
-  const res = await fetch(`${API_BASE}/leave-requests`, {
+  const res = await fetchWithTimeout(`${API_BASE}/leave-requests`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload)
@@ -367,7 +419,7 @@ export async function submitLeaveRequest(payload) {
 }
 
 export async function reviewLeaveRequest(id, payload) {
-  const res = await fetch(`${API_BASE}/leave-requests/${encodeURIComponent(id)}/review`, {
+  const res = await fetchWithTimeout(`${API_BASE}/leave-requests/${encodeURIComponent(id)}/review`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload)
@@ -378,7 +430,7 @@ export async function reviewLeaveRequest(id, payload) {
 }
 
 export async function reviewLateCheckin(shiftId, payload) {
-  const res = await fetch(`${API_BASE}/shifts/${encodeURIComponent(shiftId)}/review-late`, {
+  const res = await fetchWithTimeout(`${API_BASE}/shifts/${encodeURIComponent(shiftId)}/review-late`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload)
@@ -487,14 +539,14 @@ export async function getAnnouncements(params = {}) {
   if (params.venue) q.append('venue', params.venue);
   if (params.activeOnly !== undefined) q.append('activeOnly', params.activeOnly);
 
-  const res = await fetch(`${API_BASE}/announcements?${q.toString()}`);
+  const res = await fetchWithTimeout(`${API_BASE}/announcements?${q.toString()}`);
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || 'Gagal memuat pengumuman');
   return Array.isArray(data) ? data : (data.announcements || []);
 }
 
 export async function createAnnouncement(payload) {
-  const res = await fetch(`${API_BASE}/announcements`, {
+  const res = await fetchWithTimeout(`${API_BASE}/announcements`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload)
@@ -505,7 +557,7 @@ export async function createAnnouncement(payload) {
 }
 
 export async function updateAnnouncement(id, payload) {
-  const res = await fetch(`${API_BASE}/announcements/${encodeURIComponent(id)}`, {
+  const res = await fetchWithTimeout(`${API_BASE}/announcements/${encodeURIComponent(id)}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload)
@@ -516,7 +568,7 @@ export async function updateAnnouncement(id, payload) {
 }
 
 export async function acknowledgeAnnouncement(id, payload) {
-  const res = await fetch(`${API_BASE}/announcements/${encodeURIComponent(id)}/acknowledge`, {
+  const res = await fetchWithTimeout(`${API_BASE}/announcements/${encodeURIComponent(id)}/acknowledge`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload)
@@ -594,14 +646,14 @@ export async function getAnnouncementReaders(id) {
     }
   }
 
-  const res = await fetch(`${API_BASE}/announcements/${encodeURIComponent(id)}/readers`);
+  const res = await fetchWithTimeout(`${API_BASE}/announcements/${encodeURIComponent(id)}/readers`);
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || 'Gagal memuat daftar pembaca');
   return data;
 }
 
 export async function resendAnnouncementPush(id, pin) {
-  const res = await fetch(`${API_BASE}/announcements/${encodeURIComponent(id)}/send-push`, {
+  const res = await fetchWithTimeout(`${API_BASE}/announcements/${encodeURIComponent(id)}/send-push`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ pin: String(pin || '').trim() })
@@ -647,32 +699,14 @@ export function subscribeRealtimeEvents(onEvent) {
 }
 
 export async function getAdminLoginLogs() {
-  const res = await fetch(`${API_BASE}/admin/login-logs`);
+  const res = await fetchWithTimeout(`${API_BASE}/admin/login-logs`);
   if (!res.ok) throw new Error('Failed to load login logs');
   return res.json();
 }
 
-let globalPresenceChannel = null;
-
 export async function sendPresenceHeartbeat(data) {
-  // Direct client tracking via Supabase Realtime Presence (Zero Vercel serverless execution)
-  if (isSupabaseClientConfigured && supabase) {
-    try {
-      if (!globalPresenceChannel) {
-        globalPresenceChannel = supabase.channel('online-presence');
-        await globalPresenceChannel.subscribe();
-      }
-      await globalPresenceChannel.track({
-        ...data,
-        lastSeenIso: new Date().toISOString()
-      });
-      return { success: true, via: 'supabase_presence' };
-    } catch {}
-  }
-
-  // Silent fallback only if Supabase client not present
   try {
-    const res = await fetch(`${API_BASE}/presence/heartbeat`, {
+    const res = await fetchWithTimeout(`${API_BASE}/presence/heartbeat`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data)
@@ -685,7 +719,7 @@ export async function sendPresenceHeartbeat(data) {
 }
 
 export async function getLivePresence() {
-  const res = await fetch(`${API_BASE}/presence`);
+  const res = await fetchWithTimeout(`${API_BASE}/presence`);
   if (!res.ok) throw new Error('Failed to load live presence');
   return res.json();
 }
@@ -715,14 +749,14 @@ export async function getPoints(params = {}) {
   if (params.cycleKey) q.append('cycleKey', params.cycleKey);
   if (params.status) q.append('status', params.status);
 
-  const res = await fetch(`${API_BASE}/points?${q.toString()}`, { cache: 'no-store' });
+  const res = await fetchWithTimeout(`${API_BASE}/points?${q.toString()}`, { cache: 'no-store' });
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || 'Gagal memuat data poin');
   return data;
 }
 
 export async function createStaffPoint(payload) {
-  const res = await fetch(`${API_BASE}/points`, {
+  const res = await fetchWithTimeout(`${API_BASE}/points`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload)
@@ -733,7 +767,7 @@ export async function createStaffPoint(payload) {
 }
 
 export async function acknowledgeStaffPoint(id, payload) {
-  const res = await fetch(`${API_BASE}/points/${encodeURIComponent(id)}/acknowledge`, {
+  const res = await fetchWithTimeout(`${API_BASE}/points/${encodeURIComponent(id)}/acknowledge`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload)
@@ -744,7 +778,7 @@ export async function acknowledgeStaffPoint(id, payload) {
 }
 
 export async function deleteStaffPoint(id, pin, reason = 'Dihapus oleh Manajer') {
-  const res = await fetch(`${API_BASE}/points/${encodeURIComponent(id)}`, {
+  const res = await fetchWithTimeout(`${API_BASE}/points/${encodeURIComponent(id)}`, {
     method: 'DELETE',
     headers: {
       'Content-Type': 'application/json',
@@ -764,7 +798,7 @@ export async function getPointDeletionLogs(params = {}) {
   const query = new URLSearchParams();
   if (params.search) query.append('search', params.search);
   const qs = query.toString() ? `?${query.toString()}` : '';
-  const res = await fetch(`${API_BASE}/points/deletion-logs${qs}`);
+  const res = await fetchWithTimeout(`${API_BASE}/points/deletion-logs${qs}`);
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || 'Gagal memuat log penghapusan poin');
   return data;
@@ -772,7 +806,7 @@ export async function getPointDeletionLogs(params = {}) {
 
 // Custom Staff Profile Photo (Gallery photo only) & Daily Emoji Mood
 export async function registerStaffBiometrics(staffId, { photoBase64, livenessVerified = true }) {
-  const res = await fetch(`${API_BASE}/staff/${encodeURIComponent(staffId)}/biometrics`, {
+  const res = await fetchWithTimeout(`${API_BASE}/staff/${encodeURIComponent(staffId)}/biometrics`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ photoBase64, livenessVerified })
@@ -783,7 +817,7 @@ export async function registerStaffBiometrics(staffId, { photoBase64, livenessVe
 }
 
 export async function updateStaffProfilePhoto(staffId, photoBase64) {
-  const res = await fetch(`${API_BASE}/staff/${encodeURIComponent(staffId)}/profile-photo`, {
+  const res = await fetchWithTimeout(`${API_BASE}/staff/${encodeURIComponent(staffId)}/profile-photo`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ photoBase64 })
@@ -794,7 +828,7 @@ export async function updateStaffProfilePhoto(staffId, photoBase64) {
 }
 
 export async function updateStaffMood(staffId, emoji) {
-  const res = await fetch(`${API_BASE}/staff/${encodeURIComponent(staffId)}/mood`, {
+  const res = await fetchWithTimeout(`${API_BASE}/staff/${encodeURIComponent(staffId)}/mood`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ emoji })
@@ -805,7 +839,7 @@ export async function updateStaffMood(staffId, emoji) {
 }
 
 export async function updateStaffBio(staffId, bio) {
-  const res = await fetch(`${API_BASE}/staff/${encodeURIComponent(staffId)}/bio`, {
+  const res = await fetchWithTimeout(`${API_BASE}/staff/${encodeURIComponent(staffId)}/bio`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ bio })
@@ -817,7 +851,7 @@ export async function updateStaffBio(staffId, bio) {
 
 export async function getStaffPublicProfile(staffId, visitorStaffId = '') {
   const query = visitorStaffId ? `?visitorStaffId=${encodeURIComponent(visitorStaffId)}` : '';
-  const res = await fetch(`${API_BASE}/staff/${encodeURIComponent(staffId)}/public-profile${query}`);
+  const res = await fetchWithTimeout(`${API_BASE}/staff/${encodeURIComponent(staffId)}/public-profile${query}`);
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || 'Gagal memuat profil staf');
   return data;
@@ -826,7 +860,7 @@ export async function getStaffPublicProfile(staffId, visitorStaffId = '') {
 // 9f. Staff Personal Attendance History (Lates, Absences & Leaves)
 export async function getStaffAttendanceHistory(staffId, monthKey) {
   const query = monthKey ? `?monthKey=${encodeURIComponent(monthKey)}` : '';
-  const res = await fetch(`${API_BASE}/staff/${encodeURIComponent(staffId)}/attendance-history${query}`);
+  const res = await fetchWithTimeout(`${API_BASE}/staff/${encodeURIComponent(staffId)}/attendance-history${query}`);
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || 'Gagal memuat riwayat kehadiran');
   return data;
@@ -834,7 +868,7 @@ export async function getStaffAttendanceHistory(staffId, monthKey) {
 
 // 9g. Delete Leave Request from History (Manager Only)
 export async function deleteLeaveRequest(id, pin, reason) {
-  const res = await fetch(`${API_BASE}/leave-requests/${encodeURIComponent(id)}`, {
+  const res = await fetchWithTimeout(`${API_BASE}/leave-requests/${encodeURIComponent(id)}`, {
     method: 'DELETE',
     headers: {
       'Content-Type': 'application/json',
@@ -850,14 +884,14 @@ export async function deleteLeaveRequest(id, pin, reason) {
 // 9h. Staff Working Day Adjustments (Manager Override)
 export async function getStaffDayAdjustments(month) {
   const query = month ? `?month=${encodeURIComponent(month)}` : '';
-  const res = await fetch(`${API_BASE}/admin/staff-day-adjustments${query}`);
+  const res = await fetchWithTimeout(`${API_BASE}/admin/staff-day-adjustments${query}`);
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || 'Gagal memuat data penyesuaian hari kerja');
   return data;
 }
 
 export async function saveStaffDayAdjustment({ pin, staffId, staffName, adjustmentDays, reason }) {
-  const res = await fetch(`${API_BASE}/admin/staff-day-adjustments`, {
+  const res = await fetchWithTimeout(`${API_BASE}/admin/staff-day-adjustments`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ pin, staffId, staffName, adjustmentDays, reason })
@@ -869,7 +903,7 @@ export async function saveStaffDayAdjustment({ pin, staffId, staffName, adjustme
 
 // 9i. Staff Audit Trail
 export async function getStaffAuditTrail(staffId) {
-  const res = await fetch(`${API_BASE}/staff/${encodeURIComponent(staffId)}/audit-trail`);
+  const res = await fetchWithTimeout(`${API_BASE}/staff/${encodeURIComponent(staffId)}/audit-trail`);
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || 'Gagal memuat riwayat audit staf');
   return data;
@@ -877,7 +911,7 @@ export async function getStaffAuditTrail(staffId) {
 
 // 9j. Clear Shift Lateness (Manager Only)
 export async function clearShiftLateness(shiftId, pin, reason) {
-  const res = await fetch(`${API_BASE}/shifts/${encodeURIComponent(shiftId)}/clear-late`, {
+  const res = await fetchWithTimeout(`${API_BASE}/shifts/${encodeURIComponent(shiftId)}/clear-late`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -892,7 +926,7 @@ export async function clearShiftLateness(shiftId, pin, reason) {
 
 // 9k. Delete Shift Record (Manager Only)
 export async function deleteShift(shiftId, pin, reason) {
-  const res = await fetch(`${API_BASE}/shifts/${encodeURIComponent(shiftId)}`, {
+  const res = await fetchWithTimeout(`${API_BASE}/shifts/${encodeURIComponent(shiftId)}`, {
     method: 'DELETE',
     headers: {
       'Content-Type': 'application/json',
@@ -907,7 +941,7 @@ export async function deleteShift(shiftId, pin, reason) {
 
 // 9l. Authorize Early Check-Out (Manager Override to Unlock Staff Checkout)
 export async function authorizeEarlyCheckout(shiftId, pin, reason) {
-  const res = await fetch(`${API_BASE}/shifts/${encodeURIComponent(shiftId)}/authorize-early-checkout`, {
+  const res = await fetchWithTimeout(`${API_BASE}/shifts/${encodeURIComponent(shiftId)}/authorize-early-checkout`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -922,7 +956,7 @@ export async function authorizeEarlyCheckout(shiftId, pin, reason) {
 
 // 9m. Edit Shift Record (Adjust check-in/out time, shift number, status, clear lateness - Manager Only)
 export async function updateShiftRecord(shiftId, { pin, checkinTime, checkoutTime, shiftNumber, shiftName, status, clearLate, reason }) {
-  const res = await fetch(`${API_BASE}/shifts/${encodeURIComponent(shiftId)}`, {
+  const res = await fetchWithTimeout(`${API_BASE}/shifts/${encodeURIComponent(shiftId)}`, {
     method: 'PUT',
     headers: {
       'Content-Type': 'application/json',
@@ -946,7 +980,7 @@ export async function updateShiftRecord(shiftId, { pin, checkinTime, checkoutTim
 
 // 9n. Create Manual Shift Record (Input shift manual saat audit HOD - Manager Only)
 export async function createManualShift({ pin, staffId, shiftDate, shiftNumber, shiftName, checkinTime, checkoutTime, reason }) {
-  const res = await fetch(`${API_BASE}/shifts/manual`, {
+  const res = await fetchWithTimeout(`${API_BASE}/shifts/manual`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -970,7 +1004,7 @@ export async function createManualShift({ pin, staffId, shiftDate, shiftNumber, 
 
 // 10. Whistleblower & Staff Reports (LAPOR)
 export async function submitStaffReport({ staffId, venue, category, title, description, photoBase64, isAnonymous }) {
-  const res = await fetch(`${API_BASE}/reports`, {
+  const res = await fetchWithTimeout(`${API_BASE}/reports`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ staffId, venue, category, title, description, photoBase64, isAnonymous })
@@ -981,7 +1015,7 @@ export async function submitStaffReport({ staffId, venue, category, title, descr
 }
 
 export async function getStaffReports(pin) {
-  const res = await fetch(`${API_BASE}/reports?pin=${encodeURIComponent(String(pin || '').trim())}`, {
+  const res = await fetchWithTimeout(`${API_BASE}/reports?pin=${encodeURIComponent(String(pin || '').trim())}`, {
     headers: {
       'x-manager-pin': String(pin || '').trim()
     }
@@ -994,7 +1028,7 @@ export async function getStaffReports(pin) {
 export async function rewardStaffReport(reportId, pinOrOptions, pointsArg, reasonArg, managerNameArg) {
   let pin, points, reason, managerName;
   if (typeof pinOrOptions === 'object' && pinOrOptions !== null) {
-    pin = pinOrOptions.pin || pinOrOptions.managerPin || '8980';
+    pin = pinOrOptions.pin || pinOrOptions.managerPin || sessionStorage.getItem('manager_pin') || '';
     points = pinOrOptions.points;
     reason = pinOrOptions.reason || pinOrOptions.note;
     managerName = pinOrOptions.managerName;
@@ -1005,8 +1039,8 @@ export async function rewardStaffReport(reportId, pinOrOptions, pointsArg, reaso
     managerName = managerNameArg;
   }
 
-  const effectivePin = String(pin || '8980').trim();
-  const res = await fetch(`${API_BASE}/reports/${encodeURIComponent(reportId)}/reward`, {
+  const effectivePin = String(pin || sessionStorage.getItem('manager_pin') || '').trim();
+  const res = await fetchWithTimeout(`${API_BASE}/reports/${encodeURIComponent(reportId)}/reward`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -1028,7 +1062,7 @@ export async function rewardStaffReport(reportId, pinOrOptions, pointsArg, reaso
 export async function updateStaffReportStatus(reportId, pinOrOptions, statusArg, managerNoteArg) {
   let pin, status, managerNote;
   if (typeof pinOrOptions === 'object' && pinOrOptions !== null) {
-    pin = pinOrOptions.pin || pinOrOptions.managerPin || '8980';
+    pin = pinOrOptions.pin || pinOrOptions.managerPin || sessionStorage.getItem('manager_pin') || '';
     status = pinOrOptions.status;
     managerNote = pinOrOptions.managerNote || pinOrOptions.note;
   } else {
@@ -1037,8 +1071,8 @@ export async function updateStaffReportStatus(reportId, pinOrOptions, statusArg,
     managerNote = managerNoteArg;
   }
 
-  const effectivePin = String(pin || '8980').trim();
-  const res = await fetch(`${API_BASE}/reports/${encodeURIComponent(reportId)}/status`, {
+  const effectivePin = String(pin || sessionStorage.getItem('manager_pin') || '').trim();
+  const res = await fetchWithTimeout(`${API_BASE}/reports/${encodeURIComponent(reportId)}/status`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -1057,7 +1091,7 @@ export async function updateStaffReportStatus(reportId, pinOrOptions, statusArg,
 }
 
 export async function getMyStaffReports(staffId) {
-  const res = await fetch(`${API_BASE}/reports/my-reports?staffId=${encodeURIComponent(staffId)}`);
+  const res = await fetchWithTimeout(`${API_BASE}/reports/my-reports?staffId=${encodeURIComponent(staffId)}`);
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || 'Gagal memuat status laporan');
   return data;
@@ -1065,14 +1099,14 @@ export async function getMyStaffReports(staffId) {
 
 // 11. Product Knowledge Weekly Quiz
 export async function getWeeklyQuiz(staffId, venue = 'LuckyCat') {
-  const res = await fetch(`${API_BASE}/quiz/weekly?staffId=${encodeURIComponent(staffId)}&venue=${encodeURIComponent(venue)}`);
+  const res = await fetchWithTimeout(`${API_BASE}/quiz/weekly?staffId=${encodeURIComponent(staffId)}&venue=${encodeURIComponent(venue)}`);
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || 'Gagal memuat kuis mingguan');
   return data;
 }
 
 export async function submitWeeklyQuiz({ staffId, weekKey, questionIds, answers, durationSeconds, venue }) {
-  const res = await fetch(`${API_BASE}/quiz/submit`, {
+  const res = await fetchWithTimeout(`${API_BASE}/quiz/submit`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ staffId, weekKey, questionIds, answers, durationSeconds, venue })
@@ -1087,7 +1121,7 @@ export async function getQuizLeaderboard(weekKey, venue) {
   if (weekKey && weekKey !== 'ALL') params.append('weekKey', weekKey);
   if (venue && venue !== 'ALL') params.append('venue', venue);
   const qs = params.toString() ? `?${params.toString()}` : '';
-  const res = await fetch(`${API_BASE}/quiz/leaderboard${qs}`);
+  const res = await fetchWithTimeout(`${API_BASE}/quiz/leaderboard${qs}`);
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || 'Gagal memuat leaderboard kuis');
   return data;
@@ -1095,7 +1129,7 @@ export async function getQuizLeaderboard(weekKey, venue) {
 
 // 12. Peer Kudos (Bintang Apresiasi)
 export async function sendStaffKudos({ fromStaffId, toStaffId, reason, isAnonymous = false }) {
-  const res = await fetch(`${API_BASE}/staff/kudos`, {
+  const res = await fetchWithTimeout(`${API_BASE}/staff/kudos`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ fromStaffId, toStaffId, reason, isAnonymous })
@@ -1106,14 +1140,14 @@ export async function sendStaffKudos({ fromStaffId, toStaffId, reason, isAnonymo
 }
 
 export async function getStaffKudosStatus(staffId) {
-  const res = await fetch(`${API_BASE}/staff/kudos/status?staffId=${encodeURIComponent(staffId)}`);
+  const res = await fetchWithTimeout(`${API_BASE}/staff/kudos/status?staffId=${encodeURIComponent(staffId)}`);
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || 'Gagal memuat status Bintang Apresiasi');
   return data;
 }
 
 export async function getAdminKudosLogs() {
-  const res = await fetch(`${API_BASE}/admin/kudos`);
+  const res = await fetchWithTimeout(`${API_BASE}/admin/kudos`);
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || 'Gagal memuat riwayat Bintang Apresiasi');
   return data;
@@ -1122,7 +1156,7 @@ export async function getAdminKudosLogs() {
 // 13. Staff Theme Remote Sync
 export async function saveStaffThemeRemote(staffId, themeId) {
   try {
-    const res = await fetch(`${API_BASE}/staff/${encodeURIComponent(staffId)}/theme`, {
+    const res = await fetchWithTimeout(`${API_BASE}/staff/${encodeURIComponent(staffId)}/theme`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ themeId })
@@ -1135,14 +1169,14 @@ export async function saveStaffThemeRemote(staffId, themeId) {
 
 // 14. Lounge Room Chat (mIRC Style)
 export async function getLoungeChatMessages() {
-  const res = await fetch(`${API_BASE}/lounge/chat/messages`);
+  const res = await fetchWithTimeout(`${API_BASE}/lounge/chat/messages`);
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || 'Gagal memuat pesan lounge');
   return data;
 }
 
 export async function sendLoungeChatMessage(payload) {
-  const res = await fetch(`${API_BASE}/lounge/chat/messages`, {
+  const res = await fetchWithTimeout(`${API_BASE}/lounge/chat/messages`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload)
@@ -1153,7 +1187,7 @@ export async function sendLoungeChatMessage(payload) {
 }
 
 export async function sendChatPresenceHeartbeat(payload) {
-  const res = await fetch(`${API_BASE}/lounge/chat/presence`, {
+  const res = await fetchWithTimeout(`${API_BASE}/lounge/chat/presence`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload)
@@ -1163,7 +1197,7 @@ export async function sendChatPresenceHeartbeat(payload) {
 
 export async function leaveChatPresence(staffId) {
   try {
-    await fetch(`${API_BASE}/lounge/chat/leave`, {
+    await fetchWithTimeout(`${API_BASE}/lounge/chat/leave`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ staffId })
@@ -1172,7 +1206,7 @@ export async function leaveChatPresence(staffId) {
 }
 
 export async function muteLoungeChatStaff({ staffId, staffName, managerPin, managerName, isManager }) {
-  const res = await fetch(`${API_BASE}/lounge/chat/mute`, {
+  const res = await fetchWithTimeout(`${API_BASE}/lounge/chat/mute`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ staffId, staffName, managerPin, managerName, isManager })
@@ -1183,7 +1217,7 @@ export async function muteLoungeChatStaff({ staffId, staffName, managerPin, mana
 }
 
 export async function unmuteLoungeChatStaff({ staffId, staffName, managerPin, managerName, isManager }) {
-  const res = await fetch(`${API_BASE}/lounge/chat/unmute`, {
+  const res = await fetchWithTimeout(`${API_BASE}/lounge/chat/unmute`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ staffId, staffName, managerPin, managerName, isManager })
@@ -1195,7 +1229,7 @@ export async function unmuteLoungeChatStaff({ staffId, staffName, managerPin, ma
 
 // 18. Cloud Health & Supabase Egress Bandwidth Monitor
 export async function getCloudHealth() {
-  const res = await fetch(`${API_BASE}/system/cloud-health`);
+  const res = await fetchWithTimeout(`${API_BASE}/system/cloud-health`);
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || 'Gagal memuat status cloud health');
   return data;
@@ -1203,14 +1237,14 @@ export async function getCloudHealth() {
 
 // 19. Direct Messages from Manager to Specific Staff IDs
 export async function getManagerDirectMessages() {
-  const res = await fetch(`${API_BASE}/manager/direct-messages`);
+  const res = await fetchWithTimeout(`${API_BASE}/manager/direct-messages`);
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || 'Gagal memuat riwayat pesan langsung');
   return data;
 }
 
 export async function sendManagerDirectMessages({ staffIds, title, message, senderName }) {
-  const res = await fetch(`${API_BASE}/manager/direct-messages`, {
+  const res = await fetchWithTimeout(`${API_BASE}/manager/direct-messages`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ staffIds, title, message, senderName })
@@ -1222,7 +1256,7 @@ export async function sendManagerDirectMessages({ staffIds, title, message, send
 
 export async function deleteManagerDirectMessage(id, { batch = false } = {}) {
   const qs = batch ? '?batch=1' : '';
-  const res = await fetch(`${API_BASE}/manager/direct-messages/${encodeURIComponent(id)}${qs}`, {
+  const res = await fetchWithTimeout(`${API_BASE}/manager/direct-messages/${encodeURIComponent(id)}${qs}`, {
     method: 'DELETE'
   });
   const data = await res.json();
@@ -1235,14 +1269,14 @@ export async function getStaffDirectMessages({ staffId, staffUuid = '', legacyCo
   if (staffId) params.append('staffId', staffId);
   if (staffUuid) params.append('staffUuid', staffUuid);
   if (legacyCode) params.append('legacyCode', legacyCode);
-  const res = await fetch(`${API_BASE}/staff/direct-messages?${params.toString()}`);
+  const res = await fetchWithTimeout(`${API_BASE}/staff/direct-messages?${params.toString()}`);
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || 'Gagal memuat pesan dari manager');
   return data;
 }
 
 export async function markStaffDirectMessagesRead({ staffId, staffUuid = '', legacyCode = '', messageIds = [] }) {
-  const res = await fetch(`${API_BASE}/staff/direct-messages/read`, {
+  const res = await fetchWithTimeout(`${API_BASE}/staff/direct-messages/read`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ staffId, staffUuid, legacyCode, messageIds })
@@ -1258,14 +1292,14 @@ export async function getStaffOvertimeLogs({ staffId, staffUuid = '', legacyCode
   if (staffId) params.append('staffId', staffId);
   if (staffUuid) params.append('staffUuid', staffUuid);
   if (legacyCode) params.append('legacyCode', legacyCode);
-  const res = await fetch(`${API_BASE}/staff/overtime?${params.toString()}`);
+  const res = await fetchWithTimeout(`${API_BASE}/staff/overtime?${params.toString()}`);
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || 'Gagal memuat riwayat lembur');
   return data;
 }
 
 export async function startLiveOvertime({ staffId, staffUuid, legacyCode, reason, photoBase64 }) {
-  const res = await fetch(`${API_BASE}/staff/overtime/start`, {
+  const res = await fetchWithTimeout(`${API_BASE}/staff/overtime/start`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ staffId, staffUuid, legacyCode, reason, photoBase64 })
@@ -1276,7 +1310,7 @@ export async function startLiveOvertime({ staffId, staffUuid, legacyCode, reason
 }
 
 export async function endLiveOvertime({ overtimeId, staffId, staffUuid, legacyCode, photoBase64, notes }) {
-  const res = await fetch(`${API_BASE}/staff/overtime/end`, {
+  const res = await fetchWithTimeout(`${API_BASE}/staff/overtime/end`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ overtimeId, staffId, staffUuid, legacyCode, photoBase64, notes })
@@ -1287,7 +1321,7 @@ export async function endLiveOvertime({ overtimeId, staffId, staffUuid, legacyCo
 }
 
 export async function submitRetroactiveOvertime({ staffId, staffUuid, legacyCode, overtimeDate, startTime, endTime, reason, photoBase64 = null }) {
-  const res = await fetch(`${API_BASE}/staff/overtime/retroactive`, {
+  const res = await fetchWithTimeout(`${API_BASE}/staff/overtime/retroactive`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ staffId, staffUuid, legacyCode, overtimeDate, startTime, endTime, reason, photoBase64 })
@@ -1298,14 +1332,14 @@ export async function submitRetroactiveOvertime({ staffId, staffUuid, legacyCode
 }
 
 export async function getManagerOvertimeLogs() {
-  const res = await fetch(`${API_BASE}/manager/overtime`);
+  const res = await fetchWithTimeout(`${API_BASE}/manager/overtime`);
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || 'Gagal memuat log lembur');
   return data;
 }
 
 export async function reviewManagerOvertime(id, { action, approvedMinutes, managerNote, reviewedBy }) {
-  const res = await fetch(`${API_BASE}/manager/overtime/${encodeURIComponent(id)}/review`, {
+  const res = await fetchWithTimeout(`${API_BASE}/manager/overtime/${encodeURIComponent(id)}/review`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ action, approvedMinutes, managerNote, reviewedBy })
@@ -1316,7 +1350,7 @@ export async function reviewManagerOvertime(id, { action, approvedMinutes, manag
 }
 
 export async function deleteManagerOvertime(id) {
-  const res = await fetch(`${API_BASE}/manager/overtime/${encodeURIComponent(id)}`, {
+  const res = await fetchWithTimeout(`${API_BASE}/manager/overtime/${encodeURIComponent(id)}`, {
     method: 'DELETE'
   });
   const data = await res.json();
@@ -1325,7 +1359,7 @@ export async function deleteManagerOvertime(id) {
 }
 
 export async function createManagerOvertimeLog({ staffId, overtimeDate, startTime, endTime, durationMinutes, reason, approvedMinutes, managerNote, reviewedBy }) {
-  const res = await fetch(`${API_BASE}/manager/overtime/manual`, {
+  const res = await fetchWithTimeout(`${API_BASE}/manager/overtime/manual`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ staffId, overtimeDate, startTime, endTime, durationMinutes, reason, approvedMinutes, managerNote, reviewedBy })
@@ -1341,14 +1375,14 @@ export async function createManagerOvertimeLog({ staffId, overtimeDate, startTim
 // ============================================================================
 
 export async function getRosterCaptains() {
-  const res = await fetch(`${API_BASE}/roster/captains`);
+  const res = await fetchWithTimeout(`${API_BASE}/roster/captains`);
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || 'Gagal memuat daftar Captain');
   return data.captains || [];
 }
 
 export async function setRosterCaptainStatus({ staffIds, staffId, isCaptain }) {
-  const res = await fetch(`${API_BASE}/roster/captains`, {
+  const res = await fetchWithTimeout(`${API_BASE}/roster/captains`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ staffIds, staffId, isCaptain })
@@ -1360,17 +1394,18 @@ export async function setRosterCaptainStatus({ staffIds, staffId, isCaptain }) {
 
 export async function getRosterWeek(weekStart) {
   const q = weekStart ? `?weekStart=${encodeURIComponent(weekStart)}` : '';
-  const res = await fetch(`${API_BASE}/roster${q}`);
+  const res = await fetchWithTimeout(`${API_BASE}/roster${q}`);
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || 'Gagal memuat data Roster');
   return data;
 }
 
-export async function saveRosterBulk({ weekStart, entries, updatedBy, isManager = false }) {
-  const res = await fetch(`${API_BASE}/roster/bulk`, {
+export async function saveRosterBulk({ weekStart, entries, updatedBy, isManager = false, staffId = null, staffPin = null }) {
+  const effectiveStaffPin = staffPin || (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('staff_pin') || '' : '');
+  const res = await fetchWithTimeout(`${API_BASE}/roster/bulk`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ weekStart, entries, updatedBy, isManager })
+    body: JSON.stringify({ weekStart, entries, updatedBy, isManager, staffId, staffPin: effectiveStaffPin })
   });
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || 'Gagal menyimpan jadwal Roster');
@@ -1384,11 +1419,12 @@ export function getRosterApprovalKey(venue, division) {
   return `${v}::${div}`;
 }
 
-export async function submitRosterForApproval({ weekStart, venue, division, submittedBy }) {
-  const res = await fetch(`${API_BASE}/roster/submit`, {
+export async function submitRosterForApproval({ weekStart, venue, division, submittedBy, staffId = null, staffPin = null }) {
+  const effectiveStaffPin = staffPin || (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('staff_pin') || '' : '');
+  const res = await fetchWithTimeout(`${API_BASE}/roster/submit`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ weekStart, venue, division, submittedBy })
+    body: JSON.stringify({ weekStart, venue, division, submittedBy, staffId, staffPin: effectiveStaffPin })
   });
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || 'Gagal mengajukan ACC Roster');
@@ -1396,7 +1432,7 @@ export async function submitRosterForApproval({ weekStart, venue, division, subm
 }
 
 export async function reviewRosterApproval({ weekStart, venue, division, decision, approvedBy, note = '' }) {
-  const res = await fetch(`${API_BASE}/roster/approve`, {
+  const res = await fetchWithTimeout(`${API_BASE}/roster/approve`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ weekStart, venue, division, decision, approvedBy, note })
@@ -1407,17 +1443,18 @@ export async function reviewRosterApproval({ weekStart, venue, division, decisio
 }
 
 export async function getPendingRosterApprovals() {
-  const res = await fetch(`${API_BASE}/roster/pending-approvals`);
+  const res = await fetchWithTimeout(`${API_BASE}/roster/pending-approvals`);
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || 'Gagal memuat antrean ACC Roster');
   return data.pendingApprovals || [];
 }
 
-export async function copyPreviousWeekRoster({ weekStart, staffIds, updatedBy }) {
-  const res = await fetch(`${API_BASE}/roster/copy-prev`, {
+export async function copyPreviousWeekRoster({ weekStart, staffIds, updatedBy, staffId = null, staffPin = null }) {
+  const effectiveStaffPin = staffPin || (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('staff_pin') || '' : '');
+  const res = await fetchWithTimeout(`${API_BASE}/roster/copy-prev`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ weekStart, staffIds, updatedBy })
+    body: JSON.stringify({ weekStart, staffIds, updatedBy, staffId, staffPin: effectiveStaffPin })
   });
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || 'Gagal menyalin jadwal minggu lalu');
@@ -1427,28 +1464,28 @@ export async function copyPreviousWeekRoster({ weekStart, staffIds, updatedBy })
 export async function getMyRoster(staffId, weekStart) {
   const params = new URLSearchParams({ staffId });
   if (weekStart) params.set('weekStart', weekStart);
-  const res = await fetch(`${API_BASE}/roster/my?${params.toString()}`);
+  const res = await fetchWithTimeout(`${API_BASE}/roster/my?${params.toString()}`);
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || 'Gagal memuat jadwal saya');
   return data;
 }
 
 export async function getCaptainDivisionLeaves(staffId) {
-  const res = await fetch(`${API_BASE}/roster/captain-leaves?staffId=${encodeURIComponent(staffId)}`);
+  const res = await fetchWithTimeout(`${API_BASE}/roster/captain-leaves?staffId=${encodeURIComponent(staffId)}`);
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || 'Gagal memuat daftar izin staff');
   return data.leaves || [];
 }
 
 export async function getRosterSwaps() {
-  const res = await fetch(`${API_BASE}/roster/swaps`);
+  const res = await fetchWithTimeout(`${API_BASE}/roster/swaps`);
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || 'Gagal memuat pengajuan tukar shift');
   return data.swaps || [];
 }
 
 export async function createRosterSwap(payload) {
-  const res = await fetch(`${API_BASE}/roster/swaps`, {
+  const res = await fetchWithTimeout(`${API_BASE}/roster/swaps`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload)
@@ -1459,7 +1496,7 @@ export async function createRosterSwap(payload) {
 }
 
 export async function reviewRosterSwap(id, { decision, reviewedBy, reviewNote }) {
-  const res = await fetch(`${API_BASE}/roster/swaps/${encodeURIComponent(id)}/review`, {
+  const res = await fetchWithTimeout(`${API_BASE}/roster/swaps/${encodeURIComponent(id)}/review`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ decision, reviewedBy, reviewNote })
@@ -1475,21 +1512,21 @@ export async function getRosterAudit({ startDate, endDate, venue = 'ALL', divisi
   if (endDate) params.set('endDate', endDate);
   if (venue) params.set('venue', venue);
   if (division) params.set('division', division);
-  const res = await fetch(`${API_BASE}/roster/audit?${params.toString()}`);
+  const res = await fetchWithTimeout(`${API_BASE}/roster/audit?${params.toString()}`);
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || 'Gagal memuat Auto-Audit Roster');
   return data;
 }
 
 export async function triggerShiftReminders() {
-  const res = await fetch(`${API_BASE}/cron/shift-reminders`, { method: 'POST' });
+  const res = await fetchWithTimeout(`${API_BASE}/cron/shift-reminders`, { method: 'POST' });
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || 'Gagal menjalankan reminder shift');
   return data;
 }
 
 export async function setStaffRosterDivisionApi(staffId, rosterDivision) {
-  const res = await fetch(`${API_BASE}/roster/staff-division`, {
+  const res = await fetchWithTimeout(`${API_BASE}/roster/staff-division`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ staffId, rosterDivision })
@@ -1500,7 +1537,7 @@ export async function setStaffRosterDivisionApi(staffId, rosterDivision) {
 }
 
 export async function respondPeerRosterSwap(id, { decision, note = '' }) {
-  const res = await fetch(`${API_BASE}/roster/swaps/${encodeURIComponent(id)}/peer-respond`, {
+  const res = await fetchWithTimeout(`${API_BASE}/roster/swaps/${encodeURIComponent(id)}/peer-respond`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ decision, note })
@@ -1511,14 +1548,14 @@ export async function respondPeerRosterSwap(id, { decision, note = '' }) {
 }
 
 export async function getRosterToiletAlerts() {
-  const res = await fetch(`${API_BASE}/roster/toilet-alerts`);
+  const res = await fetchWithTimeout(`${API_BASE}/roster/toilet-alerts`);
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || 'Gagal memuat alert piket toilet');
   return data;
 }
 
 export async function updateStaffAssignmentApi(staffId, { venue, division, role }) {
-  const res = await fetch(`${API_BASE}/staff/${encodeURIComponent(staffId)}/assignment`, {
+  const res = await fetchWithTimeout(`${API_BASE}/staff/${encodeURIComponent(staffId)}/assignment`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ venue, division, role })
@@ -1532,7 +1569,7 @@ export async function getExecutiveAnalytics({ month, venue = 'ALL' } = {}) {
   const params = new URLSearchParams();
   if (month) params.set('month', month);
   if (venue) params.set('venue', venue);
-  const res = await fetch(`${API_BASE}/manager/executive-analytics?${params.toString()}`);
+  const res = await fetchWithTimeout(`${API_BASE}/manager/executive-analytics?${params.toString()}`);
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || 'Gagal memuat Executive Analytics');
   return data;
@@ -1542,21 +1579,21 @@ export async function getDailyShiftBriefing({ date, venue = 'ALL' } = {}) {
   const params = new URLSearchParams();
   if (date) params.set('date', date);
   if (venue) params.set('venue', venue);
-  const res = await fetch(`${API_BASE}/manager/daily-shift-briefing?${params.toString()}`);
+  const res = await fetchWithTimeout(`${API_BASE}/manager/daily-shift-briefing?${params.toString()}`);
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || 'Gagal memuat Ringkasan Shift Harian');
   return data;
 }
 
 export async function getStaffBiodata(staffId) {
-  const res = await fetch(`${API_BASE}/staff/${encodeURIComponent(staffId)}/biodata`);
+  const res = await fetchWithTimeout(`${API_BASE}/staff/${encodeURIComponent(staffId)}/biodata`);
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || 'Gagal memuat data diri');
   return data.biodata || null;
 }
 
 export async function saveStaffBiodata(staffId, payload) {
-  const res = await fetch(`${API_BASE}/staff/${encodeURIComponent(staffId)}/biodata`, {
+  const res = await fetchWithTimeout(`${API_BASE}/staff/${encodeURIComponent(staffId)}/biodata`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload)
@@ -1567,7 +1604,7 @@ export async function saveStaffBiodata(staffId, payload) {
 }
 
 export async function getManagerStaffBiodata() {
-  const res = await fetch(`${API_BASE}/manager/staff-biodata`);
+  const res = await fetchWithTimeout(`${API_BASE}/manager/staff-biodata`);
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || 'Gagal memuat data diri karyawan');
   return data.biodataMap || {};
@@ -1688,7 +1725,7 @@ export function validateLuckyCatServerPiketPerShift(dates = [], staffList = [], 
 // =====================================================================
 export async function getPortalgramUnreadCount({ staffId = '', sinceMs = 0 } = {}) {
   const q = new URLSearchParams({ staffId: String(staffId || ''), since: String(sinceMs || 0) });
-  const res = await fetch(`${API_BASE}/moments/unread-count?${q.toString()}`);
+  const res = await fetchWithTimeout(`${API_BASE}/moments/unread-count?${q.toString()}`);
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || 'Gagal memuat notifikasi Portalgram');
   return data;
@@ -1702,14 +1739,14 @@ export async function getTeamMoments({ staffId = '', venue = 'ALL', sort = 'late
     offset: String(offset),
     limit: String(limit)
   });
-  const res = await fetch(`${API_BASE}/moments?${q.toString()}`);
+  const res = await fetchWithTimeout(`${API_BASE}/moments?${q.toString()}`);
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || 'Gagal memuat Portalgram');
   return data;
 }
 
 export async function createTeamMoment({ staffId, caption, photoBase64, venue }) {
-  const res = await fetch(`${API_BASE}/moments`, {
+  const res = await fetchWithTimeout(`${API_BASE}/moments`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ staffId, caption, photoBase64, venue })
@@ -1720,7 +1757,7 @@ export async function createTeamMoment({ staffId, caption, photoBase64, venue })
 }
 
 export async function toggleTeamMomentLike(postId, { staffId, staffName }) {
-  const res = await fetch(`${API_BASE}/moments/${encodeURIComponent(postId)}/like`, {
+  const res = await fetchWithTimeout(`${API_BASE}/moments/${encodeURIComponent(postId)}/like`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ staffId, staffName })
@@ -1731,7 +1768,7 @@ export async function toggleTeamMomentLike(postId, { staffId, staffName }) {
 }
 
 export async function addTeamMomentComment(postId, { staffId, text }) {
-  const res = await fetch(`${API_BASE}/moments/${encodeURIComponent(postId)}/comment`, {
+  const res = await fetchWithTimeout(`${API_BASE}/moments/${encodeURIComponent(postId)}/comment`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ staffId, text })
@@ -1743,7 +1780,7 @@ export async function addTeamMomentComment(postId, { staffId, text }) {
 
 export async function deleteTeamMoment(postId, { staffId, isManager = false } = {}) {
   const q = new URLSearchParams({ staffId: String(staffId || ''), isManager: String(Boolean(isManager)) });
-  const res = await fetch(`${API_BASE}/moments/${encodeURIComponent(postId)}?${q.toString()}`, {
+  const res = await fetchWithTimeout(`${API_BASE}/moments/${encodeURIComponent(postId)}?${q.toString()}`, {
     method: 'DELETE'
   });
   const data = await res.json();
@@ -1752,7 +1789,7 @@ export async function deleteTeamMoment(postId, { staffId, isManager = false } = 
 }
 
 export async function createTeamStory({ staffId, photoBase64, caption = '' }) {
-  const res = await fetch(`${API_BASE}/moments/stories`, {
+  const res = await fetchWithTimeout(`${API_BASE}/moments/stories`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ staffId, photoBase64, caption })
@@ -1763,7 +1800,7 @@ export async function createTeamStory({ staffId, photoBase64, caption = '' }) {
 }
 
 export async function markTeamStoryViewed(storyId, { staffId, staffName }) {
-  const res = await fetch(`${API_BASE}/moments/stories/${encodeURIComponent(storyId)}/view`, {
+  const res = await fetchWithTimeout(`${API_BASE}/moments/stories/${encodeURIComponent(storyId)}/view`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ staffId, staffName })
@@ -1772,7 +1809,7 @@ export async function markTeamStoryViewed(storyId, { staffId, staffName }) {
 }
 
 export async function toggleTeamStoryLike(storyId, { staffId, staffName }) {
-  const res = await fetch(`${API_BASE}/moments/stories/${encodeURIComponent(storyId)}/like`, {
+  const res = await fetchWithTimeout(`${API_BASE}/moments/stories/${encodeURIComponent(storyId)}/like`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ staffId, staffName })
@@ -1783,7 +1820,7 @@ export async function toggleTeamStoryLike(storyId, { staffId, staffName }) {
 }
 
 export async function replyTeamStory(storyId, { staffId, text }) {
-  const res = await fetch(`${API_BASE}/moments/stories/${encodeURIComponent(storyId)}/reply`, {
+  const res = await fetchWithTimeout(`${API_BASE}/moments/stories/${encodeURIComponent(storyId)}/reply`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ staffId, text })
@@ -1795,7 +1832,7 @@ export async function replyTeamStory(storyId, { staffId, text }) {
 
 export async function deleteTeamStory(storyId, { staffId, isManager = false } = {}) {
   const q = new URLSearchParams({ staffId: String(staffId || ''), isManager: String(Boolean(isManager)) });
-  const res = await fetch(`${API_BASE}/moments/stories/${encodeURIComponent(storyId)}?${q.toString()}`, {
+  const res = await fetchWithTimeout(`${API_BASE}/moments/stories/${encodeURIComponent(storyId)}?${q.toString()}`, {
     method: 'DELETE'
   });
   const data = await res.json();
@@ -1807,14 +1844,14 @@ export async function deleteTeamStory(storyId, { staffId, isManager = false } = 
 // STAFF SUGGESTIONS & IDEAS BOX
 // =====================================================================
 export async function getMyStaffSuggestions(staffId) {
-  const res = await fetch(`${API_BASE}/suggestions?staffId=${encodeURIComponent(staffId || '')}`);
+  const res = await fetchWithTimeout(`${API_BASE}/suggestions?staffId=${encodeURIComponent(staffId || '')}`);
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || 'Gagal memuat riwayat saran');
   return data;
 }
 
 export async function submitStaffSuggestion({ staffId, category, title, description, isAnonymous }) {
-  const res = await fetch(`${API_BASE}/suggestions`, {
+  const res = await fetchWithTimeout(`${API_BASE}/suggestions`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ staffId, category, title, description, isAnonymous })
@@ -1825,14 +1862,14 @@ export async function submitStaffSuggestion({ staffId, category, title, descript
 }
 
 export async function getAdminStaffSuggestions() {
-  const res = await fetch(`${API_BASE}/admin/suggestions`);
+  const res = await fetchWithTimeout(`${API_BASE}/admin/suggestions`);
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || 'Gagal memuat inbox saran/ide');
   return data;
 }
 
 export async function reviewStaffSuggestion(id, { status, rewardPoints = 0, managerNote = '', reviewedBy = 'Operational Manager' }) {
-  const res = await fetch(`${API_BASE}/admin/suggestions/${encodeURIComponent(id)}/review`, {
+  const res = await fetchWithTimeout(`${API_BASE}/admin/suggestions/${encodeURIComponent(id)}/review`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ status, rewardPoints, managerNote, reviewedBy })
@@ -1843,7 +1880,7 @@ export async function reviewStaffSuggestion(id, { status, rewardPoints = 0, mana
 }
 
 export async function overrideOvertimeLog(id, payload) {
-  const res = await fetch(`${API_BASE}/manager/overtime/${encodeURIComponent(id)}`, {
+  const res = await fetchWithTimeout(`${API_BASE}/manager/overtime/${encodeURIComponent(id)}`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload)
@@ -1854,7 +1891,7 @@ export async function overrideOvertimeLog(id, payload) {
 }
 
 export async function overridePointLog(id, payload) {
-  const res = await fetch(`${API_BASE}/points/${encodeURIComponent(id)}`, {
+  const res = await fetchWithTimeout(`${API_BASE}/points/${encodeURIComponent(id)}`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload)
@@ -1865,7 +1902,7 @@ export async function overridePointLog(id, payload) {
 }
 
 export async function overrideLeaveRequest(id, payload) {
-  const res = await fetch(`${API_BASE}/leave-requests/${encodeURIComponent(id)}`, {
+  const res = await fetchWithTimeout(`${API_BASE}/leave-requests/${encodeURIComponent(id)}`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload)
@@ -1876,14 +1913,14 @@ export async function overrideLeaveRequest(id, payload) {
 }
 
 export async function getMasterSettings() {
-  const res = await fetch(`${API_BASE}/admin/master-settings`);
+  const res = await fetchWithTimeout(`${API_BASE}/admin/master-settings`);
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || 'Gagal memuat Master Settings');
   return data.settings || {};
 }
 
 export async function saveMasterSettings(settings, pin) {
-  const res = await fetch(`${API_BASE}/admin/master-settings`, {
+  const res = await fetchWithTimeout(`${API_BASE}/admin/master-settings`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ settings, pin })
