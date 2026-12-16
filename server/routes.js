@@ -1575,8 +1575,17 @@ router.post('/staff/verify-pin', async (req, res) => {
       try {
         if (typeof row.notes === 'string' && row.notes.startsWith('{')) rowNotes = JSON.parse(row.notes);
       } catch {}
-      const isLate = rowFlags.some((f) => String(f).toLowerCase().includes('late'));
-      if (isLate && rowNotes.late_status !== 'EXCUSED') {
+      const lateStatus = String(rowNotes.late_status || '').toUpperCase();
+      const isExcused =
+        lateStatus === 'EXCUSED' ||
+        lateStatus === 'APPROVED' ||
+        lateStatus === 'CLEARED_BY_MANAGER' ||
+        rowFlags.some((f) => String(f).toUpperCase().includes('EXCUSED'));
+      const isLate = rowFlags.some((f) => {
+        const upper = String(f).toUpperCase();
+        return upper.includes('LATE') && !upper.includes('EXCUSED');
+      });
+      if (isLate && !isExcused) {
         lateCount += 1;
       }
     }

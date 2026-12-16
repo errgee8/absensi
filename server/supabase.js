@@ -2316,10 +2316,21 @@ export const cloudDb = {
         let parsedNotes = {};
         if (typeof row.notes === 'string' && row.notes.startsWith('{')) {
           try { parsedNotes = JSON.parse(row.notes); } catch {}
+        } else if (row.notes && typeof row.notes === 'object') {
+          parsedNotes = row.notes;
         }
 
-        const isLate = flags.some((f) => String(f).toLowerCase().includes('late'));
-        if (isLate && parsedNotes.late_status !== 'EXCUSED') {
+        const lateStatus = String(parsedNotes.late_status || '').toUpperCase();
+        const isExcused =
+          lateStatus === 'EXCUSED' ||
+          lateStatus === 'APPROVED' ||
+          lateStatus === 'CLEARED_BY_MANAGER' ||
+          flags.some((f) => String(f).toUpperCase().includes('EXCUSED'));
+        const isLate = flags.some((f) => {
+          const upper = String(f).toUpperCase();
+          return upper.includes('LATE') && !upper.includes('EXCUSED');
+        });
+        if (isLate && !isExcused) {
           lateCount += 1;
         }
       }
