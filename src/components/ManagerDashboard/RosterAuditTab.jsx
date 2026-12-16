@@ -445,7 +445,7 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
         'success'
       );
       if (alphaToPresent.length > 0) {
-        loadData();
+        loadRoster();
         loadAudit();
       }
     } catch (err) {
@@ -1885,7 +1885,7 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
           onSuccess={() => {
             setManualShiftTarget(null);
             loadAudit();
-            loadData();
+            loadRoster();
           }}
         />
       )}
