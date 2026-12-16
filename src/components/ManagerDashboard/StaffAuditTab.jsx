@@ -26,7 +26,8 @@ import {
   reviewLateCheckin,
   overrideOvertimeLog,
   overridePointLog,
-  overrideLeaveRequest
+  overrideLeaveRequest,
+  getRosterAudit
 } from '../../utils/api';
 import {
   getOperationalDateYMD,
@@ -83,11 +84,13 @@ export default function StaffAuditTab({
   const [overtimeLogs, setOvertimeLogs] = useState([]);
   const [pointsData, setPointsData] = useState([]);
   const [dayAdjustments, setDayAdjustments] = useState([]);
+  const [rosterAuditRows, setRosterAuditRows] = useState([]);
   const [loading, setLoading] = useState(false);
   const [busyId, setBusyId] = useState(null);
 
   const [editingShift, setEditingShift] = useState(null);
   const [manualShiftOpen, setManualShiftOpen] = useState(false);
+  const [manualShiftDate, setManualShiftDate] = useState('');
   const [overrideModal, setOverrideModal] = useState(null);
   const [overrideSaving, setOverrideSaving] = useState(false);
   const [expandedKpi, setExpandedKpi] = useState(null);
@@ -140,12 +143,13 @@ export default function StaffAuditTab({
     setLoading(true);
     try {
       const monthKeys = getMonthKeysBetween(startDate, endDate);
-      const [shiftsRes, leaveRes, otRes, ptRes, adjResults] = await Promise.all([
+      const [shiftsRes, leaveRes, otRes, ptRes, adjResults, rosterAuditRes] = await Promise.all([
         getShifts({ startDate, endDate }).catch(() => []),
         getLeaveRequests({}).catch(() => []),
         getManagerOvertimeLogs().catch(() => ({ logs: [] })),
         getPoints({ cycleKey: 'ALL' }).catch(() => ({ points: [] })),
-        Promise.all(monthKeys.map((ym) => getStaffDayAdjustments(ym).catch(() => ({ adjustments: [] }))))
+        Promise.all(monthKeys.map((ym) => getStaffDayAdjustments(ym).catch(() => ({ adjustments: [] })))),
+        getRosterAudit({ startDate, endDate }).catch(() => ({ rows: [] }))
       ]);
 
       setShifts(Array.isArray(shiftsRes) ? shiftsRes : []);
@@ -155,6 +159,7 @@ export default function StaffAuditTab({
       setDayAdjustments(
         (adjResults || []).flatMap((r) => (Array.isArray(r) ? r : (r?.adjustments || [])))
       );
+      setRosterAuditRows(Array.isArray(rosterAuditRes?.rows) ? rosterAuditRes.rows : []);
     } catch (err) {
       console.error('StaffAuditTab load error:', err);
       showToast('Gagal memuat data audit staff.', 'error');
@@ -307,8 +312,96 @@ export default function StaffAuditTab({
       return isPlus ? sum + val : sum - val;
     }, 0);
 
+    const auditRow = (rosterAuditRows || []).find((r) => {
+      const rid = String(r.staffId || '').toUpperCase();
+      return (sid && rid === sid) || (suuid && rid === suuid) || (sleg && rid === sleg);
+    });
+    const myDailyMatrix = auditRow?.dailyMatrix || {};
+    const staffCreatedYmd = selectedStaff?.created_at ? getWitaYmd(selectedStaff.created_at) : '';
+    const shiftsByDateMap = new Map();
+    for (const s of staffShifts) {
+      const dk = String(s.shift_date || s.date || getWitaYmd(s.checkin_time)).slice(0, 10);
+      if (!dk) continue;
+      if (!shiftsByDateMap.has(dk)) shiftsByDateMap.set(dk, []);
+      shiftsByDateMap.get(dk).push(s);
+    }
+
+    const calendarRows = [];
+    const alpaDates = [];
+    if (startDate && endDate && startDate <= endDate) {
+      let cur = new Date(`${endDate}T12:00:00Z`);
+      const minC = new Date(`${startDate}T12:00:00Z`);
+      let guard = 0;
+      while (cur >= minC && guard < 90) {
+        const d = cur.toISOString().slice(0, 10);
+        const dayShifts = shiftsByDateMap.get(d);
+        if (dayShifts && dayShifts.length > 0) {
+          for (const sh of dayShifts) {
+            calendarRows.push({ type: 'SHIFT', date: d, shift: sh });
+          }
+        } else {
+          const lv = staffLeave.find((lr) => {
+            const sD = String(lr.approved_start_date || lr.start_date || lr.date || '').slice(0, 10);
+            const eD = String(lr.approved_end_date || lr.end_date || sD).slice(0, 10);
+            return (
+              lr.status === 'APPROVED' &&
+              sD &&
+              d >= sD &&
+              d <= eD &&
+              String(lr.category || lr.type || '').toUpperCase() !== 'IZIN_PULANG_AWAL'
+            );
+          });
+          const dm = myDailyMatrix[d];
+          const dmStatus = String(dm?.status || '').toUpperCase();
+          if (staffCreatedYmd && d < staffCreatedYmd) {
+            calendarRows.push({
+              type: 'PRE_JOIN',
+              date: d,
+              label: 'Belum Terdaftar',
+              detail: `Akun dibuat ${staffCreatedYmd}`
+            });
+          } else if (lv) {
+            calendarRows.push({
+              type: 'LEAVE',
+              date: d,
+              leave: lv,
+              label: `${lv.category || lv.type} (ACC)`,
+              detail: lv.reason || 'Disetujui Manager'
+            });
+          } else if (['SAKIT', 'IZIN', 'CUTI'].includes(dmStatus)) {
+            calendarRows.push({
+              type: 'LEAVE',
+              date: d,
+              label: `${dmStatus} (ACC)`,
+              detail: dm?.rosterLabel || 'Disetujui di roster'
+            });
+          } else if (dmStatus === 'ALPA') {
+            alpaDates.push({ date: d, rosterLabel: dm?.rosterLabel || 'Terjadwal Masuk' });
+            calendarRows.push({
+              type: 'ALPA',
+              date: d,
+              label: dm?.rosterLabel || 'Terjadwal Masuk',
+              detail: 'Terjadwal di roster tetapi tidak ada check-in'
+            });
+          } else {
+            calendarRows.push({
+              type: 'OFF',
+              date: d,
+              label: dmStatus === 'OFF' || dmStatus === 'LIBUR' ? 'OFF (Roster)' : 'OFF / Tidak Ada Jadwal',
+              detail: dmStatus === 'OFF' || dmStatus === 'LIBUR' ? 'Hari libur sesuai roster' : 'Tidak terjadwal masuk'
+            });
+          }
+        }
+        cur.setUTCDate(cur.getUTCDate() - 1);
+        guard++;
+      }
+    }
+
     return {
       shifts: staffShifts,
+      calendarRows,
+      alpaDates,
+      alpaCount: alpaDates.length,
       rawDays: uniqueWorkDates.size,
       adjDays,
       totalDays: Math.max(0, uniqueWorkDates.size + adjDays),
@@ -321,7 +414,7 @@ export default function StaffAuditTab({
       points: staffPoints,
       totalPoints
     };
-  }, [selectedStaff, shifts, schedules, dayAdjustments, overtimeLogs, leaveRequests, pointsData, startDate, endDate]);
+  }, [selectedStaff, shifts, schedules, dayAdjustments, overtimeLogs, leaveRequests, pointsData, rosterAuditRows, startDate, endDate]);
 
   const getPin = () =>
     adminAuth?.pin || sessionStorage.getItem('manager_pin') || (adminAuth?.role === 'MANAGER' ? '8980' : '');
@@ -533,7 +626,10 @@ export default function StaffAuditTab({
                   <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
-                      onClick={() => setManualShiftOpen(true)}
+                      onClick={() => {
+                        setManualShiftDate('');
+                        setManualShiftOpen(true);
+                      }}
                       className="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black flex items-center space-x-1 cursor-pointer shadow-sm"
                     >
                       <Plus className="w-3.5 h-3.5" />
@@ -561,8 +657,8 @@ export default function StaffAuditTab({
                 )}
               </div>
 
-              {/* 5 Clickable KPI Cards (Expand Details on Click) */}
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
+              {/* 6 Clickable KPI Cards (Expand Details on Click) */}
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-xs">
                 {[
                   {
                     key: 'DAYS',
@@ -572,6 +668,13 @@ export default function StaffAuditTab({
                     sub: staffData.adjDays !== 0
                       ? `(${staffData.rawDays}${staffData.adjDays > 0 ? `+${staffData.adjDays}` : staffData.adjDays} koreksi)`
                       : 'Klik lihat per tanggal'
+                  },
+                  {
+                    key: 'ALPA',
+                    label: 'Alpha',
+                    value: `${staffData.alpaCount} hr`,
+                    valueCls: staffData.alpaCount > 0 ? 'text-rose-700' : 'text-[#52524B]',
+                    sub: staffData.alpaCount > 0 ? 'Klik lihat tgl alpha' : 'Tidak ada alpha'
                   },
                   {
                     key: 'LATE',
@@ -627,6 +730,47 @@ export default function StaffAuditTab({
 
               {/* Expandable KPI Breakdown Drawer */}
               {expandedKpi && (() => {
+                if (expandedKpi === 'ALPA') {
+                  return (
+                    <div className="p-3.5 rounded-lg bg-rose-50 border border-rose-200 space-y-2.5 animate-fade-in text-xs">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-bold text-rose-900">
+                          Daftar Tanggal Alpha ({staffData.alpaCount} hari: {startDate} s/d {endDate})
+                        </span>
+                      </div>
+                      {staffData.alpaDates.length === 0 ? (
+                        <div className="text-[11px] text-rose-700">Tidak ada ketidakhadiran Alpha pada periode ini.</div>
+                      ) : (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                          {staffData.alpaDates.map((a) => (
+                            <div
+                              key={a.date}
+                              className="px-3 py-2 rounded-lg bg-white border border-rose-200 flex items-center justify-between gap-2"
+                            >
+                              <div>
+                                <div className="font-mono font-bold text-rose-800">{a.date}</div>
+                                <div className="text-[10.5px] text-rose-600">{a.rosterLabel}</div>
+                              </div>
+                              {!isReadOnly && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setManualShiftDate(a.date);
+                                    setManualShiftOpen(true);
+                                  }}
+                                  className="px-2 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-black cursor-pointer"
+                                >
+                                  + Masuk
+                                </button>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                }
+
                 if (expandedKpi === 'DAYS') {
                   const allDates = [];
                   if (startDate && endDate && startDate <= endDate) {
@@ -950,7 +1094,7 @@ export default function StaffAuditTab({
                 <div className="flex items-center space-x-2">
                   <Clock className="w-4 h-4 text-blue-400" />
                   <h4 className="text-xs font-black text-white uppercase tracking-wider">
-                    Riwayat Absensi &amp; Keterlambatan ({staffData.shifts.length})
+                    Riwayat Absensi &amp; Keterlambatan (Hadir: {staffData.shifts.length} · Alpha: {staffData.alpaCount})
                   </h4>
                 </div>
                 <span className="text-[11px] text-slate-400 font-bold">
@@ -973,14 +1117,72 @@ export default function StaffAuditTab({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-800/70">
-                    {staffData.shifts.length === 0 ? (
+                    {staffData.calendarRows.length === 0 ? (
                       <tr>
                         <td colSpan={isReadOnly ? 7 : 8} className="py-8 text-center text-slate-400 font-bold">
-                          Tidak ada catatan absensi pada rentang tanggal ini.
+                          Tidak ada tanggal pada rentang ini.
                         </td>
                       </tr>
                     ) : (
-                      staffData.shifts.map((s) => {
+                      staffData.calendarRows.map((row, rowIdx) => {
+                        if (row.type !== 'SHIFT') {
+                          const isAlpa = row.type === 'ALPA';
+                          const isLeave = row.type === 'LEAVE';
+                          const isPre = row.type === 'PRE_JOIN';
+                          return (
+                            <tr
+                              key={`${row.type}_${row.date}_${rowIdx}`}
+                              className={isAlpa ? 'bg-rose-950/25 hover:bg-rose-950/40 transition' : 'hover:bg-[#1b2230]/35 transition opacity-80'}
+                            >
+                              <td className="py-2.5 px-3 font-mono text-[11px] text-slate-200 whitespace-nowrap">
+                                {row.date}
+                              </td>
+                              <td className="py-2.5 px-3 text-[11px] font-bold whitespace-nowrap">
+                                {isAlpa ? (
+                                  <span className="px-2 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-black">
+                                    ALPHA · {row.label}
+                                  </span>
+                                ) : isLeave ? (
+                                  <span className="px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/40 text-[10px] font-black">
+                                    {row.label}
+                                  </span>
+                                ) : (
+                                  <span className="px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 text-[10px] font-bold">
+                                    {row.label}
+                                  </span>
+                                )}
+                              </td>
+                              <td className="py-2.5 px-3 text-center font-mono text-[11px] text-slate-500">-</td>
+                              <td className="py-2.5 px-3 text-center font-mono text-[11px] text-slate-500">-</td>
+                              <td className="py-2.5 px-3 text-center font-mono text-[11px] text-slate-500">-</td>
+                              <td className="py-2.5 px-3 text-center text-[10px] font-bold text-slate-500">-</td>
+                              <td className={`py-2.5 px-3 text-[10px] max-w-xs truncate ${isAlpa ? 'text-rose-300 font-bold' : 'text-slate-400'}`}>
+                                {row.detail}
+                              </td>
+                              {!isReadOnly && (
+                                <td className="py-2.5 px-3 text-right whitespace-nowrap">
+                                  {!isPre && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setManualShiftDate(row.date);
+                                        setManualShiftOpen(true);
+                                      }}
+                                      className={`px-2 py-1 rounded-lg text-[10px] font-black cursor-pointer transition ${
+                                        isAlpa
+                                          ? 'bg-emerald-600 hover:bg-emerald-500 text-white'
+                                          : 'bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700'
+                                      }`}
+                                    >
+                                      {isAlpa ? '+ Ubah ke Masuk' : '+ Shift Manual'}
+                                    </button>
+                                  )}
+                                </td>
+                              )}
+                            </tr>
+                          );
+                        }
+                        const s = row.shift;
                         const isBusy = busyId === s.id;
                         const flags = Array.isArray(s.flags) ? s.flags : [];
                         return (
@@ -1292,8 +1494,12 @@ export default function StaffAuditTab({
         <ManualShiftModal
           staff={selectedStaff}
           staffList={staffList}
+          initialDate={manualShiftDate || undefined}
           adminAuth={adminAuth}
-          onClose={() => setManualShiftOpen(false)}
+          onClose={() => {
+            setManualShiftOpen(false);
+            setManualShiftDate('');
+          }}
           onSuccess={() => {
             loadRangeData();
             if (onDataChanged) onDataChanged();
