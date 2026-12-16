@@ -2273,21 +2273,6 @@ router.post('/staff/:id/biometrics', async (req, res) => {
   }
   if (!staff) return res.status(404).json({ error: 'Karyawan tidak ditemukan.' });
 
-  let breakStartAuthorizedBy = null;
-  const breakCfg = await getBreakAuthSettings();
-  if (staffRequiresBreakAuth(staff, breakCfg)) {
-    const check = await verifyBreakAuthCode(breakAuthCode, breakCfg);
-    if (!check.valid) {
-      const { authorizerText } = await resolveBreakAuthorizers(breakCfg);
-      return res.status(403).json({
-        error: `PIN dinamis diperlukan. Minta PIN istirahat ke ${authorizerText}.`,
-        requiresBreakAuth: true,
-        authorizerText
-      });
-    }
-    breakStartAuthorizedBy = check.authorizerName;
-  }
-
   try {
     const photoUrl = await savePhoto(photoBase64, `biometric_${staff.id}`);
     if (!photoUrl) {
@@ -2374,21 +2359,6 @@ router.get('/staff/:id/attendance-history', async (req, res) => {
     staff = db.prepare('SELECT * FROM staff WHERE id = ? OR uuid = ?').get(id, id);
   }
   if (!staff) return res.status(404).json({ error: 'Karyawan tidak ditemukan.' });
-
-  let breakStartAuthorizedBy = null;
-  const breakCfg = await getBreakAuthSettings();
-  if (staffRequiresBreakAuth(staff, breakCfg)) {
-    const check = await verifyBreakAuthCode(breakAuthCode, breakCfg);
-    if (!check.valid) {
-      const { authorizerText } = await resolveBreakAuthorizers(breakCfg);
-      return res.status(403).json({
-        error: `PIN dinamis diperlukan. Minta PIN istirahat ke ${authorizerText}.`,
-        requiresBreakAuth: true,
-        authorizerText
-      });
-    }
-    breakStartAuthorizedBy = check.authorizerName;
-  }
 
   const staffUuid = staff.uuid || staff.id;
   const staffCode = staff.id || staff.legacy_code;
@@ -2896,21 +2866,6 @@ router.post('/checkin', async (req, res) => {
   }
 
   if (!staff) return res.status(404).json({ error: 'Karyawan tidak ditemukan.' });
-
-  let breakStartAuthorizedBy = null;
-  const breakCfg = await getBreakAuthSettings();
-  if (staffRequiresBreakAuth(staff, breakCfg)) {
-    const check = await verifyBreakAuthCode(breakAuthCode, breakCfg);
-    if (!check.valid) {
-      const { authorizerText } = await resolveBreakAuthorizers(breakCfg);
-      return res.status(403).json({
-        error: `PIN dinamis diperlukan. Minta PIN istirahat ke ${authorizerText}.`,
-        requiresBreakAuth: true,
-        authorizerText
-      });
-    }
-    breakStartAuthorizedBy = check.authorizerName;
-  }
   if (!staff.is_active) return res.status(403).json({ error: 'Akun dinonaktifkan. Hubungi Manajer / HR.' });
   if (pin && staff.pin && staff.pin !== pin.trim()) return res.status(401).json({ error: 'PIN Rahasia salah.' });
 
@@ -3476,23 +3431,6 @@ router.post('/break/start', async (req, res) => {
     staff = db.prepare('SELECT * FROM staff WHERE id = ?').get(staffId);
   }
 
-  let breakEndAuthorizedBy = null;
-  if (staff) {
-    const breakCfg = await getBreakAuthSettings();
-    if (staffRequiresBreakAuth(staff, breakCfg)) {
-      const check = await verifyBreakAuthCode(breakAuthCode, breakCfg);
-      if (!check.valid) {
-        const { authorizerText } = await resolveBreakAuthorizers(breakCfg);
-        return res.status(403).json({
-          error: `PIN dinamis diperlukan. Minta PIN selesai istirahat ke ${authorizerText}.`,
-          requiresBreakAuth: true,
-          authorizerText
-        });
-      }
-      breakEndAuthorizedBy = check.authorizerName;
-    }
-  }
-
   if (!staff) return res.status(404).json({ error: 'Karyawan tidak ditemukan.' });
 
   let breakStartAuthorizedBy = null;
@@ -3877,23 +3815,6 @@ router.post('/checkout', async (req, res) => {
   }
   if (!staff) {
     staff = db.prepare('SELECT * FROM staff WHERE id = ?').get(staffId);
-  }
-
-  let breakEndAuthorizedBy = null;
-  if (staff) {
-    const breakCfg = await getBreakAuthSettings();
-    if (staffRequiresBreakAuth(staff, breakCfg)) {
-      const check = await verifyBreakAuthCode(breakAuthCode, breakCfg);
-      if (!check.valid) {
-        const { authorizerText } = await resolveBreakAuthorizers(breakCfg);
-        return res.status(403).json({
-          error: `PIN dinamis diperlukan. Minta PIN selesai istirahat ke ${authorizerText}.`,
-          requiresBreakAuth: true,
-          authorizerText
-        });
-      }
-      breakEndAuthorizedBy = check.authorizerName;
-    }
   }
 
   let shift = null;
@@ -5400,23 +5321,6 @@ router.post('/leave-requests', async (req, res) => {
   }
   if (!staff) {
     staff = db.prepare('SELECT * FROM staff WHERE id = ?').get(staffId);
-  }
-
-  let breakEndAuthorizedBy = null;
-  if (staff) {
-    const breakCfg = await getBreakAuthSettings();
-    if (staffRequiresBreakAuth(staff, breakCfg)) {
-      const check = await verifyBreakAuthCode(breakAuthCode, breakCfg);
-      if (!check.valid) {
-        const { authorizerText } = await resolveBreakAuthorizers(breakCfg);
-        return res.status(403).json({
-          error: `PIN dinamis diperlukan. Minta PIN selesai istirahat ke ${authorizerText}.`,
-          requiresBreakAuth: true,
-          authorizerText
-        });
-      }
-      breakEndAuthorizedBy = check.authorizerName;
-    }
   }
   if (!staff) return res.status(404).json({ error: 'Data staf tidak ditemukan.' });
 
