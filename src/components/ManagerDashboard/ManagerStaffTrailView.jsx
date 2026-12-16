@@ -22,6 +22,7 @@ import {
   updateStaffAssignmentApi,
   resetStaffPin,
   toggleStaffStatus,
+  getRosterAudit,
   isShiftUnexcusedLate
 } from '../../utils/api';
 import { getOperationalDateYMD, formatWitaTimeOnly, formatWitaDateOnly } from '../../utils/time';
@@ -67,6 +68,8 @@ export default function ManagerStaffTrailView({
   const [auditLogs, setAuditLogs] = useState(() => initialTrail?.auditLogs || []);
   const [staffPoints, setStaffPoints] = useState(() => initialTrail?.staffPoints || []);
   const [pendingLeaves, setPendingLeaves] = useState(() => initialTrail?.pendingLeaves || []);
+  const [approvedLeaves, setApprovedLeaves] = useState(() => initialTrail?.approvedLeaves || []);
+  const [dailyMatrix, setDailyMatrix] = useState(() => initialTrail?.dailyMatrix || {});
   const [dayAdjustment, setDayAdjustment] = useState(() => initialTrail?.dayAdjustment || 0);
   const [loading, setLoading] = useState(() => !initialTrail);
   const [busyAction, setBusyAction] = useState('');
@@ -97,6 +100,8 @@ export default function ManagerStaffTrailView({
       setAuditLogs(cached.auditLogs || []);
       setStaffPoints(cached.staffPoints || []);
       setPendingLeaves(cached.pendingLeaves || []);
+      setApprovedLeaves(cached.approvedLeaves || []);
+      setDailyMatrix(cached.dailyMatrix || {});
       setDayAdjustment(cached.dayAdjustment || 0);
       setAdjDaysInput(cached.dayAdjustment || 0);
       setLoading(false);
@@ -104,12 +109,14 @@ export default function ManagerStaffTrailView({
       setLoading(true);
     }
     try {
-      const [hist, trail, pts, leaves, adjs] = await Promise.all([
+      const start14 = addDaysYmd(todayYmd, -13);
+      const [hist, trail, pts, leaves, adjs, rosterAuditRes] = await Promise.all([
         getStaffAttendanceHistory(staff.id, monthKey).catch(() => ({ shifts: [] })),
         getStaffAuditTrail(staff.id).catch(() => []),
         getPoints().catch(() => []),
         getLeaveRequests().catch(() => []),
-        getStaffDayAdjustments(monthKey).catch(() => [])
+        getStaffDayAdjustments(monthKey).catch(() => []),
+        getRosterAudit({ startDate: start14, endDate: todayYmd }).catch(() => null)
       ]);
 
       const histList = Array.isArray(hist?.shifts) ? hist.shifts : Array.isArray(hist) ? hist : [];
@@ -127,12 +134,19 @@ export default function ManagerStaffTrailView({
       setStaffPoints(myPts);
 
       const leavesList = Array.isArray(leaves?.requests) ? leaves.requests : Array.isArray(leaves) ? leaves : [];
-      const myPendingLeaves = leavesList.filter(
-        (l) =>
-          (String(l.staff_id) === idStr || (uuidStr && String(l.staff_id) === uuidStr)) &&
-          String(l.status || '').toUpperCase() === 'PENDING'
+      const myLeaves = leavesList.filter(
+        (l) => String(l.staff_id) === idStr || (uuidStr && String(l.staff_id) === uuidStr)
       );
+      const myPendingLeaves = myLeaves.filter((l) => String(l.status || '').toUpperCase() === 'PENDING');
+      const myApprovedLeaves = myLeaves.filter((l) => String(l.status || '').toUpperCase() === 'APPROVED');
       setPendingLeaves(myPendingLeaves);
+      setApprovedLeaves(myApprovedLeaves);
+
+      const auditRow = (rosterAuditRes?.rows || []).find(
+        (r) => String(r.staffId || '') === idStr || (uuidStr && String(r.staffId || '') === uuidStr)
+      );
+      const nextDailyMatrix = auditRow?.dailyMatrix || {};
+      setDailyMatrix(nextDailyMatrix);
 
       const adjList = Array.isArray(adjs?.adjustments) ? adjs.adjustments : Array.isArray(adjs) ? adjs : [];
       const myAdj = adjList.find(
@@ -148,13 +162,15 @@ export default function ManagerStaffTrailView({
           auditLogs: trailList,
           staffPoints: myPts,
           pendingLeaves: myPendingLeaves,
+          approvedLeaves: myApprovedLeaves,
+          dailyMatrix: nextDailyMatrix,
           dayAdjustment: adjVal
         });
       }
     } finally {
       setLoading(false);
     }
-  }, [staff?.id, staff?.uuid, monthKey, trailCacheKey]);
+  }, [staff?.id, staff?.uuid, monthKey, todayYmd, trailCacheKey]);
 
   useEffect(() => {
     setEditDiv(staff?.division || 'Server');
@@ -245,6 +261,92 @@ export default function ManagerStaffTrailView({
     return items.sort((a, b) => b.ts - a.ts);
   }, [auditLogs, staffPoints]);
 
+  const classifyShiftLate = (sh) => {
+    if (!sh) return 'NONE';
+    const lateStatus = String(sh.late_status || '').toUpperCase();
+    const flags = Array.isArray(sh.flags) ? sh.flags : [];
+    if (
+      lateStatus === 'APPROVED' ||
+      lateStatus === 'EXCUSED' ||
+      lateStatus === 'CLEARED_BY_MANAGER' ||
+      flags.some((f) => /EXCUSED|CLEARED/i.test(String(f)))
+    ) {
+      return 'ACC_FULL';
+    }
+    if (lateStatus === 'PARTIAL_APPROVED' || flags.some((f) => /PARTIAL/i.test(String(f)))) {
+      return 'ACC_PARTIAL';
+    }
+    if (lateStatus === 'REJECTED') {
+      return 'REJECTED';
+    }
+    if (isShiftUnexcusedLate(sh)) {
+      return 'UNEXCUSED';
+    }
+    return 'NONE';
+  };
+
+  const getNoShiftDayInfo = useCallback(
+    (ymd) => {
+      const lv = (approvedLeaves || []).find((l) => {
+        const sD = String(l.approved_start_date || l.start_date || '').slice(0, 10);
+        const eD = String(l.approved_end_date || l.end_date || sD).slice(0, 10);
+        return sD && ymd >= sD && ymd <= eD;
+      });
+      if (lv) {
+        const cat = String(lv.category || lv.type || 'IZIN').toUpperCase();
+        const shortLbl = cat.includes('SAKIT') ? 'Sakit' : cat.includes('CUTI') ? 'Cuti' : 'Izin';
+        return {
+          st: 'leave',
+          microLabel: shortLbl,
+          label: `${cat} (ACC Manager)`,
+          reason: lv.reason || 'Disetujui oleh Manager'
+        };
+      }
+      const dm = dailyMatrix?.[ymd];
+      const dmStatus = String(dm?.status || '').toUpperCase();
+      if (dmStatus === 'ALPA') {
+        return {
+          st: 'alpa',
+          microLabel: 'ALPA',
+          label: 'ALPHA (Tidak Masuk)',
+          reason: dm?.rosterLabel ? `Jadwal Roster: ${dm.rosterLabel}` : 'Terjadwal masuk tetapi tidak ada absensi'
+        };
+      }
+      if (dmStatus === 'OFF' || dmStatus === 'LIBUR') {
+        return {
+          st: 'off',
+          microLabel: 'OFF',
+          label: 'OFF (Jadwal Libur)',
+          reason: 'Hari libur sesuai roster'
+        };
+      }
+      if (['SAKIT', 'IZIN', 'CUTI'].includes(dmStatus)) {
+        const shortLbl = dmStatus === 'SAKIT' ? 'Sakit' : dmStatus === 'CUTI' ? 'Cuti' : 'Izin';
+        return {
+          st: 'leave',
+          microLabel: shortLbl,
+          label: `${dmStatus} (ACC Manager)`,
+          reason: dm?.rosterLabel || 'Disetujui di roster'
+        };
+      }
+      if (ymd === todayYmd) {
+        return {
+          st: 'off',
+          microLabel: '—',
+          label: 'Belum masuk / belum mulai shift',
+          reason: dm?.rosterLabel ? `Jadwal hari ini: ${dm.rosterLabel}` : 'Belum ada catatan absensi hari ini'
+        };
+      }
+      return {
+        st: 'off',
+        microLabel: 'OFF',
+        label: 'OFF / Tidak Ada Jadwal Masuk',
+        reason: 'Tidak terjadwal masuk pada tanggal ini'
+      };
+    },
+    [approvedLeaves, dailyMatrix, todayYmd]
+  );
+
   const days14 = useMemo(() => {
     const dayNames = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
     const list = [];
@@ -253,39 +355,82 @@ export default function ManagerStaffTrailView({
       const dObj = new Date(`${ymd}T12:00:00Z`);
       const sh = allMyShifts.find((s) => getSDate(s) === ymd);
       let st = 'off';
+      let microLabel = '';
       if (sh) {
-        const isLate = isShiftUnexcusedLate(sh);
-        st = isLate ? 'late' : 'ok';
+        const lateKind = classifyShiftLate(sh);
+        if (lateKind === 'ACC_PARTIAL') {
+          st = 'partial_late';
+          microLabel = 'Sebagian';
+        } else if (lateKind === 'REJECTED') {
+          st = 'rejected_late';
+          microLabel = 'Ditolak';
+        } else if (lateKind === 'UNEXCUSED') {
+          st = 'late';
+          microLabel = 'Telat';
+        } else {
+          st = 'ok';
+        }
+      } else {
+        const info = getNoShiftDayInfo(ymd);
+        st = info.st;
+        microLabel = info.microLabel;
       }
       list.push({
         ymd,
         dn: dayNames[dObj.getUTCDay()],
         dd: parseInt(ymd.slice(8, 10), 10),
-        st
+        st,
+        microLabel
       });
     }
     return list;
-  }, [allMyShifts, todayYmd]);
+  }, [allMyShifts, todayYmd, getNoShiftDayInfo]);
+
+  const selectedDayNoShiftInfo = useMemo(
+    () => (selectedShift ? null : getNoShiftDayInfo(selectedDate)),
+    [selectedShift, selectedDate, getNoShiftDayInfo]
+  );
 
   const todaySteps = useMemo(() => {
     if (!selectedShift) return [];
     const steps = [];
-    const isLate = isShiftUnexcusedLate(selectedShift);
+    const lateKind = classifyShiftLate(selectedShift);
     const ci = selectedShift.checkin_time || selectedShift.check_in_time;
     const co = selectedShift.checkout_time || selectedShift.check_out_time;
     const distIn = selectedShift.checkin_distance ?? selectedShift.check_in_distance;
     const wifiIn = selectedShift.checkin_wifi_pass ?? selectedShift.check_in_wifi_pass;
+    const shiftLabel = selectedShift.shift_name || `Shift ${selectedShift.shift_number || 1}`;
+
+    let cls = 'ok';
+    let lateDesc = 'Tepat waktu';
+    if (lateKind === 'ACC_FULL') {
+      cls = 'ok';
+      lateDesc = 'Tepat waktu (Telat di-ACC Penuh)';
+    } else if (lateKind === 'ACC_PARTIAL') {
+      cls = 'warn';
+      lateDesc = 'Telat (ACC Sebagian)';
+    } else if (lateKind === 'REJECTED') {
+      cls = 'dng';
+      lateDesc = 'Telat (ACC Ditolak)';
+    } else if (lateKind === 'UNEXCUSED') {
+      cls = 'warn';
+      lateDesc = 'Terlambat';
+    }
+
     steps.push({
       id: 'in',
-      cls: isLate ? 'warn' : 'ok',
+      cls,
       time: ci ? formatWitaTimeOnly(ci) : '—',
       title: 'Check-in masuk',
-      desc: `${selectedShift.shift_name || `Shift ${selectedShift.shift_number || 1}`} · ${isLate ? 'Terlambat' : 'Tepat waktu'}`,
+      desc: `${shiftLabel} · ${lateDesc}`,
       photo: selectedShift.checkin_photo || selectedShift.check_in_photo_url,
       photoType: 'in',
       chips: [
         distIn != null ? `GPS ${Math.round(distIn)}m` : null,
-        wifiIn ? 'Wi-Fi venue' : null
+        wifiIn ? 'Wi-Fi venue' : null,
+        lateKind === 'ACC_PARTIAL' && selectedShift.late_remaining_minutes != null
+          ? `Sisa telat +${selectedShift.late_remaining_minutes}m`
+          : null
       ].filter(Boolean)
     });
 
@@ -600,7 +745,22 @@ export default function ManagerStaffTrailView({
             {loading ? (
               <p className="text-xs text-[#7A828E] py-4">Memuat jejak…</p>
             ) : todaySteps.length === 0 ? (
-              <p className="text-xs text-[#7A828E] py-4">Belum ada catatan absensi pada tanggal {selectedDate}.</p>
+              <div className="py-3">
+                <div
+                  className={`rounded-xl border px-3.5 py-3 text-xs ${
+                    selectedDayNoShiftInfo?.st === 'alpa'
+                      ? 'bg-rose-50 border-rose-200 text-rose-800'
+                      : selectedDayNoShiftInfo?.st === 'leave'
+                      ? 'bg-sky-50 border-sky-200 text-sky-800'
+                      : 'bg-[#FAFBFC] border-[#E6E8EC] text-[#525866]'
+                  }`}
+                >
+                  <div className="font-bold">{selectedDayNoShiftInfo?.label || `Tidak ada catatan absensi (${selectedDate})`}</div>
+                  {selectedDayNoShiftInfo?.reason && (
+                    <div className="text-[11px] opacity-85 mt-0.5">{selectedDayNoShiftInfo.reason}</div>
+                  )}
+                </div>
+              </div>
             ) : (
               <ul className="mc-trail">
                 {todaySteps.map((st) => (
@@ -657,7 +817,7 @@ export default function ManagerStaffTrailView({
           <div className="mc-card mc-panel">
             <div className="mc-panel-head">
               <span className="mc-lbl">Riwayat 14 hari</span>
-              <span className="hint">Klik tanggal untuk lihat jejak · hijau tepat · kuning telat</span>
+              <span className="hint">Hijau tepat · kuning/oranye telat · merah alpa/ditolak · biru izin</span>
             </div>
             <div className="grid grid-cols-7 gap-1.5 mt-1">
               {days14.map((d) => {
@@ -676,16 +836,39 @@ export default function ManagerStaffTrailView({
                     <div className="text-[9.5px] font-bold text-[#A6ADB7] uppercase">{d.dn}</div>
                     <div className="mc-num text-xs font-semibold mt-0.5">{d.dd}</div>
                     <div
-                      className="w-[22px] h-1 rounded-full mx-auto mt-1.5"
+                      className="w-[22px] h-1 rounded-full mx-auto mt-1"
                       style={{
                         background:
                           d.st === 'ok'
                             ? 'var(--mc-accent)'
+                            : d.st === 'partial_late'
+                            ? '#F59E0B'
+                            : d.st === 'rejected_late'
+                            ? '#E11D48'
                             : d.st === 'late'
                             ? '#E8A33D'
+                            : d.st === 'alpa'
+                            ? '#DC2626'
+                            : d.st === 'leave'
+                            ? '#0284C7'
                             : 'var(--mc-line)'
                       }}
                     />
+                    {d.microLabel && (
+                      <div
+                        className={`text-[8.5px] font-bold leading-none mt-1 ${
+                          d.st === 'alpa' || d.st === 'rejected_late'
+                            ? 'text-rose-600'
+                            : d.st === 'partial_late' || d.st === 'late'
+                            ? 'text-amber-700'
+                            : d.st === 'leave'
+                            ? 'text-sky-700'
+                            : 'text-[#8C93A0]'
+                        }`}
+                      >
+                        {d.microLabel}
+                      </div>
+                    )}
                   </button>
                 );
               })}
