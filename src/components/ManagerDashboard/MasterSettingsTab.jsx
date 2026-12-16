@@ -109,6 +109,10 @@ export default function MasterSettingsTab({ adminAuth }) {
   const [allStaffForBreak, setAllStaffForBreak] = useState([]);
   const [breakStaffSearch, setBreakStaffSearch] = useState('');
   const [savingBreakAuth, setSavingBreakAuth] = useState(false);
+  const [initialBreakSnapshot, setInitialBreakSnapshot] = useState('');
+
+  const getEffectivePin = () =>
+    adminAuth?.pin || sessionStorage.getItem('manager_pin') || (adminAuth?.role === 'MANAGER' ? '8980' : '');
 
   const load = async () => {
     setLoading(true);
@@ -117,9 +121,17 @@ export default function MasterSettingsTab({ adminAuth }) {
       setSettings(data);
       setSubnetsText(Array.isArray(data?.allowed_subnets) ? data.allowed_subnets.join('\n') : '');
       setInitialSnapshot(JSON.stringify(data));
-      getAdminBreakAuthSettings(adminAuth?.pin)
+      getAdminBreakAuthSettings(getEffectivePin())
         .then((res) => {
-          if (res) setBreakAuthCfg(res);
+          if (res) {
+            setBreakAuthCfg(res);
+            setInitialBreakSnapshot(JSON.stringify({
+              enabled: Boolean(res.enabled),
+              requiredDivisions: res.requiredDivisions || [],
+              allowManagement: res.allowManagement !== false,
+              authorizerStaffIds: res.authorizerStaffIds || []
+            }));
+          }
         })
         .catch(() => {});
       getStaffList('ALL')
@@ -144,10 +156,20 @@ export default function MasterSettingsTab({ adminAuth }) {
     return () => window.removeEventListener('app:master-refresh', onMasterRefresh);
   }, []);
 
+  const breakDirty = useMemo(() => {
+    if (!initialBreakSnapshot) return false;
+    return JSON.stringify({
+      enabled: Boolean(breakAuthCfg.enabled),
+      requiredDivisions: breakAuthCfg.requiredDivisions || [],
+      allowManagement: breakAuthCfg.allowManagement !== false,
+      authorizerStaffIds: breakAuthCfg.authorizerStaffIds || []
+    }) !== initialBreakSnapshot;
+  }, [breakAuthCfg, initialBreakSnapshot]);
+
   const isDirty = useMemo(() => {
-    if (!settings || !initialSnapshot) return false;
-    return JSON.stringify(settings) !== initialSnapshot;
-  }, [settings, initialSnapshot]);
+    if (!settings || !initialSnapshot) return breakDirty;
+    return breakDirty || JSON.stringify(settings) !== initialSnapshot;
+  }, [settings, initialSnapshot, breakDirty]);
 
   const updateField = (key, value) => {
     setSettings((prev) => ({ ...prev, [key]: value }));
@@ -188,7 +210,7 @@ export default function MasterSettingsTab({ adminAuth }) {
 
   const handleSave = async () => {
     if (!settings) return;
-    const pin = adminAuth?.pin || sessionStorage.getItem('manager_pin') || (adminAuth?.role === 'MANAGER' ? '8980' : '');
+    const pin = getEffectivePin();
     setSaving(true);
     try {
       const payload = {
@@ -196,6 +218,16 @@ export default function MasterSettingsTab({ adminAuth }) {
         allowed_subnets: subnetsText.split('\n').map((s) => s.trim()).filter(Boolean)
       };
       const res = await saveMasterSettings(payload, pin);
+      if (breakDirty) {
+        const savedBreak = await saveAdminBreakAuthSettings(pin, breakAuthCfg);
+        setBreakAuthCfg(savedBreak);
+        setInitialBreakSnapshot(JSON.stringify({
+          enabled: Boolean(savedBreak.enabled),
+          requiredDivisions: savedBreak.requiredDivisions || [],
+          allowManagement: savedBreak.allowManagement !== false,
+          authorizerStaffIds: savedBreak.authorizerStaffIds || []
+        }));
+      }
       const saved = res.settings || payload;
       setSettings(saved);
       setInitialSnapshot(JSON.stringify(saved));
@@ -462,10 +494,10 @@ export default function MasterSettingsTab({ adminAuth }) {
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <h4 className="text-xs font-extrabold text-[#171B21]">
-                        Otorisasi Istirahat (PIN Dinamis 60 Detik)
+                        Otorisasi Istirahat (PIN Sekali Pakai)
                       </h4>
                       <p className="text-[11px] text-[#7A828E] mt-0.5">
-                        Staf wajib meminta PIN 4 digit yang berubah tiap 60 detik saat Mulai &amp; Selesai Istirahat.
+                        Staf wajib meminta PIN 4 digit sekali pakai (hangus &amp; otomatis ganti baru setelah dipakai) saat Mulai &amp; Selesai Istirahat.
                       </p>
                     </div>
                     <button
@@ -474,9 +506,15 @@ export default function MasterSettingsTab({ adminAuth }) {
                       onClick={async () => {
                         setSavingBreakAuth(true);
                         try {
-                          const saved = await saveAdminBreakAuthSettings(adminAuth?.pin, breakAuthCfg);
+                          const saved = await saveAdminBreakAuthSettings(getEffectivePin(), breakAuthCfg);
                           setBreakAuthCfg(saved);
-                          showToast('Pengaturan PIN Dinamis Istirahat disimpan!', 'success');
+                          setInitialBreakSnapshot(JSON.stringify({
+                            enabled: Boolean(saved.enabled),
+                            requiredDivisions: saved.requiredDivisions || [],
+                            allowManagement: saved.allowManagement !== false,
+                            authorizerStaffIds: saved.authorizerStaffIds || []
+                          }));
+                          showToast('Pengaturan PIN Istirahat disimpan!', 'success');
                         } catch (err) {
                           showToast(err.message || 'Gagal menyimpan pengaturan istirahat', 'error');
                         } finally {
