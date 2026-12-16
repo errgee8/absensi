@@ -535,6 +535,16 @@ export default function ShiftTable({
                               )}
                             </div>
                           )}
+                          {(shift.break_start_authorized_by || shift.break_end_authorized_by) && (
+                            <div className="text-[9.5px] text-amber-300/90 font-semibold leading-tight mt-0.5 space-y-0.5">
+                              {shift.break_start_authorized_by && (
+                                <div>Mulai ACC: {shift.break_start_authorized_by}</div>
+                              )}
+                              {shift.break_end_authorized_by && (
+                                <div>Selesai ACC: {shift.break_end_authorized_by}</div>
+                              )}
+                            </div>
+                          )}
                         </div>
                       )}
                     </td>

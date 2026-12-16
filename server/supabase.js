@@ -1058,6 +1058,8 @@ export const cloudDb = {
           ? Math.max(0, Math.round((new Date(brk.break_end).getTime() - new Date(brk.break_start).getTime()) / (1000 * 60)))
           : (brk?.duration_minutes || null),
         break_count: row.break_logs ? row.break_logs.length : 0,
+        break_start_authorized_by: parsedNotes.break_start_authorized_by || null,
+        break_end_authorized_by: parsedNotes.break_end_authorized_by || null,
         checkout_time: row.check_out_time,
         checkout_lat: row.check_out_lat,
         checkout_lng: row.check_out_lng,
