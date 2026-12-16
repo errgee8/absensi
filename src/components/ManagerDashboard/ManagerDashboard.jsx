@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, Suspense } from 'react';
+import { lazyWithRetry } from '../../utils/lazyWithRetry';
 import DashboardHeader from './DashboardHeader';
 import FilterBar from './FilterBar';
 import ShiftTable from './ShiftTable';
@@ -6,32 +7,31 @@ import PhotoDetailModal from './PhotoDetailModal';
 import LateReviewModal from './LateReviewModal';
 import VenueSettingsModal from './VenueSettingsModal';
 import PrintableTimesheet from './PrintableTimesheet';
-import StaffManagementTab from './StaffManagementTab';
-import ShiftSchedulesTab from './ShiftSchedulesTab';
-import ToiletInspectionTab from './ToiletInspectionTab';
-import LeaveManagementTab from './LeaveManagementTab';
+const StaffManagementTab = lazyWithRetry(() => import('./StaffManagementTab'));
+const ShiftSchedulesTab = lazyWithRetry(() => import('./ShiftSchedulesTab'));
+const ToiletInspectionTab = lazyWithRetry(() => import('./ToiletInspectionTab'));
+const LeaveManagementTab = lazyWithRetry(() => import('./LeaveManagementTab'));
 import AnnouncementManagementModal from './AnnouncementManagementModal';
 import WipeLeaderboardModal from '../Leaderboard/WipeLeaderboardModal';
 import SystemRecoveryModal from './SystemRecoveryModal';
-import MonitoringAuditTab from './MonitoringAuditTab';
-import PointManagementTab from './PointManagementTab';
+const MonitoringAuditTab = lazyWithRetry(() => import('./MonitoringAuditTab'));
+const PointManagementTab = lazyWithRetry(() => import('./PointManagementTab'));
 import StaffDetailManagementModal from './StaffDetailManagementModal';
-import StaffReportsTab from './StaffReportsTab';
-import QuizLeaderboardTab from './QuizLeaderboardTab';
-import OvertimeManagementTab from './OvertimeManagementTab';
+const StaffReportsTab = lazyWithRetry(() => import('./StaffReportsTab'));
+const QuizLeaderboardTab = lazyWithRetry(() => import('./QuizLeaderboardTab'));
+const OvertimeManagementTab = lazyWithRetry(() => import('./OvertimeManagementTab'));
 import StaffPublicProfileModal from '../StaffView/StaffPublicProfileModal';
 import HodAuditSummaryTable from './HodAuditSummaryTable';
 import { EditShiftModal, ManualShiftModal } from './ShiftEditModals';
-import LatenessReviewTab from './LatenessReviewTab';
-import StaffAuditTab from './StaffAuditTab';
-import RosterAuditTab from './RosterAuditTab';
-import ExecutiveAnalyticsTab from './ExecutiveAnalyticsTab';
-import MasterSettingsTab from './MasterSettingsTab';
+const LatenessReviewTab = lazyWithRetry(() => import('./LatenessReviewTab'));
+const StaffAuditTab = lazyWithRetry(() => import('./StaffAuditTab'));
+const RosterAuditTab = lazyWithRetry(() => import('./RosterAuditTab'));
+const ExecutiveAnalyticsTab = lazyWithRetry(() => import('./ExecutiveAnalyticsTab'));
+const MasterSettingsTab = lazyWithRetry(() => import('./MasterSettingsTab'));
 import ManagerOverviewView from './ManagerOverviewView';
-import ManagerStaffDirectoryView from './ManagerStaffDirectoryView';
-import ManagerStaffTrailView from './ManagerStaffTrailView';
+const ManagerStaffDirectoryView = lazyWithRetry(() => import('./ManagerStaffDirectoryView'));
+const ManagerStaffTrailView = lazyWithRetry(() => import('./ManagerStaffTrailView'));
 import '../../styles/managerMockup.css';
-import { exportMonthlyPayrollReport, exportTimesheetToExcel } from '../../utils/excelExport';
 import { getShifts, getStats, getShiftSchedules, getStaffList, getLeaveRequests, getAnnouncements, getAnnouncementReaders, getPoints, getStaffDayAdjustments, subscribeRealtimeEvents, sendPresenceHeartbeat, authorizeEarlyCheckout, getManagerOvertimeLogs, createManagerOvertimeLog, getRosterSwaps, getPendingRosterApprovals, getRosterAudit, getStaffReports, getAdminStaffSuggestions, getManagerStaffBiodata, getSettings, getRosterWeek, getAdminStaffList, getStaffAuditTrail, getBreakAuthCode } from '../../utils/api';
 import { getOperationalDateYMD, getOperationalYesterdayYMD, getWitaDateYMD, getAppNow, formatWitaDateTime, formatWitaTimeOnly, formatDuration } from '../../utils/time';
 import { resolveShift, computeShiftLateMinutes } from '../../utils/shiftResolver';
@@ -656,10 +656,35 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
   }, []);
 
   useEffect(() => {
-    const unsubscribe = subscribeRealtimeEvents((eventType) => {
-      if (eventType === 'SHIFT_UPDATE') {
+    let shiftDebounceTimer = null;
+    let pendingShiftRefresh = false;
+
+    const triggerShiftRefresh = () => {
+      if (typeof document !== 'undefined' && document.hidden) {
+        pendingShiftRefresh = true;
+        return;
+      }
+      if (shiftDebounceTimer) clearTimeout(shiftDebounceTimer);
+      shiftDebounceTimer = setTimeout(() => {
         loadData();
         loadPendingLeaveCount();
+      }, 1500);
+    };
+
+    const onVisChange = () => {
+      if (typeof document !== 'undefined' && !document.hidden && pendingShiftRefresh) {
+        pendingShiftRefresh = false;
+        loadData();
+        loadPendingLeaveCount();
+      }
+    };
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisChange);
+    }
+
+    const unsubscribe = subscribeRealtimeEvents((eventType) => {
+      if (eventType === 'SHIFT_UPDATE') {
+        triggerShiftRefresh();
       } else if (eventType === 'LEAVE_UPDATE') {
         loadPendingLeaveCount();
       } else if (eventType === 'OVERTIME_UPDATE') {
@@ -674,6 +699,10 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
     });
 
     return () => {
+      if (shiftDebounceTimer) clearTimeout(shiftDebounceTimer);
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisChange);
+      }
       unsubscribe();
     };
   }, []);
@@ -810,6 +839,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
           s.checkin_time
       );
 
+      const { exportMonthlyPayrollReport } = await import('../../utils/excelExport');
       await exportMonthlyPayrollReport({
         shifts: completedShifts,
         allStaff: allStaffList || [],
@@ -1279,6 +1309,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                 </div>
 
                 <div className="mc-content space-y-6">
+                  <Suspense fallback={<div className="p-8 text-center text-xs text-[#7A828E]">Memuat modul…</div>}>
                   {/* Tab 0: OVERVIEW (Ringkasan Operasional - kept mounted for 0ms switching) */}
                   {visitedTabs.has('OVERVIEW') && (
                     <div className={activeTab === 'OVERVIEW' ? 'block' : 'hidden'}>
@@ -2182,6 +2213,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
             />
           </div>
         )}
+                  </Suspense>
                 </div>
               </div>
             </div>

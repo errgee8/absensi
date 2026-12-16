@@ -921,8 +921,14 @@ router.get('/network-status', (req, res) => {
   });
 });
 
-export async function syncShiftSchedulesFromCloud() {
+let lastSchedulesCloudSyncAt = 0;
+const SCHEDULES_CLOUD_SYNC_TTL_MS = 5 * 60 * 1000;
+
+export async function syncShiftSchedulesFromCloud(force = false) {
   if (!isSupabaseConfigured) return;
+  const nowMs = Date.now();
+  if (!force && nowMs - lastSchedulesCloudSyncAt < SCHEDULES_CLOUD_SYNC_TTL_MS) return;
+  lastSchedulesCloudSyncAt = nowMs;
   try {
     const [{ data: cloudSchedules, error: schedErr }, { data: bwRow }] = await Promise.all([
       supabase
@@ -1281,23 +1287,26 @@ router.get('/staff', async (req, res) => {
 
       const { data, error } = await supaQuery.order('venue', { ascending: true }).order('name', { ascending: true });
       if (!error && data && data.length > 0) {
-        const profilesMap = (isSupabaseConfigured ? await cloudDb.getStaffProfilesMap() : null) || getSetting('staff_profiles') || {};
-        const biometricsMap = (isSupabaseConfigured ? await cloudDb.getStaffBiometricsMap() : null) || getSetting('staff_biometrics') || {};
-        const biosMap = (isSupabaseConfigured ? await cloudDb.getSetting('staff_bios') : null) || getSetting('staff_bios') || {};
-        const captainSet = new Set(await getRosterCaptains().catch(() => []));
-        const rosterDivMap = await getRosterDivisionsMap().catch(() => ({}));
+        const [profilesMap, biosMap, captainsArr, rosterDivMap] = await Promise.all([
+          cloudDb.getStaffProfilesMap().catch(() => null),
+          cloudDb.getSetting('staff_bios').catch(() => null),
+          getRosterCaptains().catch(() => []),
+          getRosterDivisionsMap().catch(() => ({}))
+        ]);
+        const resolvedProfiles = profilesMap || getSetting('staff_profiles') || {};
+        const resolvedBios = biosMap || getSetting('staff_bios') || {};
+        const captainSet = new Set(captainsArr || []);
 
         const mapped = data.map(s => {
           const sId = s.legacy_code || s.id;
           const sUuid = s.id;
-          const prof = profilesMap[sUuid] || profilesMap[sId];
-          const bioM = biometricsMap[sUuid] || biometricsMap[sId];
+          const prof = resolvedProfiles[sUuid] || resolvedProfiles[sId];
           return {
             ...s,
             id: sId,
             uuid: sUuid,
-            profile_photo_url: prof?.photo_url || bioM?.photo_url || null,
-            bio: biosMap[sUuid] || biosMap[sId] || s.bio || '',
+            profile_photo_url: prof?.photo_url || null,
+            bio: resolvedBios[sUuid] || resolvedBios[sId] || s.bio || '',
             is_captain: captainSet.has(String(sId)) || captainSet.has(String(sUuid)),
             roster_division: resolveEffectiveRosterDivision({ ...s, id: sId, uuid: sUuid }, rosterDivMap),
             is_active: 1
@@ -1671,7 +1680,7 @@ router.post('/staff/verify-pin', async (req, res) => {
   ] = await Promise.all([
     !activeShift && isSupabaseConfigured ? fetchCloudShift() : Promise.resolve(null),
     isSupabaseConfigured ? cloudDb.getStaffProfilesMap().catch(() => ({})) : Promise.resolve({}),
-    isSupabaseConfigured ? cloudDb.getStaffBiometricsMap().catch(() => ({})) : Promise.resolve({}),
+    Promise.resolve({}),
     isSupabaseConfigured ? cloudDb.getStaffMoodsMap().catch(() => ({})) : Promise.resolve({}),
     isSupabaseConfigured ? cloudDb.getSetting('staff_bios').catch(() => ({})) : Promise.resolve({}),
     isSupabaseConfigured ? cloudDb.getStaffMonthlyStats(staff.uuid || staff.id, currentYearMonth).catch(() => null) : Promise.resolve(null)

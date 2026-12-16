@@ -52,7 +52,6 @@ import {
   updateStaffAssignmentApi,
   getManagerStaffBiodata
 } from '../../utils/api';
-import { exportStaffBiodataExcel } from '../../utils/excelExport';
 import { showToast } from '../Common/Toast';
 import { formatWitaDateTime, formatWitaDateOnly, formatWitaTimeOnly, formatDuration } from '../../utils/time';
 import StaffDetailManagementModal from './StaffDetailManagementModal';
@@ -672,6 +671,7 @@ export default function StaffManagementTab({ onStaffUpdated, adminAuth }) {
             onClick={async () => {
               try {
                 const biodataMap = await getManagerStaffBiodata();
+                const { exportStaffBiodataExcel } = await import('../../utils/excelExport');
                 await exportStaffBiodataExcel({ staffList: staffRoster, biodataMap, venueFilter });
                 showToast('Data detail karyawan berhasil diexport ke Excel!', 'success');
               } catch (err) {

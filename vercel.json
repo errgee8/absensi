@@ -1,6 +1,7 @@
 {
   "version": 2,
   "fluid": false,
+  "regions": ["sin1"],
   "builds": [
     {
       "src": "package.json",

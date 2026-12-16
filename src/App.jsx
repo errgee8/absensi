@@ -16,7 +16,6 @@ const LeaderboardModal = lazyWithRetry(() => import('./components/Leaderboard/Le
 
 export default function App() {
   const [currentView, setView] = useState('staff'); // 'staff' | 'manager'
-  const [staffList, setStaffList] = useState([]);
   const [networkStatus, setNetworkStatus] = useState(null);
   const [venueSettings, setVenueSettings] = useState(null);
   const [installPrompt, setInstallPrompt] = useState(null);
@@ -54,12 +53,10 @@ export default function App() {
 
   const loadAppData = async () => {
     try {
-      const [staff, network, settings] = await Promise.all([
-        getStaffList('ALL').catch(() => []),
+      const [network, settings] = await Promise.all([
         getNetworkStatus().catch(() => null),
         getSettings().catch(() => null)
       ]);
-      setStaffList(staff);
       setNetworkStatus(network);
       setVenueSettings(settings);
     } catch (err) {
@@ -69,8 +66,8 @@ export default function App() {
 
   useEffect(() => {
     let active = true;
-    const minDelay = new Promise((r) => setTimeout(r, 1100));
-    const maxCap = new Promise((r) => setTimeout(r, 2500));
+    const minDelay = new Promise((r) => setTimeout(r, 250));
+    const maxCap = new Promise((r) => setTimeout(r, 1500));
 
     const bootPromise = Promise.all([
       loadAppData().then(() => { if (active) setBootProgress((p) => Math.max(p, 80)); }),

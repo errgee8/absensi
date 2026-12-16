@@ -6,7 +6,7 @@ import KioskActionScreen from './KioskActionScreen';
 import KioskCameraModal from './KioskCameraModal';
 import StaffPortalLoader from '../Common/StaffPortalLoader';
 import StaffPublicProfileModal from './StaffPublicProfileModal';
-import ToiletScannerModal from '../ToiletChecklist/ToiletScannerModal';
+const ToiletScannerModal = lazyWithRetry(() => import('../ToiletChecklist/ToiletScannerModal'));
 import ToiletChecklistForm from '../ToiletChecklist/ToiletChecklistForm';
 import StaffLeaveModal from './StaffLeaveModal';
 import StaffAnnouncementModal from './StaffAnnouncementModal';
@@ -621,15 +621,19 @@ export default function StaffView({
       )}
 
       {/* Toilet QR Scanner Modal */}
-      <ToiletScannerModal
-        isOpen={toiletScannerOpen}
-        onClose={() => setToiletScannerOpen(false)}
-        onLocationSelected={(location) => {
-          setToiletScannerOpen(false);
-          setSelectedToiletLocation(location);
-          setToiletChecklistOpen(true);
-        }}
-      />
+      {toiletScannerOpen && (
+        <Suspense fallback={null}>
+          <ToiletScannerModal
+            isOpen={toiletScannerOpen}
+            onClose={() => setToiletScannerOpen(false)}
+            onLocationSelected={(location) => {
+              setToiletScannerOpen(false);
+              setSelectedToiletLocation(location);
+              setToiletChecklistOpen(true);
+            }}
+          />
+        </Suspense>
+      )}
 
       {/* Toilet Hygiene Checklist Form */}
       {toiletChecklistOpen && selectedToiletLocation && loggedInStaff && (
