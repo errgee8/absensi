@@ -1497,13 +1497,12 @@ router.get('/staff/admin', requireManager, async (req, res) => {
             const row = db.prepare('SELECT MAX(checkin_time) as last_shift_time FROM shifts WHERE staff_id = ?').get(staffId);
             lastShiftTime = row?.last_shift_time || null;
           } catch {}
-          const { pin: _omitPin, ...rest } = s;
           return {
-            ...rest,
+            ...s,
             id: staffId,
             uuid: s.id,
             is_captain: captainSet.has(String(staffId)) || captainSet.has(String(s.id)),
-            roster_division: resolveEffectiveRosterDivision({ ...rest, id: staffId, uuid: s.id }, rosterDivMap),
+            roster_division: resolveEffectiveRosterDivision({ ...s, id: staffId, uuid: s.id }, rosterDivMap),
             is_active: s.is_active ? 1 : 0,
             last_shift_time: lastShiftTime
           };
@@ -1525,7 +1524,7 @@ router.get('/staff/admin', requireManager, async (req, res) => {
     ORDER BY st.venue ASC, st.is_active DESC, st.name ASC
   `).all();
 
-  res.json(staff.map(({ pin: _omitPin, ...rest }) => rest));
+  res.json(staff);
 });
 
 // 6. Kiosk PIN Verification (PIN Only or StaffId + PIN)
