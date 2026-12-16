@@ -310,6 +310,8 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
     }
     const entry = resolvedOpt?.isOff
       ? { staffId: sid, date, isOff: true, label: 'OFF', floor: '', scheduleId: null, startTime: null, endTime: null, shiftNumber: null, note: prevNote }
+      : resolvedOpt?.isAlpha
+      ? { staffId: sid, date, isOff: false, isAlpha: true, label: 'ALPHA', floor: '', scheduleId: null, startTime: null, endTime: null, shiftNumber: null, note: '' }
       : {
           staffId: sid,
           date,
@@ -1339,7 +1341,10 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
                     filteredStaff.map((st) => {
                       const sid = String(st.id);
                       const staffDays = entriesByStaff[sid] || {};
-                      const workCount = dates.filter((d) => staffDays[d.date] && !staffDays[d.date].isOff).length;
+                      const workCount = dates.filter((d) => {
+                        const dc = staffDays[d.date];
+                        return dc && !dc.isOff && !dc.isAlpha && String(dc.label || '').toUpperCase() !== 'ALPHA';
+                      }).length;
                       const lcFloorDiv = isLuckyCatFloorDivision(st.venue, st.division);
                       return (
                         <tr key={sid} className="border-b border-slate-300">
@@ -1357,7 +1362,8 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
                             const isMorning = !Number.isNaN(startH) && startH < 14;
                             const isNight = !Number.isNaN(startH) && startH >= 18;
                             const effFloor = cell && !isOff ? (cell.floor || (lcFloorDiv && !isNight ? 'Lt. 3' : '')) : '';
-                            const missingFloor = Boolean(cell && !leaveLbl && !isOff && !isFlexLocked && lcFloorDiv && isNight && !effFloor);
+                            const isManualAlpha = Boolean(cell?.isAlpha || String(cell?.label || '').toUpperCase() === 'ALPHA');
+                            const missingFloor = Boolean(cell && !leaveLbl && !isOff && !isManualAlpha && !isFlexLocked && lcFloorDiv && isNight && !effFloor);
                             const isLt1 = String(effFloor).toLowerCase().includes('1');
                             const isLt3 = String(effFloor).toLowerCase().includes('3');
 
@@ -1390,13 +1396,13 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
                               }
                             } else if (cell) {
                               const base = isMorning ? 'Morning' : isNight ? 'Night' : (cell.label || 'Middle');
-                              if (auditSt === 'ALPA') {
+                              if (auditSt === 'ALPA' || isManualAlpha) {
                                 bg = '#dc2626';
                                 textColor = '#ffffff';
                                 subColor = 'rgba(255, 255, 255, 0.92)';
                                 cellBoxShadow = 'inset 0 0 0 2px #7f1d1d';
                                 title = 'ALPHA';
-                                sub = `${base}${effFloor ? ` (${effFloor})` : ''} · Tidak Masuk`;
+                                sub = isManualAlpha ? 'Manual · Tidak Masuk' : `${base}${effFloor ? ` (${effFloor})` : ''} · Tidak Masuk`;
                               } else {
                                 bg = isMorning ? '#7dd3fc' : isLt1 ? '#e9d5ff' : '#fed7aa';
                                 const noteLower = String(cell.note || '').toLowerCase();
@@ -1480,6 +1486,9 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
         const divLow = String(targetSt.division || '').toLowerCase();
         const venueLow = String(targetSt.venue || '').toLowerCase();
         const isOff = !cell || cell.isOff;
+        const isManualAlpha = Boolean(cell?.isAlpha || String(cell?.label || '').toUpperCase() === 'ALPHA');
+        const cellAuditSt = weekAuditMap[`${targetSt.id}:${d.date}`] || (targetSt.uuid ? weekAuditMap[`${targetSt.uuid}:${d.date}`] : null);
+        const isCellAlpha = cellAuditSt === 'ALPA' || isManualAlpha;
         const startH = cell?.startTime ? parseInt(String(cell.startTime).slice(0, 2), 10) : 10;
         const isNight = !Number.isNaN(startH) && startH >= 18;
         const effFloor = !isOff ? String(cell.floor || (lcFloorDiv && !isNight ? 'Lt. 3' : '')) : '';
@@ -1514,6 +1523,24 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
                   <X className="w-4 h-4" />
                 </button>
               </div>
+
+              {isCellAlpha && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const picked = targetSt;
+                    const pickedDate = d.date;
+                    if (isManualAlpha && staffScheds[0]) {
+                      handleSetCell(picked, pickedDate, staffScheds[0]);
+                    }
+                    setEditingCell(null);
+                    setManualShiftTarget({ staff: picked, date: pickedDate });
+                  }}
+                  className="w-full py-2.5 px-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black flex items-center justify-center gap-2 shadow-lg cursor-pointer transition"
+                >
+                  <span>✓ Ubah ALPHA menjadi Masuk (Catat Shift Manual)</span>
+                </button>
+              )}
 
               <div className="space-y-1.5">
                 <div className="text-[10px] font-black uppercase tracking-wider text-slate-400">1. Pilih Shift & Lantai</div>
@@ -1558,7 +1585,22 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
                     }`}
                   >
                     <div className="text-xs font-black">OFF (Libur)</div>
-                    <div className="text-[10px] opacity-80">Tidak masuk kerja</div>
+                    <div className="text-[10px] opacity-80">Hari libur</div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleSetCell(targetSt, d.date, { isAlpha: true });
+                      setEditingCell(null);
+                    }}
+                    className={`py-2.5 px-3 rounded-2xl border text-left cursor-pointer transition ${
+                      isManualAlpha
+                        ? 'bg-rose-600 text-white border-rose-400 font-black'
+                        : 'bg-[#11151d] border-rose-500/40 text-rose-300 hover:border-rose-400'
+                    }`}
+                  >
+                    <div className="text-xs font-black">ALPHA (Tidak Masuk)</div>
+                    <div className="text-[10px] opacity-80">Tandai tidak masuk</div>
                   </button>
                   {cell && (
                     <button
@@ -1810,6 +1852,7 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
           onSuccess={() => {
             setManualShiftTarget(null);
             loadAudit();
+            loadData();
           }}
         />
       )}
