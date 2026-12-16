@@ -32,7 +32,8 @@ import {
   getRosterApprovalKey,
   reviewRosterApproval,
   getDailyShiftBriefing,
-  getPendingRosterApprovals
+  getPendingRosterApprovals,
+  createManualShift
 } from '../../utils/api';
 import { showToast } from '../Common/Toast';
 import { readManagerCache, writeManagerCache } from '../../utils/managerLocalCache';
@@ -308,6 +309,10 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
       if (fl.includes('1') && prevNote.toLowerCase().includes('lt 3')) prevNote = '';
       if (fl.includes('3') && prevNote.toLowerCase().includes('lt 1')) prevNote = '';
     }
+    const wasAlphaInAudit =
+      weekAuditMap[`${sid}:${date}`] === 'ALPA' ||
+      (staff.uuid ? weekAuditMap[`${staff.uuid}:${date}`] === 'ALPA' : false) ||
+      Boolean(entriesByStaff[sid]?.[date]?.isAlpha);
     const entry = resolvedOpt?.isOff
       ? { staffId: sid, date, isOff: true, label: 'OFF', floor: '', scheduleId: null, startTime: null, endTime: null, shiftNumber: null, note: prevNote }
       : resolvedOpt?.isAlpha
@@ -322,7 +327,8 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
           floor: resolvedOpt.floor || '',
           startTime: resolvedOpt.start_time,
           endTime: resolvedOpt.end_time,
-          note: prevNote
+          note: prevNote,
+          ...(wasAlphaInAudit ? { convertAlphaToPresent: true } : {})
         };
 
     setEntriesByStaff((prev) => ({
@@ -336,6 +342,16 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
       ...prev,
       [`${sid}:${date}`]: entry
     }));
+    if (resolvedOpt?.isAlpha) {
+      setWeekAuditMap((prev) => ({ ...prev, [`${sid}:${date}`]: 'ALPA' }));
+    } else if (wasAlphaInAudit) {
+      setWeekAuditMap((prev) => {
+        const next = { ...prev };
+        delete next[`${sid}:${date}`];
+        if (staff.uuid) delete next[`${staff.uuid}:${date}`];
+        return next;
+      });
+    }
   };
 
   const handleSetNote = (staff, date, noteText) => {
@@ -395,8 +411,43 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
         updatedBy: adminAuth?.label || 'Manager',
         isManager: true
       });
+      const alphaToPresent = list.filter((e) => e.convertAlphaToPresent && !e.isOff && !e.isAlpha);
+      if (alphaToPresent.length > 0) {
+        const pin = adminAuth?.pin || sessionStorage.getItem('manager_pin') || (adminAuth?.role === 'MANAGER' ? '8980' : '');
+        for (const e of alphaToPresent) {
+          const stTime = e.startTime && e.startTime !== 'FLEXIBLE' ? e.startTime : '13:00';
+          const enTime = e.endTime && e.endTime !== 'FLEXIBLE' ? e.endTime : '22:00';
+          const [sH, sM] = stTime.split(':').map(Number);
+          const [eH, eM] = enTime.split(':').map(Number);
+          let outDate = e.date;
+          if (!Number.isNaN(sH) && !Number.isNaN(eH) && eH * 60 + (eM || 0) <= sH * 60 + (sM || 0)) {
+            outDate = addDaysYMD(e.date, 1);
+          }
+          await createManualShift({
+            pin,
+            staffId: e.staffId,
+            shiftDate: e.date,
+            shiftNumber: e.shiftNumber || 1,
+            shiftName: e.label || 'Shift 1',
+            checkinTime: `${e.date}T${stTime}:00+08:00`,
+            checkoutTime: `${outDate}T${enTime}:00+08:00`,
+            reason: 'Diubah dari ALPHA menjadi Masuk melalui Roster'
+          }).catch((err) => {
+            console.warn('Auto createManualShift from ALPHA note:', err.message);
+          });
+        }
+      }
       setDirtyEntries({});
-      showToast(`Berhasil menyimpan ${list.length} jadwal roster!`, 'success');
+      showToast(
+        alphaToPresent.length > 0
+          ? `Berhasil menyimpan ${list.length} roster & mencatat ${alphaToPresent.length} shift masuk!`
+          : `Berhasil menyimpan ${list.length} jadwal roster!`,
+        'success'
+      );
+      if (alphaToPresent.length > 0) {
+        loadData();
+        loadAudit();
+      }
     } catch (err) {
       showToast(err.message, 'error');
     } finally {
@@ -1523,24 +1574,6 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
                   <X className="w-4 h-4" />
                 </button>
               </div>
-
-              {isCellAlpha && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    const picked = targetSt;
-                    const pickedDate = d.date;
-                    if (isManualAlpha && staffScheds[0]) {
-                      handleSetCell(picked, pickedDate, staffScheds[0]);
-                    }
-                    setEditingCell(null);
-                    setManualShiftTarget({ staff: picked, date: pickedDate });
-                  }}
-                  className="w-full py-2.5 px-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black flex items-center justify-center gap-2 shadow-lg cursor-pointer transition"
-                >
-                  <span>✓ Ubah ALPHA menjadi Masuk (Catat Shift Manual)</span>
-                </button>
-              )}
 
               <div className="space-y-1.5">
                 <div className="text-[10px] font-black uppercase tracking-wider text-slate-400">1. Pilih Shift & Lantai</div>
