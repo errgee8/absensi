@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { ShieldCheck, Clock, Lock, LogOut, Eye, RefreshCw } from 'lucide-react';
+import { Clock, Lock, LogOut, RefreshCw } from 'lucide-react';
 import { formatWitaTimeOnly } from '../utils/time';
 import { showToast } from './Common/Toast';
 
@@ -73,7 +73,8 @@ export default function Navigation({
               </div>
             )}
 
-            {/* Master Refresh Button (clears cache & reloads latest app/data) */}
+            {/* Master Refresh Button (clears cache & reloads latest app/data) — hidden in Manager view (Manager console has its own sync button) */}
+            {currentView !== 'manager' && (
             <button
               type="button"
               onClick={handleMasterRefresh}
@@ -85,21 +86,11 @@ export default function Navigation({
               <RefreshCw className={`w-3.5 h-3.5 text-[#52524B] ${refreshing ? 'animate-spin' : ''}`} />
               <span className="hidden sm:inline text-xs font-semibold">Refresh</span>
             </button>
+            )}
 
             {/* In Manager View: Show Switcher to Return to Kiosk or Lock */}
             {currentView === 'manager' ? (
               <div className="flex items-center space-x-2">
-                {adminAuth?.role === 'VIEW_ONLY' ? (
-                  <span className="hidden sm:inline-flex items-center space-x-1 px-2.5 py-1 rounded-xl bg-[#FAF9F6] text-[#3F3F3A] border border-[#E7E5DE] text-xs font-semibold">
-                    <Eye className="w-3.5 h-3.5 text-[#71716A]" />
-                    <span>{adminAuth?.staffName || 'Assistant Manager'}</span>
-                  </span>
-                ) : (
-                  <span className="hidden sm:inline-flex items-center space-x-1 px-2.5 py-1 rounded-xl bg-[#FAF9F6] text-[#18181B] border border-[#E7E5DE] text-xs font-semibold">
-                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-                    <span>Manager</span>
-                  </span>
-                )}
                 <button
                   onClick={() => setView('staff')}
                   className="px-3.5 py-1.5 rounded-xl bg-[#18181B] hover:bg-[#27272A] text-xs font-semibold text-white shadow-xs transition active:scale-95 cursor-pointer"

@@ -741,7 +741,7 @@ export default function KioskPortalScreen({
                 >
                   <Quote className="w-2.5 h-2.5 text-[#71716A] shrink-0 mt-0.5" />
                   <span className="leading-tight">"{staffBio}"</span>
-                  <Pencil className="w-2.5 h-2.5 text-[#A1A1AA] group-hover:text-[#18181B] opacity-0 group-hover:opacity-100 transition shrink-0 ml-1" />
+                  <Pencil className="w-2.5 h-2.5 text-[#71716A] group-hover:text-[#18181B] opacity-0 group-hover:opacity-100 transition shrink-0 ml-1" />
                 </div>
               ) : (
                 <button
@@ -749,7 +749,7 @@ export default function KioskPortalScreen({
                   onClick={() => setBioModalOpen(true)}
                   className="mt-0.5 text-[10.5px] text-[#71716A] hover:text-[#18181B] transition flex items-center gap-1 font-medium cursor-pointer"
                 >
-                  <Quote className="w-2.5 h-2.5 text-[#A1A1AA]" />
+                  <Quote className="w-2.5 h-2.5 text-[#71716A]" />
                   <span>+ Tulis bio singkat profil kamu</span>
                 </button>
               )}
@@ -984,7 +984,7 @@ export default function KioskPortalScreen({
               disabled={Boolean(activeShift)}
               className={`w-full px-4 py-3.5 rounded-xl flex items-center justify-between text-xs font-semibold transition ${
                 activeShift
-                  ? 'bg-[#FAF9F6] text-[#8E8E86] border border-[#E7E5DE] cursor-not-allowed'
+                  ? 'bg-[#FAF9F6] text-[#6B6B64] border border-[#E7E5DE] cursor-not-allowed'
                   : 'force-white-text bg-gradient-to-b from-[#1F2937] to-[#111827] hover:from-[#273446] hover:to-[#161F2E] !text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_6px_18px_-4px_rgba(17,24,39,0.35)] active:scale-[0.98] cursor-pointer'
               }`}
             >
@@ -1008,7 +1008,7 @@ export default function KioskPortalScreen({
               disabled={!canClickBreak}
               className={`w-full px-4 py-2.5 rounded-xl flex items-center justify-between text-xs font-semibold transition border ${
                 !canClickBreak
-                  ? 'bg-[#FAF9F6] text-[#A1A1AA] border-[#EFECE4] cursor-not-allowed'
+                  ? 'bg-[#FAF9F6] text-[#6B6B64] border-[#EFECE4] cursor-not-allowed'
                   : isOnBreak
                   ? 'bg-amber-500 hover:bg-amber-600 text-white border-amber-500 shadow-sm cursor-pointer animate-pulse'
                   : 'bg-[#FAF9F6] hover:bg-[#F3F2ED] text-[#18181B] border-[#E7E5DE] cursor-pointer active:scale-[0.98]'
@@ -1054,7 +1054,7 @@ export default function KioskPortalScreen({
             >
               <span className="flex items-center gap-2.5 min-w-0">
                 {checkoutLock.locked || !activeShift ? (
-                  <Lock className="w-4 h-4 shrink-0 text-[#A1A1AA]" />
+                  <Lock className="w-4 h-4 shrink-0 text-[#71716A]" />
                 ) : (
                   <LogOut className="w-4 h-4 shrink-0" />
                 )}
@@ -1128,24 +1128,40 @@ export default function KioskPortalScreen({
             4. GROUPED ACTION HUB (Clean Hairline List)
            ========================================================= */}
         <div className="bg-white border border-[#E7E5DE] rounded-2xl overflow-hidden divide-y divide-[#EFECE4] shadow-[0_1px_2px_rgba(20,20,19,0.04)]">
-          {/* D3. SARAN, MASUKAN & IDE */}
-          {onOpenSuggestionModal && (
-            <button
-              type="button"
-              onClick={onOpenSuggestionModal}
-              className="w-full px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#FAF9F6] transition text-left cursor-pointer"
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="w-8 h-8 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0">
-                  <Lightbulb className="w-4 h-4" />
-                </div>
-                <div className="min-w-0">
-                  <div className="text-xs font-semibold text-[#18181B]">Saran, Masukan &amp; Ide</div>
-                </div>
+          <div className="px-4 py-2 bg-[#FAF9F6] text-[10px] font-black uppercase tracking-wider text-[#71716A]">Kehadiran &amp; Pengajuan</div>
+
+          {/* E. PENGAJUAN & ABSEN LEMBUR */}
+          <button
+            type="button"
+            onClick={onOpenOvertimeModal}
+            className={`w-full px-4 py-3 flex items-center justify-between gap-3 transition text-left cursor-pointer ${
+              activeOvertime ? 'bg-violet-50/70 hover:bg-violet-50' : 'hover:bg-[#FAF9F6]'
+            }`}
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
+                activeOvertime ? 'bg-violet-600 text-white' : 'bg-violet-100 text-violet-700'
+              }`}>
+                <Clock className="w-4 h-4" />
               </div>
-              <span className="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 text-[10.5px] font-semibold shrink-0">+Poin</span>
-            </button>
-          )}
+              <div className="min-w-0">
+                <div className="text-xs font-semibold text-[#18181B] flex items-center gap-1.5">
+                  <span>{activeOvertime ? 'Lembur Sedang Berjalan' : 'Pengajuan Lembur'}</span>
+                  {activeOvertime && (
+                    <span className="px-1.5 py-0.5 rounded bg-violet-600 text-white text-[9px] font-bold">LIVE</span>
+                  )}
+                </div>
+                {activeOvertime && (
+                  <div className="text-[11px] text-[#71716A] truncate">
+                    Mulai {activeOvertime.start_time_hm} WITA • Ketuk untuk selesai
+                  </div>
+                )}
+              </div>
+            </div>
+            <span className="text-xs font-medium text-[#71716A] shrink-0">{activeOvertime ? 'Selesai →' : '→'}</span>
+          </button>
+
+          <div className="px-4 py-2 bg-[#FAF9F6] text-[10px] font-black uppercase tracking-wider text-[#71716A]">Tim</div>
 
           {/* C2. JADWAL ROSTER & CAPTAIN ROSTER */}
           {onOpenRosterModal && (staff?.is_captain || (!String(staff?.division || '').toLowerCase().includes('management') && !String(staff?.role || '').toLowerCase().includes('view only'))) && (
@@ -1232,36 +1248,26 @@ export default function KioskPortalScreen({
             </button>
           )}
 
-          {/* E. PENGAJUAN & ABSEN LEMBUR */}
-          <button
-            type="button"
-            onClick={onOpenOvertimeModal}
-            className={`w-full px-4 py-3 flex items-center justify-between gap-3 transition text-left cursor-pointer ${
-              activeOvertime ? 'bg-violet-50/70 hover:bg-violet-50' : 'hover:bg-[#FAF9F6]'
-            }`}
-          >
-            <div className="flex items-center gap-3 min-w-0">
-              <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
-                activeOvertime ? 'bg-violet-600 text-white' : 'bg-violet-100 text-violet-700'
-              }`}>
-                <Clock className="w-4 h-4" />
-              </div>
-              <div className="min-w-0">
-                <div className="text-xs font-semibold text-[#18181B] flex items-center gap-1.5">
-                  <span>{activeOvertime ? 'Lembur Sedang Berjalan' : 'Pengajuan Lembur'}</span>
-                  {activeOvertime && (
-                    <span className="px-1.5 py-0.5 rounded bg-violet-600 text-white text-[9px] font-bold">LIVE</span>
-                  )}
+          <div className="px-4 py-2 bg-[#FAF9F6] text-[10px] font-black uppercase tracking-wider text-[#71716A]">Lainnya</div>
+
+          {/* D3. SARAN, MASUKAN & IDE */}
+          {onOpenSuggestionModal && (
+            <button
+              type="button"
+              onClick={onOpenSuggestionModal}
+              className="w-full px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#FAF9F6] transition text-left cursor-pointer"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-8 h-8 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0">
+                  <Lightbulb className="w-4 h-4" />
                 </div>
-                {activeOvertime && (
-                  <div className="text-[11px] text-[#71716A] truncate">
-                    Mulai {activeOvertime.start_time_hm} WITA • Ketuk untuk selesai
-                  </div>
-                )}
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold text-[#18181B]">Saran, Masukan &amp; Ide</div>
+                </div>
               </div>
-            </div>
-            <span className="text-xs font-medium text-[#71716A] shrink-0">{activeOvertime ? 'Selesai →' : '→'}</span>
-          </button>
+              <span className="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 text-[10.5px] font-semibold shrink-0">+Poin</span>
+            </button>
+          )}
 
           {/* A. LAPOR INTEGRITAS */}
           <button

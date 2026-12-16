@@ -628,7 +628,7 @@ export default function TeamMomentsView({
                   onClick={() => fileInputRef.current?.click()}
                   className={`px-3 py-1.5 rounded-full text-xs font-semibold border flex items-center gap-1.5 transition ${
                     remainingPhotos <= 0
-                      ? 'bg-[#FAF9F6] text-[#A1A1AA] border-[#EFECE4] cursor-not-allowed'
+                      ? 'bg-[#FAF9F6] text-[#6B6B64] border-[#EFECE4] cursor-not-allowed'
                       : 'bg-[#FAF9F6] hover:bg-[#F3F2ED] text-[#18181B] border-[#E7E5DE] cursor-pointer'
                   }`}
                 >

@@ -28,25 +28,51 @@ const MasterSettingsTab = lazyWithRetry(() => import('./MasterSettingsTab'));
 import ManagerOverviewView from './ManagerOverviewView';
 const ManagerStaffDirectoryView = lazyWithRetry(() => import('./ManagerStaffDirectoryView'));
 import '../../styles/managerMockup.css';
-import { getShifts, getStats, getShiftSchedules, getStaffList, getLeaveRequests, getAnnouncements, getAnnouncementReaders, getPoints, getStaffDayAdjustments, subscribeRealtimeEvents, sendPresenceHeartbeat, authorizeEarlyCheckout, getManagerOvertimeLogs, createManagerOvertimeLog, getRosterSwaps, getPendingRosterApprovals, getRosterAudit, getStaffReports, getAdminStaffSuggestions, getManagerStaffBiodata, getSettings, getRosterWeek, getAdminStaffList, getStaffAuditTrail, getBreakAuthCode, triggerShiftReminders } from '../../utils/api';
+import { getShifts, getShiftSchedules, getStaffList, getLeaveRequests, getAnnouncements, getAnnouncementReaders, getPoints, getStaffDayAdjustments, subscribeRealtimeEvents, sendPresenceHeartbeat, authorizeEarlyCheckout, getManagerOvertimeLogs, createManagerOvertimeLog, getRosterSwaps, getPendingRosterApprovals, getRosterAudit, getStaffReports, getAdminStaffSuggestions, getManagerStaffBiodata, getSettings, getRosterWeek, getAdminStaffList, getStaffAuditTrail, getBreakAuthCode, triggerShiftReminders } from '../../utils/api';
 import { getOperationalDateYMD, getOperationalYesterdayYMD, getWitaDateYMD, getAppNow, formatWitaDateTime, formatWitaTimeOnly, formatDuration } from '../../utils/time';
 import { resolveShift, computeShiftLateMinutes } from '../../utils/shiftResolver';
 import { readManagerCache, writeManagerCache, getManagerCacheStats } from '../../utils/managerLocalCache';
 import { showToast } from '../Common/Toast';
-import { LayoutDashboard, Users, Clock, Radio, Building2, Sparkles, Eye, ShieldAlert, Trophy, FileText, Megaphone, Activity, Award, Unlock, AlertCircle, Star, RefreshCw, Timer, FileSpreadsheet, X, Calendar, ArrowLeftRight, TrendingUp, ChevronDown, ChevronUp, Sliders, Menu, HardDriveDownload, Printer, Bell } from 'lucide-react';
+import { LayoutDashboard, Users, Clock, Radio, Building2, Sparkles, Eye, ShieldAlert, Trophy, FileText, Megaphone, Activity, Award, Unlock, AlertCircle, Star, RefreshCw, Timer, FileSpreadsheet, X, Calendar, ArrowLeftRight, TrendingUp, ChevronDown, ChevronUp, Sliders, Menu, HardDriveDownload, Printer, Bell, MoreHorizontal } from 'lucide-react';
+
+const MANAGER_UI_STORAGE_KEY = 'manager_ui_state';
+
+function readManagerUiState(isReadOnly, isStrictViewOnly) {
+  const fallback = { activeTab: 'OVERVIEW', staffHubTab: 'DIRECTORY', rosterHubTab: 'ROSTER', auditHubTab: 'LOG', settingsHubTab: 'MASTER' };
+  try {
+    const raw = localStorage.getItem(MANAGER_UI_STORAGE_KEY);
+    if (!raw) return fallback;
+    const saved = JSON.parse(raw);
+    const allowedTabs = ['OVERVIEW', 'STAFF', 'ROSTER', 'AUDIT', 'LEAVE', 'OVERTIME', 'POINT', 'REPORTS', 'TOILET', 'QUIZ', 'ANALYTICS', 'SETTINGS'];
+    let activeTab = allowedTabs.includes(saved.activeTab) ? saved.activeTab : 'OVERVIEW';
+    if (isReadOnly && (activeTab === 'SETTINGS' || activeTab === 'ANALYTICS')) activeTab = 'OVERVIEW';
+    if (isStrictViewOnly && activeTab === 'ANALYTICS') activeTab = 'OVERVIEW';
+    let staffHubTab = ['DIRECTORY', 'JEJAK'].includes(saved.staffHubTab) ? saved.staffHubTab : 'DIRECTORY';
+    if (!isReadOnly && saved.staffHubTab === 'MANAGE') staffHubTab = 'MANAGE';
+    const rosterHubTab = ['SUMMARY', 'ROSTER', 'PENDING_APPROVALS', 'BRIEFING', 'AUDIT', 'SWAPS'].includes(saved.rosterHubTab) ? saved.rosterHubTab : 'ROSTER';
+    const auditHubTab = saved.auditHubTab === 'LATE' ? 'LATE' : 'LOG';
+    let settingsHubTab = ['MASTER', 'SCHEDULES', 'SYSTEM'].includes(saved.settingsHubTab) ? saved.settingsHubTab : 'MASTER';
+    if (isStrictViewOnly && settingsHubTab === 'MASTER') settingsHubTab = 'SCHEDULES';
+    return { activeTab, staffHubTab, rosterHubTab, auditHubTab, settingsHubTab };
+  } catch {
+    return fallback;
+  }
+}
 
 export default function ManagerDashboard({ venueSettings, refreshSettings, adminAuth, isReadOnly = false, onOpenLeaderboard }) {
   const isStrictViewOnly = Boolean(adminAuth?.strictViewOnly);
-  // Tabs: 'OVERVIEW' | 'STAFF_DIRECTORY' | 'STAFF_TRAIL' | 'AUDIT' | 'SCHEDULES' | 'STAFF' | 'TOILET' ...
-  const [activeTab, setActiveTab] = useState('OVERVIEW');
-  const [staffHubTab, setStaffHubTab] = useState('DIRECTORY');
-  const [rosterHubTab, setRosterHubTab] = useState('ROSTER');
-  const [auditHubTab, setAuditHubTab] = useState('LOG');
-  const [settingsHubTab, setSettingsHubTab] = useState('MASTER');
+  const [persistedUi] = useState(() => readManagerUiState(isReadOnly, isStrictViewOnly));
+  const [activeTab, setActiveTab] = useState(persistedUi.activeTab);
+  const [staffHubTab, setStaffHubTab] = useState(persistedUi.staffHubTab);
+  const [rosterHubTab, setRosterHubTab] = useState(persistedUi.rosterHubTab);
+  const [auditHubTab, setAuditHubTab] = useState(persistedUi.auditHubTab);
+  const [settingsHubTab, setSettingsHubTab] = useState(persistedUi.settingsHubTab);
   const [auditInitialStaff, setAuditInitialStaff] = useState(null);
-  const [visitedTabs, setVisitedTabs] = useState(() => new Set(['OVERVIEW', 'AUDIT']));
+  const [visitedTabs, setVisitedTabs] = useState(() => new Set(['OVERVIEW', persistedUi.activeTab]));
   const loadDataSeqRef = useRef(0);
+  const loadDataRef = useRef(null);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [mobileActionsOpen, setMobileActionsOpen] = useState(false);
   const [directoryStaffList, setDirectoryStaffList] = useState([]);
   const [cachingAll, setCachingAll] = useState(false);
   const [cacheProgressText, setCacheProgressText] = useState('');
@@ -90,9 +116,14 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
     });
   }, [activeTab]);
 
+  useEffect(() => {
+    try {
+      localStorage.setItem(MANAGER_UI_STORAGE_KEY, JSON.stringify({ activeTab, staffHubTab, rosterHubTab, auditHubTab, settingsHubTab }));
+    } catch {}
+  }, [activeTab, staffHubTab, rosterHubTab, auditHubTab, settingsHubTab]);
+
   const [shifts, setShifts] = useState([]);
   const [schedules, setSchedules] = useState([]);
-  const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
   const [isExporting, setIsExporting] = useState(false);
   const [pendingLeaveCount, setPendingLeaveCount] = useState(0);
@@ -186,14 +217,6 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
     } finally {
       setEarlySubmitting(false);
     }
-  };
-
-  const [density, setDensity] = useState(() => {
-    try { return localStorage.getItem('dashboard_density') || 'compact'; } catch { return 'compact'; }
-  });
-  const handleToggleDensity = (mode) => {
-    setDensity(mode);
-    try { localStorage.setItem('dashboard_density', mode); } catch {}
   };
 
   const departments = [
@@ -306,7 +329,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
   // Listen to global Master Refresh button (refreshes all data in-place without logout/reload)
   useEffect(() => {
     const onMasterRefresh = () => {
-      loadData();
+      loadDataRef.current?.();
       loadSchedules();
       loadPendingLeaveCount();
       loadPendingPointsCount();
@@ -386,7 +409,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
         adjMonthKeys.push(currentMonthKey);
       }
 
-      const [shiftsData, statsData, staffListData, leaveData, otRes, ptData, auditTodayRes, adjResults] = await Promise.all([
+      const [shiftsData, staffListData, leaveData, otRes, ptData, auditTodayRes, adjResults] = await Promise.all([
         getShifts({
           startDate,
           endDate,
@@ -395,7 +418,6 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
           flagFilter,
           search
         }),
-        getStats(),
         getStaffList('ALL').catch(() => []),
         getLeaveRequests({}).catch(() => []),
         getManagerOvertimeLogs().catch(() => ({ logs: [] })),
@@ -591,7 +613,6 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
       const cleanAdj = (adjResults || []).flatMap((r) => (Array.isArray(r) ? r : (r?.adjustments || [])));
 
       setShifts(shiftsData || []);
-      setStats(statsData);
       setHodAuditData({
         staffList: Array.isArray(staffListData) ? staffListData : (staffListData?.staff || []),
         leaveRequests: cleanLeave,
@@ -612,6 +633,8 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
       }
     }
   };
+
+  loadDataRef.current = loadData;
 
   useEffect(() => {
     loadData();
@@ -973,7 +996,6 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
   };
 
   const handleGlobalRefresh = () => {
-    loadData();
     window.dispatchEvent(new CustomEvent('app:master-refresh', { detail: { ts: Date.now() } }));
   };
 
@@ -1255,7 +1277,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                       {getOperationalDateYMD()} · LuckyCat &amp; JP Karaoke
                     </div>
                   </div>
-                  <div className="mc-top-right">
+                  <div className="mc-top-right relative">
                     <span className="mc-chip hidden sm:inline-flex">
                       <span className="dotg" />
                       Live · {shifts.filter((s) => !(s.checkout_time || s.check_out_time)).length} bertugas
@@ -1284,6 +1306,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                       <option value="LuckyCat">LuckyCat</option>
                       <option value="JP Karaoke">JP Karaoke</option>
                     </select>
+                    <div className="hidden sm:contents">
                     <button
                       type="button"
                       onClick={handleCacheAllManagerData}
@@ -1318,6 +1341,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                       <Megaphone className="w-3.5 h-3.5" />
                       <span className="hidden md:inline">Pengumuman</span>
                     </button>
+                    </div>
                     <button
                       type="button"
                       onClick={handleGlobalRefresh}
@@ -1326,6 +1350,50 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                     >
                       <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
                     </button>
+                    <div className="relative sm:hidden">
+                      <button
+                        type="button"
+                        onClick={() => setMobileActionsOpen((v) => !v)}
+                        className="mc-iconbtn"
+                        title="Aksi lainnya"
+                        aria-label="Aksi lainnya"
+                      >
+                        <MoreHorizontal className="w-4 h-4" />
+                      </button>
+                      {mobileActionsOpen && (
+                        <>
+                          <button type="button" aria-hidden="true" tabIndex={-1} className="fixed inset-0 z-40 cursor-default" onClick={() => setMobileActionsOpen(false)} />
+                          <div className="absolute right-0 top-full mt-2 z-50 w-60 rounded-2xl border border-[#E6E8EC] bg-white p-2 shadow-xl space-y-1">
+                            <button
+                              type="button"
+                              onClick={() => { setMobileActionsOpen(false); handleCacheAllManagerData(); }}
+                              disabled={cachingAll}
+                              className="w-full flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-bold text-[#0A5C44] hover:bg-[#E7F4EF] cursor-pointer disabled:opacity-60"
+                            >
+                              <HardDriveDownload className="w-4 h-4 shrink-0" />
+                              <span>{cachingAll ? `Cache ${cacheProgressText}` : `Cache All (${cacheSizeLabel})`}</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => { setMobileActionsOpen(false); handleOpenExportModal(); }}
+                              disabled={isExporting}
+                              className="w-full flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-bold text-[#3D434D] hover:bg-[#F4F5F7] cursor-pointer disabled:opacity-60"
+                            >
+                              <FileSpreadsheet className="w-4 h-4 shrink-0" />
+                              <span>{isExporting ? 'Menyiapkan…' : 'Export Excel'}</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => { setMobileActionsOpen(false); setAnnouncementInitialTab('LIST'); setAnnouncementsModalOpen(true); }}
+                              className="w-full flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-bold text-[#3D434D] hover:bg-[#F4F5F7] cursor-pointer"
+                            >
+                              <Megaphone className="w-4 h-4 shrink-0" />
+                              <span>Pengumuman</span>
+                            </button>
+                          </div>
+                        </>
+                      )}
+                    </div>
                   </div>
                 </header>
 
@@ -1434,6 +1502,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                   )}
 
         {/* Tab: AUDIT hub (Log Shift | Review Keterlambatan) */}
+        {visitedTabs.has('AUDIT') && (
         <div className={activeTab === 'AUDIT' ? 'space-y-4 block' : 'hidden'}>
           <div className="flex flex-wrap items-center gap-2">
             <button
@@ -2018,7 +2087,6 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                 schedules={schedules}
                 readersSet={announcementCompliance?.readersSet}
                 hasActiveAnnouncement={Boolean(activeAnnouncement)}
-                density={density}
                 onInspectPhoto={(shift, type) => setInspectData({ shift, type })}
                 onReviewLate={isStrictViewOnly ? undefined : (shift) => setLateReviewShift(shift)}
                 onAuthorizeEarlyCheckout={isStrictViewOnly ? undefined : handleOpenEarlyCheckoutModal}
@@ -2064,6 +2132,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
             />
           )}
         </div>
+        )}
 
         {/* Tab 2: TOILET (Preserved in DOM for instant 0ms switching) */}
         {visitedTabs.has('TOILET') && (
@@ -2108,7 +2177,19 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
 
         {/* Tab 6: QUIZ (Preserved in DOM for instant 0ms switching) */}
         {visitedTabs.has('QUIZ') && (
-          <div className={activeTab === 'QUIZ' ? 'block' : 'hidden'}>
+          <div className={activeTab === 'QUIZ' ? 'space-y-4 block' : 'hidden'}>
+            {onOpenLeaderboard && (
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => onOpenLeaderboard()}
+                  className="px-3.5 py-2 rounded-xl bg-white border border-[#E6E8EC] text-[#3D434D] text-xs font-bold flex items-center gap-1.5 cursor-pointer hover:border-[#18181B]/50 transition"
+                >
+                  <Trophy className="w-3.5 h-3.5 text-amber-500" />
+                  <span>Leaderboard Bonus</span>
+                </button>
+              </div>
+            )}
             <QuizLeaderboardTab adminAuth={adminAuth} globalVenue={venue} />
           </div>
         )}
@@ -2225,16 +2306,6 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                     <AlertCircle className="w-3.5 h-3.5" />
                     <span>Reset Leaderboard / Wipe Data</span>
                   </button>
-                  {onOpenLeaderboard && (
-                    <button
-                      type="button"
-                      onClick={() => onOpenLeaderboard()}
-                      className="px-3.5 py-2 rounded-xl bg-white border border-[#E6E8EC] text-[#3D434D] text-xs font-bold flex items-center gap-1.5 cursor-pointer hover:border-[#18181B]/50 transition"
-                    >
-                      <Trophy className="w-3.5 h-3.5 text-amber-500" />
-                      <span>Leaderboard Bonus</span>
-                    </button>
-                  )}
                 </div>
                 <MonitoringAuditTab adminAuth={adminAuth} isReadOnly={isStrictViewOnly || isReadOnly} globalVenue={venue} />
               </div>
