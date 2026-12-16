@@ -298,7 +298,9 @@ export default function ManagerStaffTrailView({
         desc: selectedShift.break_duration_minutes ? `Durasi ${selectedShift.break_duration_minutes} menit` : 'Sedang istirahat',
         photo: selectedShift.break_start_photo,
         photoType: 'break_start',
-        chips: []
+        chips: [
+          selectedShift.break_start_authorized_by ? `ACC: ${selectedShift.break_start_authorized_by}` : null
+        ].filter(Boolean)
       });
     }
     if (selectedShift.break_end_time) {
@@ -310,7 +312,9 @@ export default function ManagerStaffTrailView({
         desc: 'Istirahat selesai',
         photo: selectedShift.break_end_photo,
         photoType: 'break_end',
-        chips: []
+        chips: [
+          selectedShift.break_end_authorized_by ? `ACC: ${selectedShift.break_end_authorized_by}` : null
+        ].filter(Boolean)
       });
     }
 

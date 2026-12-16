@@ -31,6 +31,7 @@ import {
   Star,
   Lightbulb
 } from 'lucide-react';
+import { getBreakAuthCode } from '../../utils/api';
 import {
   getAppNow,
   formatWitaTimeOnly,
@@ -54,6 +55,55 @@ import StreakAvatar from '../Common/StreakAvatar';
 import { getStreakTier, isVipStaff } from '../../utils/streakFrames';
 
 const MOOD_EMOJIS = ['😊', '🔥', '😐', '😴', '😮‍💨', '😢', '😡', '💔'];
+
+function BreakAuthGeneratorCard({ staffId }) {
+  const [info, setInfo] = useState(null);
+
+  useEffect(() => {
+    if (!staffId) return;
+    let active = true;
+    const load = () => {
+      getBreakAuthCode({ staffId })
+        .then((res) => {
+          if (active) setInfo(res?.authorized ? res : null);
+        })
+        .catch(() => {});
+    };
+    load();
+    const timer = setInterval(() => {
+      setInfo((prev) => {
+        if (!prev) return prev;
+        if (prev.validForSec <= 1) {
+          load();
+          return prev;
+        }
+        return { ...prev, validForSec: prev.validForSec - 1 };
+      });
+    }, 1000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [staffId]);
+
+  if (!info?.authorized || !info?.code) return null;
+
+  return (
+    <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-3.5 flex items-center justify-between gap-3">
+      <div>
+        <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-900">
+          Kode Break Saat Ini (Otorisator)
+        </div>
+        <div className="text-[11px] text-emerald-700 mt-0.5">
+          Berlaku 60 detik · Sisa <span className="font-mono font-bold">{info.validForSec}s</span>
+        </div>
+      </div>
+      <div className="px-3.5 py-1.5 rounded-xl bg-white border border-emerald-300 font-mono text-lg font-black tracking-[0.25em] text-emerald-900">
+        {info.code}
+      </div>
+    </div>
+  );
+}
 
 function cropImageToSquareBase64(file, targetSize = 480) {
   return new Promise((resolve, reject) => {
@@ -1067,6 +1117,11 @@ export default function KioskPortalScreen({
             </button>
           </div>
         </section>
+
+        {/* Dynamic 60s Break Auth Code Card (Visible ONLY to authorized staff & Management) */}
+        {(() => {
+          return <BreakAuthGeneratorCard staffId={staff?.id} />;
+        })()}
 
         {/* Face mismatch notice removed */}
         {false && activeShift && ((activeShift.flags || []).includes('FLAG_FACE_MISMATCH') || activeShift.face_recog_status === 'MISMATCH') && (

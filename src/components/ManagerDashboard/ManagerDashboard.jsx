@@ -32,7 +32,7 @@ import ManagerStaffDirectoryView from './ManagerStaffDirectoryView';
 import ManagerStaffTrailView from './ManagerStaffTrailView';
 import '../../styles/managerMockup.css';
 import { exportMonthlyPayrollReport, exportTimesheetToExcel } from '../../utils/excelExport';
-import { getShifts, getStats, getShiftSchedules, getStaffList, getLeaveRequests, getAnnouncements, getAnnouncementReaders, getPoints, getStaffDayAdjustments, subscribeRealtimeEvents, sendPresenceHeartbeat, authorizeEarlyCheckout, getManagerOvertimeLogs, createManagerOvertimeLog, getRosterSwaps, getPendingRosterApprovals, getRosterAudit, getStaffReports, getAdminStaffSuggestions, getManagerStaffBiodata, getSettings, getRosterWeek, getAdminStaffList, getStaffAuditTrail } from '../../utils/api';
+import { getShifts, getStats, getShiftSchedules, getStaffList, getLeaveRequests, getAnnouncements, getAnnouncementReaders, getPoints, getStaffDayAdjustments, subscribeRealtimeEvents, sendPresenceHeartbeat, authorizeEarlyCheckout, getManagerOvertimeLogs, createManagerOvertimeLog, getRosterSwaps, getPendingRosterApprovals, getRosterAudit, getStaffReports, getAdminStaffSuggestions, getManagerStaffBiodata, getSettings, getRosterWeek, getAdminStaffList, getStaffAuditTrail, getBreakAuthCode } from '../../utils/api';
 import { getOperationalDateYMD, getOperationalYesterdayYMD, getWitaDateYMD, getAppNow, formatWitaDateTime, formatWitaTimeOnly, formatDuration } from '../../utils/time';
 import { resolveShift, computeShiftLateMinutes } from '../../utils/shiftResolver';
 import { readManagerCache, writeManagerCache, getManagerCacheStats } from '../../utils/managerLocalCache';
@@ -50,6 +50,33 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
   const [cachingAll, setCachingAll] = useState(false);
   const [cacheProgressText, setCacheProgressText] = useState('');
   const [cacheSizeLabel, setCacheSizeLabel] = useState(() => getManagerCacheStats().label);
+  const [mgrBreakCode, setMgrBreakCode] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+    const fetchCode = () => {
+      getBreakAuthCode({ role: 'manager', pin: adminAuth?.pin })
+        .then((res) => {
+          if (active && res?.authorized) setMgrBreakCode(res);
+        })
+        .catch(() => {});
+    };
+    fetchCode();
+    const timer = setInterval(() => {
+      setMgrBreakCode((prev) => {
+        if (!prev) return prev;
+        if (prev.validForSec <= 1) {
+          fetchCode();
+          return prev;
+        }
+        return { ...prev, validForSec: prev.validForSec - 1 };
+      });
+    }, 1000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [adminAuth?.pin]);
   const [pendingSwapsCount, setPendingSwapsCount] = useState(0);
   const [pendingRosterCount, setPendingRosterCount] = useState(0);
   const [onDutyExpanded, setOnDutyExpanded] = useState(false);
@@ -1176,6 +1203,16 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                       <span className="dotg" />
                       Live · {shifts.filter((s) => !(s.checkout_time || s.check_out_time)).length} bertugas
                     </span>
+                    {mgrBreakCode?.code && (
+                      <span
+                        className="mc-chip"
+                        style={{ background: '#E7F4EF', borderColor: '#CBE7DB', color: '#0A5C44' }}
+                        title="Kode PIN dinamis 60 detik untuk otorisasi Mulai & Selesai Istirahat staf"
+                      >
+                        PIN Break: <strong className="mc-num text-xs">{mgrBreakCode.code}</strong>
+                        <span className="mc-num text-[10px] opacity-75">({mgrBreakCode.validForSec}s)</span>
+                      </span>
+                    )}
                     <select
                       value={venue}
                       onChange={(e) => setVenue(e.target.value)}

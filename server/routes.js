@@ -1,4 +1,5 @@
 import express from 'express';
+import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { db, getSetting, setSetting, uploadsDir } from './db.js';
@@ -2272,6 +2273,21 @@ router.post('/staff/:id/biometrics', async (req, res) => {
   }
   if (!staff) return res.status(404).json({ error: 'Karyawan tidak ditemukan.' });
 
+  let breakStartAuthorizedBy = null;
+  const breakCfg = await getBreakAuthSettings();
+  if (staffRequiresBreakAuth(staff, breakCfg)) {
+    const check = await verifyBreakAuthCode(breakAuthCode, breakCfg);
+    if (!check.valid) {
+      const { authorizerText } = await resolveBreakAuthorizers(breakCfg);
+      return res.status(403).json({
+        error: `PIN dinamis diperlukan. Minta PIN istirahat ke ${authorizerText}.`,
+        requiresBreakAuth: true,
+        authorizerText
+      });
+    }
+    breakStartAuthorizedBy = check.authorizerName;
+  }
+
   try {
     const photoUrl = await savePhoto(photoBase64, `biometric_${staff.id}`);
     if (!photoUrl) {
@@ -2358,6 +2374,21 @@ router.get('/staff/:id/attendance-history', async (req, res) => {
     staff = db.prepare('SELECT * FROM staff WHERE id = ? OR uuid = ?').get(id, id);
   }
   if (!staff) return res.status(404).json({ error: 'Karyawan tidak ditemukan.' });
+
+  let breakStartAuthorizedBy = null;
+  const breakCfg = await getBreakAuthSettings();
+  if (staffRequiresBreakAuth(staff, breakCfg)) {
+    const check = await verifyBreakAuthCode(breakAuthCode, breakCfg);
+    if (!check.valid) {
+      const { authorizerText } = await resolveBreakAuthorizers(breakCfg);
+      return res.status(403).json({
+        error: `PIN dinamis diperlukan. Minta PIN istirahat ke ${authorizerText}.`,
+        requiresBreakAuth: true,
+        authorizerText
+      });
+    }
+    breakStartAuthorizedBy = check.authorizerName;
+  }
 
   const staffUuid = staff.uuid || staff.id;
   const staffCode = staff.id || staff.legacy_code;
@@ -2865,6 +2896,21 @@ router.post('/checkin', async (req, res) => {
   }
 
   if (!staff) return res.status(404).json({ error: 'Karyawan tidak ditemukan.' });
+
+  let breakStartAuthorizedBy = null;
+  const breakCfg = await getBreakAuthSettings();
+  if (staffRequiresBreakAuth(staff, breakCfg)) {
+    const check = await verifyBreakAuthCode(breakAuthCode, breakCfg);
+    if (!check.valid) {
+      const { authorizerText } = await resolveBreakAuthorizers(breakCfg);
+      return res.status(403).json({
+        error: `PIN dinamis diperlukan. Minta PIN istirahat ke ${authorizerText}.`,
+        requiresBreakAuth: true,
+        authorizerText
+      });
+    }
+    breakStartAuthorizedBy = check.authorizerName;
+  }
   if (!staff.is_active) return res.status(403).json({ error: 'Akun dinonaktifkan. Hubungi Manajer / HR.' });
   if (pin && staff.pin && staff.pin !== pin.trim()) return res.status(401).json({ error: 'PIN Rahasia salah.' });
 
@@ -3176,8 +3222,219 @@ router.post('/checkin', async (req, res) => {
 });
 
 // 11. Staff Start Break
+const DEFAULT_BREAK_AUTH_SETTINGS = {
+  enabled: true,
+  requiredDivisions: ['Server', 'Bar', 'Cashier'],
+  allowManagement: true,
+  authorizerStaffIds: []
+};
+
+async function getBreakAuthSettings() {
+  let raw = null;
+  if (isSupabaseConfigured) {
+    try {
+      raw = await cloudDb.getSetting(APP_SETTINGS_KEYS.BREAK_AUTH_SETTINGS);
+    } catch {}
+  }
+  if (!raw) {
+    try { raw = getSetting(APP_SETTINGS_KEYS.BREAK_AUTH_SETTINGS); } catch {}
+  }
+  const merged = { ...DEFAULT_BREAK_AUTH_SETTINGS, ...(raw && typeof raw === 'object' ? raw : {}) };
+  merged.enabled = merged.enabled !== false;
+  merged.allowManagement = merged.allowManagement !== false;
+  merged.requiredDivisions = Array.isArray(merged.requiredDivisions) ? merged.requiredDivisions : DEFAULT_BREAK_AUTH_SETTINGS.requiredDivisions;
+  merged.authorizerStaffIds = Array.isArray(merged.authorizerStaffIds) ? merged.authorizerStaffIds.map(String) : [];
+  return merged;
+}
+
+function computeBreakTotpCode(authorizerId, slot) {
+  const secret = process.env.ADMIN_PIN || process.env.SUPABASE_SERVICE_ROLE_KEY || 'jplc-break-totp-secret';
+  const digest = crypto.createHmac('sha256', secret).update(`${String(authorizerId)}:${slot}`).digest();
+  const num = ((digest[0] << 24) | (digest[1] << 16) | (digest[2] << 8) | digest[3]) >>> 0;
+  return String(num % 10000).padStart(4, '0');
+}
+
+async function resolveBreakAuthorizers(cfg) {
+  let allStaff = [];
+  if (isSupabaseConfigured) {
+    try { allStaff = await cloudDb.getStaff(); } catch {}
+  } else {
+    try { allStaff = db.prepare('SELECT * FROM staff WHERE is_active = 1').all(); } catch {}
+  }
+  const activeStaff = (allStaff || []).filter((s) => s.is_active !== false && s.is_active !== 0);
+  const selectedSet = new Set((cfg.authorizerStaffIds || []).map((x) => String(x).trim().toUpperCase()));
+  const list = [];
+
+  for (const s of activeStaff) {
+    const keys = [s.id, s.legacy_code, s.uuid].filter(Boolean).map((x) => String(x).trim().toUpperCase());
+    if (keys.some((k) => selectedSet.has(k))) {
+      list.push({ id: String(s.legacy_code || s.id), uuid: String(s.id), name: s.name });
+    }
+  }
+  if (cfg.allowManagement) {
+    list.push({ id: 'MANAGEMENT', uuid: 'MANAGEMENT', name: 'Team Management' });
+  }
+  const names = list.map((a) => a.name);
+  let authorizerText = 'Team Management';
+  if (names.length === 1) {
+    authorizerText = names[0];
+  } else if (names.length > 1) {
+    authorizerText = `${names.slice(0, -1).join(', ')}, atau ${names[names.length - 1]}`;
+  }
+  return { list, names, authorizerText };
+}
+
+function staffRequiresBreakAuth(staff, cfg) {
+  if (!cfg?.enabled || !staff) return false;
+  const venue = String(staff.venue || '').toLowerCase();
+  if (!venue.includes('luckycat')) return false;
+  const divLower = String(staff.division || staff.role || '').toLowerCase();
+  return (cfg.requiredDivisions || []).some((d) => divLower.includes(String(d).toLowerCase()));
+}
+
+async function verifyBreakAuthCode(inputCode, cfg) {
+  const clean = String(inputCode || '').trim();
+  if (!/^\d{4}$/.test(clean)) return { valid: false };
+  const { list } = await resolveBreakAuthorizers(cfg);
+  const currentSlot = Math.floor(Date.now() / 60000);
+  for (const auth of list) {
+    const candidates = [auth.id, auth.uuid].filter(Boolean);
+    for (const aid of candidates) {
+      if (computeBreakTotpCode(aid, currentSlot) === clean || computeBreakTotpCode(aid, currentSlot - 1) === clean) {
+        return { valid: true, authorizerId: auth.id, authorizerName: auth.name };
+      }
+    }
+  }
+  return { valid: false };
+}
+
+async function mergeAttendanceNotes(attendanceId, patchObj) {
+  if (!isSupabaseConfigured || !attendanceId || !patchObj) return;
+  try {
+    const { data } = await supabase.from('attendance_logs').select('notes').eq('id', attendanceId).maybeSingle();
+    let parsed = {};
+    try { parsed = typeof data?.notes === 'string' ? JSON.parse(data.notes || '{}') : (data?.notes || {}); } catch {}
+    const nextNotes = JSON.stringify({ ...parsed, ...patchObj });
+    await supabase.from('attendance_logs').update({ notes: nextNotes, updated_at: new Date().toISOString() }).eq('id', attendanceId);
+  } catch (e) {
+    console.warn('mergeAttendanceNotes error:', e.message);
+  }
+}
+
+router.get('/breaks/auth-config', async (req, res) => {
+  try {
+    const cfg = await getBreakAuthSettings();
+    const { names, authorizerText } = await resolveBreakAuthorizers(cfg);
+    res.json({
+      enabled: cfg.enabled,
+      requiredDivisions: cfg.requiredDivisions,
+      allowManagement: cfg.allowManagement,
+      authorizerStaffIds: cfg.authorizerStaffIds,
+      authorizerNames: names,
+      authorizerText
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.get('/breaks/auth-code', async (req, res) => {
+  try {
+    const { staffId, role } = req.query || {};
+    const cfg = await getBreakAuthSettings();
+    const nowSec = Math.floor(Date.now() / 1000);
+    const slot = Math.floor(nowSec / 60);
+    const validForSec = 60 - (nowSec % 60);
+
+    const adminPin = req.headers['x-admin-pin'] || req.query.pin;
+    if (role === 'manager' || adminPin) {
+      const auth = await verifyManagementAuth(adminPin);
+      if (auth.authorized) {
+        return res.json({
+          authorized: true,
+          authorizerId: 'MANAGEMENT',
+          authorizerName: auth.reviewerName || 'Team Management',
+          code: computeBreakTotpCode('MANAGEMENT', slot),
+          validForSec
+        });
+      }
+    }
+
+    if (staffId) {
+      let staff = null;
+      if (isSupabaseConfigured) {
+        const supa = await findStaffInSupabase(staffId);
+        if (supa) staff = { ...supa, id: supa.legacy_code || supa.id, uuid: supa.id };
+      }
+      if (!staff) {
+        try { staff = db.prepare('SELECT * FROM staff WHERE id = ? OR uuid = ?').get(staffId, staffId); } catch {}
+      }
+      if (staff) {
+        const keys = [staff.id, staff.legacy_code, staff.uuid].filter(Boolean).map((x) => String(x).trim().toUpperCase());
+        const selectedSet = new Set((cfg.authorizerStaffIds || []).map((x) => String(x).trim().toUpperCase()));
+        const isMgmt =
+          cfg.allowManagement &&
+          (String(staff.role || '').toLowerCase().includes('manager') ||
+            String(staff.division || '').toLowerCase().includes('management') ||
+            String(staff.role || '').toLowerCase() === 'supervisor');
+        if (keys.some((k) => selectedSet.has(k))) {
+          const aid = String(staff.legacy_code || staff.id);
+          return res.json({
+            authorized: true,
+            authorizerId: aid,
+            authorizerName: staff.name,
+            code: computeBreakTotpCode(aid, slot),
+            validForSec
+          });
+        }
+        if (isMgmt) {
+          return res.json({
+            authorized: true,
+            authorizerId: 'MANAGEMENT',
+            authorizerName: staff.name || 'Team Management',
+            code: computeBreakTotpCode('MANAGEMENT', slot),
+            validForSec
+          });
+        }
+      }
+    }
+
+    res.json({ authorized: false });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.get('/admin/break-auth-settings', async (req, res) => {
+  const pin = req.headers['x-admin-pin'] || req.query.pin;
+  const auth = await verifyManagementAuth(pin);
+  if (!auth.authorized) return res.status(403).json({ error: 'Akses ditolak.' });
+  const cfg = await getBreakAuthSettings();
+  const { names, authorizerText } = await resolveBreakAuthorizers(cfg);
+  res.json({ ...cfg, authorizerNames: names, authorizerText });
+});
+
+router.put('/admin/break-auth-settings', async (req, res) => {
+  const pin = req.headers['x-admin-pin'] || req.body?.pin;
+  const auth = await verifyManagementAuth(pin);
+  if (!auth.authorized) return res.status(403).json({ error: 'Akses ditolak.' });
+  const prev = await getBreakAuthSettings();
+  const next = {
+    enabled: req.body?.enabled !== undefined ? Boolean(req.body.enabled) : prev.enabled,
+    requiredDivisions: Array.isArray(req.body?.requiredDivisions) ? req.body.requiredDivisions : prev.requiredDivisions,
+    allowManagement: req.body?.allowManagement !== undefined ? Boolean(req.body.allowManagement) : prev.allowManagement,
+    authorizerStaffIds: Array.isArray(req.body?.authorizerStaffIds) ? req.body.authorizerStaffIds.map(String) : prev.authorizerStaffIds
+  };
+  try { setSetting(APP_SETTINGS_KEYS.BREAK_AUTH_SETTINGS, next); } catch {}
+  if (isSupabaseConfigured) {
+    await cloudDb.saveSetting(APP_SETTINGS_KEYS.BREAK_AUTH_SETTINGS, next, 'Pengaturan PIN Dinamis Otorisasi Istirahat');
+  }
+  const { names, authorizerText } = await resolveBreakAuthorizers(next);
+  res.json({ success: true, ...next, authorizerNames: names, authorizerText });
+});
+
 router.post('/break/start', async (req, res) => {
-  const { shiftId, staffId, pin, photoBase64, timestamp, lat, lng } = req.body;
+  const { shiftId, staffId, pin, photoBase64, timestamp, lat, lng, breakAuthCode } = req.body;
 
   let staff = null;
   if (isSupabaseConfigured) {
@@ -3190,7 +3447,39 @@ router.post('/break/start', async (req, res) => {
     staff = db.prepare('SELECT * FROM staff WHERE id = ?').get(staffId);
   }
 
+  let breakEndAuthorizedBy = null;
+  if (staff) {
+    const breakCfg = await getBreakAuthSettings();
+    if (staffRequiresBreakAuth(staff, breakCfg)) {
+      const check = await verifyBreakAuthCode(breakAuthCode, breakCfg);
+      if (!check.valid) {
+        const { authorizerText } = await resolveBreakAuthorizers(breakCfg);
+        return res.status(403).json({
+          error: `PIN dinamis diperlukan. Minta PIN selesai istirahat ke ${authorizerText}.`,
+          requiresBreakAuth: true,
+          authorizerText
+        });
+      }
+      breakEndAuthorizedBy = check.authorizerName;
+    }
+  }
+
   if (!staff) return res.status(404).json({ error: 'Karyawan tidak ditemukan.' });
+
+  let breakStartAuthorizedBy = null;
+  const breakCfg = await getBreakAuthSettings();
+  if (staffRequiresBreakAuth(staff, breakCfg)) {
+    const check = await verifyBreakAuthCode(breakAuthCode, breakCfg);
+    if (!check.valid) {
+      const { authorizerText } = await resolveBreakAuthorizers(breakCfg);
+      return res.status(403).json({
+        error: `PIN dinamis diperlukan. Minta PIN istirahat ke ${authorizerText}.`,
+        requiresBreakAuth: true,
+        authorizerText
+      });
+    }
+    breakStartAuthorizedBy = check.authorizerName;
+  }
 
   let shift = null;
   const isShiftUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(shiftId || ''));
@@ -3289,6 +3578,9 @@ router.post('/break/start', async (req, res) => {
         staffId: staff.uuid || staff.id,
         photoUrl
       });
+      if (breakStartAuthorizedBy) {
+        await mergeAttendanceNotes(shift.supabase_id || shift.id, { break_start_authorized_by: breakStartAuthorizedBy });
+      }
     } catch (e) {
       console.warn('Supabase Break Start Cloud Sync Note:', e.message);
     }
@@ -3326,7 +3618,7 @@ router.post('/break/start', async (req, res) => {
 
 // 12. Staff End Break (LuckyCat Only)
 router.post('/break/end', async (req, res) => {
-  const { shiftId, staffId, pin, photoBase64, timestamp, lat, lng } = req.body;
+  const { shiftId, staffId, pin, photoBase64, timestamp, lat, lng, breakAuthCode } = req.body;
 
   let staff = null;
   if (isSupabaseConfigured) {
@@ -3337,6 +3629,23 @@ router.post('/break/end', async (req, res) => {
   }
   if (!staff) {
     staff = db.prepare('SELECT * FROM staff WHERE id = ?').get(staffId);
+  }
+
+  let breakEndAuthorizedBy = null;
+  if (staff) {
+    const breakCfg = await getBreakAuthSettings();
+    if (staffRequiresBreakAuth(staff, breakCfg)) {
+      const check = await verifyBreakAuthCode(breakAuthCode, breakCfg);
+      if (!check.valid) {
+        const { authorizerText } = await resolveBreakAuthorizers(breakCfg);
+        return res.status(403).json({
+          error: `PIN dinamis diperlukan. Minta PIN selesai istirahat ke ${authorizerText}.`,
+          requiresBreakAuth: true,
+          authorizerText
+        });
+      }
+      breakEndAuthorizedBy = check.authorizerName;
+    }
   }
 
   let shift = null;
@@ -3488,6 +3797,9 @@ router.post('/break/end', async (req, res) => {
         photoUrl,
         durationMinutes
       });
+      if (breakEndAuthorizedBy) {
+        await mergeAttendanceNotes(shift.supabase_id || shift.id, { break_end_authorized_by: breakEndAuthorizedBy });
+      }
     } catch (e) {
       console.warn('Supabase Break End Cloud Sync Note:', e.message);
     }
@@ -3536,6 +3848,23 @@ router.post('/checkout', async (req, res) => {
   }
   if (!staff) {
     staff = db.prepare('SELECT * FROM staff WHERE id = ?').get(staffId);
+  }
+
+  let breakEndAuthorizedBy = null;
+  if (staff) {
+    const breakCfg = await getBreakAuthSettings();
+    if (staffRequiresBreakAuth(staff, breakCfg)) {
+      const check = await verifyBreakAuthCode(breakAuthCode, breakCfg);
+      if (!check.valid) {
+        const { authorizerText } = await resolveBreakAuthorizers(breakCfg);
+        return res.status(403).json({
+          error: `PIN dinamis diperlukan. Minta PIN selesai istirahat ke ${authorizerText}.`,
+          requiresBreakAuth: true,
+          authorizerText
+        });
+      }
+      breakEndAuthorizedBy = check.authorizerName;
+    }
   }
 
   let shift = null;
@@ -4048,7 +4377,9 @@ router.get('/shifts', async (req, res) => {
       late_manager_note: parsedNotes.late_manager_note || null,
       late_excused_minutes: parsedNotes.late_excused_minutes != null ? Number(parsedNotes.late_excused_minutes) : null,
       late_remaining_minutes: parsedNotes.late_remaining_minutes != null ? Number(parsedNotes.late_remaining_minutes) : null,
-      late_original_minutes: parsedNotes.late_original_minutes != null ? Number(parsedNotes.late_original_minutes) : null
+      late_original_minutes: parsedNotes.late_original_minutes != null ? Number(parsedNotes.late_original_minutes) : null,
+      break_start_authorized_by: parsedNotes.break_start_authorized_by || null,
+      break_end_authorized_by: parsedNotes.break_end_authorized_by || null
     };
   });
 
@@ -5040,6 +5371,23 @@ router.post('/leave-requests', async (req, res) => {
   }
   if (!staff) {
     staff = db.prepare('SELECT * FROM staff WHERE id = ?').get(staffId);
+  }
+
+  let breakEndAuthorizedBy = null;
+  if (staff) {
+    const breakCfg = await getBreakAuthSettings();
+    if (staffRequiresBreakAuth(staff, breakCfg)) {
+      const check = await verifyBreakAuthCode(breakAuthCode, breakCfg);
+      if (!check.valid) {
+        const { authorizerText } = await resolveBreakAuthorizers(breakCfg);
+        return res.status(403).json({
+          error: `PIN dinamis diperlukan. Minta PIN selesai istirahat ke ${authorizerText}.`,
+          requiresBreakAuth: true,
+          authorizerText
+        });
+      }
+      breakEndAuthorizedBy = check.authorizerName;
+    }
   }
   if (!staff) return res.status(404).json({ error: 'Data staf tidak ditemukan.' });
 

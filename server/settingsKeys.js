@@ -61,7 +61,8 @@ export const APP_SETTINGS_KEYS = {
   MASTER_SETTINGS: 'master_settings',
   ROSTER_REMINDER_LOGS: 'roster_reminder_logs',
   TEAM_MOMENTS_POSTS: 'team_moments_posts',
-  TEAM_MOMENTS_STORIES: 'team_moments_stories'
+  TEAM_MOMENTS_STORIES: 'team_moments_stories',
+  BREAK_AUTH_SETTINGS: 'break_auth_settings'
 };
 
 export function getCanonicalSettingKey(key) {

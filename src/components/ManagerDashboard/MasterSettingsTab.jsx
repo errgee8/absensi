@@ -13,7 +13,7 @@ import {
   RefreshCw,
   Check
 } from 'lucide-react';
-import { getMasterSettings, saveMasterSettings } from '../../utils/api';
+import { getMasterSettings, saveMasterSettings, getAdminBreakAuthSettings, saveAdminBreakAuthSettings, getStaffList } from '../../utils/api';
 import { showToast } from '../Common/Toast';
 
 const CATEGORIES = [
@@ -99,6 +99,16 @@ export default function MasterSettingsTab({ adminAuth }) {
   const [subnetsText, setSubnetsText] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [breakAuthCfg, setBreakAuthCfg] = useState({
+    enabled: true,
+    requiredDivisions: ['Server', 'Bar', 'Cashier'],
+    allowManagement: true,
+    authorizerStaffIds: [],
+    authorizerText: 'Team Management'
+  });
+  const [allStaffForBreak, setAllStaffForBreak] = useState([]);
+  const [breakStaffSearch, setBreakStaffSearch] = useState('');
+  const [savingBreakAuth, setSavingBreakAuth] = useState(false);
 
   const load = async () => {
     setLoading(true);
@@ -107,6 +117,16 @@ export default function MasterSettingsTab({ adminAuth }) {
       setSettings(data);
       setSubnetsText(Array.isArray(data?.allowed_subnets) ? data.allowed_subnets.join('\n') : '');
       setInitialSnapshot(JSON.stringify(data));
+      getAdminBreakAuthSettings(adminAuth?.pin)
+        .then((res) => {
+          if (res) setBreakAuthCfg(res);
+        })
+        .catch(() => {});
+      getStaffList('ALL')
+        .then((list) => {
+          setAllStaffForBreak((Array.isArray(list) ? list : []).filter((s) => s.is_active !== false));
+        })
+        .catch(() => {});
       try {
         localStorage.setItem('master_settings_cache', JSON.stringify(data));
       } catch {}
@@ -436,6 +456,146 @@ export default function MasterSettingsTab({ adminAuth }) {
                 <SettingRow title="Auto-Hapus Foto Absensi" description="Pembersihan otomatis foto lama untuk menghemat storage Supabase.">
                   <NumberUnit value={settings.auto_purge_attendance_photos_days ?? 60} onChange={(v) => updateField('auto_purge_attendance_photos_days', v)} min={14} max={365} unit="hari" width="w-16" />
                 </SettingRow>
+
+                {/* Break Dynamic PIN Authorizers */}
+                <div className="mt-5 p-4 rounded-xl border border-[#E6E8EC] bg-[#FAFBFC] space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h4 className="text-xs font-extrabold text-[#171B21]">
+                        Otorisasi Istirahat (PIN Dinamis 60 Detik)
+                      </h4>
+                      <p className="text-[11px] text-[#7A828E] mt-0.5">
+                        Staf wajib meminta PIN 4 digit yang berubah tiap 60 detik saat Mulai &amp; Selesai Istirahat.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={savingBreakAuth}
+                      onClick={async () => {
+                        setSavingBreakAuth(true);
+                        try {
+                          const saved = await saveAdminBreakAuthSettings(adminAuth?.pin, breakAuthCfg);
+                          setBreakAuthCfg(saved);
+                          showToast('Pengaturan PIN Dinamis Istirahat disimpan!', 'success');
+                        } catch (err) {
+                          showToast(err.message || 'Gagal menyimpan pengaturan istirahat', 'error');
+                        } finally {
+                          setSavingBreakAuth(false);
+                        }
+                      }}
+                      className="px-3 py-1.5 rounded-lg bg-[#0E7C5B] hover:bg-[#0A5C44] text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+                    >
+                      {savingBreakAuth ? 'Menyimpan…' : 'Simpan Otorisasi Break'}
+                    </button>
+                  </div>
+
+                  <div className="flex flex-wrap gap-4 pt-1">
+                    <label className="flex items-center gap-2 text-xs font-semibold text-[#171B21] cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(breakAuthCfg.enabled)}
+                        onChange={(e) => setBreakAuthCfg((c) => ({ ...c, enabled: e.target.checked }))}
+                      />
+                      <span>Aktifkan Wajib PIN Dinamis Istirahat</span>
+                    </label>
+                    <label className="flex items-center gap-2 text-xs font-semibold text-[#171B21] cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={breakAuthCfg.allowManagement !== false}
+                        onChange={(e) => setBreakAuthCfg((c) => ({ ...c, allowManagement: e.target.checked }))}
+                      />
+                      <span>Izinkan Team Management Generate PIN</span>
+                    </label>
+                  </div>
+
+                  <div>
+                    <div className="text-[11px] font-bold text-[#3D434D] mb-1.5">Divisi Wajib PIN Istirahat (LuckyCat):</div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {['Server', 'Bar', 'Cashier', 'Kitchen', 'Cleaning Service', 'Security'].map((div) => {
+                        const active = (breakAuthCfg.requiredDivisions || []).includes(div);
+                        return (
+                          <button
+                            key={div}
+                            type="button"
+                            onClick={() =>
+                              setBreakAuthCfg((c) => {
+                                const prev = c.requiredDivisions || [];
+                                const next = active ? prev.filter((x) => x !== div) : [...prev, div];
+                                return { ...c, requiredDivisions: next };
+                              })
+                            }
+                            className={`px-2.5 py-1 rounded-full text-[11px] font-bold border cursor-pointer transition ${
+                              active
+                                ? 'bg-[#171B21] text-white border-[#171B21]'
+                                : 'bg-white text-[#3D434D] border-[#E6E8EC]'
+                            }`}
+                          >
+                            {div}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div>
+                    <div className="flex items-center justify-between gap-2 mb-1.5 flex-wrap">
+                      <span className="text-[11px] font-bold text-[#3D434D]">
+                        Pilih Staf yang Dapat Memberikan PIN Break ({(breakAuthCfg.authorizerStaffIds || []).length} dipilih):
+                      </span>
+                      <input
+                        value={breakStaffSearch}
+                        onChange={(e) => setBreakStaffSearch(e.target.value)}
+                        placeholder="Cari nama (mis. Manda, Santi, Roni)…"
+                        className="px-2.5 py-1 text-xs border border-[#E6E8EC] rounded-lg bg-white w-56"
+                      />
+                    </div>
+                    <div className="max-h-40 overflow-y-auto grid grid-cols-2 sm:grid-cols-3 gap-1.5 p-2 bg-white border border-[#E6E8EC] rounded-lg">
+                      {allStaffForBreak
+                        .filter((s) => !breakStaffSearch.trim() || String(s.name || '').toLowerCase().includes(breakStaffSearch.toLowerCase()))
+                        .map((s) => {
+                          const sid = String(s.legacy_code || s.id);
+                          const checked = (breakAuthCfg.authorizerStaffIds || []).some(
+                            (x) => String(x).toUpperCase() === sid.toUpperCase() || String(x).toUpperCase() === String(s.id).toUpperCase()
+                          );
+                          return (
+                            <label key={s.id} className="flex items-center gap-1.5 text-xs py-1 px-1.5 rounded hover:bg-[#FAFBFC] cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={() =>
+                                  setBreakAuthCfg((c) => {
+                                    const prev = c.authorizerStaffIds || [];
+                                    const next = checked
+                                      ? prev.filter((x) => String(x).toUpperCase() !== sid.toUpperCase() && String(x).toUpperCase() !== String(s.id).toUpperCase())
+                                      : [...prev, sid];
+                                    return { ...c, authorizerStaffIds: next };
+                                  })
+                                }
+                              />
+                              <span className="truncate font-semibold text-[#171B21]">{s.name}</span>
+                              <span className="text-[10px] text-[#7A828E] truncate">({s.division})</span>
+                            </label>
+                          );
+                        })}
+                    </div>
+                  </div>
+
+                  <div className="text-[11px] text-[#0A5C44] bg-[#E7F4EF] border border-[#CBE7DB] rounded-lg px-3 py-2 font-semibold">
+                    Info di HP Staf: &ldquo;Minta PIN istirahat ke {(() => {
+                      const picked = allStaffForBreak
+                        .filter((s) =>
+                          (breakAuthCfg.authorizerStaffIds || []).some(
+                            (x) => String(x).toUpperCase() === String(s.legacy_code || s.id).toUpperCase() || String(x).toUpperCase() === String(s.id).toUpperCase()
+                          )
+                        )
+                        .map((s) => s.name);
+                      if (breakAuthCfg.allowManagement !== false) picked.push('Team Management');
+                      if (picked.length === 0) return 'Team Management';
+                      if (picked.length === 1) return picked[0];
+                      return `${picked.slice(0, -1).join(', ')}, atau ${picked[picked.length - 1]}`;
+                    })()}&rdquo;
+                  </div>
+                </div>
               </div>
             )}
 

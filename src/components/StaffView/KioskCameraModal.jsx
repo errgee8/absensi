@@ -2,7 +2,7 @@ import React, { useRef, useState, useEffect } from 'react';
 import { Camera, X, CheckCircle2, AlertCircle, RefreshCw, Smartphone, Loader2, SwitchCamera, Upload, AlertTriangle, Sparkles } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { captureAndWatermark, watermarkFile } from '../../utils/watermark';
-import { checkIn, checkOut, startBreak, endBreak } from '../../utils/api';
+import { checkIn, checkOut, startBreak, endBreak, getBreakAuthConfig } from '../../utils/api';
 import { isWithinGeofence, calculateDistanceMeters } from '../../utils/distance';
 import { getAppNow } from '../../utils/time';
 import { enqueueOfflineAction } from '../../utils/offlineQueue';
@@ -54,6 +54,32 @@ export default function KioskCameraModal({
   const [lateReason, setLateReason] = useState('');
   const [latePhotoBase64, setLatePhotoBase64] = useState(null);
   const latePhotoInputRef = useRef(null);
+
+  // Break dynamic PIN states
+  const [breakAuthCfg, setBreakAuthCfg] = useState(null);
+  const [breakAuthCode, setBreakAuthCode] = useState('');
+
+  useEffect(() => {
+    if (actionType !== 'break_start' && actionType !== 'break_end') return;
+    let active = true;
+    getBreakAuthConfig()
+      .then((cfg) => {
+        if (active && cfg) setBreakAuthCfg(cfg);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [actionType]);
+
+  const requiresBreakAuth = React.useMemo(() => {
+    if (actionType !== 'break_start' && actionType !== 'break_end') return false;
+    if (!breakAuthCfg?.enabled) return false;
+    const v = String(staff?.venue || '').toLowerCase();
+    if (!v.includes('luckycat')) return false;
+    const div = String(staff?.division || staff?.role || '').toLowerCase();
+    return (breakAuthCfg.requiredDivisions || []).some((d) => div.includes(String(d).toLowerCase()));
+  }, [actionType, breakAuthCfg, staff]);
 
   const schedStart = confirmedShift?.start_time || staff?.shift_start || '13:00';
   const isCheckinLate = React.useMemo(() => {
@@ -319,7 +345,8 @@ export default function KioskCameraModal({
         confirmedShift: confirmedShift || null,
         lateReason: isCheckinLate ? lateReason.trim() : null,
         latePhotoBase64: latePhotoRef,
-        moodEmoji: staff?.mood_emoji || null
+        moodEmoji: staff?.mood_emoji || null,
+        breakAuthCode: requiresBreakAuth ? breakAuthCode.trim() : undefined
       };
 
       let res;
@@ -933,24 +960,49 @@ export default function KioskCameraModal({
                 </div>
               )}
 
+              {/* Break Dynamic PIN Authorization Box */}
+              {requiresBreakAuth && !submitSuccess && (
+                <div className="p-3 rounded-xl border border-amber-500/40 bg-amber-500/10 space-y-2">
+                  <div className="text-xs font-bold text-amber-200 leading-snug">
+                    {actionType === 'break_start'
+                      ? `Minta PIN istirahat ke ${breakAuthCfg?.authorizerText || 'Team Management'}`
+                      : `Minta PIN selesai istirahat ke ${breakAuthCfg?.authorizerText || 'Team Management'}`}
+                  </div>
+                  <input
+                    type="password"
+                    inputMode="numeric"
+                    maxLength={4}
+                    value={breakAuthCode}
+                    onChange={(e) => setBreakAuthCode(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                    placeholder="Masukkan 4 digit PIN dinamis"
+                    className="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-center font-mono text-base font-black tracking-[0.4em] text-white focus:outline-none focus:border-emerald-400"
+                  />
+                </div>
+              )}
+
               {/* Shutter Button and Controls */}
               {!capturedPreview && (
                 <div className="pt-2 space-y-2">
                   {cameraActive ? (
                     <button
                       type="button"
-                      disabled={flashing || submitting}
+                      disabled={flashing || submitting || (requiresBreakAuth && !/^\d{4}$/.test(breakAuthCode))}
                       onClick={handleShutter}
-                      className="w-full py-4 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-black text-sm uppercase tracking-wider flex items-center justify-center space-x-2 shadow-xl shadow-emerald-500/25 active:scale-95 transition"
+                      className="w-full py-4 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 disabled:opacity-45 text-slate-950 font-black text-sm uppercase tracking-wider flex items-center justify-center space-x-2 shadow-xl shadow-emerald-500/25 active:scale-95 transition"
                     >
                       <Camera className="w-5 h-5 text-slate-950" />
-                      <span>AMBIL FOTO SEKARANG</span>
+                      <span>
+                        {requiresBreakAuth && !/^\d{4}$/.test(breakAuthCode)
+                          ? 'MASUKKAN PIN OTORISASI DULU'
+                          : 'AMBIL FOTO SEKARANG'}
+                      </span>
                     </button>
                   ) : (
                     <button
                       type="button"
+                      disabled={requiresBreakAuth && !/^\d{4}$/.test(breakAuthCode)}
                       onClick={() => fileInputRef.current?.click()}
-                      className="w-full py-4 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-black text-sm uppercase tracking-wider flex items-center justify-center space-x-2 shadow-xl shadow-emerald-500/25 active:scale-95 transition"
+                      className="w-full py-4 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 disabled:opacity-45 text-slate-950 font-black text-sm uppercase tracking-wider flex items-center justify-center space-x-2 shadow-xl shadow-emerald-500/25 active:scale-95 transition"
                     >
                       <Camera className="w-5 h-5 text-slate-950" />
                       <span>BUKA KAMERA</span>

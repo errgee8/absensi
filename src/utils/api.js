@@ -246,6 +246,43 @@ export async function endBreak(payload) {
   return data;
 }
 
+export async function getBreakAuthConfig() {
+  const res = await fetch(`${API_BASE}/breaks/auth-config`);
+  if (!res.ok) return { enabled: false, requiredDivisions: [], authorizerNames: [], authorizerText: 'Team Management' };
+  return res.json();
+}
+
+export async function getBreakAuthCode({ staffId, role, pin } = {}) {
+  const q = new URLSearchParams();
+  if (staffId) q.append('staffId', staffId);
+  if (role) q.append('role', role);
+  const headers = {};
+  if (pin) headers['x-admin-pin'] = pin;
+  const res = await fetch(`${API_BASE}/breaks/auth-code?${q.toString()}`, { headers });
+  if (!res.ok) return { authorized: false };
+  return res.json();
+}
+
+export async function getAdminBreakAuthSettings(pin) {
+  const headers = pin ? { 'x-admin-pin': pin } : {};
+  const res = await fetch(`${API_BASE}/admin/break-auth-settings`, { headers });
+  if (!res.ok) throw new Error('Gagal memuat pengaturan PIN istirahat');
+  return res.json();
+}
+
+export async function saveAdminBreakAuthSettings(pin, payload) {
+  const headers = { 'Content-Type': 'application/json' };
+  if (pin) headers['x-admin-pin'] = pin;
+  const res = await fetch(`${API_BASE}/admin/break-auth-settings`, {
+    method: 'PUT',
+    headers,
+    body: JSON.stringify({ ...payload, pin })
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Gagal menyimpan pengaturan PIN istirahat');
+  return data;
+}
+
 export async function getShifts(params = {}) {
   const query = new URLSearchParams();
   if (params.startDate) query.append('startDate', params.startDate);
