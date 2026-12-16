@@ -176,11 +176,16 @@ export default function ToiletInspectionTab({ isReadOnly = false }) {
 
   useEffect(() => {
     loadData();
+    const onMasterRefresh = () => loadData();
+    window.addEventListener('app:master-refresh', onMasterRefresh);
     // Live ticker every 30 seconds to update overdue timer automatically
     const timer = setInterval(() => {
       setCurrentTime(Date.now());
     }, 30000);
-    return () => clearInterval(timer);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('app:master-refresh', onMasterRefresh);
+    };
   }, []);
 
   const formatTimeAgo = (dateStr) => {
@@ -356,15 +361,6 @@ export default function ToiletInspectionTab({ isReadOnly = false }) {
               <option value={180} className="bg-[#161b24]">Tiap 3 Jam</option>
             </select>
           </div>
-
-          <button
-            onClick={loadData}
-            disabled={loading}
-            className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white font-black rounded-xl text-xs flex items-center space-x-1.5 shadow-lg shadow-blue-600/30 transition cursor-pointer"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 stroke-[2.5] ${loading ? 'animate-spin' : ''}`} />
-            <span>Refresh Data</span>
-          </button>
         </div>
       </div>
 

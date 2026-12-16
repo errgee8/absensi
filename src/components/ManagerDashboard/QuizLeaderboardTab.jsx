@@ -22,13 +22,13 @@ import {
 import { getQuizLeaderboard } from '../../utils/api';
 import { formatWitaDateTime } from '../../utils/time';
 
-export default function QuizLeaderboardTab({ adminAuth }) {
+export default function QuizLeaderboardTab({ adminAuth, globalVenue = 'ALL' }) {
   const [leaderboard, setLeaderboard] = useState([]);
   const [stats, setStats] = useState(null);
   const [availableWeeks, setAvailableWeeks] = useState([]);
   const [currentWeek, setCurrentWeek] = useState('');
   const [selectedWeek, setSelectedWeek] = useState(''); // '' or 'ALL' or '2026-W48', etc.
-  const [selectedVenue, setSelectedVenue] = useState('LuckyCat');
+  const selectedVenue = globalVenue === 'LuckyCat' ? 'LuckyCat' : 'ALL';
   const [selectedGrade, setSelectedGrade] = useState('ALL');
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState(null);
@@ -57,6 +57,12 @@ export default function QuizLeaderboardTab({ adminAuth }) {
 
   useEffect(() => {
     fetchLeaderboard();
+  }, [selectedWeek, selectedVenue]);
+
+  useEffect(() => {
+    const onMasterRefresh = () => fetchLeaderboard();
+    window.addEventListener('app:master-refresh', onMasterRefresh);
+    return () => window.removeEventListener('app:master-refresh', onMasterRefresh);
   }, [selectedWeek, selectedVenue]);
 
   const filteredList = leaderboard.filter((item) => {
@@ -110,16 +116,6 @@ export default function QuizLeaderboardTab({ adminAuth }) {
             </p>
           </div>
         </div>
-
-        <button
-          type="button"
-          onClick={fetchLeaderboard}
-          disabled={loading}
-          className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs flex items-center justify-center gap-2 border border-slate-700 transition cursor-pointer self-start md:self-center shrink-0 shadow-md"
-        >
-          <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-          <span>Segarkan Data</span>
-        </button>
       </div>
 
       {/* 2. Ringkasan Metrik / KPI Cards */}
@@ -235,24 +231,6 @@ export default function QuizLeaderboardTab({ adminAuth }) {
               <option value="D" className="bg-slate-900 text-rose-300">Grade D (&lt;60)</option>
               <option value="NEEDS_COACHING" className="bg-slate-900 text-rose-400">⚠️ Butuh Bimbingan (&lt;75)</option>
             </select>
-          </div>
-
-          {/* Venue Toggle */}
-          <div className="flex items-center space-x-1 bg-[#11141c] p-1 rounded-xl border border-slate-700">
-            {['LuckyCat', 'ALL'].map((v) => (
-              <button
-                key={v}
-                type="button"
-                onClick={() => setSelectedVenue(v)}
-                className={`px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
-                  selectedVenue === v
-                    ? 'bg-amber-500 text-slate-950 font-black'
-                    : 'text-slate-400 hover:text-white'
-                }`}
-              >
-                {v === 'LuckyCat' ? 'LuckyCat Only' : 'Semua Venue'}
-              </button>
-            ))}
           </div>
         </div>
       </div>

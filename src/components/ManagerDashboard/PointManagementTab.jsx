@@ -37,7 +37,7 @@ import { showToast } from '../Common/Toast';
 import PointDeletionLogsModal from './PointDeletionLogsModal';
 import KudosAuditLogsModal from './KudosAuditLogsModal';
 
-export default function PointManagementTab({ adminAuth, isReadOnly = false, canDeletePoints = !isReadOnly, onPointsUpdated }) {
+export default function PointManagementTab({ adminAuth, isReadOnly = false, canDeletePoints = !isReadOnly, onPointsUpdated, globalVenue = 'ALL' }) {
   const [staffList, setStaffList] = useState([]);
   const [pointsData, setPointsData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -48,14 +48,19 @@ export default function PointManagementTab({ adminAuth, isReadOnly = false, canD
 
   // Shared Filters
   const [selectedCycleKey, setSelectedCycleKey] = useState('CURRENT');
-  const [venueFilter, setVenueFilter] = useState('ALL');
+  const [venueFilter, setVenueFilter] = useState(globalVenue || 'ALL');
   const [search, setSearch] = useState('');
   const [onlyWithPoints, setOnlyWithPoints] = useState(false);
   const [statusFilter, setStatusFilter] = useState('ALL'); // 'ALL' | 'PENDING' | 'ACKNOWLEDGED'
 
+  useEffect(() => {
+    setVenueFilter(globalVenue || 'ALL');
+    setFormVenueFilter(globalVenue || 'ALL');
+  }, [globalVenue]);
+
   // Give Point Form State
   const [staffSearchQuery, setStaffSearchQuery] = useState('');
-  const [formVenueFilter, setFormVenueFilter] = useState('ALL');
+  const [formVenueFilter, setFormVenueFilter] = useState(globalVenue || 'ALL');
   const [selectedStaffIds, setSelectedStaffIds] = useState([]);
   const [pointType, setPointType] = useState('VIOLATION'); // Default 'VIOLATION' (Sanksi / Pelanggaran)
   const [pointAmount, setPointAmount] = useState('');
@@ -172,6 +177,15 @@ export default function PointManagementTab({ adminAuth, isReadOnly = false, canD
   useEffect(() => {
     loadData();
     loadDeletionLogs();
+  }, [loadData, loadDeletionLogs]);
+
+  useEffect(() => {
+    const onMasterRefresh = () => {
+      loadData(true);
+      loadDeletionLogs();
+    };
+    window.addEventListener('app:master-refresh', onMasterRefresh);
+    return () => window.removeEventListener('app:master-refresh', onMasterRefresh);
   }, [loadData, loadDeletionLogs]);
 
   useEffect(() => {
@@ -597,16 +611,6 @@ export default function PointManagementTab({ adminAuth, isReadOnly = false, canD
 
             <button
               type="button"
-              onClick={() => loadData(false)}
-              disabled={refreshing}
-              className="px-3.5 py-2 rounded-xl bg-[#1c2230] hover:bg-[#252d3f] border border-slate-700 text-xs font-bold text-slate-200 flex items-center space-x-1.5 transition cursor-pointer"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin text-blue-400' : ''}`} />
-              <span>Refresh</span>
-            </button>
-
-            <button
-              type="button"
               onClick={handleExportExcel}
               disabled={exporting}
               className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center space-x-1.5 shadow-md shadow-emerald-600/20 transition cursor-pointer"
@@ -740,15 +744,6 @@ export default function PointManagementTab({ adminAuth, isReadOnly = false, canD
                   className="w-full bg-[#12161f] border border-slate-700 rounded-xl pl-8 pr-3 py-2 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-blue-500"
                 />
               </div>
-              <select
-                value={formVenueFilter}
-                onChange={(e) => setFormVenueFilter(e.target.value)}
-                className="bg-[#12161f] border border-slate-700 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-200 focus:outline-none focus:border-blue-500"
-              >
-                <option value="ALL">Semua Outlet</option>
-                <option value="JP Karaoke">JP Karaoke</option>
-                <option value="LuckyCat">LuckyCat</option>
-              </select>
             </div>
 
             {/* Staff List Box */}
@@ -1173,17 +1168,6 @@ export default function PointManagementTab({ adminAuth, isReadOnly = false, canD
                 </option>
               ))}
               <option value="ALL">Semua Periode</option>
-            </select>
-
-            {/* Outlet Filter */}
-            <select
-              value={venueFilter}
-              onChange={(e) => setVenueFilter(e.target.value)}
-              className="bg-[#12161f] border border-slate-700 rounded-xl px-3 py-2 text-xs font-bold text-slate-200 focus:outline-none focus:border-blue-500"
-            >
-              <option value="ALL">Semua Outlet</option>
-              <option value="JP Karaoke">JP Karaoke</option>
-              <option value="LuckyCat">LuckyCat</option>
             </select>
 
             {/* Search */}

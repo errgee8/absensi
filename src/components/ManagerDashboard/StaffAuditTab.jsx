@@ -13,6 +13,7 @@ import {
   Plus,
   Trash2,
   Check,
+  Camera,
   UserCheck
 } from 'lucide-react';
 import {
@@ -27,7 +28,14 @@ import {
   overrideOvertimeLog,
   overridePointLog,
   overrideLeaveRequest,
-  getRosterAudit
+  getRosterAudit,
+  createStaffPoint,
+  saveStaffDayAdjustment,
+  reviewLeaveRequest,
+  updateShiftRecord,
+  deleteShift,
+  deleteLeaveRequest,
+  deleteStaffPoint
 } from '../../utils/api';
 import {
   getOperationalDateYMD,
@@ -68,7 +76,9 @@ export default function StaffAuditTab({
   isReadOnly = false,
   onReviewLateModal,
   onGiveOvertime,
-  onDataChanged
+  onDataChanged,
+  initialStaff = null,
+  onInspectPhoto = null
 }) {
   const todayYmd = useMemo(() => getOperationalDateYMD(new Date()), []);
   const monthStartYmd = useMemo(() => `${todayYmd.slice(0, 7)}-01`, [todayYmd]);
@@ -94,6 +104,21 @@ export default function StaffAuditTab({
   const [overrideModal, setOverrideModal] = useState(null);
   const [overrideSaving, setOverrideSaving] = useState(false);
   const [expandedKpi, setExpandedKpi] = useState(null);
+  const [quickPointType, setQuickPointType] = useState('MINUS');
+  const [quickPointValue, setQuickPointValue] = useState(1);
+  const [quickPointReason, setQuickPointReason] = useState('');
+  const [adjDaysInput, setAdjDaysInput] = useState(0);
+  const [adjReason, setAdjReason] = useState('Bonus hari (event)');
+
+  useEffect(() => {
+    if (!initialStaff || staffList.length === 0) return;
+    const match = staffList.find((s) =>
+      String(s.id) === String(initialStaff.id) ||
+      (initialStaff.uuid && String(s.uuid) === String(initialStaff.uuid)) ||
+      (initialStaff.name && String(s.name).trim().toLowerCase() === String(initialStaff.name).trim().toLowerCase())
+    );
+    if (match) setSelectedStaffId(String(match.id));
+  }, [initialStaff, staffList]);
 
   // Load staff directory once
   useEffect(() => {
@@ -457,13 +482,153 @@ export default function StaffAuditTab({
       await loadRangeData();
       if (onDataChanged) onDataChanged();
     } catch (err) {
-      showToast('Gagal ACC telat: ' + err.message, 'error');
-    } finally {
-      setBusyId(null);
-    }
-  };
+    showToast('Gagal ACC telat: ' + err.message, 'error');
+  } finally {
+    setBusyId(null);
+  }
+};
 
-  return (
+const handleQuickPoint = async () => {
+  const pin = getPin();
+  if (!pin || !selectedStaff) return;
+  const val = Math.abs(Number(quickPointValue) || 0);
+  if (!val) return;
+  setBusyId('quick-point');
+  try {
+    await createStaffPoint({
+      staffId: selectedStaff.id,
+      points: quickPointType === 'PLUS' ? `+${val}` : -val,
+      pointType: quickPointType === 'PLUS' ? 'PLUS' : 'VIOLATION',
+      reason: quickPointReason.trim() || (quickPointType === 'PLUS' ? 'Apresiasi Manajer' : 'Pelanggaran Operasional'),
+      pin
+    });
+    showToast(`Poin ${quickPointType === 'PLUS' ? '+' : '-'}${val} berhasil dicatat.`, 'success');
+    setQuickPointReason('');
+    await loadRangeData();
+    if (onDataChanged) onDataChanged();
+  } catch (err) {
+    showToast('Gagal memberi poin: ' + err.message, 'error');
+  } finally {
+    setBusyId(null);
+  }
+};
+
+const handleSaveDayAdj = async () => {
+  const pin = getPin();
+  if (!pin || !selectedStaff) return;
+  setBusyId('day-adj');
+  try {
+    await saveStaffDayAdjustment({
+      pin,
+      staffId: selectedStaff.id,
+      staffName: selectedStaff.name,
+      adjustmentDays: Number(adjDaysInput) || 0,
+      reason: adjReason.trim() || 'Penyesuaian hari kerja oleh Manajer'
+    });
+    showToast('Penyesuaian hari kerja disimpan.', 'success');
+    await loadRangeData();
+    if (onDataChanged) onDataChanged();
+  } catch (err) {
+    showToast('Gagal menyimpan penyesuaian hari: ' + err.message, 'error');
+  } finally {
+    setBusyId(null);
+  }
+};
+
+const handleReviewLeave = async (leave, decision) => {
+  const pin = getPin();
+  if (!pin) return;
+  setBusyId(leave.id);
+  try {
+    await reviewLeaveRequest(leave.id, {
+      status: decision,
+      pin,
+      reviewedBy: adminAuth?.reviewerName || 'Operational Manager'
+    });
+    showToast(`Pengajuan izin ${decision === 'APPROVED' ? 'disetujui' : 'ditolak'}.`, 'success');
+    await loadRangeData();
+    if (onDataChanged) onDataChanged();
+  } catch (err) {
+    showToast('Gagal memproses izin: ' + err.message, 'error');
+  } finally {
+    setBusyId(null);
+  }
+};
+
+const handleForceCheckout = async (shift) => {
+  const pin = getPin();
+  if (!pin || shift.checkout_time) return;
+  if (!window.confirm(`Paksa absen pulang ${shift.staff_name} sekarang?`)) return;
+  setBusyId(shift.id);
+  try {
+    await updateShiftRecord(shift.id, {
+      pin,
+      checkoutTime: new Date().toISOString(),
+      status: 'COMPLETED',
+      reason: 'Absen pulang paksa oleh Manajer'
+    });
+    showToast('Absen pulang paksa berhasil.', 'success');
+    await loadRangeData();
+    if (onDataChanged) onDataChanged();
+  } catch (err) {
+    showToast('Gagal absen pulang paksa: ' + err.message, 'error');
+  } finally {
+    setBusyId(null);
+  }
+};
+
+const handleDeleteShift = async (shift) => {
+  const pin = getPin();
+  if (!pin) return;
+  if (!window.confirm(`Hapus shift ${shift.staff_name} tanggal ${shift.shift_date || ''}? Aksi ini tercatat di audit log.`)) return;
+  setBusyId(shift.id);
+  try {
+    await deleteShift(shift.id, pin, 'Dihapus melalui Jejak & Audit Staf');
+    showToast('Shift berhasil dihapus.', 'success');
+    await loadRangeData();
+    if (onDataChanged) onDataChanged();
+  } catch (err) {
+    showToast('Gagal menghapus shift: ' + err.message, 'error');
+  } finally {
+    setBusyId(null);
+  }
+};
+
+const handleDeleteLeave = async (leave) => {
+  const pin = getPin();
+  if (!pin) return;
+  if (!window.confirm('Hapus pengajuan izin/cuti ini? Aksi ini tercatat di audit log.')) return;
+  setBusyId(leave.id);
+  try {
+    await deleteLeaveRequest(leave.id, pin, 'Dihapus melalui Jejak & Audit Staf');
+    showToast('Pengajuan izin berhasil dihapus.', 'success');
+    await loadRangeData();
+    if (onDataChanged) onDataChanged();
+  } catch (err) {
+    showToast('Gagal menghapus izin: ' + err.message, 'error');
+  } finally {
+    setBusyId(null);
+  }
+};
+
+const handleDeletePoint = async (point) => {
+  const pin = getPin();
+  if (!pin) return;
+  if (!window.confirm('Hapus catatan poin ini? Aksi ini tercatat di audit log.')) return;
+  setBusyId(point.id);
+  try {
+    await deleteStaffPoint(point.id, pin, 'Dihapus melalui Jejak & Audit Staf');
+    showToast('Catatan poin berhasil dihapus.', 'success');
+    await loadRangeData();
+    if (onDataChanged) onDataChanged();
+  } catch (err) {
+    showToast('Gagal menghapus poin: ' + err.message, 'error');
+  } finally {
+    setBusyId(null);
+  }
+};
+
+return (
     <div className="space-y-5 animate-fade-in text-slate-200">
       {/* Top Search & Date Range Control Panel */}
       <div className="bg-[#161b24] border border-slate-800 rounded-3xl p-5 shadow-xl space-y-4">
@@ -480,18 +645,8 @@ export default function StaffAuditTab({
                 Cari nama staff &amp; tentukan tanggal mulai/akhir untuk melihat dan memperbaiki seluruh data absensi, telat, lembur, izin, &amp; poin di satu layar.
               </p>
             </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={loadRangeData}
-            disabled={loading}
-            className="px-3.5 py-2 rounded-xl bg-[#1c2230] hover:bg-slate-700 border border-slate-700 text-xs font-bold text-slate-200 flex items-center space-x-1.5 transition cursor-pointer self-start sm:self-auto"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-blue-400' : ''}`} />
-            <span>Refresh Data</span>
-          </button>
         </div>
+      </div>
 
         {/* Staff Picker + Date Range Inputs */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 pt-3 border-t border-slate-800">
@@ -854,9 +1009,38 @@ export default function StaffAuditTab({
                           {staffData.adjDays !== 0 && (
                             <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-800">Koreksi: {staffData.adjDays > 0 ? `+${staffData.adjDays}` : staffData.adjDays}</span>
                           )}
-                        </div>
-                      </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1.5 max-h-60 overflow-y-auto text-[11px]">
+        </div>
+      </div>
+      {!isReadOnly && (
+        <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+          <span className="font-bold text-[#18181B]">Penyesuaian Hari Kerja:</span>
+          <input
+            type="number"
+            step="0.5"
+            value={adjDaysInput}
+            onChange={(e) => setAdjDaysInput(e.target.value)}
+            className="w-20 px-2 py-1.5 rounded bg-white border border-[#E7E5DE] font-bold text-[#18181B]"
+            placeholder="0"
+          />
+          <input
+            type="text"
+            value={adjReason}
+            onChange={(e) => setAdjReason(e.target.value)}
+            className="flex-1 min-w-[140px] px-2 py-1.5 rounded bg-white border border-[#E7E5DE] font-bold text-[#18181B]"
+            placeholder="Alasan penyesuaian"
+          />
+          <button
+            type="button"
+            disabled={busyId === 'day-adj'}
+            onClick={handleSaveDayAdj}
+            className="px-3 py-1.5 rounded bg-[#18181B] hover:bg-[#27272A] text-white font-black cursor-pointer transition disabled:opacity-50"
+          >
+            Simpan
+          </button>
+          <span className="text-[#71716A] font-semibold">Saat ini: {staffData.adjDays > 0 ? `+${staffData.adjDays}` : staffData.adjDays} hari</span>
+        </div>
+      )}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1.5 max-h-60 overflow-y-auto text-[11px]">
                         {rows.map((r) => (
                           <button
                             key={r.date}
@@ -994,40 +1178,75 @@ export default function StaffAuditTab({
                         <div className="text-[#71716A]">Tidak ada pengajuan izin/cuti pada rentang tanggal ini.</div>
                       ) : (
                         <div className="space-y-1.5 max-h-56 overflow-y-auto">
-                          {staffData.leave.map((lr) => (
-                            <button
-                              key={lr.id}
-                              type="button"
-                              onClick={() =>
-                                !isReadOnly &&
-                                setOverrideModal({
-                                  kind: 'LEAVE',
-                                  item: lr,
-                                  form: {
-                                    start_date: lr.start_date || '',
-                                    category: lr.category || lr.type || 'IZIN',
-                                    status: lr.status || 'PENDING',
-                                    total_days: lr.approved_days ?? lr.total_days ?? 1,
-                                    reason: lr.reason || '',
-                                    manager_notes: lr.manager_notes || ''
-                                  }
-                                })
-                              }
-                              className={`w-full px-3 py-2 rounded bg-white border border-[#E7E5DE] flex items-center justify-between gap-2 text-left transition ${
-                                !isReadOnly ? 'cursor-pointer hover:border-[#18181B]/60' : ''
-                              }`}
-                            >
-                              <div>
-                                <span className="font-mono font-bold">{lr.start_date}</span> • {lr.category || lr.type} ({lr.approved_days ?? lr.total_days ?? 1} hr)
-                                <div className="text-[11px] text-[#71716A]">{lr.reason || '-'}</div>
-                              </div>
-                              <span className={`px-2 py-0.5 rounded text-[10px] font-bold shrink-0 ${
-                                lr.status === 'APPROVED' ? 'bg-emerald-100 text-emerald-800' : lr.status === 'REJECTED' ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-800'
-                              }`}>
-                                {lr.status}
-                              </span>
-                            </button>
-                          ))}
+            {staffData.leave.map((lr) => (
+              <div
+                key={lr.id}
+                className={`w-full px-3 py-2 rounded bg-white border border-[#E7E5DE] flex items-center justify-between gap-2 transition ${
+                  !isReadOnly ? 'hover:border-[#18181B]/60' : ''
+                }`}
+              >
+                <button
+                  type="button"
+                  onClick={() =>
+                    !isReadOnly &&
+                    setOverrideModal({
+                      kind: 'LEAVE',
+                      item: lr,
+                      form: {
+                        start_date: lr.start_date || '',
+                        category: lr.category || lr.type || 'IZIN',
+                        status: lr.status || 'PENDING',
+                        total_days: lr.approved_days ?? lr.total_days ?? 1,
+                        reason: lr.reason || '',
+                        manager_notes: lr.manager_notes || ''
+                      }
+                    })
+                  }
+                  className={`flex-1 min-w-0 text-left ${!isReadOnly ? 'cursor-pointer' : ''}`}
+                >
+                  <span className="font-mono font-bold">{lr.start_date}</span> · {lr.category || lr.type} ({lr.approved_days ?? lr.total_days ?? 1} hr)
+                  <div className="text-[11px] text-[#71716A] truncate">{lr.reason || '-'}</div>
+                </button>
+                <span className={`px-2 py-0.5 rounded text-[10px] font-bold shrink-0 ${
+                  lr.status === 'APPROVED' ? 'bg-emerald-100 text-emerald-800' : lr.status === 'REJECTED' ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-800'
+                }`}>
+                  {lr.status}
+                </span>
+                {!isReadOnly && (
+                  <span className="flex items-center gap-1 shrink-0">
+                    {String(lr.status || '').toUpperCase() === 'PENDING' && (
+                      <>
+                        <button
+                          type="button"
+                          disabled={busyId === lr.id}
+                          onClick={() => handleReviewLeave(lr, 'APPROVED')}
+                          className="px-2 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-black cursor-pointer transition disabled:opacity-50"
+                        >
+                          ACC
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busyId === lr.id}
+                          onClick={() => handleReviewLeave(lr, 'REJECTED')}
+                          className="px-2 py-1 rounded bg-rose-600 hover:bg-rose-500 text-white text-[10px] font-black cursor-pointer transition disabled:opacity-50"
+                        >
+                          Tolak
+                        </button>
+                      </>
+                    )}
+                    <button
+                      type="button"
+                      disabled={busyId === lr.id}
+                      onClick={() => handleDeleteLeave(lr)}
+                      className="p-1.5 rounded bg-rose-600/15 hover:bg-rose-600 text-rose-600 hover:text-white border border-rose-500/30 cursor-pointer transition disabled:opacity-50"
+                      title="Hapus pengajuan izin"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </span>
+                )}
+              </div>
+            ))}
                         </div>
                       )}
                     </div>
@@ -1045,46 +1264,94 @@ export default function StaffAuditTab({
                         <div className="text-[#71716A]">Tidak ada catatan poin pada rentang tanggal ini.</div>
                       ) : (
                         <div className="space-y-1.5 max-h-56 overflow-y-auto">
-                          {staffData.points.map((pt) => {
-                            const isPlus = pt.point_type === 'PLUS' || pt.type === 'PLUS';
-                            const val = Math.abs(Number(pt.points || 0));
-                            return (
-                              <button
-                                key={pt.id}
-                                type="button"
-                                onClick={() =>
-                                  !isReadOnly &&
-                                  setOverrideModal({
-                                    kind: 'POINT',
-                                    item: pt,
-                                    form: {
-                                      point_type: isPlus ? 'PLUS' : 'MINUS',
-                                      points: val,
-                                      reason: pt.reason || ''
-                                    }
-                                  })
-                                }
-                                className={`w-full px-3 py-2 rounded bg-white border border-[#E7E5DE] flex items-center justify-between gap-2 text-left transition ${
-                                  !isReadOnly ? 'cursor-pointer hover:border-[#18181B]/60' : ''
-                                }`}
-                              >
-                                <div>
-                                  <span className="font-mono font-bold">{getWitaYmd(pt.created_at || pt.awarded_at || pt.date) || '-'}</span> • {pt.reason || '-'}
-                                </div>
-                                <span className={`px-2 py-0.5 rounded text-[10px] font-bold shrink-0 ${
-                                  isPlus ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'
-                                }`}>
-                                  {isPlus ? `+${val}` : `-${val}`}
-                                </span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      )}
-                    </div>
-                  );
-                }
-                return null;
+            {staffData.points.map((pt) => {
+              const isPlus = pt.point_type === 'PLUS' || pt.type === 'PLUS';
+              const val = Math.abs(Number(pt.points || 0));
+              return (
+                <div
+                  key={pt.id}
+                  className={`w-full px-3 py-2 rounded bg-white border border-[#E7E5DE] flex items-center justify-between gap-2 transition ${
+                    !isReadOnly ? 'hover:border-[#18181B]/60' : ''
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() =>
+                      !isReadOnly &&
+                      setOverrideModal({
+                        kind: 'POINT',
+                        item: pt,
+                        form: {
+                          point_type: isPlus ? 'PLUS' : 'MINUS',
+                          points: val,
+                          reason: pt.reason || ''
+                        }
+                      })
+                    }
+                    className={`flex-1 min-w-0 text-left ${!isReadOnly ? 'cursor-pointer' : ''}`}
+                  >
+                    <span className="font-mono font-bold">{getWitaYmd(pt.created_at || pt.awarded_at || pt.date) || '-'}</span> · {pt.reason || '-'}
+                  </button>
+                  <span className={`px-2 py-0.5 rounded text-[10px] font-bold shrink-0 ${
+                    isPlus ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'
+                  }`}>
+                    {isPlus ? `+${val}` : `-${val}`}
+                  </span>
+                  {!isReadOnly && (
+                    <button
+                      type="button"
+                      disabled={busyId === pt.id}
+                      onClick={() => handleDeletePoint(pt)}
+                      className="p-1.5 rounded bg-rose-600/15 hover:bg-rose-600 text-rose-600 hover:text-white border border-rose-500/30 cursor-pointer transition disabled:opacity-50 shrink-0"
+                      title="Hapus catatan poin"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+        {!isReadOnly && (
+          <div className="flex flex-wrap items-center gap-1.5 pt-1.5 border-t border-[#E7E5DE]">
+            <select
+              value={quickPointType}
+              onChange={(e) => setQuickPointType(e.target.value)}
+              className="px-2 py-1.5 rounded bg-white border border-[#E7E5DE] text-[11px] font-bold text-[#18181B] cursor-pointer"
+            >
+              <option value="PLUS">Poin Plus (+)</option>
+              <option value="MINUS">Sanksi (-)</option>
+            </select>
+            <input
+              type="number"
+              min="1"
+              value={quickPointValue}
+              onChange={(e) => setQuickPointValue(e.target.value)}
+              className="w-16 px-2 py-1.5 rounded bg-white border border-[#E7E5DE] text-[11px] font-bold text-[#18181B]"
+              placeholder="Nilai"
+            />
+            <input
+              type="text"
+              value={quickPointReason}
+              onChange={(e) => setQuickPointReason(e.target.value)}
+              className="flex-1 min-w-[140px] px-2 py-1.5 rounded bg-white border border-[#E7E5DE] text-[11px] font-bold text-[#18181B]"
+              placeholder="Alasan pemberian/potongan poin"
+            />
+            <button
+              type="button"
+              disabled={busyId === 'quick-point'}
+              onClick={handleQuickPoint}
+              className="px-3 py-1.5 rounded bg-[#18181B] hover:bg-[#27272A] text-white text-[11px] font-black cursor-pointer transition disabled:opacity-50"
+            >
+              Catat Poin
+            </button>
+          </div>
+        )}
+      </div>
+    );
+  }
+  return null;
               })()}
             </div>
 
@@ -1219,15 +1486,26 @@ export default function StaffAuditTab({
                               {flags.length > 0 ? flags.join(', ') : (s.late_reason || 'Normal')}
                             </td>
                             {!isReadOnly && (
-                              <td className="py-2.5 px-3 text-right whitespace-nowrap space-x-1">
-                                <button
-                                  type="button"
-                                  disabled={isBusy}
-                                  onClick={() => setEditingShift(s)}
-                                  className="px-2 py-1 rounded-lg bg-amber-600/20 hover:bg-amber-600 text-amber-300 hover:text-white border border-amber-500/30 text-[10px] font-black cursor-pointer transition"
-                                >
-                                  Edit Jam/Shift
-                                </button>
+            <td className="py-2.5 px-3 text-right whitespace-nowrap space-x-1">
+              {onInspectPhoto && s.checkin_photo && (
+                <button
+                  type="button"
+                  disabled={isBusy}
+                  onClick={() => onInspectPhoto(s, 'in')}
+                  className="px-2 py-1 rounded-lg bg-sky-600/20 hover:bg-sky-600 text-sky-300 hover:text-white border border-sky-500/30 text-[10px] font-black cursor-pointer transition inline-flex items-center gap-1"
+                  title="Lihat foto check-in"
+                >
+                  <Camera className="w-3 h-3" /> Foto
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={isBusy}
+                onClick={() => setEditingShift(s)}
+                className="px-2 py-1 rounded-lg bg-amber-600/20 hover:bg-amber-600 text-amber-300 hover:text-white border border-amber-500/30 text-[10px] font-black cursor-pointer transition"
+              >
+                Edit Jam/Shift
+              </button>
                                 {(s._effectiveLate > 0 || s._rawLate > 10 || s._isExcused || s._isPartial || Boolean(s.late_status)) && (
                                   <>
                                     {onReviewLateModal && (
@@ -1250,17 +1528,36 @@ export default function StaffAuditTab({
                                         ACC Telat
                                       </button>
                                     )}
-                                    <button
-                                      type="button"
-                                      disabled={isBusy}
-                                      onClick={() => handleQuickClearLate(s)}
-                                      className="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-[10px] font-black cursor-pointer transition"
-                                    >
-                                      Hapus Telat
-                                    </button>
-                                  </>
-                                )}
-                              </td>
+                <button
+                  type="button"
+                  disabled={isBusy}
+                  onClick={() => handleQuickClearLate(s)}
+                  className="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-[10px] font-black cursor-pointer transition"
+                >
+                  Hapus Telat
+                </button>
+                </>
+              )}
+              {!s.checkout_time && (
+                <button
+                  type="button"
+                  disabled={isBusy}
+                  onClick={() => handleForceCheckout(s)}
+                  className="px-2 py-1 rounded-lg bg-rose-600/20 hover:bg-rose-600 text-rose-300 hover:text-white border border-rose-500/30 text-[10px] font-black cursor-pointer transition"
+                >
+                  Paksa Pulang
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={isBusy}
+                onClick={() => handleDeleteShift(s)}
+                className="px-2 py-1 rounded-lg bg-rose-600/20 hover:bg-rose-600 text-rose-300 hover:text-white border border-rose-500/30 text-[10px] font-black cursor-pointer transition inline-flex items-center gap-1"
+                title="Hapus shift ini"
+              >
+                <Trash2 className="w-3 h-3" /> Hapus
+              </button>
+            </td>
                             )}
                           </tr>
                         );

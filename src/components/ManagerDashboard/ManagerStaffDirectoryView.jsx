@@ -1,5 +1,5 @@
 import React, { useMemo, useState, useEffect } from 'react';
-import { Search, Plus, History, Edit3, HardDriveDownload } from 'lucide-react';
+import { Search, Plus, History, Edit3 } from 'lucide-react';
 import {
   getStaffList,
   getPoints,
@@ -7,7 +7,6 @@ import {
   getShifts,
   getLeaveRequests,
   getStaffDayAdjustments,
-  getStaffAuditTrail,
   isShiftUnexcusedLate
 } from '../../utils/api';
 import { getOperationalDateYMD, formatWitaTimeOnly } from '../../utils/time';
@@ -44,8 +43,13 @@ export default function ManagerStaffDirectoryView({
   const [sortDir, setSortDir] = useState('asc');
   const [loading, setLoading] = useState(() => !initialCached);
   const [syncing, setSyncing] = useState(false);
-  const [preloadingAll, setPreloadingAll] = useState(false);
-  const [preloadProgress, setPreloadProgress] = useState('');
+  const [refreshTick, setRefreshTick] = useState(0);
+
+  useEffect(() => {
+    const onMasterRefresh = () => setRefreshTick((t) => t + 1);
+    window.addEventListener('app:master-refresh', onMasterRefresh);
+    return () => window.removeEventListener('app:master-refresh', onMasterRefresh);
+  }, []);
 
   const todayYmd = getOperationalDateYMD();
   const currentMonth = todayYmd.slice(0, 7);
@@ -126,7 +130,7 @@ export default function ManagerStaffDirectoryView({
     return () => {
       active = false;
     };
-  }, [venue, currentMonth, todayYmd, dirCacheKey]);
+  }, [venue, currentMonth, todayYmd, dirCacheKey, refreshTick]);
 
   const combinedShifts = useMemo(() => {
     const map = new Map();
@@ -136,45 +140,6 @@ export default function ManagerStaffDirectoryView({
       (a, b) => new Date(b.checkin_time || b.check_in_time || 0) - new Date(a.checkin_time || a.check_in_time || 0)
     );
   }, [monthShifts, shifts]);
-
-  const handlePreloadAllAuditLogs = async () => {
-    if (preloadingAll || staffList.length === 0) return;
-    setPreloadingAll(true);
-    let done = 0;
-    const total = staffList.length;
-    setPreloadProgress(`0/${total}`);
-    for (let i = 0; i < staffList.length; i += 4) {
-      const batch = staffList.slice(i, i + 4);
-      await Promise.all(
-        batch.map(async (s) => {
-          try {
-            const trail = await getStaffAuditTrail(s.id).catch(() => []);
-            const trailList = Array.isArray(trail?.logs)
-              ? trail.logs
-              : Array.isArray(trail?.auditLogs)
-              ? trail.auditLogs
-              : Array.isArray(trail)
-              ? trail
-              : [];
-            const tKey = `staff_trail_${s.id}_${currentMonth}`;
-            const prev = readManagerCache(tKey) || {};
-            writeManagerCache(tKey, {
-              historyShifts: prev.historyShifts || [],
-              auditLogs: trailList,
-              staffPoints: prev.staffPoints || [],
-              pendingLeaves: prev.pendingLeaves || [],
-              dayAdjustment: prev.dayAdjustment || 0
-            });
-          } finally {
-            done += 1;
-            setPreloadProgress(`${done}/${total}`);
-          }
-        })
-      );
-    }
-    setPreloadProgress(`Tersimpan (${total})`);
-    setPreloadingAll(false);
-  };
 
   const divisions = useMemo(() => {
     const counts = new Map();
@@ -329,25 +294,11 @@ export default function ManagerStaffDirectoryView({
         </div>
 
         <span className="flex-1" />
-        {syncing && (
-          <span className="text-[11px] font-semibold text-[#7A828E]">Menyinkronkan…</span>
-        )}
-        <button
-          type="button"
-          onClick={handlePreloadAllAuditLogs}
-          disabled={preloadingAll || staffList.length === 0}
-          className="mc-ghost"
-          title="Unduh & simpan cache jejak semua staf ke perangkat ini"
-        >
-          <HardDriveDownload className="w-3.5 h-3.5" />
-          {preloadingAll
-            ? `Menyimpan ${preloadProgress}…`
-            : preloadProgress
-            ? preloadProgress
-            : 'Cache Semua Staf'}
-        </button>
+          {syncing && (
+            <span className="text-[11px] font-semibold text-[#7A828E]">Menyinkronkan.</span>
+          )}
 
-        {!isReadOnly && (
+          {!isReadOnly && (
           <button
             type="button"
             onClick={() => onNavigateTab('STAFF')}

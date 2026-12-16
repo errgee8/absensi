@@ -3,7 +3,7 @@ import { Clock, Edit2, Save, X, Coffee, Plus, Trash2, CheckCircle2, ShieldAlert,
 import { getShiftSchedules, updateShiftSchedule, createShiftSchedule, deleteShiftSchedule, getFlexible9hSettings, updateFlexible9hEligibleStaff, getAdminStaffList } from '../../utils/api';
 import { showToast } from '../Common/Toast';
 
-export default function ShiftSchedulesTab() {
+export default function ShiftSchedulesTab({ globalVenue = 'ALL' }) {
   const [schedules, setSchedules] = useState([]);
   const [loading, setLoading] = useState(true);
   const [editingId, setEditingId] = useState(null);
@@ -14,8 +14,12 @@ export default function ShiftSchedulesTab() {
   const [manageStaffModalOpen, setManageStaffModalOpen] = useState(false);
   const [selectedStaffIds, setSelectedStaffIds] = useState([]);
   const [staffSearchQuery, setStaffSearchQuery] = useState('');
-  const [staffOutletFilter, setStaffOutletFilter] = useState('ALL');
+  const [staffOutletFilter, setStaffOutletFilter] = useState(globalVenue || 'ALL');
   const [savingEligibleStaff, setSavingEligibleStaff] = useState(false);
+
+  useEffect(() => {
+    setStaffOutletFilter(globalVenue || 'ALL');
+  }, [globalVenue]);
 
   // Edit form state
   const [editStartTime, setEditStartTime] = useState('');
@@ -95,6 +99,9 @@ export default function ShiftSchedulesTab() {
 
   useEffect(() => {
     loadSchedules();
+    const onMasterRefresh = () => loadSchedules();
+    window.addEventListener('app:master-refresh', onMasterRefresh);
+    return () => window.removeEventListener('app:master-refresh', onMasterRefresh);
   }, []);
 
   const handleSaveEligibleStaff = async (newIds) => {
@@ -313,7 +320,7 @@ export default function ShiftSchedulesTab() {
             onClick={() => {
               setSelectedStaffIds(flexData?.eligibleStaffIds || []);
               setStaffSearchQuery('');
-              setStaffOutletFilter('ALL');
+              setStaffOutletFilter(globalVenue || 'ALL');
               setManageStaffModalOpen(true);
             }}
             className="px-4 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-black text-xs shadow-lg shadow-purple-600/30 transition flex items-center justify-center gap-2 shrink-0 cursor-pointer self-start sm:self-auto"
@@ -1129,16 +1136,6 @@ export default function ShiftSchedulesTab() {
                     className="w-full bg-[#181d28] border border-slate-700 rounded-xl pl-9 pr-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-purple-500 font-bold"
                   />
                 </div>
-
-                <select
-                  value={staffOutletFilter}
-                  onChange={(e) => setStaffOutletFilter(e.target.value)}
-                  className="bg-[#181d28] border border-slate-700 rounded-xl px-3 py-2 text-xs text-white font-bold focus:outline-none focus:border-purple-500 cursor-pointer"
-                >
-                  <option value="ALL">Semua Outlet</option>
-                  <option value="LuckyCat">LuckyCat</option>
-                  <option value="JP Karaoke">JP Karaoke</option>
-                </select>
               </div>
 
               <div className="flex flex-wrap gap-2 text-xs">

@@ -37,7 +37,7 @@ function formatMinutesLabel(mins) {
   return `${rem} mnt`;
 }
 
-export default function OvertimeManagementTab({ adminAuth, isReadOnly = false, onOvertimeChanged }) {
+export default function OvertimeManagementTab({ adminAuth, isReadOnly = false, onOvertimeChanged, globalVenue = 'ALL' }) {
   const cachedOt = readManagerCache('overtime_logs');
   const [logs, setLogs] = useState(() => (Array.isArray(cachedOt) ? cachedOt : []));
   const [loading, setLoading] = useState(() => !Array.isArray(cachedOt));
@@ -45,10 +45,14 @@ export default function OvertimeManagementTab({ adminAuth, isReadOnly = false, o
 
   // Filters
   const [statusFilter, setStatusFilter] = useState('ALL');
-  const [venueFilter, setVenueFilter] = useState('ALL');
+  const [venueFilter, setVenueFilter] = useState(globalVenue || 'ALL');
   const [monthFilter, setMonthFilter] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState('CARDS'); // 'CARDS' | 'TABLE'
+
+  useEffect(() => {
+    setVenueFilter(globalVenue || 'ALL');
+  }, [globalVenue]);
 
   // Partial / Reject Review Modal
   const [reviewTarget, setReviewTarget] = useState(null);
@@ -365,14 +369,6 @@ export default function OvertimeManagementTab({ adminAuth, isReadOnly = false, o
               </button>
             </>
           )}
-          <button
-            type="button"
-            onClick={() => loadOvertime()}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-bold transition cursor-pointer"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-            <span>Refresh</span>
-          </button>
         </div>
       </div>
 
@@ -420,15 +416,6 @@ export default function OvertimeManagementTab({ adminAuth, isReadOnly = false, o
           <option value="PARTIAL">⚡ ACC Partial</option>
           <option value="REJECTED">✕ Ditolak</option>
           <option value="CANCELLED_SILENT">🔇 ACC Dibatalkan (Silent)</option>
-        </select>
-        <select
-          value={venueFilter}
-          onChange={(e) => setVenueFilter(e.target.value)}
-          className="px-3 py-2 bg-[#12161f] border border-slate-700 rounded-xl text-xs text-slate-200 focus:outline-none focus:border-violet-500"
-        >
-          <option value="ALL">Semua Venue</option>
-          <option value="JP Karaoke">JP Karaoke</option>
-          <option value="LuckyCat">LuckyCat</option>
         </select>
         <input
           type="month"

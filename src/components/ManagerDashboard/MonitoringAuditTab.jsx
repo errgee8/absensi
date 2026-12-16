@@ -24,7 +24,7 @@ import { getAdminLoginLogs, getLivePresence, getSettings, updateSettings, getClo
 import { formatWitaDateTime } from '../../utils/time';
 import { showToast } from '../Common/Toast';
 
-export default function MonitoringAuditTab({ adminAuth, isReadOnly = false }) {
+export default function MonitoringAuditTab({ adminAuth, isReadOnly = false, globalVenue = 'ALL' }) {
   const [logs, setLogs] = useState([]);
   const [presenceList, setPresenceList] = useState([]);
   const [onlineCount, setOnlineCount] = useState(0);
@@ -34,7 +34,7 @@ export default function MonitoringAuditTab({ adminAuth, isReadOnly = false }) {
 
   // Search & Filter
   const [presenceSearch, setPresenceSearch] = useState('');
-  const [presenceVenueFilter, setPresenceVenueFilter] = useState('ALL');
+  const [onlineOnly, setOnlineOnly] = useState(false);
 
   // Notification Settings State
   const [notifyAnnouncements, setNotifyAnnouncements] = useState(true);
@@ -72,13 +72,18 @@ export default function MonitoringAuditTab({ adminAuth, isReadOnly = false }) {
 
   useEffect(() => {
     loadData();
+    const onMasterRefresh = () => loadData(true);
+    window.addEventListener('app:master-refresh', onMasterRefresh);
     // Auto-refresh periodically only while tab is active and visible (5m throttled to save egress)
     const interval = setInterval(() => {
       if (!document.hidden) {
         loadData(true);
       }
     }, 300000);
-    return () => clearInterval(interval);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('app:master-refresh', onMasterRefresh);
+    };
   }, [loadData]);
 
   const handleSaveNotificationSettings = async () => {
@@ -125,13 +130,12 @@ export default function MonitoringAuditTab({ adminAuth, isReadOnly = false }) {
       (item.venue && item.venue.toLowerCase().includes(presenceSearch.toLowerCase()));
 
     const matchesVenue =
-      presenceVenueFilter === 'ALL'
+      globalVenue === 'ALL'
         ? true
-        : presenceVenueFilter === 'ONLINE'
-        ? item.isOnline
-        : item.venue === presenceVenueFilter;
+        : item.venue === globalVenue;
+    const matchesOnline = onlineOnly ? item.isOnline : true;
 
-    return matchesSearch && matchesVenue;
+    return matchesSearch && matchesVenue && matchesOnline;
   });
 
   return (
@@ -156,16 +160,6 @@ export default function MonitoringAuditTab({ adminAuth, isReadOnly = false }) {
             </p>
           </div>
         </div>
-
-        <button
-          type="button"
-          onClick={() => loadData(false)}
-          disabled={refreshing}
-          className="px-4 py-2.5 rounded-2xl bg-[#1c2230] hover:bg-[#252d3d] border border-slate-700 text-slate-200 text-xs font-black transition flex items-center space-x-2 shadow-xs shrink-0 self-start sm:self-auto cursor-pointer"
-        >
-          <RefreshCw className={`w-4 h-4 stroke-[2.5] ${refreshing ? 'animate-spin text-blue-400' : ''}`} />
-          <span>{refreshing ? 'Memperbarui...' : 'Segarkan Data'}</span>
-        </button>
       </div>
 
       {/* SECTION 0: SUPABASE CLOUD & EGRESS BANDWIDTH HEALTH MONITOR */}
@@ -416,16 +410,17 @@ export default function MonitoringAuditTab({ adminAuth, isReadOnly = false }) {
               />
             </div>
 
-            <select
-              value={presenceVenueFilter}
-              onChange={(e) => setPresenceVenueFilter(e.target.value)}
-              className="py-1.5 px-2.5 text-xs font-bold rounded-xl border border-slate-700 bg-[#12161f] text-slate-100 focus:outline-none focus:border-blue-500"
+            <button
+              type="button"
+              onClick={() => setOnlineOnly((v) => !v)}
+              className={`py-1.5 px-2.5 text-xs font-bold rounded-xl border transition cursor-pointer ${
+                onlineOnly
+                  ? 'bg-emerald-600 border-emerald-500 text-white'
+                  : 'border-slate-700 bg-[#12161f] text-slate-300 hover:text-white'
+              }`}
             >
-              <option value="ALL">Semua ({presenceList.length})</option>
-              <option value="ONLINE">Hanya Online ({onlineCount})</option>
-              <option value="JP Karaoke">JP Karaoke</option>
-              <option value="LuckyCat">LuckyCat</option>
-            </select>
+              Online saja ({onlineCount})
+            </button>
           </div>
         </div>
 

@@ -101,6 +101,9 @@ export default function LeaveManagementTab({ adminAuth, isReadOnly = false, onRe
 
   useEffect(() => {
     loadRequests();
+    const onMasterRefresh = () => loadRequests();
+    window.addEventListener('app:master-refresh', onMasterRefresh);
+    return () => window.removeEventListener('app:master-refresh', onMasterRefresh);
   }, []);
 
   const openReviewModal = (req, action) => {
@@ -278,16 +281,6 @@ export default function LeaveManagementTab({ adminAuth, isReadOnly = false, onRe
                 🃏 Kartu
               </button>
             </div>
-
-            <button
-              type="button"
-              onClick={loadRequests}
-              disabled={loading}
-              className="p-2 bg-[#1c2230] hover:bg-[#252d3d] border border-slate-700 rounded-xl text-slate-300 transition cursor-pointer"
-              title="Perbarui Data"
-            >
-              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-            </button>
           </div>
         </div>
       </div>

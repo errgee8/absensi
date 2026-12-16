@@ -32,7 +32,7 @@ import {
 } from '../../utils/api';
 import { formatWitaDateTime } from '../../utils/time';
 
-export default function StaffReportsTab({ adminAuth, isReadOnly = false, onCountsChanged }) {
+export default function StaffReportsTab({ adminAuth, isReadOnly = false, onCountsChanged, globalVenue = 'ALL' }) {
   const [activeSection, setActiveSection] = useState('REPORTS'); // 'REPORTS' | 'KUDOS'
   const [reports, setReports] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -45,7 +45,11 @@ export default function StaffReportsTab({ adminAuth, isReadOnly = false, onCount
   const [kudosLogs, setKudosLogs] = useState([]);
   const [kudosLoading, setKudosLoading] = useState(false);
   const [kudosSearch, setKudosSearch] = useState('');
-  const [kudosVenueFilter, setKudosVenueFilter] = useState('ALL');
+  const [kudosVenueFilter, setKudosVenueFilter] = useState(globalVenue || 'ALL');
+
+  useEffect(() => {
+    setKudosVenueFilter(globalVenue || 'ALL');
+  }, [globalVenue]);
 
   // Staff Suggestions Inbox State
   const [suggestions, setSuggestions] = useState([]);
@@ -115,6 +119,16 @@ export default function StaffReportsTab({ adminAuth, isReadOnly = false, onCount
   useEffect(() => {
     fetchReports();
     fetchKudos();
+  }, []);
+
+  useEffect(() => {
+    const onMasterRefresh = () => {
+      fetchReports();
+      fetchKudos();
+      fetchSuggestions();
+    };
+    window.addEventListener('app:master-refresh', onMasterRefresh);
+    return () => window.removeEventListener('app:master-refresh', onMasterRefresh);
   }, []);
 
   const handleOpenReward = (report) => {
@@ -580,16 +594,6 @@ export default function StaffReportsTab({ adminAuth, isReadOnly = false, onCount
                 </p>
               </div>
             </div>
-
-            <button
-              type="button"
-              onClick={fetchReports}
-              disabled={loading}
-              className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs flex items-center justify-center gap-2 border border-slate-700 transition cursor-pointer self-start md:self-center"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-              <span>Segarkan Data</span>
-            </button>
           </div>
 
       {/* Filter and Search Bar */}
@@ -809,16 +813,6 @@ export default function StaffReportsTab({ adminAuth, isReadOnly = false, onCount
                 </p>
               </div>
             </div>
-
-            <button
-              type="button"
-              onClick={fetchKudos}
-              disabled={kudosLoading}
-              className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs flex items-center justify-center gap-2 border border-slate-700 transition cursor-pointer self-start md:self-center shrink-0"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${kudosLoading ? 'animate-spin' : ''}`} />
-              <span>Segarkan Log</span>
-            </button>
           </div>
 
           {/* 3 Metric Summary Cards */}
@@ -874,23 +868,6 @@ export default function StaffReportsTab({ adminAuth, isReadOnly = false, onCount
                 onChange={(e) => setKudosSearch(e.target.value)}
                 className="w-full bg-[#11141c] border border-slate-700 rounded-xl pl-10 pr-4 py-2 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-amber-400"
               />
-            </div>
-
-            <div className="flex items-center gap-2">
-              {['ALL', 'LuckyCat', 'JP Karaoke'].map((v) => (
-                <button
-                  key={v}
-                  type="button"
-                  onClick={() => setKudosVenueFilter(v)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
-                    kudosVenueFilter === v
-                      ? 'bg-amber-500 text-slate-950 font-black shadow-md shadow-amber-500/30'
-                      : 'bg-slate-800 text-slate-400 hover:text-white'
-                  }`}
-                >
-                  {v === 'ALL' ? 'Semua Outlet' : v}
-                </button>
-              ))}
             </div>
           </div>
 

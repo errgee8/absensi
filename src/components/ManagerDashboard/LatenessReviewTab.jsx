@@ -27,15 +27,20 @@ export default function LatenessReviewTab({
   onReviewLateModal,
   onInspectStaff,
   onCountChange,
-  onDataChanged
+  onDataChanged,
+  globalVenue = 'ALL'
 }) {
   const [shifts, setShifts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [period, setPeriod] = useState('THIS_MONTH'); // 'THIS_MONTH' | 'LAST_7' | 'LAST_30' | 'ALL'
   const [statusFilter, setStatusFilter] = useState('NEEDS_ACTION'); // 'NEEDS_ACTION' | 'REJECTED' | 'APPROVED' | 'ALL'
-  const [venueFilter, setVenueFilter] = useState('ALL');
+  const [venueFilter, setVenueFilter] = useState(globalVenue || 'ALL');
   const [search, setSearch] = useState('');
   const [busyId, setBusyId] = useState(null);
+
+  useEffect(() => {
+    setVenueFilter(globalVenue || 'ALL');
+  }, [globalVenue]);
 
   const loadLateShifts = useCallback(async () => {
     setLoading(true);
@@ -274,16 +279,6 @@ export default function LatenessReviewTab({
               <option value="LAST_30">30 Hari Terakhir</option>
               <option value="ALL">Semua Tersimpan</option>
             </select>
-
-            <button
-              type="button"
-              onClick={loadLateShifts}
-              disabled={loading}
-              className="px-3 py-2 rounded-xl bg-[#1c2230] hover:bg-slate-700 border border-slate-700 text-xs font-bold text-slate-200 flex items-center space-x-1.5 transition cursor-pointer"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-amber-400' : ''}`} />
-              <span>Refresh</span>
-            </button>
           </div>
         </div>
 
@@ -343,16 +338,6 @@ export default function LatenessReviewTab({
           </div>
 
           <div className="flex items-center gap-2">
-            <select
-              value={venueFilter}
-              onChange={(e) => setVenueFilter(e.target.value)}
-              className="bg-[#11151d] border border-slate-700 rounded-xl px-3 py-2 text-xs font-bold text-white"
-            >
-              <option value="ALL">Semua Outlet</option>
-              <option value="JP Karaoke">🎤 JP Karaoke</option>
-              <option value="LuckyCat">🐱 LuckyCat</option>
-            </select>
-
             <div className="relative">
               <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input

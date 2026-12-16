@@ -13,14 +13,18 @@ import {
 import { getExecutiveAnalytics } from '../../utils/api';
 import { showToast } from '../Common/Toast';
 
-export default function ExecutiveAnalyticsTab() {
+export default function ExecutiveAnalyticsTab({ globalVenue = 'ALL' }) {
   const [month, setMonth] = useState(() => {
     const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Makassar' }).format(new Date());
     return today.slice(0, 7);
   });
-  const [venue, setVenue] = useState('ALL');
+  const [venue, setVenue] = useState(globalVenue || 'ALL');
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    setVenue(globalVenue || 'ALL');
+  }, [globalVenue]);
 
   const loadAnalytics = async () => {
     setLoading(true);
@@ -36,6 +40,12 @@ export default function ExecutiveAnalyticsTab() {
 
   useEffect(() => {
     loadAnalytics();
+  }, [month, venue]);
+
+  useEffect(() => {
+    const onMasterRefresh = () => loadAnalytics();
+    window.addEventListener('app:master-refresh', onMasterRefresh);
+    return () => window.removeEventListener('app:master-refresh', onMasterRefresh);
   }, [month, venue]);
 
   const handleCopyWhatsApp = async () => {
@@ -228,22 +238,6 @@ export default function ExecutiveAnalyticsTab() {
             onChange={(e) => setMonth(e.target.value)}
             className="bg-[#11151d] border border-slate-700 rounded-xl px-3 py-2 text-xs font-bold text-white"
           />
-          <select
-            value={venue}
-            onChange={(e) => setVenue(e.target.value)}
-            className="bg-[#11151d] border border-slate-700 rounded-xl px-3 py-2 text-xs font-bold text-white"
-          >
-            <option value="ALL">Semua Outlet</option>
-            <option value="LuckyCat">LuckyCat</option>
-            <option value="JP Karaoke">JP Karaoke</option>
-          </select>
-          <button
-            onClick={loadAnalytics}
-            className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 cursor-pointer"
-            title="Refresh Analytics"
-          >
-            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-          </button>
           <button
             onClick={handleCopyWhatsApp}
             disabled={!data}

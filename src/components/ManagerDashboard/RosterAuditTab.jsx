@@ -56,7 +56,7 @@ function getDefaultRosterStartWita() {
   return base.toISOString().slice(0, 10);
 }
 
-export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPendingApprovalsChange, initialSubTab = 'ROSTER', hideSubNav = false, initialVenueFilter = 'LuckyCat' }) {
+export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPendingApprovalsChange, initialSubTab = 'ROSTER', hideSubNav = false, initialVenueFilter = 'LuckyCat', globalVenue = null }) {
   const [subTab, setSubTab] = useState(initialSubTab); // 'SUMMARY' | 'ROSTER' | 'AUDIT' | 'SWAPS'
   const [weekStart, setWeekStart] = useState(() => getDefaultRosterStartWita());
   const initialRosterCache = readManagerCache(`roster_week_${getDefaultRosterStartWita()}`);
@@ -70,8 +70,16 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
   const [saving, setSaving] = useState(false);
   const [dirtyEntries, setDirtyEntries] = useState({});
 
-  const [venueFilter, setVenueFilter] = useState(initialVenueFilter);
+  const [venueFilter, setVenueFilter] = useState(globalVenue || initialVenueFilter);
   const [divisionFilter, setDivisionFilter] = useState('ALL');
+
+  useEffect(() => {
+    if (globalVenue) {
+      setVenueFilter(globalVenue);
+      setDivisionFilter('ALL');
+      setActiveBrush(null);
+    }
+  }, [globalVenue]);
   const [summaryFloorFilter, setSummaryFloorFilter] = useState('ALL');
   const [summaryFocusDate, setSummaryFocusDate] = useState(() => {
     const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Makassar' }).format(new Date());
@@ -223,6 +231,16 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
       loadBriefing();
     }
   }, [subTab, briefingDate, venueFilter]);
+
+  useEffect(() => {
+    const onMasterRefresh = () => {
+      loadRoster();
+      if (subTab === 'AUDIT') loadAudit();
+      if (subTab === 'BRIEFING') loadBriefing();
+    };
+    window.addEventListener('app:master-refresh', onMasterRefresh);
+    return () => window.removeEventListener('app:master-refresh', onMasterRefresh);
+  }, [subTab, auditStart, auditEnd, venueFilter, divisionFilter, briefingDate, weekStart]);
 
   const isExcludedFromRoster = (s) => {
     const div = String(s?.roster_division || s?.division || '').toLowerCase();
@@ -636,18 +654,9 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
       {/* Filters */}
       {subTab !== 'SWAPS' && (
         <div className="bg-[#161b24] border border-slate-800 rounded-2xl p-3 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <select
-              value={venueFilter}
-              onChange={(e) => { setVenueFilter(e.target.value); setDivisionFilter('ALL'); setActiveBrush(null); }}
-              className="bg-[#11151d] border border-slate-700 rounded-xl px-3 py-2 text-xs font-bold text-white"
-            >
-              <option value="ALL">Semua Outlet</option>
-              <option value="LuckyCat">LuckyCat</option>
-              <option value="JP Karaoke">JP Karaoke</option>
-            </select>
-            <select
-              value={divisionFilter}
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            value={divisionFilter}
               onChange={(e) => { setDivisionFilter(e.target.value); setActiveBrush(null); }}
               className="bg-[#11151d] border border-slate-700 rounded-xl px-3 py-2 text-xs font-bold text-white"
             >
