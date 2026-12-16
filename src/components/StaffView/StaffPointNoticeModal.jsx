@@ -197,10 +197,16 @@ export default function StaffPointNoticeModal({
           <button
             type="submit"
             disabled={!checked || submitting}
-            className={`w-full py-3.5 px-5 rounded-2xl disabled:bg-slate-800 disabled:text-slate-500 disabled:cursor-not-allowed text-white font-bold text-sm shadow-lg transition flex items-center justify-center space-x-2 cursor-pointer ${
-              isPlusPoint
-                ? 'bg-emerald-600 hover:bg-emerald-500 shadow-emerald-600/25'
-                : 'bg-blue-600 hover:bg-blue-500 shadow-blue-600/25'
+            style={{
+              backgroundColor: !checked || submitting ? '#E2E8F0' : isPlusPoint ? '#059669' : '#2563EB',
+              color: !checked || submitting ? '#475569' : '#FFFFFF'
+            }}
+            className={`w-full py-3.5 px-5 rounded-2xl font-bold text-sm shadow-lg transition flex items-center justify-center space-x-2 ${
+              !checked || submitting
+                ? 'border border-slate-300 cursor-not-allowed shadow-none'
+                : isPlusPoint
+                ? 'hover:brightness-110 shadow-emerald-600/25 cursor-pointer'
+                : 'hover:brightness-110 shadow-blue-600/25 cursor-pointer'
             }`}
           >
             <CheckCircle2 className="w-4 h-4 stroke-[2.5]" />
