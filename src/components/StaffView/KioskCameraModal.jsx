@@ -75,7 +75,7 @@ export default function KioskCameraModal({
   const requiresBreakAuth = React.useMemo(() => {
     if (actionType !== 'break_start' && actionType !== 'break_end') return false;
     if (!breakAuthCfg?.enabled) return false;
-    const v = String(staff?.venue || '').toLowerCase();
+    const v = String(staff?.venue || '').replace(/\s+/g, '').toLowerCase();
     if (!v.includes('luckycat')) return false;
     const div = String(staff?.division || staff?.role || '').toLowerCase();
     return (breakAuthCfg.requiredDivisions || []).some((d) => div.includes(String(d).toLowerCase()));
@@ -401,7 +401,13 @@ export default function KioskCameraModal({
 
     } catch (err) {
       // Check if user is offline or fetch failed due to connectivity drop
-      if (!navigator.onLine || err.message?.includes('Failed to fetch') || err.message?.includes('NetworkError')) {
+      const errMsg = String(err?.message || '');
+      if (
+        !navigator.onLine ||
+        errMsg.includes('Failed to fetch') ||
+        errMsg.includes('NetworkError') ||
+        errMsg.includes('Load failed')
+      ) {
         try {
           const endpointUrl = `/api/${actionType === 'checkout' ? 'checkout' : actionType.startsWith('break') ? (actionType === 'break_start' ? 'break/start' : 'break/end') : 'checkin'}`;
           await enqueueOfflineAction({
@@ -463,7 +469,7 @@ export default function KioskCameraModal({
     try {
       const venueLat = venueSettings?.venue_lat ?? -8.780981;
       const venueLng = venueSettings?.venue_lng ?? 115.176863;
-      const radius = venueSettings?.geofence_radius ?? 500;
+      const radius = venueSettings?.geofence_radius ?? 150;
 
       const currentLat = userLocation?.lat ?? venueLat;
       const currentLng = userLocation?.lng ?? venueLng;
@@ -511,7 +517,7 @@ export default function KioskCameraModal({
     try {
       const venueLat = venueSettings?.venue_lat ?? -8.780981;
       const venueLng = venueSettings?.venue_lng ?? 115.176863;
-      const radius = venueSettings?.geofence_radius ?? 500;
+      const radius = venueSettings?.geofence_radius ?? 150;
       const currentLat = userLocation?.lat ?? venueLat;
       const currentLng = userLocation?.lng ?? venueLng;
       const geoCheck = isWithinGeofence(currentLat, currentLng, venueLat, venueLng, radius);

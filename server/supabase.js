@@ -16,7 +16,7 @@ export const supabase = isSupabaseConfigured
     })
   : null;
 
-function getOperationalDateYMD(date = new Date(), cutoffHour = 7) {
+function getOperationalDateYMD(date = new Date(), cutoffHour = 6) {
   if (!date) return '';
   const d = typeof date === 'string' ? new Date(date) : date;
   if (isNaN(d.getTime())) return '';
@@ -496,13 +496,13 @@ export const cloudDb = {
   },
 
   // 3. Record Check-In in attendance_logs
-  async recordCheckin({ staffId, userLat, userLng, accuracy, distance, photoUrl, clientIp, wifiPass, flags, scheduledStart, scheduledEnd, shiftNumber, shiftName, lateReason, latePhotoUrl, moodEmoji, faceRecogStatus, faceRecogSimilarity, faceRecogDistance }) {
+  async recordCheckin({ staffId, checkinTime: providedCheckinTime, userLat, userLng, accuracy, distance, photoUrl, clientIp, wifiPass, flags, scheduledStart, scheduledEnd, shiftNumber, shiftName, lateReason, latePhotoUrl, moodEmoji, faceRecogStatus, faceRecogSimilarity, faceRecogDistance }) {
     if (!supabase) return null;
     const staff = await findStaffInSupabase(staffId);
     if (!staff) throw new Error('Staff record not found: ' + staffId);
 
-    const checkinTime = new Date().toISOString();
-    const shiftDate = getWitaDateYMD(checkinTime);
+    const checkinTime = providedCheckinTime || new Date().toISOString();
+    const shiftDate = getOperationalDateYMD(checkinTime);
     const isLate = (flags || []).some(f => String(f).includes('Late') || String(f).includes('LATE'));
     const notesJson = JSON.stringify({
       scheduled_start: scheduledStart || staff.shift_start || '13:00',
@@ -682,9 +682,9 @@ export const cloudDb = {
   },
 
   // 6. Record Check-Out
-  async recordCheckout({ attendanceId, staffId, userLat, userLng, accuracy, distance, photoUrl, clientIp, wifiPass, durationMinutes, flags, notes }) {
+  async recordCheckout({ attendanceId, staffId, checkoutTime: providedCheckoutTime, userLat, userLng, accuracy, distance, photoUrl, clientIp, wifiPass, durationMinutes, flags, notes }) {
     if (!supabase) return null;
-    const checkoutTime = new Date().toISOString();
+    const checkoutTime = providedCheckoutTime || new Date().toISOString();
 
     let targetLogId = attendanceId;
     const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(attendanceId || ''));
@@ -708,6 +708,23 @@ export const cloudDb = {
       return null;
     }
 
+    let mergedNotes = notes || null;
+    try {
+      const { data: curRow } = await supabase.from('attendance_logs').select('notes').eq('id', targetLogId).maybeSingle();
+      let existingObj = {};
+      if (typeof curRow?.notes === 'string' && curRow.notes.startsWith('{')) {
+        existingObj = JSON.parse(curRow.notes);
+      } else if (curRow?.notes && typeof curRow.notes === 'object') {
+        existingObj = { ...curRow.notes };
+      }
+      if (notes && typeof notes === 'string' && notes.trim()) {
+        existingObj.checkout_note = notes.trim();
+      }
+      if (Object.keys(existingObj).length > 0) {
+        mergedNotes = JSON.stringify(existingObj);
+      }
+    } catch {}
+
     const { data, error } = await supabase
       .from('attendance_logs')
       .update({
@@ -723,7 +740,7 @@ export const cloudDb = {
         duration_minutes: durationMinutes,
         status: 'COMPLETED',
         flags: flags || [],
-        notes: notes || null,
+        notes: mergedNotes,
         updated_at: checkoutTime
       })
       .eq('id', targetLogId)
@@ -1502,8 +1519,8 @@ export const cloudDb = {
 
     if (checkinTime) {
       updates.check_in_time = checkinTime;
-      const witaYmd = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Makassar' }).format(new Date(checkinTime));
-      if (witaYmd) updates.shift_date = witaYmd;
+      const opYmd = getOperationalDateYMD(checkinTime);
+      if (opYmd) updates.shift_date = opYmd;
     }
 
     if (checkoutTime !== undefined) {
@@ -1515,11 +1532,21 @@ export const cloudDb = {
         );
         delete parsedNotes.auto_closed;
         delete parsedNotes.auto_close_reason;
-      } else if (status) {
-        updates.status = status;
+      } else {
+        updates.duration_minutes = null;
+        if (status) updates.status = status;
       }
     } else if (status) {
       updates.status = status;
+    }
+
+    const effectiveIn = updates.check_in_time || log.check_in_time;
+    const effectiveOut = updates.check_out_time !== undefined ? updates.check_out_time : log.check_out_time;
+    if (effectiveIn && effectiveOut) {
+      const diffM = Math.round((new Date(effectiveOut).getTime() - new Date(effectiveIn).getTime()) / 60000);
+      if (!Number.isNaN(diffM) && diffM >= 0) {
+        updates.duration_minutes = diffM;
+      }
     }
 
     if (shiftNumber !== undefined && shiftNumber !== null && shiftNumber !== '') {
@@ -1600,6 +1627,12 @@ export const cloudDb = {
       manager_edit_reason: reason || 'Input shift manual saat audit HOD'
     };
 
+    let manualDuration = null;
+    if (checkinTime && checkoutTime) {
+      const diffM = Math.round((new Date(checkoutTime).getTime() - new Date(checkinTime).getTime()) / 60000);
+      if (!Number.isNaN(diffM) && diffM >= 0) manualDuration = diffM;
+    }
+
     const { data: inserted, error } = await supabase
       .from('attendance_logs')
       .insert({
@@ -1607,6 +1640,7 @@ export const cloudDb = {
         shift_date: shiftDate,
         check_in_time: checkinTime,
         check_out_time: checkoutTime || null,
+        duration_minutes: manualDuration,
         check_in_wifi_pass: true,
         check_in_network_status: 'PASS',
         status: checkoutTime ? 'COMPLETED' : 'ON_DUTY',

@@ -196,12 +196,6 @@ export async function deleteStaff(staffId) {
   return data;
 }
 
-export async function getActiveShift(staffId) {
-  const res = await fetch(`${API_BASE}/shifts/active/${staffId}`);
-  if (!res.ok) throw new Error('Gagal memeriksa shift aktif');
-  return res.json();
-}
-
 export async function checkIn(payload) {
   const res = await fetch(`${API_BASE}/checkin`, {
     method: 'POST',
@@ -328,17 +322,6 @@ export async function updateSettings(settings) {
   });
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || 'Failed to update settings');
-  return data;
-}
-
-export async function seedDemoData(reset = false) {
-  const res = await fetch(`${API_BASE}/seed-demo`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ reset })
-  });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error || 'Failed to seed demo data');
   return data;
 }
 

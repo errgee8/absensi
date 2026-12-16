@@ -90,8 +90,14 @@ export function evaluateBreakFlags({ durationMinutes, maxBreakEnd, breakEndTime,
   if (maxBreakEnd && breakEndTime) {
     const breakDate = new Date(breakEndTime);
     const [maxH, maxM] = maxBreakEnd.split(':').map(Number);
-    const breakH = breakDate.getHours();
-    const breakM = breakDate.getMinutes();
+    const witaParts = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Makassar',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false
+    }).formatToParts(breakDate);
+    const breakH = parseInt(witaParts.find((p) => p.type === 'hour')?.value || '0', 10);
+    const breakM = parseInt(witaParts.find((p) => p.type === 'minute')?.value || '0', 10);
 
     if (maxH === 1 && maxM === 0) {
       // 01:00 max break end for shift 2: if between 01:11 and 12:00 (with 10 min grace)
@@ -241,7 +247,7 @@ export async function auditOpenShifts() {
     for (const shift of openShifts) {
       const checkinDate = new Date(shift.checkin_time || shift.created_at);
       const elapsedHours = (now.getTime() - checkinDate.getTime()) / (1000 * 60 * 60);
-      const isPastCutoff = (shift.date && shift.date < currentOpDate && elapsedHours >= 2) || (elapsedHours >= 14);
+      const isPastCutoff = (shift.date && shift.date < currentOpDate && elapsedHours >= 2) || (elapsedHours >= 18);
 
       let flags = [];
       try {

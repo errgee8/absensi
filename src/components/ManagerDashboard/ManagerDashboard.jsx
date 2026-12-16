@@ -912,17 +912,10 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
       d14.setUTCDate(d14.getUTCDate() - 13);
       const start14 = d14.toISOString().slice(0, 10);
 
-      // Compute exact weekStart matching RosterAuditTab
-      const witaToday = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Makassar' }).format(new Date());
-      let weekStart;
-      if (witaToday >= '2026-12-01' && witaToday <= '2026-12-07') weekStart = '2026-12-01';
-      else if (witaToday >= '2026-12-08' && witaToday <= '2026-12-14') weekStart = '2026-12-08';
-      else {
-        const dt = new Date(`${witaToday}T12:00:00Z`);
-        const dow = dt.getUTCDay();
-        dt.setUTCDate(dt.getUTCDate() + (dow === 0 ? -6 : 1 - dow));
-        weekStart = dt.toISOString().slice(0, 10);
-      }
+      const dt = new Date(`${todayYmd}T12:00:00Z`);
+      const dow = dt.getUTCDay();
+      dt.setUTCDate(dt.getUTCDate() + (dow === 0 ? -6 : 1 - dow));
+      const weekStart = dt.toISOString().slice(0, 10);
 
       const [stList, ptsRes, settingsRes, monthShifts, leavesRes, adjRes, rosterRes, adminStaff, pendingRoster, otRes] = await Promise.all([
         getStaffList('ALL').catch(() => []),

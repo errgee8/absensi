@@ -34,6 +34,7 @@ import {
 import { getBreakAuthCode } from '../../utils/api';
 import {
   getAppNow,
+  getOperationalDateYMD,
   formatWitaTimeOnly,
   formatTimerSeconds,
   computeCheckoutLockState
@@ -233,7 +234,7 @@ export default function KioskPortalScreen({
       } catch {}
 
       // Fetch today's roster entry so scheduled staff don't need to pick a shift at check-in
-      const todayYMD = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Makassar' }).format(new Date());
+      const todayYMD = getOperationalDateYMD(getAppNow());
       getMyRoster(staff.id)
         .then((res) => {
           const entry = res?.myDays?.[todayYMD] || null;
@@ -508,13 +509,6 @@ export default function KioskPortalScreen({
     if (activeShift) {
       setToastMessage('Kamu sudah absen masuk untuk shift ini.');
       return;
-    }
-    // Jika belum pernah mendaftarkan wajah biometrik sama sekali, wajibkan registrasi 1x
-    if (!hasRegisteredBiometrics) {
-      if (onOpenFaceRegistration) {
-        onOpenFaceRegistration();
-        return;
-      }
     }
     if (isMgmtShift) {
       onTriggerCamera('checkin', detectedShift || {
@@ -1111,56 +1105,10 @@ export default function KioskPortalScreen({
           </div>
         </section>
 
-        {/* Dynamic 60s Break Auth Code Card (Visible ONLY to authorized staff & Management) */}
+        {/* Dynamic Break Auth Code Card (Visible ONLY to authorized staff & Management) */}
         {(() => {
           return <BreakAuthGeneratorCard staffId={staff?.id} />;
         })()}
-
-        {/* Face mismatch notice removed */}
-        {false && activeShift && ((activeShift.flags || []).includes('FLAG_FACE_MISMATCH') || activeShift.face_recog_status === 'MISMATCH') && (
-          <div className="bg-amber-50 border border-amber-200 rounded-2xl p-3 flex items-center justify-between gap-2.5 animate-fade-in">
-            <div className="flex items-center gap-2 min-w-0">
-              <div className="w-7 h-7 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
-                <AlertTriangle className="w-3.5 h-3.5" />
-              </div>
-              <div className="min-w-0 text-left">
-                <h4 className="text-[11.5px] font-bold text-amber-900 leading-tight">Wajah Selfie Kurang Sesuai</h4>
-                <p className="text-[10.5px] text-amber-800/80 leading-tight mt-0.5">
-                  Kemiripan rendah. Perbarui foto master di tempat terang.
-                </p>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={onOpenFaceRegistration}
-              className="px-2.5 py-1 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-[10.5px] font-semibold shrink-0 transition cursor-pointer"
-            >
-              Update
-            </button>
-          </div>
-        )}
-
-        {/* Mandatory Face Biometrics Registration Alert */}
-        {!hasRegisteredBiometrics && (
-          <div className="bg-white border border-[#E7E5DE] rounded-2xl p-3.5 shadow-sm flex items-center justify-between gap-3 animate-fade-in">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="w-9 h-9 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0">
-                <ShieldCheck className="w-4 h-4" />
-              </div>
-              <div className="min-w-0">
-                <h3 className="text-xs sm:text-sm font-bold text-[#18181B]">Daftarkan Wajah Biometrik Anda</h3>
-                <p className="text-[10.5px] text-[#71716A] truncate mt-0.5">Wajib 1x sebelum melakukan absensi masuk</p>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={onOpenFaceRegistration}
-              className="px-3 py-1.5 rounded-xl bg-[#18181B] hover:bg-[#27272A] text-white text-xs font-semibold shrink-0 transition cursor-pointer active:scale-95"
-            >
-              Daftar →
-            </button>
-          </div>
-        )}
 
         {/* =========================================================
             3. HIGHLIGHT ACTIONS (2 Primary Cards)

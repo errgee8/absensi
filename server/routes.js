@@ -246,7 +246,7 @@ router.post('/admin/emergency-bypass', async (req, res) => {
       staff = await findStaffInSupabase(staffId);
     }
     if (!staff) {
-      staff = db.prepare('SELECT * FROM staff WHERE id = ? OR legacy_code = ? OR name LIKE ?').get(staffId, staffId, `%${staffId}%`);
+      staff = db.prepare('SELECT * FROM staff WHERE id = ? OR uuid = ? OR name LIKE ?').get(staffId, staffId, `%${staffId}%`);
     }
     if (!staff) return res.status(404).json({ error: 'Staf tidak ditemukan.' });
 
@@ -339,35 +339,39 @@ router.post('/admin/emergency-bypass', async (req, res) => {
 
       if (isSupabaseConfigured && supabase) {
         try {
-          await supabase
+          const { data: openAtt } = await supabase
             .from('attendance_logs')
-            .update({
-              break_status: 'ON_BREAK',
-              break_start_time: now.toISOString(),
-              updated_at: now.toISOString()
-            })
+            .select('id')
             .eq('staff_id', staffUuid || staff.id)
-            .neq('status', 'COMPLETED');
+            .neq('status', 'COMPLETED')
+            .order('created_at', { ascending: false })
+            .limit(1)
+            .maybeSingle();
+          if (openAtt?.id) {
+            await cloudDb.recordBreakStart({ attendanceId: openAtt.id, staffId: staffUuid || staff.id, photoUrl: null });
+          }
         } catch {}
       }
     } else if (actionType === 'break_end') {
       db.prepare(`
         UPDATE shifts
-        SET break_status = 'FINISHED', break_end_time = ?, flags = ?, notes = ?, updated_at = ?
+        SET break_status = 'COMPLETED', break_end_time = ?, flags = ?, notes = ?, updated_at = ?
         WHERE (staff_id = ? OR staff_id = ?) AND status != 'COMPLETED'
       `).run(now.toISOString(), JSON.stringify(bypassFlags), JSON.stringify(notes), now.toISOString(), localStaffId, String(staff.id));
 
       if (isSupabaseConfigured && supabase) {
         try {
-          await supabase
+          const { data: openAtt } = await supabase
             .from('attendance_logs')
-            .update({
-              break_status: 'FINISHED',
-              break_end_time: now.toISOString(),
-              updated_at: now.toISOString()
-            })
+            .select('id')
             .eq('staff_id', staffUuid || staff.id)
-            .neq('status', 'COMPLETED');
+            .neq('status', 'COMPLETED')
+            .order('created_at', { ascending: false })
+            .limit(1)
+            .maybeSingle();
+          if (openAtt?.id) {
+            await cloudDb.recordBreakEnd({ attendanceId: openAtt.id, staffId: staffUuid || staff.id, photoUrl: null, durationMinutes: 0, flags: bypassFlags });
+          }
         } catch {}
       }
     } else {
@@ -2934,9 +2938,14 @@ router.post('/checkin', async (req, res) => {
 
   const photoUrl = await savePhoto(photoBase64, `in_${staff.id}`);
   const now = new Date();
-  // Enforce server-authoritative timestamp if client timestamp drifts by > 5 minutes
   let checkinTime = now.toISOString();
-  if (timestamp) {
+  const offlineCap = req.headers['x-offline-synced'] === 'true' ? req.headers['x-offline-captured-at'] : null;
+  if (offlineCap) {
+    const capTs = new Date(offlineCap).getTime();
+    if (!isNaN(capTs) && capTs <= now.getTime() + 60000 && now.getTime() - capTs <= 7 * 24 * 60 * 60 * 1000) {
+      checkinTime = new Date(capTs).toISOString();
+    }
+  } else if (timestamp) {
     const clientTs = new Date(timestamp).getTime();
     if (!isNaN(clientTs) && Math.abs(now.getTime() - clientTs) <= 5 * 60 * 1000) {
       checkinTime = timestamp;
@@ -3082,6 +3091,7 @@ router.post('/checkin', async (req, res) => {
     try {
       supaShift = await cloudDb.recordCheckin({
         staffId: staff.uuid || staff.id || staffId,
+        checkinTime,
         userLat,
         userLng,
         accuracy,
@@ -3286,7 +3296,7 @@ async function resolveBreakAuthorizers(cfg) {
 
 function staffRequiresBreakAuth(staff, cfg) {
   if (!cfg?.enabled || !staff) return false;
-  const venue = String(staff.venue || '').toLowerCase();
+  const venue = String(staff.venue || '').replace(/\s+/g, '').toLowerCase();
   if (!venue.includes('luckycat')) return false;
   const divLower = String(staff.division || staff.role || '').toLowerCase();
   return (cfg.requiredDivisions || []).some((d) => divLower.includes(String(d).toLowerCase()));
@@ -3484,12 +3494,23 @@ router.post('/break/start', async (req, res) => {
       if (cloudShift) {
         let parsedNotes = {};
         try { parsedNotes = JSON.parse(cloudShift.notes || '{}'); } catch {}
+        let supaBreaks = [];
+        try {
+          const { data: brRows } = await supabase
+            .from('break_logs')
+            .select('status, break_start')
+            .eq('attendance_id', cloudShift.id);
+          if (Array.isArray(brRows)) supaBreaks = brRows;
+        } catch {}
+        const completedOrActiveBreak = supaBreaks.length > 0;
         shift = {
           id: cloudShift.id,
           supabase_id: cloudShift.id,
           staff_id: staff.id,
           status: cloudShift.status,
-          break_status: cloudShift.status === 'ON_BREAK' ? 'ON_BREAK' : 'NONE',
+          break_status: cloudShift.status === 'ON_BREAK' ? 'ON_BREAK' : (completedOrActiveBreak ? 'COMPLETED' : 'NONE'),
+          break_count: supaBreaks.length,
+          break_start_time: supaBreaks[0]?.break_start || null,
           flags: JSON.stringify(cloudShift.flags || []),
           checkin_time: cloudShift.check_in_time,
           scheduled_start: parsedNotes.scheduled_start || staff.shift_start || '13:00',
@@ -3522,12 +3543,23 @@ router.post('/break/start', async (req, res) => {
       if (data) {
         let parsedNotes = {};
         try { parsedNotes = JSON.parse(data.notes || '{}'); } catch {}
+        let supaBreaks = [];
+        try {
+          const { data: brRows } = await supabase
+            .from('break_logs')
+            .select('status, break_start')
+            .eq('attendance_id', data.id);
+          if (Array.isArray(brRows)) supaBreaks = brRows;
+        } catch {}
+        const completedOrActiveBreak = supaBreaks.length > 0;
         shift = {
           id: data.id,
           supabase_id: data.id,
           staff_id: staff.id,
           status: data.status,
-          break_status: data.status === 'ON_BREAK' ? 'ON_BREAK' : 'NONE',
+          break_status: data.status === 'ON_BREAK' ? 'ON_BREAK' : (completedOrActiveBreak ? 'COMPLETED' : 'NONE'),
+          break_count: supaBreaks.length,
+          break_start_time: supaBreaks[0]?.break_start || null,
           flags: JSON.stringify(data.flags || []),
           checkin_time: data.check_in_time,
           scheduled_start: parsedNotes.scheduled_start || staff.shift_start || '13:00',
@@ -3672,6 +3704,8 @@ router.post('/break/end', async (req, res) => {
           status: cloudShift.status,
           break_status: 'ON_BREAK',
           break_start_time: supaBreakStart || cloudShift.break_start_time || null,
+          scheduled_start: parsedNotes.scheduled_start || staff?.shift_start || '13:00',
+          scheduled_end: parsedNotes.scheduled_end || staff?.shift_end || '22:00',
           flags: JSON.stringify(cloudShift.flags || []),
           venue: staff?.venue || 'JP Karaoke',
           division: staff?.division || 'Server and Cashier'
@@ -4118,9 +4152,25 @@ router.post('/checkout', async (req, res) => {
   });
 
   const photoUrl = await savePhoto(photoBase64, `out_${shift.staff_id}`);
-
+  let mergedNotes = notes || null;
   try {
-    db.prepare(`
+    let existingNotesObj = {};
+    if (typeof shift.notes === 'string' && shift.notes.startsWith('{')) {
+      existingNotesObj = JSON.parse(shift.notes);
+    } else if (shift.notes && typeof shift.notes === 'object') {
+      existingNotesObj = { ...shift.notes };
+    }
+    if (notes && typeof notes === 'string' && notes.trim()) {
+      existingNotesObj.checkout_note = notes.trim();
+    }
+    if (Object.keys(existingNotesObj).length > 0) {
+      mergedNotes = JSON.stringify(existingNotesObj);
+    }
+  } catch {}
+
+  let localUpdated = false;
+  try {
+    const updRes = db.prepare(`
       UPDATE shifts SET
         checkout_time = ?,
         checkout_lat = ?,
@@ -4147,16 +4197,19 @@ router.post('/checkout', async (req, res) => {
       wifiValidation.isMatch ? 1 : 0,
       durationMinutes,
       JSON.stringify(finalFlags),
-      notes || null,
+      mergedNotes,
       shift.id
     );
+    localUpdated = updRes.changes > 0;
   } catch {}
 
+  let cloudUpdated = false;
   if (isSupabaseConfigured) {
     try {
-      await cloudDb.recordCheckout({
+      const cloudRes = await cloudDb.recordCheckout({
         attendanceId: shift.supabase_id || shift.id,
         staffId: staff?.uuid || staff?.id,
+        checkoutTime,
         userLat,
         userLng,
         accuracy,
@@ -4168,9 +4221,14 @@ router.post('/checkout', async (req, res) => {
         flags: finalFlags,
         notes
       });
+      cloudUpdated = Boolean(cloudRes);
     } catch (e) {
       console.warn('Supabase Checkout Cloud Sync Note:', e.message);
     }
+  }
+
+  if (!localUpdated && !cloudUpdated) {
+    return res.status(500).json({ error: 'Gagal menyimpan data check-out ke database.' });
   }
 
   let updatedShift = null;
@@ -6993,7 +7051,7 @@ router.post('/reports', async (req, res) => {
       staff = await findStaffInSupabase(staffId);
     }
     if (!staff) {
-      staff = db.prepare('SELECT * FROM staff WHERE id = ? OR legacy_code = ?').get(staffId, staffId);
+      staff = db.prepare('SELECT * FROM staff WHERE id = ? OR uuid = ?').get(staffId, staffId);
     }
   }
 
@@ -8355,7 +8413,7 @@ router.get('/quiz/weekly', async (req, res) => {
       staff = await findStaffInSupabase(staffId);
     }
     if (!staff) {
-      staff = db.prepare('SELECT * FROM staff WHERE id = ? OR legacy_code = ? OR uuid = ?').get(staffId, staffId, staffId);
+      staff = db.prepare('SELECT * FROM staff WHERE id = ? OR uuid = ?').get(staffId, staffId);
     }
 
     const staffVenue = staff?.venue || req.query.venue || 'LuckyCat';

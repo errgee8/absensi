@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Camera, CheckCircle, Clock, ArrowLeft, Shirt, AlertCircle, Coffee, Play, Check, Sparkles, Lock } from 'lucide-react';
-import { formatWitaTimeOnly, formatTimerSeconds, computeCheckoutLockState } from '../../utils/time';
+import { getAppNow, formatWitaTimeOnly, formatTimerSeconds, computeCheckoutLockState } from '../../utils/time';
 
 export default function KioskActionScreen({
   staff,
@@ -60,13 +60,14 @@ export default function KioskActionScreen({
     if (!activeShift?.checkin_time) return;
 
     const calc = () => {
+      const nowMs = getAppNow().getTime();
       const start = new Date(activeShift.checkin_time).getTime();
-      const diff = Math.max(0, Math.floor((Date.now() - start) / 1000));
+      const diff = Math.max(0, Math.floor((nowMs - start) / 1000));
       setElapsedSeconds(diff);
 
       if (isOnBreak && activeShift.break_start_time) {
         const breakStart = new Date(activeShift.break_start_time).getTime();
-        const bDiff = Math.max(0, Math.floor((Date.now() - breakStart) / 1000));
+        const bDiff = Math.max(0, Math.floor((nowMs - breakStart) / 1000));
         setBreakSeconds(bDiff);
       }
     };

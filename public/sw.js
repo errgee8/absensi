@@ -1,5 +1,7 @@
-const CACHE_NAME = 'jp-checkin-v6';
+const CACHE_NAME = 'jp-checkin-v7';
 const STATIC_ASSETS = [
+  '/',
+  '/index.html',
   '/manifest.json',
   '/favicon.svg',
   'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'
@@ -8,7 +10,7 @@ const STATIC_ASSETS = [
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(STATIC_ASSETS);
+      return Promise.allSettled(STATIC_ASSETS.map((url) => cache.add(url)));
     })
   );
   self.skipWaiting();
@@ -34,10 +36,20 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 2. Navigation requests: Network-first bypassing HTTP cache so PWA always gets latest Vercel deploy
+  // 2. Navigation requests: Network-first bypassing HTTP cache, with offline shell fallback
   if (event.request.mode === 'navigate') {
     event.respondWith(
-      fetch(event.request, { cache: 'no-store' }).catch(() => caches.match('/index.html'))
+      fetch(event.request, { cache: 'no-store' })
+        .then((res) => {
+          if (res && res.status === 200 && res.type === 'basic') {
+            const clone = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put('/index.html', clone));
+          }
+          return res;
+        })
+        .catch(async () => {
+          return (await caches.match('/index.html')) || (await caches.match('/')) || Response.error();
+        })
     );
     return;
   }
@@ -55,7 +67,7 @@ self.addEventListener('fetch', (event) => {
           }
           return networkResponse;
         })
-        .catch(() => null);
+        .catch(() => cachedResponse || new Response('', { status: 503, statusText: 'Offline' }));
 
       return cachedResponse || fetchPromise;
     })

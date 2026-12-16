@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Clock, Play, LogOut, CheckCircle, ShieldCheck, MapPin } from 'lucide-react';
-import { formatWitaTimeOnly, formatTimerSeconds, formatWitaDateTime } from '../../utils/time';
+import { getAppNow, formatWitaTimeOnly, formatTimerSeconds, formatWitaDateTime } from '../../utils/time';
 
 export default function ActiveShiftTimer({ activeShift, onInitiateCheckout }) {
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
@@ -10,7 +10,7 @@ export default function ActiveShiftTimer({ activeShift, onInitiateCheckout }) {
 
     const calculateElapsed = () => {
       const startTime = new Date(activeShift.checkin_time).getTime();
-      const now = Date.now();
+      const now = getAppNow().getTime();
       const diff = Math.max(0, Math.floor((now - startTime) / 1000));
       setElapsedSeconds(diff);
     };

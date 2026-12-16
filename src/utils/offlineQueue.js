@@ -123,7 +123,14 @@ export async function syncOfflineQueue() {
         syncedCount++;
       } else {
         const errData = await res.json().catch(() => ({}));
-        if (errData.error && errData.error.includes('sudah memiliki shift')) {
+        const errMsg = String(errData.error || '').toLowerCase();
+        if (
+          errMsg.includes('sudah memiliki shift') ||
+          errMsg.includes('sudah tercatat') ||
+          errMsg.includes('tidak ditemukan') ||
+          errMsg.includes('sudah pernah diambil') ||
+          errMsg.includes('sudah selesai')
+        ) {
           await removeOfflineAction(item.id);
           syncedCount++;
         }
@@ -140,9 +147,12 @@ export async function syncOfflineQueue() {
   return { synced: syncedCount, remaining: queue.length - syncedCount };
 }
 
-// Auto-listen to network reconnect events
+// Auto-listen to network reconnect events and sync on startup if online
 if (typeof window !== 'undefined') {
   window.addEventListener('online', () => {
     syncOfflineQueue();
   });
+  if (typeof navigator !== 'undefined' && navigator.onLine) {
+    setTimeout(() => { syncOfflineQueue(); }, 1500);
+  }
 }

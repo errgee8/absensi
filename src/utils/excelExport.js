@@ -1,5 +1,5 @@
 import ExcelJS from 'exceljs';
-import { formatWitaTimeOnly, formatWitaDateOnly, formatWitaDateTime, formatDuration } from './time.js';
+import { getOperationalDateYMD, formatWitaTimeOnly, formatWitaDateOnly, formatWitaDateTime, formatDuration } from './time.js';
 import { resolveShift } from './shiftResolver.js';
 
 /**
@@ -1828,12 +1828,13 @@ export async function exportMonthlyPayrollReport({
  */
 export async function exportTimesheetToExcel({ shifts = [], venueName = 'JP Karaoke & Lucky Cat Outlets' }) {
   // If shifts were passed, we delegate to exportMonthlyPayrollReport or default export
+  const opToday = getOperationalDateYMD();
   return exportMonthlyPayrollReport({
     shifts,
     allStaff: [],
     leaveRequests: [],
-    periodStart: new Date().toISOString().split('T')[0],
-    periodEnd: new Date().toISOString().split('T')[0],
+    periodStart: opToday,
+    periodEnd: opToday,
     exportTimestamp: formatWitaDateTime(new Date().toISOString())
   });
 }
