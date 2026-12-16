@@ -1450,7 +1450,7 @@ router.get('/staff', async (req, res) => {
 });
 
 // 5. Manager Admin Staff Roster
-router.get('/staff/admin', async (req, res) => {
+router.get('/staff/admin', requireManager, async (req, res) => {
   // Authoritative Cloud Source if Supabase is configured
   if (isSupabaseConfigured) {
     try {
@@ -1497,12 +1497,13 @@ router.get('/staff/admin', async (req, res) => {
             const row = db.prepare('SELECT MAX(checkin_time) as last_shift_time FROM shifts WHERE staff_id = ?').get(staffId);
             lastShiftTime = row?.last_shift_time || null;
           } catch {}
+          const { pin: _omitPin, ...rest } = s;
           return {
-            ...s,
+            ...rest,
             id: staffId,
             uuid: s.id,
             is_captain: captainSet.has(String(staffId)) || captainSet.has(String(s.id)),
-            roster_division: resolveEffectiveRosterDivision({ ...s, id: staffId, uuid: s.id }, rosterDivMap),
+            roster_division: resolveEffectiveRosterDivision({ ...rest, id: staffId, uuid: s.id }, rosterDivMap),
             is_active: s.is_active ? 1 : 0,
             last_shift_time: lastShiftTime
           };
@@ -1524,15 +1525,16 @@ router.get('/staff/admin', async (req, res) => {
     ORDER BY st.venue ASC, st.is_active DESC, st.name ASC
   `).all();
 
-  res.json(staff);
+  res.json(staff.map(({ pin: _omitPin, ...rest }) => rest));
 });
 
 // 6. Kiosk PIN Verification (PIN Only or StaffId + PIN)
 router.post('/staff/verify-pin', async (req, res) => {
-  if (isPinRateLimited(req, 'staff_verify')) {
+  const { staffId, pin } = req.body;
+  const rateScope = staffId ? `staff_verify:${String(staffId).trim()}` : 'staff_verify';
+  if (isPinRateLimited(req, rateScope)) {
     return res.status(429).json({ error: 'Terlalu banyak percobaan PIN gagal. Coba lagi dalam 10 menit.' });
   }
-  const { staffId, pin } = req.body;
 
   if (!pin || !pin.trim()) {
     return res.status(400).json({ error: 'PIN wajib diisi.' });
@@ -1609,7 +1611,7 @@ router.post('/staff/verify-pin', async (req, res) => {
   }
 
   if (!staff) {
-    recordPinFailure(req, 'staff_verify');
+    recordPinFailure(req, rateScope);
     return res.status(401).json({ error: 'PIN tidak terdaftar. Pastikan 4 digit PIN Anda benar.' });
   }
 
@@ -1620,10 +1622,10 @@ router.post('/staff/verify-pin', async (req, res) => {
   }
 
   if (staff.pin !== cleanPin) {
-    recordPinFailure(req, 'staff_verify');
+    recordPinFailure(req, rateScope);
     return res.status(401).json({ error: 'PIN salah. Silakan coba lagi.' });
   }
-  clearPinFailures(req, 'staff_verify');
+  clearPinFailures(req, rateScope);
 
   // Cache valid staff record in memory
   const pinCacheEntry = { data: staff, expiresAt: Date.now() + STAFF_PIN_CACHE_TTL_MS };
@@ -2363,7 +2365,7 @@ router.put('/staff/:id/biodata', async (req, res) => {
   }
 });
 
-router.get('/manager/staff-biodata', async (req, res) => {
+router.get('/manager/staff-biodata', requireManager, async (req, res) => {
   try {
     const map = await readStaffBiodataMap();
     const entries = Object.entries(map);
@@ -9941,7 +9943,7 @@ async function loadAllActiveStaffBasic() {
     try {
       const { data, error } = await supabase
         .from('staff')
-        .select('id, legacy_code, name, venue, division, role, department, shift_start, shift_end, is_active')
+        .select('id, legacy_code, name, venue, division, role, department, shift_start, shift_end, is_active, created_at')
         .eq('is_active', true)
         .order('venue', { ascending: true })
         .order('name', { ascending: true });
@@ -9950,7 +9952,7 @@ async function loadAllActiveStaffBasic() {
       }
     } catch {}
   }
-  return db.prepare('SELECT id, name, venue, division, role, department, shift_start, shift_end, is_active FROM staff WHERE is_active = 1 ORDER BY venue ASC, division ASC, name ASC').all();
+  return db.prepare('SELECT id, name, venue, division, role, department, shift_start, shift_end, is_active, created_at FROM staff WHERE is_active = 1 ORDER BY venue ASC, division ASC, name ASC').all();
 }
 
 // 19a. Captain Roster Permission Management

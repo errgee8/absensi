@@ -908,21 +908,12 @@ export default function StaffManagementTab({ onStaffUpdated, adminAuth }) {
 
                     {/* Assigned PIN */}
                     <td className="py-3 px-3">
-                      <div className="inline-flex items-center space-x-1.5 bg-[#12161f] px-2.5 py-1 rounded-xl border border-slate-700 font-mono">
+                      <div
+                        className="inline-flex items-center space-x-1.5 bg-[#12161f] px-2.5 py-1 rounded-xl border border-slate-700 font-mono"
+                        title="PIN terenkripsi demi keamanan. Gunakan tombol Reset PIN untuk mengubah."
+                      >
                         <Key className="w-3.5 h-3.5 text-blue-400 stroke-[2.5]" />
-                        <span className="font-black text-slate-100 tracking-wider">
-                          {pinRevealed ? staff.pin : '••••'}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setShowPins((prev) => ({ ...prev, [staff.id]: !prev[staff.id] }))
-                          }
-                          className="text-slate-500 hover:text-slate-950 ml-1"
-                          title={pinRevealed ? 'Sembunyikan' : 'Lihat PIN'}
-                        >
-                          {pinRevealed ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                        </button>
+                        <span className="font-black text-slate-100 tracking-wider">••••</span>
                       </div>
                     </td>
 

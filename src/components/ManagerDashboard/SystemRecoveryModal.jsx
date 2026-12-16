@@ -53,11 +53,16 @@ export default function SystemRecoveryModal({ isOpen, onClose, adminAuth, venueS
     setLoadingBackups(true);
     setActionError(null);
     try {
-      const res = await fetch('/api/admin/backups');
+      const mgrPin = adminAuth?.pin || sessionStorage.getItem('manager_pin') || '';
+      const res = await fetch('/api/admin/backups', {
+        headers: mgrPin ? { 'x-manager-pin': mgrPin } : {}
+      });
       const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Gagal memuat daftar backup.');
       setBackups(Array.isArray(data.backups) ? data.backups : []);
     } catch (e) {
       console.warn('Failed to load backups:', e);
+      setActionError(e.message || 'Gagal memuat daftar backup.');
     } finally {
       setLoadingBackups(false);
     }

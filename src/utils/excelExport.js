@@ -246,6 +246,7 @@ function buildVenuePayrollSheet({
 
       const isAcc =
         lateStatus === 'APPROVED' ||
+        lateStatus === 'EXCUSED' ||
         lateStatus === 'CLEARED_BY_MANAGER' ||
         s.late_excused === 1 ||
         flagsArr.includes('FLAG_LATE_EXCUSED') ||
@@ -1053,6 +1054,7 @@ function buildLatenessDetailSheet({ workbook, shifts = [], allStaff = [], export
       flagsArr.some((f) => String(f).includes('LATE_APPROVED')) ||
       flagsArr.includes('FLAG_LATE_EXCUSED') ||
       detailLateStatus === 'APPROVED' ||
+      detailLateStatus === 'EXCUSED' ||
       detailLateStatus === 'CLEARED_BY_MANAGER' ||
       s.late_excused === 1;
     const isPartial = !isAcc && (flagsArr.includes('FLAG_LATE_PARTIAL') || detailLateStatus === 'PARTIAL_APPROVED');
