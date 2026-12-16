@@ -11,7 +11,7 @@ import {
   XCircle
 } from 'lucide-react';
 import { getOperationalDateYMD, formatWitaTimeOnly } from '../../utils/time';
-import { getShifts } from '../../utils/api';
+import { getShifts, isShiftUnexcusedLate } from '../../utils/api';
 import { readManagerCache, writeManagerCache } from '../../utils/managerLocalCache';
 
 function getInitials(name = '') {
@@ -119,7 +119,7 @@ export default function ManagerOverviewView({
   );
 
   const lateToday = useMemo(
-    () => todayShifts.filter((s) => (s.flags || []).some((f) => f.includes('LATE') && !f.includes('CLEARED') && !f.includes('APPROVED'))),
+    () => todayShifts.filter((s) => isShiftUnexcusedLate(s)),
     [todayShifts]
   );
 
@@ -128,7 +128,7 @@ export default function ManagerOverviewView({
       filteredShifts.filter(
         (s) =>
           getShiftDate(s) === yesterdayYmd &&
-          (s.flags || []).some((f) => f.includes('LATE') && !f.includes('CLEARED') && !f.includes('APPROVED'))
+          isShiftUnexcusedLate(s)
       ).length,
     [filteredShifts, yesterdayYmd]
   );
@@ -190,7 +190,7 @@ export default function ManagerOverviewView({
     for (let i = 13; i >= 0; i--) {
       const ymd = addDaysYmd(todayYmd, -i);
       const dayShifts = filteredShifts.filter((s) => getShiftDate(s) === ymd);
-      const late = dayShifts.filter((s) => (s.flags || []).some((f) => f.includes('LATE') && !f.includes('CLEARED'))).length;
+      const late = dayShifts.filter((s) => isShiftUnexcusedLate(s)).length;
       const onTime = Math.max(0, dayShifts.length - late);
       const total = dayShifts.length;
       days.push({
@@ -427,7 +427,7 @@ export default function ManagerOverviewView({
                     const ci = getCheckIn(s);
                     const co = getCheckOut(s);
                     const photoUrl = s.staff_profile_photo_url || s.checkin_photo || s.break_start_photo;
-                    const isLate = (s.flags || []).some((f) => f.includes('LATE') && !f.includes('CLEARED'));
+                    const isLate = isShiftUnexcusedLate(s);
                     const isDone = Boolean(co);
                     const isBreak = !isDone && (s.break_status === 'ON_BREAK' || s.status === 'ON_BREAK');
                     return (

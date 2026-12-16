@@ -21,7 +21,8 @@ import {
   deleteShift,
   updateStaffAssignmentApi,
   resetStaffPin,
-  toggleStaffStatus
+  toggleStaffStatus,
+  isShiftUnexcusedLate
 } from '../../utils/api';
 import { getOperationalDateYMD, formatWitaTimeOnly, formatWitaDateOnly } from '../../utils/time';
 import { readManagerCache, writeManagerCache } from '../../utils/managerLocalCache';
@@ -193,7 +194,7 @@ export default function ManagerStaffTrailView({
       const co = selectedShift.checkout_time || selectedShift.check_out_time;
       setCheckinInput(ci ? formatWitaTimeOnly(ci) : '');
       setCheckoutInput(co ? formatWitaTimeOnly(co) : '');
-      const hasLate = (selectedShift.flags || []).some((f) => f.includes('LATE') && !f.includes('CLEARED'));
+      const hasLate = isShiftUnexcusedLate(selectedShift);
       setLateChoice(hasLate ? 'KEEP' : 'CLEAR');
     } else {
       setCheckinInput('');
@@ -253,7 +254,7 @@ export default function ManagerStaffTrailView({
       const sh = allMyShifts.find((s) => getSDate(s) === ymd);
       let st = 'off';
       if (sh) {
-        const isLate = (sh.flags || []).some((f) => f.includes('LATE') && !f.includes('CLEARED'));
+        const isLate = isShiftUnexcusedLate(sh);
         st = isLate ? 'late' : 'ok';
       }
       list.push({
@@ -269,8 +270,7 @@ export default function ManagerStaffTrailView({
   const todaySteps = useMemo(() => {
     if (!selectedShift) return [];
     const steps = [];
-    const flags = selectedShift.flags || [];
-    const isLate = flags.some((f) => f.includes('LATE') && !f.includes('CLEARED'));
+    const isLate = isShiftUnexcusedLate(selectedShift);
     const ci = selectedShift.checkin_time || selectedShift.check_in_time;
     const co = selectedShift.checkout_time || selectedShift.check_out_time;
     const distIn = selectedShift.checkin_distance ?? selectedShift.check_in_distance;

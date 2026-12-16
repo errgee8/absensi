@@ -1641,6 +1641,25 @@ export function validateAndNormalizeServerFloors(entries = [], staffList = []) {
   return null;
 }
 
+export function isShiftUnexcusedLate(shift) {
+  if (!shift) return false;
+  const lateStatus = String(shift.late_status || '').toUpperCase();
+  if (lateStatus === 'APPROVED' || lateStatus === 'EXCUSED' || lateStatus === 'CLEARED_BY_MANAGER') {
+    return false;
+  }
+  const flags = Array.isArray(shift.flags) ? shift.flags : [];
+  if (flags.some((f) => {
+    const up = String(f).toUpperCase();
+    return up.includes('EXCUSED') || up.includes('CLEARED');
+  })) {
+    return false;
+  }
+  return flags.some((f) => {
+    const up = String(f).toUpperCase();
+    return up.includes('LATE') && !up.includes('EXCUSED') && !up.includes('CLEARED') && !up.includes('APPROVED');
+  });
+}
+
 export function validateLuckyCatServerPiketPerShift(dates = [], staffList = [], entriesByStaff = {}) {
   const lcServers = (staffList || []).filter((s) => isLuckyCatServer(s.venue, s.division));
   if (lcServers.length === 0) return [];

@@ -7,7 +7,8 @@ import {
   getShifts,
   getLeaveRequests,
   getStaffDayAdjustments,
-  getStaffAuditTrail
+  getStaffAuditTrail,
+  isShiftUnexcusedLate
 } from '../../utils/api';
 import { getOperationalDateYMD, formatWitaTimeOnly } from '../../utils/time';
 import { readManagerCache, writeManagerCache } from '../../utils/managerLocalCache';
@@ -194,9 +195,7 @@ export default function ManagerStaffDirectoryView({
       const getSDate = (sh) => sh.date || sh.shift_date || (sh.checkin_time || sh.check_in_time || '').slice(0, 10);
       const monthShifts = myShifts.filter((sh) => getSDate(sh).startsWith(currentMonth));
       const todayShift = myShifts.find((sh) => getSDate(sh) === todayYmd);
-      const lateCount = monthShifts.filter((sh) =>
-        (sh.flags || []).some((f) => f.includes('LATE') && !f.includes('CLEARED') && !f.includes('APPROVED'))
-      ).length;
+      const lateCount = monthShifts.filter((sh) => isShiftUnexcusedLate(sh)).length;
 
       const myPoints = pointsList
         .filter(
@@ -218,7 +217,7 @@ export default function ManagerStaffDirectoryView({
       if (todayShift) {
         const co = todayShift.checkout_time || todayShift.check_out_time;
         if (!co) {
-          const isLate = (todayShift.flags || []).some((f) => f.includes('LATE') && !f.includes('CLEARED'));
+          const isLate = isShiftUnexcusedLate(todayShift);
           if (todayShift.break_status === 'ON_BREAK' || todayShift.status === 'ON_BREAK' || todayShift.active_break) {
             statusLabel = 'Istirahat';
             statusCls = 'brk';
