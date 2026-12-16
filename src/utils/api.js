@@ -1643,7 +1643,7 @@ export function isShiftUnexcusedLate(shift) {
   });
 }
 
-export function validateLuckyCatServerPiketPerShift(dates = [], staffList = [], entriesByStaff = {}) {
+export function validateLuckyCatServerPiketPerShift(dates = [], staffList = [], entriesByStaff = {}, weekAuditMap = {}) {
   const lcServers = (staffList || []).filter((s) => isLuckyCatServer(s.venue, s.division));
   if (lcServers.length === 0) return [];
 
@@ -1657,7 +1657,9 @@ export function validateLuckyCatServerPiketPerShift(dates = [], staffList = [], 
     for (const st of lcServers) {
       const cell = entriesByStaff[String(st.id)]?.[d.date];
       if (!cell || cell.isOff) continue;
-      if (cell.leaveType || ['CUTI', 'IZIN', 'SAKIT'].includes(String(cell.label || '').toUpperCase())) continue;
+      if (cell.leaveType || ['CUTI', 'IZIN', 'SAKIT', 'ALPHA', 'ALPA'].includes(String(cell.label || '').toUpperCase())) continue;
+      const auditSt = weekAuditMap?.[`${st.id}:${d.date}`] || (st.uuid ? weekAuditMap?.[`${st.uuid}:${d.date}`] : null);
+      if (auditSt === 'ALPA') continue;
       const startH = cell.startTime ? parseInt(String(cell.startTime).slice(0, 2), 10) : 10;
       const isNight = !Number.isNaN(startH) && startH >= 18;
       const fl = String(cell.floor || (!isNight ? 'Lt. 3' : ''));

@@ -1265,7 +1265,7 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
       {subTab === 'ROSTER' && (
         <div className="space-y-3">
           {(() => {
-            const piketWarnings = validateLuckyCatServerPiketPerShift(dates, filteredStaff, entriesByStaff);
+            const piketWarnings = validateLuckyCatServerPiketPerShift(dates, filteredStaff, entriesByStaff, weekAuditMap);
             return piketWarnings.length > 0 ? (
               <div className="bg-amber-950/50 border border-amber-500/50 rounded-2xl p-3 space-y-1">
                 <div className="text-[11px] font-black text-amber-300 uppercase flex items-center gap-1.5">
