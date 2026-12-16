@@ -3247,9 +3247,32 @@ async function getBreakAuthSettings() {
   return merged;
 }
 
-function computeBreakTotpCode(authorizerId, slot) {
+async function getBreakAuthNonces() {
+  let raw = null;
+  if (isSupabaseConfigured) {
+    try { raw = await cloudDb.getSetting(APP_SETTINGS_KEYS.BREAK_AUTH_NONCES); } catch {}
+  }
+  if (!raw) {
+    try { raw = getSetting(APP_SETTINGS_KEYS.BREAK_AUTH_NONCES); } catch {}
+  }
+  return raw && typeof raw === 'object' ? { ...raw } : {};
+}
+
+async function bumpBreakAuthNonce(authorizerId) {
+  const key = String(authorizerId || 'MANAGEMENT');
+  const nonces = await getBreakAuthNonces();
+  const nextVal = (Number(nonces[key]) || 1) + 1;
+  nonces[key] = nextVal;
+  try { setSetting(APP_SETTINGS_KEYS.BREAK_AUTH_NONCES, nonces); } catch {}
+  if (isSupabaseConfigured) {
+    await cloudDb.saveSetting(APP_SETTINGS_KEYS.BREAK_AUTH_NONCES, nonces, 'Single-use break authorization PIN nonces');
+  }
+  return nextVal;
+}
+
+function computeBreakTotpCode(authorizerId, nonce) {
   const secret = process.env.ADMIN_PIN || process.env.SUPABASE_SERVICE_ROLE_KEY || 'jplc-break-totp-secret';
-  const digest = crypto.createHmac('sha256', secret).update(`${String(authorizerId)}:${slot}`).digest();
+  const digest = crypto.createHmac('sha256', secret).update(`${String(authorizerId)}:nonce:${Number(nonce) || 1}`).digest();
   const num = ((digest[0] << 24) | (digest[1] << 16) | (digest[2] << 8) | digest[3]) >>> 0;
   return String(num % 10000).padStart(4, '0');
 }
@@ -3296,11 +3319,13 @@ async function verifyBreakAuthCode(inputCode, cfg) {
   const clean = String(inputCode || '').trim();
   if (!/^\d{4}$/.test(clean)) return { valid: false };
   const { list } = await resolveBreakAuthorizers(cfg);
-  const currentSlot = Math.floor(Date.now() / 60000);
+  const nonces = await getBreakAuthNonces();
   for (const auth of list) {
     const candidates = [auth.id, auth.uuid].filter(Boolean);
     for (const aid of candidates) {
-      if (computeBreakTotpCode(aid, currentSlot) === clean || computeBreakTotpCode(aid, currentSlot - 1) === clean) {
+      const nonce = Number(nonces[aid]) || 1;
+      if (computeBreakTotpCode(aid, nonce) === clean) {
+        await bumpBreakAuthNonce(aid);
         return { valid: true, authorizerId: auth.id, authorizerName: auth.name };
       }
     }
@@ -3342,20 +3367,20 @@ router.get('/breaks/auth-code', async (req, res) => {
   try {
     const { staffId, role } = req.query || {};
     const cfg = await getBreakAuthSettings();
-    const nowSec = Math.floor(Date.now() / 1000);
-    const slot = Math.floor(nowSec / 60);
-    const validForSec = 60 - (nowSec % 60);
+    const nonces = await getBreakAuthNonces();
 
     const adminPin = req.headers['x-admin-pin'] || req.query.pin;
     if (role === 'manager' || adminPin) {
       const auth = await verifyManagementAuth(adminPin);
       if (auth.authorized) {
+        const nonce = Number(nonces['MANAGEMENT']) || 1;
         return res.json({
           authorized: true,
           authorizerId: 'MANAGEMENT',
           authorizerName: auth.reviewerName || 'Team Management',
-          code: computeBreakTotpCode('MANAGEMENT', slot),
-          validForSec
+          code: computeBreakTotpCode('MANAGEMENT', nonce),
+          nonce,
+          singleUse: true
         });
       }
     }
@@ -3379,21 +3404,25 @@ router.get('/breaks/auth-code', async (req, res) => {
             String(staff.role || '').toLowerCase() === 'supervisor');
         if (keys.some((k) => selectedSet.has(k))) {
           const aid = String(staff.legacy_code || staff.id);
+          const nonce = Number(nonces[aid]) || 1;
           return res.json({
             authorized: true,
             authorizerId: aid,
             authorizerName: staff.name,
-            code: computeBreakTotpCode(aid, slot),
-            validForSec
+            code: computeBreakTotpCode(aid, nonce),
+            nonce,
+            singleUse: true
           });
         }
         if (isMgmt) {
+          const nonce = Number(nonces['MANAGEMENT']) || 1;
           return res.json({
             authorized: true,
             authorizerId: 'MANAGEMENT',
             authorizerName: staff.name || 'Team Management',
-            code: computeBreakTotpCode('MANAGEMENT', slot),
-            validForSec
+            code: computeBreakTotpCode('MANAGEMENT', nonce),
+            nonce,
+            singleUse: true
           });
         }
       }

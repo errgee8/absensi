@@ -62,18 +62,13 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
         .catch(() => {});
     };
     fetchCode();
-    const timer = setInterval(() => {
-      setMgrBreakCode((prev) => {
-        if (!prev) return prev;
-        if (prev.validForSec <= 1) {
-          fetchCode();
-          return prev;
-        }
-        return { ...prev, validForSec: prev.validForSec - 1 };
-      });
-    }, 1000);
+    const unsub = subscribeRealtimeEvents((ev) => {
+      if (ev === 'SHIFT_UPDATE') fetchCode();
+    });
+    const timer = setInterval(fetchCode, 30000);
     return () => {
       active = false;
+      if (typeof unsub === 'function') unsub();
       clearInterval(timer);
     };
   }, [adminAuth?.pin]);
@@ -1204,14 +1199,19 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                       Live · {shifts.filter((s) => !(s.checkout_time || s.check_out_time)).length} bertugas
                     </span>
                     {mgrBreakCode?.code && (
-                      <span
-                        className="mc-chip"
+                      <button
+                        type="button"
+                        onClick={() =>
+                          getBreakAuthCode({ role: 'manager', pin: adminAuth?.pin })
+                            .then((res) => res?.authorized && setMgrBreakCode(res))
+                            .catch(() => {})
+                        }
+                        className="mc-chip cursor-pointer"
                         style={{ background: '#E7F4EF', borderColor: '#CBE7DB', color: '#0A5C44' }}
-                        title="Kode PIN dinamis 60 detik untuk otorisasi Mulai & Selesai Istirahat staf"
+                        title="PIN 1x pakai untuk otorisasi istirahat (otomatis ganti baru setelah dipakai, klik untuk refresh)"
                       >
-                        PIN Break: <strong className="mc-num text-xs">{mgrBreakCode.code}</strong>
-                        <span className="mc-num text-[10px] opacity-75">({mgrBreakCode.validForSec}s)</span>
-                      </span>
+                        PIN Break (1x): <strong className="mc-num text-xs">{mgrBreakCode.code}</strong>
+                      </button>
                     )}
                     <select
                       value={venue}

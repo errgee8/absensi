@@ -59,43 +59,36 @@ const MOOD_EMOJIS = ['😊', '🔥', '😐', '😴', '😮‍💨', '😢', '�
 function BreakAuthGeneratorCard({ staffId }) {
   const [info, setInfo] = useState(null);
 
+  const loadCode = () => {
+    if (!staffId) return;
+    getBreakAuthCode({ staffId })
+      .then((res) => {
+        setInfo(res?.authorized ? res : null);
+      })
+      .catch(() => {});
+  };
+
   useEffect(() => {
     if (!staffId) return;
-    let active = true;
-    const load = () => {
-      getBreakAuthCode({ staffId })
-        .then((res) => {
-          if (active) setInfo(res?.authorized ? res : null);
-        })
-        .catch(() => {});
-    };
-    load();
-    const timer = setInterval(() => {
-      setInfo((prev) => {
-        if (!prev) return prev;
-        if (prev.validForSec <= 1) {
-          load();
-          return prev;
-        }
-        return { ...prev, validForSec: prev.validForSec - 1 };
-      });
-    }, 1000);
-    return () => {
-      active = false;
-      clearInterval(timer);
-    };
+    loadCode();
+    const timer = setInterval(loadCode, 20000);
+    return () => clearInterval(timer);
   }, [staffId]);
 
   if (!info?.authorized || !info?.code) return null;
 
   return (
-    <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-3.5 flex items-center justify-between gap-3">
+    <div
+      onClick={loadCode}
+      className="bg-emerald-50 border border-emerald-200 rounded-2xl p-3.5 flex items-center justify-between gap-3 cursor-pointer"
+      title="Ketuk untuk cek kode terbaru"
+    >
       <div>
         <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-900">
-          Kode Break Saat Ini (Otorisator)
+          Kode Break (1x Pakai)
         </div>
         <div className="text-[11px] text-emerald-700 mt-0.5">
-          Berlaku 60 detik · Sisa <span className="font-mono font-bold">{info.validForSec}s</span>
+          Hangus setelah dipakai &amp; otomatis ganti baru
         </div>
       </div>
       <div className="px-3.5 py-1.5 rounded-xl bg-white border border-emerald-300 font-mono text-lg font-black tracking-[0.25em] text-emerald-900">
