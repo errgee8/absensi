@@ -109,6 +109,15 @@ export default function StaffAuditTab({
   const [quickPointReason, setQuickPointReason] = useState('');
   const [adjDaysInput, setAdjDaysInput] = useState(0);
   const [adjReason, setAdjReason] = useState('Bonus hari (event)');
+  const [selectedTrailDate, setSelectedTrailDate] = useState(todayYmd);
+  const [trailRangeMode, setTrailRangeMode] = useState('14');
+
+  useEffect(() => {
+    setSelectedTrailDate((prev) => {
+      if (prev && (!startDate || prev >= startDate) && (!endDate || prev <= endDate)) return prev;
+      return endDate || todayYmd;
+    });
+  }, [selectedStaffId, startDate, endDate, todayYmd]);
 
   useEffect(() => {
     if (!initialStaff || staffList.length === 0) return;
@@ -440,6 +449,144 @@ export default function StaffAuditTab({
       totalPoints
     };
   }, [selectedStaff, shifts, schedules, dayAdjustments, overtimeLogs, leaveRequests, pointsData, rosterAuditRows, startDate, endDate]);
+
+  const trailData = useMemo(() => {
+    if (!staffData) return { tiles: [], detail: null };
+    const dayNames = ['MIN', 'SEN', 'SEL', 'RAB', 'KAM', 'JUM', 'SAB'];
+    const byDate = new Map();
+    for (const row of staffData.calendarRows || []) {
+      if (!row.date) continue;
+      if (!byDate.has(row.date)) byDate.set(row.date, []);
+      byDate.get(row.date).push(row);
+    }
+
+    const sortedDates = Array.from(byDate.keys()).sort((a, b) => a.localeCompare(b));
+    const visibleDates = trailRangeMode === '14' ? sortedDates.slice(-14) : sortedDates;
+
+    const getDayOt = (d) =>
+      (staffData.overtime || []).filter(
+        (ot) => String(ot.date || getWitaYmd(ot.created_at)).slice(0, 10) === d
+      );
+    const getDayPoints = (d) =>
+      (staffData.points || []).filter(
+        (pt) => String(pt.date || getWitaYmd(pt.created_at)).slice(0, 10) === d
+      );
+    const getDayLeaves = (d) =>
+      (staffData.leave || []).filter((lr) => {
+        const sD = String(lr.approved_start_date || lr.start_date || lr.date || '').slice(0, 10);
+        const eD = String(lr.approved_end_date || lr.end_date || sD).slice(0, 10);
+        return sD && d >= sD && d <= eD;
+      });
+
+    const tiles = visibleDates.map((d) => {
+      const rows = byDate.get(d) || [];
+      const dt = new Date(`${d}T12:00:00Z`);
+      const dayShort = dayNames[dt.getUTCDay()] || '';
+      const dayNum = Number(d.slice(8, 10));
+      const shiftRows = rows.filter((r) => r.type === 'SHIFT').map((r) => r.shift);
+      const nonShift = rows.find((r) => r.type !== 'SHIFT');
+      const dayOt = getDayOt(d);
+      const dayPts = getDayPoints(d);
+
+      let barCls = 'bg-slate-300';
+      let labelCls = 'text-[#71716A]';
+      let label = '';
+      let tone = 'OFF';
+
+      if (shiftRows.length > 0) {
+        const hasRejected = shiftRows.some(
+          (s) => s.late_status === 'REJECTED' || (Array.isArray(s.flags) && s.flags.includes('FLAG_LATE_REJECTED'))
+        );
+        const hasPartial = shiftRows.some((s) => s._isPartial);
+        const maxLate = Math.max(0, ...shiftRows.map((s) => Number(s._effectiveLate || 0)));
+        const hasExcused = shiftRows.some((s) => s._isExcused);
+        const isActiveNow = d === todayYmd && shiftRows.some((s) => !s.checkout_time);
+
+        if (hasRejected) {
+          barCls = 'bg-rose-600';
+          labelCls = 'text-rose-700 font-black';
+          label = maxLate > 0 ? `Ditolak` : 'Ditolak';
+          tone = 'REJECTED';
+        } else if (hasPartial) {
+          barCls = 'bg-amber-500';
+          labelCls = 'text-amber-700 font-black';
+          label = 'Sebagian';
+          tone = 'LATE';
+        } else if (maxLate > 0) {
+          barCls = 'bg-amber-500';
+          labelCls = 'text-amber-700 font-black';
+          label = `+${maxLate}m`;
+          tone = 'LATE';
+        } else if (hasExcused) {
+          barCls = 'bg-emerald-600';
+          labelCls = 'text-emerald-700 font-bold';
+          label = 'Bebas';
+          tone = 'ON_TIME';
+        } else {
+          barCls = 'bg-emerald-600';
+          labelCls = 'text-emerald-700 font-bold';
+          label = isActiveNow ? 'Aktif' : '';
+          tone = 'ON_TIME';
+        }
+      } else if (nonShift?.type === 'ALPA') {
+        barCls = 'bg-rose-600';
+        labelCls = 'text-rose-700 font-black';
+        label = 'ALPA';
+        tone = 'ALPA';
+      } else if (nonShift?.type === 'LEAVE') {
+        barCls = 'bg-sky-600';
+        labelCls = 'text-sky-700 font-black';
+        label = String(nonShift.leave?.category || nonShift.label || 'IZIN').split(' ')[0].slice(0, 8);
+        tone = 'LEAVE';
+      } else if (nonShift?.type === 'PRE_JOIN') {
+        barCls = 'bg-slate-200';
+        labelCls = 'text-[#A1A19A]';
+        label = 'Belum';
+        tone = 'PRE_JOIN';
+      } else {
+        barCls = 'bg-slate-300';
+        labelCls = 'text-[#71716A] font-bold';
+        label = 'OFF';
+        tone = 'OFF';
+      }
+
+      return {
+        date: d,
+        dayShort,
+        dayNum,
+        barCls,
+        labelCls,
+        label,
+        tone,
+        otCount: dayOt.length,
+        ptCount: dayPts.length
+      };
+    });
+
+    const activeDate = selectedTrailDate && byDate.has(selectedTrailDate)
+      ? selectedTrailDate
+      : (sortedDates[sortedDates.length - 1] || todayYmd);
+    const activeRows = byDate.get(activeDate) || [];
+    const activeDt = activeDate ? new Date(`${activeDate}T12:00:00Z`) : null;
+    const activeDayName = activeDt
+      ? ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'][activeDt.getUTCDay()]
+      : '';
+
+    return {
+      tiles,
+      detail: activeDate
+        ? {
+            date: activeDate,
+            dayName: activeDayName,
+            shifts: activeRows.filter((r) => r.type === 'SHIFT').map((r) => r.shift),
+            nonShift: activeRows.find((r) => r.type !== 'SHIFT') || null,
+            overtime: getDayOt(activeDate),
+            leaves: getDayLeaves(activeDate),
+            points: getDayPoints(activeDate)
+          }
+        : null
+    };
+  }, [staffData, trailRangeMode, selectedTrailDate, todayYmd]);
 
   const getPin = () =>
     adminAuth?.pin || sessionStorage.getItem('manager_pin') || '';
@@ -1354,6 +1501,451 @@ return (
   return null;
               })()}
             </div>
+
+            {/* Section 0: Jejak Tanggal & Riwayat 14 Hari (Interactive + Editable) */}
+            {trailData.detail && (
+              <div className="space-y-3">
+                {/* 14-Day / Period Clickable Calendar Grid */}
+                <div className="bg-white border border-[#E7E5DE] rounded-2xl p-4 shadow-sm space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="text-[11px] font-black tracking-wider text-[#52524B] uppercase">
+                        {trailRangeMode === '14' ? 'RIWAYAT 14 HARI' : `RIWAYAT TANGGAL (${trailData.tiles.length} HARI)`}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setTrailRangeMode((m) => (m === '14' ? 'ALL' : '14'))}
+                        className="px-2 py-0.5 rounded-md bg-[#FAF9F6] hover:bg-[#F0EFE9] border border-[#E7E5DE] text-[10px] font-bold text-[#52524B] cursor-pointer transition"
+                      >
+                        {trailRangeMode === '14' ? 'Lihat Semua Rentang' : 'Tampilkan 14 Hari'}
+                      </button>
+                    </div>
+                    <span className="text-[10.5px] text-[#71716A] font-medium">
+                      Hijau tepat · kuning/oranye telat · merah alpa/ditolak · biru izin · abu OFF
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-7 gap-2">
+                    {trailData.tiles.map((t) => {
+                      const isSelected = t.date === trailData.detail.date;
+                      return (
+                        <button
+                          key={t.date}
+                          type="button"
+                          onClick={() => setSelectedTrailDate(t.date)}
+                          title={`${t.date} (${t.dayShort}) — klik untuk lihat & edit jejak`}
+                          className={`relative rounded-xl border px-2 py-2.5 flex flex-col items-center justify-center gap-1 transition cursor-pointer ${
+                            isSelected
+                              ? 'border-emerald-600 bg-emerald-50/70 ring-2 ring-emerald-500/30 shadow-sm'
+                              : 'border-[#E7E5DE] bg-white hover:bg-[#FAF9F6]'
+                          }`}
+                        >
+                          {(t.otCount > 0 || t.ptCount > 0) && (
+                            <span className="absolute top-1.5 right-1.5 flex items-center gap-0.5">
+                              {t.otCount > 0 && <span className="w-1.5 h-1.5 rounded-full bg-violet-500" title="Ada Lembur" />}
+                              {t.ptCount > 0 && <span className="w-1.5 h-1.5 rounded-full bg-amber-500" title="Ada Catatan Poin" />}
+                            </span>
+                          )}
+                          <span className="text-[10px] font-bold text-[#8E8E86] uppercase">{t.dayShort}</span>
+                          <span className="text-sm font-black text-[#18181B] leading-none">{t.dayNum}</span>
+                          <span className={`w-7 h-1 rounded-full ${t.barCls} mt-0.5`} />
+                          <span className={`text-[10px] leading-tight min-h-[12px] ${t.labelCls}`}>
+                            {t.label}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Selected Date Detailed Trail & Direct Manager Edit Panel */}
+                {(() => {
+                  const td = trailData.detail;
+                  const ns = td.nonShift;
+                  return (
+                    <div className="bg-white border border-[#E7E5DE] rounded-2xl p-4 sm:p-5 shadow-sm space-y-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#F0EFE9] pb-3">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-xs font-black tracking-wider text-[#18181B] uppercase">
+                            JEJAK TANGGAL {td.date} ({td.dayName}) — DETAIL &amp; KONTROL LANGSUNG
+                          </span>
+                          {td.date !== todayYmd && (
+                            <button
+                              type="button"
+                              onClick={() => setSelectedTrailDate(todayYmd)}
+                              className="px-2.5 py-0.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[10px] font-black cursor-pointer transition"
+                            >
+                              Kembali ke hari ini
+                            </button>
+                          )}
+                        </div>
+                        {!isReadOnly && (
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {ns?.type !== 'PRE_JOIN' && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setManualShiftDate(td.date);
+                                  setManualShiftOpen(true);
+                                }}
+                                className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-black cursor-pointer transition"
+                              >
+                                {ns?.type === 'ALPA' ? '+ Ubah ALPHA ke Masuk' : '+ Tambah Shift Manual'}
+                              </button>
+                            )}
+                            {onGiveOvertime && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  onGiveOvertime({
+                                    staff_id: selectedStaff.legacy_code || selectedStaff.id,
+                                    staff_uuid: selectedStaff.id,
+                                    staff_name: selectedStaff.name,
+                                    staff_venue: selectedStaff.venue,
+                                    staff_division: selectedStaff.division,
+                                    defaultDate: td.date
+                                  })
+                                }
+                                className="px-2.5 py-1 rounded-lg bg-violet-600 hover:bg-violet-500 text-white text-[10px] font-black cursor-pointer transition"
+                              >
+                                + Beri Lembur
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Shifts on Selected Date */}
+                      {td.shifts.length > 0 ? (
+                        <div className="space-y-3">
+                          {td.shifts.map((s) => {
+                            const isBusy = busyId === s.id;
+                            const flags = Array.isArray(s.flags) ? s.flags : [];
+                            let parsedNotes = null;
+                            try {
+                              if (s.notes && typeof s.notes === 'string' && s.notes.trim().startsWith('{')) {
+                                parsedNotes = JSON.parse(s.notes);
+                              } else if (s.notes && typeof s.notes === 'object') {
+                                parsedNotes = s.notes;
+                              }
+                            } catch {}
+                            const breaksList = Array.isArray(s.breaks) ? s.breaks : [];
+                            return (
+                              <div
+                                key={s.id}
+                                className="p-3.5 rounded-xl bg-[#FAF9F6] border border-[#E7E5DE] flex flex-col lg:flex-row lg:items-center justify-between gap-3"
+                              >
+                                <div className="flex items-start gap-3">
+                                  <div className="flex items-center gap-1.5 shrink-0">
+                                    {s.checkin_photo ? (
+                                      <button
+                                        type="button"
+                                        onClick={() => onInspectPhoto && onInspectPhoto(s, 'in')}
+                                        className="w-12 h-12 rounded-xl overflow-hidden border border-[#E7E5DE] bg-white cursor-pointer hover:ring-2 hover:ring-blue-500 transition"
+                                        title="Klik untuk perbesar foto Check-In"
+                                      >
+                                        <img src={s.checkin_photo} alt="In" className="w-full h-full object-cover" />
+                                      </button>
+                                    ) : (
+                                      <div className="w-12 h-12 rounded-xl border border-dashed border-[#D6D3C9] bg-white flex items-center justify-center text-[9px] font-bold text-[#8E8E86]">
+                                        No Foto
+                                      </div>
+                                    )}
+                                    {s.checkout_photo && (
+                                      <button
+                                        type="button"
+                                        onClick={() => onInspectPhoto && onInspectPhoto(s, 'out')}
+                                        className="w-12 h-12 rounded-xl overflow-hidden border border-[#E7E5DE] bg-white cursor-pointer hover:ring-2 hover:ring-sky-500 transition"
+                                        title="Klik untuk perbesar foto Check-Out"
+                                      >
+                                        <img src={s.checkout_photo} alt="Out" className="w-full h-full object-cover" />
+                                      </button>
+                                    )}
+                                  </div>
+
+                                  <div className="space-y-1 text-xs">
+                                    <div className="flex flex-wrap items-center gap-1.5">
+                                      <span className="font-black text-[#18181B]">
+                                        {s._info?.shiftName || 'Shift'} ({s._info?.startTime || '-'} - {s._info?.endTime || '-'})
+                                      </span>
+                                      {s._isExcused ? (
+                                        <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-black">
+                                          Bebas Telat (ACC)
+                                        </span>
+                                      ) : s._isPartial ? (
+                                        <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-black">
+                                          ACC Sebagian (+{s._effectiveLate} mnt)
+                                        </span>
+                                      ) : s._effectiveLate > 0 ? (
+                                        <span className="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 text-[10px] font-black">
+                                          Telat +{s._effectiveLate} mnt
+                                        </span>
+                                      ) : (
+                                        <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-bold">
+                                          Tepat Waktu
+                                        </span>
+                                      )}
+                                    </div>
+                                    <div className="text-[11px] text-[#52524B] font-mono">
+                                      Masuk: <strong className="text-emerald-700">{s.checkin_time ? formatWitaTimeOnly(s.checkin_time) : '-'}</strong>
+                                      {' · '}
+                                      Pulang: <strong className="text-sky-700">{s.checkout_time ? formatWitaTimeOnly(s.checkout_time) : 'Belum Out'}</strong>
+                                      {s.duration_minutes ? ` · Durasi: ${formatDuration(s.duration_minutes)}` : ''}
+                                    </div>
+                                    <div className="flex flex-wrap items-center gap-1.5 text-[10.5px] text-[#71716A]">
+                                      {s.distance_meters != null && (
+                                        <span className="px-1.5 py-0.5 rounded bg-white border border-[#E7E5DE]">
+                                          GPS {Math.round(s.distance_meters)}m
+                                        </span>
+                                      )}
+                                      {flags.length > 0 && (
+                                        <span className="px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 font-bold">
+                                          {flags.join(', ')}
+                                        </span>
+                                      )}
+                                      {s.late_reason && (
+                                        <span className="italic">Alasan: &quot;{s.late_reason}&quot;</span>
+                                      )}
+                                      {parsedNotes?.mood && (
+                                        <span className="px-1.5 py-0.5 rounded bg-white border border-[#E7E5DE]">
+                                          Mood: {parsedNotes.mood}
+                                        </span>
+                                      )}
+                                    </div>
+                                    {(breaksList.length > 0 || s.break_start_time) && (
+                                      <div className="text-[10.5px] text-[#52524B] pt-0.5">
+                                        {breaksList.length > 0 ? (
+                                          breaksList.map((b, bi) => (
+                                            <span key={b.id || bi} className="inline-block mr-2 px-2 py-0.5 rounded bg-white border border-[#E7E5DE]">
+                                              Istirahat: {b.start_time ? formatWitaTimeOnly(b.start_time) : '-'} – {b.end_time ? formatWitaTimeOnly(b.end_time) : 'Berjalan'}
+                                              {b.start_acc_by ? ` (Mulai ACC: ${b.start_acc_by}` : ''}
+                                              {b.end_acc_by ? ` · Selesai ACC: ${b.end_acc_by})` : b.start_acc_by ? ')' : ''}
+                                            </span>
+                                          ))
+                                        ) : (
+                                          <span className="inline-block px-2 py-0.5 rounded bg-white border border-[#E7E5DE]">
+                                            Istirahat: {formatWitaTimeOnly(s.break_start_time)} – {s.break_end_time ? formatWitaTimeOnly(s.break_end_time) : 'Berjalan'}
+                                            {parsedNotes?.break_start_acc_by ? ` (Mulai ACC: ${parsedNotes.break_start_acc_by}` : ''}
+                                            {parsedNotes?.break_end_acc_by ? ` · Selesai ACC: ${parsedNotes.break_end_acc_by})` : parsedNotes?.break_start_acc_by ? ')' : ''}
+                                          </span>
+                                        )}
+                                      </div>
+                                    )}
+                                  </div>
+                                </div>
+
+                                {!isReadOnly && (
+                                  <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                                    <button
+                                      type="button"
+                                      disabled={isBusy}
+                                      onClick={() => setEditingShift(s)}
+                                      className="px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-[10.5px] font-black cursor-pointer transition"
+                                    >
+                                      Edit Jam/Shift
+                                    </button>
+                                    {onReviewLateModal && (
+                                      <button
+                                        type="button"
+                                        disabled={isBusy}
+                                        onClick={() => onReviewLateModal(s)}
+                                        className="px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-[10.5px] font-black cursor-pointer transition"
+                                      >
+                                        ACC / Ubah Telat
+                                      </button>
+                                    )}
+                                    {s._effectiveLate > 0 && (
+                                      <button
+                                        type="button"
+                                        disabled={isBusy}
+                                        onClick={() => handleQuickClearLate(s)}
+                                        className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[10.5px] font-black cursor-pointer transition"
+                                      >
+                                        Bebaskan Telat
+                                      </button>
+                                    )}
+                                    <button
+                                      type="button"
+                                      disabled={isBusy}
+                                      onClick={() => handleDeleteShift(s)}
+                                      className="px-2 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[10.5px] font-black cursor-pointer transition"
+                                      title="Hapus Shift"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                    </button>
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      ) : (
+                        <div className={`p-3.5 rounded-xl border text-xs flex flex-wrap items-center justify-between gap-2 ${
+                          ns?.type === 'ALPA'
+                            ? 'bg-rose-50 border-rose-200 text-rose-900'
+                            : ns?.type === 'LEAVE'
+                            ? 'bg-sky-50 border-sky-200 text-sky-900'
+                            : 'bg-[#FAF9F6] border-[#E7E5DE] text-[#52524B]'
+                        }`}>
+                          <div>
+                            <span className="font-black">
+                              {ns?.type === 'ALPA'
+                                ? `ALPHA · ${ns.label}`
+                                : ns?.type === 'LEAVE'
+                                ? ns.label
+                                : ns?.label || 'OFF / Tidak Ada Catatan Absensi'}
+                            </span>
+                            {ns?.detail && <span className="block text-[11px] opacity-80 mt-0.5">{ns.detail}</span>}
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Overtime, Leave & Points on Selected Date */}
+                      {(td.overtime.length > 0 || td.leaves.length > 0 || td.points.length > 0 || !isReadOnly) && (
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-1">
+                          {/* Overtime on Date */}
+                          <div className="p-3 rounded-xl bg-[#FAF9F6] border border-[#E7E5DE] space-y-2 text-xs">
+                            <div className="flex items-center justify-between">
+                              <span className="text-[10px] font-black uppercase text-violet-700">Lembur ({td.overtime.length})</span>
+                            </div>
+                            {td.overtime.length === 0 ? (
+                              <p className="text-[11px] text-[#8E8E86]">Tidak ada lembur di tanggal ini.</p>
+                            ) : (
+                              td.overtime.map((ot) => (
+                                <div key={ot.id} className="p-2 rounded-lg bg-white border border-[#E7E5DE] flex items-center justify-between gap-2">
+                                  <div className="min-w-0">
+                                    <div className="font-bold text-[#18181B]">{ot.duration_minutes} mnt · {ot.status}</div>
+                                    <div className="text-[10px] text-[#71716A] truncate">{ot.reason || '-'}</div>
+                                  </div>
+                                  {!isReadOnly && (
+                                    <button
+                                      type="button"
+                                      onClick={() => setOverrideModal({ type: 'OVERTIME', item: ot })}
+                                      className="px-2 py-1 rounded bg-violet-100 hover:bg-violet-200 text-violet-800 text-[10px] font-black cursor-pointer shrink-0"
+                                    >
+                                      Edit
+                                    </button>
+                                  )}
+                                </div>
+                              ))
+                            )}
+                          </div>
+
+                          {/* Leave on Date */}
+                          <div className="p-3 rounded-xl bg-[#FAF9F6] border border-[#E7E5DE] space-y-2 text-xs">
+                            <span className="text-[10px] font-black uppercase text-sky-700 block">Izin / Cuti ({td.leaves.length})</span>
+                            {td.leaves.length === 0 ? (
+                              <p className="text-[11px] text-[#8E8E86]">Tidak ada pengajuan izin/cuti di tanggal ini.</p>
+                            ) : (
+                              td.leaves.map((lv) => (
+                                <div key={lv.id} className="p-2 rounded-lg bg-white border border-[#E7E5DE] flex items-center justify-between gap-2">
+                                  <div className="min-w-0">
+                                    <div className="font-bold text-[#18181B]">{lv.category || lv.type} · {lv.status}</div>
+                                    <div className="text-[10px] text-[#71716A] truncate">{lv.reason || '-'}</div>
+                                  </div>
+                                  {!isReadOnly && (
+                                    <div className="flex items-center gap-1 shrink-0">
+                                      <button
+                                        type="button"
+                                        onClick={() => setOverrideModal({ type: 'LEAVE', item: lv })}
+                                        className="px-2 py-1 rounded bg-sky-100 hover:bg-sky-200 text-sky-800 text-[10px] font-black cursor-pointer"
+                                      >
+                                        Edit
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => handleDeleteLeave(lv)}
+                                        className="px-1.5 py-1 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 text-[10px] font-black cursor-pointer"
+                                        title="Hapus Izin"
+                                      >
+                                        <Trash2 className="w-3 h-3" />
+                                      </button>
+                                    </div>
+                                  )}
+                                </div>
+                              ))
+                            )}
+                          </div>
+
+                          {/* Points on Date + Quick Point */}
+                          <div className="p-3 rounded-xl bg-[#FAF9F6] border border-[#E7E5DE] space-y-2 text-xs">
+                            <span className="text-[10px] font-black uppercase text-amber-700 block">Poin ({td.points.length})</span>
+                            {td.points.length === 0 ? (
+                              <p className="text-[11px] text-[#8E8E86]">Tidak ada catatan poin di tanggal ini.</p>
+                            ) : (
+                              td.points.map((pt) => (
+                                <div key={pt.id} className="p-2 rounded-lg bg-white border border-[#E7E5DE] flex items-center justify-between gap-2">
+                                  <div className="min-w-0">
+                                    <div className={`font-black ${Number(pt.points) >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>
+                                      {Number(pt.points) >= 0 ? `+${pt.points}` : pt.points} Poin
+                                    </div>
+                                    <div className="text-[10px] text-[#71716A] truncate">{pt.reason || '-'}</div>
+                                  </div>
+                                  {!isReadOnly && (
+                                    <div className="flex items-center gap-1 shrink-0">
+                                      <button
+                                        type="button"
+                                        onClick={() => setOverrideModal({ type: 'POINT', item: pt })}
+                                        className="px-2 py-1 rounded bg-amber-100 hover:bg-amber-200 text-amber-800 text-[10px] font-black cursor-pointer"
+                                      >
+                                        Edit
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => handleDeletePoint(pt)}
+                                        className="px-1.5 py-1 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 text-[10px] font-black cursor-pointer"
+                                        title="Hapus Poin"
+                                      >
+                                        <Trash2 className="w-3 h-3" />
+                                      </button>
+                                    </div>
+                                  )}
+                                </div>
+                              ))
+                            )}
+                            {!isReadOnly && (
+                              <div className="flex items-center gap-1 pt-1">
+                                <select
+                                  value={quickPointType}
+                                  onChange={(e) => setQuickPointType(e.target.value)}
+                                  className="px-1.5 py-1 rounded bg-white border border-[#E7E5DE] text-[10px] font-bold"
+                                >
+                                  <option value="MINUS">-Poin</option>
+                                  <option value="PLUS">+Poin</option>
+                                </select>
+                                <input
+                                  type="number"
+                                  min="1"
+                                  max="50"
+                                  value={quickPointValue}
+                                  onChange={(e) => setQuickPointValue(e.target.value)}
+                                  className="w-11 px-1.5 py-1 rounded bg-white border border-[#E7E5DE] text-[10px] font-bold text-center"
+                                />
+                                <input
+                                  type="text"
+                                  value={quickPointReason}
+                                  onChange={(e) => setQuickPointReason(e.target.value)}
+                                  placeholder="Alasan..."
+                                  className="flex-1 min-w-0 px-2 py-1 rounded bg-white border border-[#E7E5DE] text-[10px]"
+                                />
+                                <button
+                                  type="button"
+                                  disabled={busyId === 'quick-point'}
+                                  onClick={handleQuickPoint}
+                                  className="px-2 py-1 rounded bg-[#18181B] hover:bg-[#27272A] text-white text-[10px] font-black cursor-pointer shrink-0"
+                                >
+                                  Simpan
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
+              </div>
+            )}
 
             {/* Section 1: Attendance & Lateness Table */}
             <div className="bg-[#161b24] border border-slate-800 rounded-3xl overflow-hidden shadow-xl">
