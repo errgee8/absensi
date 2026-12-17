@@ -165,7 +165,7 @@ function buildVenuePayrollSheet({
     { key: 'sc_deduction', header: 'Potongan Poin (Rp)', width: 20, show: cfg.include_deductions },
     { key: 'late_deduction', header: 'Potongan Telat (Rp)', width: 20, show: cfg.include_deductions },
     { key: 'total_deduction', header: 'Total Potongan (Rp)', width: 22, show: cfg.include_deductions },
-    { key: 'status', header: 'Notes', width: 28 }
+    { key: 'status', header: 'Notes', width: 34 }
   ];
   const columns = allColumns.filter((c) => c.show !== false);
   const colLetter = (idx1) => String.fromCharCode(64 + idx1);
@@ -368,34 +368,9 @@ function buildVenuePayrollSheet({
     const lateDeduction = Math.floor(totalLateMinutes / 10) * -50000;
     const totalDeduction = serviceChargeDeduction + lateDeduction;
 
-    // Notes / Attention Flag indicator (CLEAR if no heavy lateness, heavy leave, heavy minus points, or special anomalies)
-    const attentionFlags = [];
-    if (totalLateMinutes > 30 || lateOccurrences.length >= 3) {
-      attentionFlags.push(`Telat Banyak (${totalLateMinutes}m / ${lateOccurrences.length}x)`);
-    }
-    if (totalIzinDays >= 3) {
-      attentionFlags.push(`Izin Banyak (${totalIzinDays} hr)`);
-    }
-    if (totalPoints <= -20) {
-      attentionFlags.push(`Poin Minus (${totalPoints})`);
-    }
-    if (specialAnomalyCount > 0) {
-      attentionFlags.push(`Perhatian Khusus (${specialAnomalyCount} Anomali)`);
-    }
-
-    let statusLabel = 'CLEAR';
-    let statusBg = 'FFDCFCE7';
-    let statusText = 'FF166534';
-    if (attentionFlags.length > 0) {
-      statusLabel = `⚠️ BUTUH PERHATIAN: ${attentionFlags.join(' • ')}`;
-      const isSevere =
-        totalLateMinutes > 60 ||
-        totalIzinDays >= 4 ||
-        totalPoints <= -30 ||
-        attentionFlags.length >= 2;
-      statusBg = isSevere ? 'FFFEE2E2' : 'FFFEF3C7';
-      statusText = isSevere ? 'FF991B1B' : 'FF92400E';
-    }
+    let statusLabel = totalDeduction < 0 ? 'Ada Potongan' : 'Normal';
+    let statusBg = totalDeduction < 0 ? 'FFFEF3C7' : 'FFDCFCE7';
+    let statusText = totalDeduction < 0 ? 'FF92400E' : 'FF166534';
 
     return {
       staff,
@@ -748,6 +723,7 @@ function buildVenuePayrollSheet({
         if (col.key === 'status') {
           cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: metric.statusBg } };
           cell.font = { name: 'Segoe UI', size: 9, bold: true, color: { argb: metric.statusText } };
+          cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
         }
       });
 
@@ -1521,7 +1497,7 @@ function buildVisualRosterSheet({
     });
     cNum.border = { top: { style: 'medium' }, left: { style: 'thin' }, bottom: { style: 'thin' }, right: { style: 'thin' } };
     cName.border = { top: { style: 'thin' }, left: { style: 'thin' }, bottom: { style: 'double' }, right: { style: 'thin' } };
-    ws.getColumn(col).width = 13;
+    ws.getColumn(col).width = 16;
   });
 
   // Helper to classify cell color matching user's template
@@ -1565,20 +1541,22 @@ function buildVisualRosterSheet({
   let curRow = 6;
   rosterRows.forEach((r) => {
     const row = ws.getRow(curRow);
-    row.height = 20;
+    let maxLines = 1;
     const cName = row.getCell(1);
     const cDiv = row.getCell(2);
     cName.value = r.name;
     cDiv.value = r.division;
     [cName, cDiv].forEach((c) => {
       c.font = { name: 'Calibri', size: 10, bold: c === cName, color: { argb: 'FF0F172A' } };
-      c.alignment = { horizontal: 'left', vertical: 'middle' };
+      c.alignment = { horizontal: 'left', vertical: 'middle', wrapText: true };
       c.border = { top: { style: 'thin' }, left: { style: 'thin' }, bottom: { style: 'thin' }, right: { style: 'thin' } };
     });
 
     dates.forEach((d, idx) => {
       const cell = r.dailyMatrix?.[d];
       const st = resolveCellStyle(cell);
+      const estLines = Math.ceil(String(st.text || '').length / 13);
+      if (estLines > maxLines) maxLines = estLines;
       const xlCell = row.getCell(3 + idx);
       xlCell.value = st.text;
       xlCell.font = { name: 'Calibri', size: 9.5, bold: st.bold, color: { argb: st.fg } };
@@ -1586,6 +1564,7 @@ function buildVisualRosterSheet({
       xlCell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
       xlCell.border = { top: { style: 'thin' }, left: { style: 'thin' }, bottom: { style: 'thin' }, right: { style: 'thin' } };
     });
+    row.height = Math.max(32, maxLines * 14 + 10);
     curRow++;
   });
 
@@ -1935,35 +1914,10 @@ export async function exportTimesheetToExcel({ shifts = [], venueName = 'JP Kara
 }
 
 function addBiodataSheetToWorkbook(workbook, { staffList = [], biodataMap = {}, venueFilter = 'ALL', refDateYmd = '' }) {
-  const sheet = workbook.addWorksheet('Data Detail Karyawan');
-
-  sheet.columns = [
-    { header: 'No', key: 'no', width: 5 },
-    { header: 'ID Staff', key: 'staffId', width: 18 },
-    { header: 'Nama Akun', key: 'staffName', width: 20 },
-    { header: 'Status Karyawan', key: 'empStatus', width: 16 },
-    { header: 'Outlet', key: 'outlet', width: 15 },
-    { header: 'Divisi / Jabatan', key: 'division', width: 22 },
-    { header: 'Tgl Mulai Bergabung', key: 'joinDate', width: 18 },
-    { header: 'Kategori SC', key: 'scEligible', width: 14 },
-    { header: 'No. KTP (NIK)', key: 'noKtp', width: 22 },
-    { header: 'Nama Lengkap (KTP)', key: 'fullName', width: 26 },
-    { header: 'Alamat Sekarang', key: 'alamat', width: 38 },
-    { header: 'No. Telp Darurat', key: 'telpDarurat', width: 22 },
-    { header: 'Nama Bank', key: 'namaBank', width: 16 },
-    { header: 'Nama Rekening (Aktif)', key: 'namaRek', width: 24 },
-    { header: 'Nomor Rekening (Aktif)', key: 'noRek', width: 24 },
-    { header: 'Link Foto KTP', key: 'fotoKtp', width: 40 },
-    { header: 'Status Data', key: 'status', width: 15 }
-  ];
-
-  const headerRow = sheet.getRow(1);
-  headerRow.eachCell((cell) => {
-    cell.font = { bold: true, color: { argb: 'FFFFFFFF' }, size: 11 };
-    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E293B' } };
-    cell.alignment = { vertical: 'middle', horizontal: 'center' };
+  const sheet = workbook.addWorksheet('Data Detail Karyawan', {
+    views: [{ state: 'frozen', xSplit: 3, ySplit: 4, showGridLines: true }],
+    pageSetup: { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 }
   });
-  headerRow.height = 24;
 
   const isStaffInactive = (s) =>
     s?.is_active === 0 || s?.is_active === false || String(s?.status || '').toUpperCase() === 'INACTIVE';
@@ -1982,48 +1936,141 @@ function addBiodataSheetToWorkbook(workbook, { staffList = [], biodataMap = {}, 
       ? String(refDateYmd).slice(0, 10)
       : new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Makassar' }).format(new Date());
 
+  const cols = [
+    { key: 'no', header: 'No.', width: 6 },
+    { key: 'staffId', header: 'ID Karyawan', width: 18 },
+    { key: 'staffName', header: 'Nama Panggilan', width: 22 },
+    { key: 'empStatus', header: 'Status Aktif', width: 15 },
+    { key: 'outlet', header: 'Outlet', width: 16 },
+    { key: 'division', header: 'Divisi / Jabatan', width: 24 },
+    { key: 'joinDate', header: 'Tgl Bergabung', width: 17 },
+    { key: 'scEligible', header: 'Kelayakan SC', width: 16 },
+    { key: 'noKtp', header: 'NIK (No. KTP)', width: 22 },
+    { key: 'fullName', header: 'Nama Sesuai KTP', width: 28 },
+    { key: 'alamat', header: 'Alamat Domisili', width: 44 },
+    { key: 'telpDarurat', header: 'No. Telp / Darurat', width: 22 },
+    { key: 'namaBank', header: 'Nama Bank', width: 18 },
+    { key: 'namaRek', header: 'Pemilik Rekening', width: 26 },
+    { key: 'noRek', header: 'Nomor Rekening', width: 24 },
+    { key: 'fotoKtp', header: 'Foto KTP', width: 18 },
+    { key: 'status', header: 'Kelengkapan Data', width: 18 }
+  ];
+
+  // Banner Row 1
+  sheet.mergeCells('A1:Q1');
+  const titleCell = sheet.getCell('A1');
+  titleCell.value = 'DATA DETAIL KARYAWAN & REKENING PAYROLL (JP KARAOKE & LUCKYCAT)';
+  titleCell.font = { name: 'Segoe UI', size: 13, bold: true, color: { argb: 'FFFFFFFF' } };
+  titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F172A' } };
+  titleCell.alignment = { horizontal: 'center', vertical: 'middle' };
+  sheet.getRow(1).height = 32;
+
+  // Subtitle Row 2
+  sheet.mergeCells('A2:Q2');
+  const subCell = sheet.getCell('A2');
+  subCell.value = `Referensi Tanggal: ${dateTag}  |  Total Karyawan: ${filtered.length} Orang  |  Digunakan untuk verifikasi data diri, rekening transfer gaji, & kelayakan Service Charge`;
+  subCell.font = { name: 'Segoe UI', size: 9.5, italic: true, color: { argb: 'FFCBD5E1' } };
+  subCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E293B' } };
+  subCell.alignment = { horizontal: 'center', vertical: 'middle' };
+  sheet.getRow(2).height = 20;
+
+  sheet.getRow(3).height = 8;
+
+  // Header Row 4
+  const headerRow = sheet.getRow(4);
+  headerRow.height = 28;
+  cols.forEach((col, i) => {
+    sheet.getColumn(i + 1).width = col.width;
+    const cell = headerRow.getCell(i + 1);
+    cell.value = col.header;
+    cell.font = { name: 'Segoe UI', size: 9.5, bold: true, color: { argb: 'FFFFFFFF' } };
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E3A8A' } };
+    cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+    cell.border = {
+      top: { style: 'medium', color: { argb: 'FFCBD5E1' } },
+      bottom: { style: 'medium', color: { argb: 'FFCBD5E1' } },
+      left: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+      right: { style: 'thin', color: { argb: 'FFCBD5E1' } }
+    };
+  });
+  sheet.autoFilter = 'A4:Q4';
+
   filtered.forEach((st, idx) => {
     const bio = biodataMap[String(st.id)] || (st.uuid ? biodataMap[String(st.uuid)] : null) || {};
     const isComplete = Boolean(bio.no_ktp && bio.nama_lengkap && bio.nomor_rekening && bio.foto_ktp_url);
     const inactive = isStaffInactive(st);
     const scEligible = isEligibleForServiceCharge(bio.tanggal_bergabung, dateTag);
-    const row = sheet.addRow({
-      no: idx + 1,
-      staffId: String(st.id || ''),
-      staffName: st.name || '',
-      empStatus: inactive ? 'NON-AKTIF' : 'Aktif',
-      outlet: bio.outlet || st.venue || '',
-      division: `${st.division || ''}${st.role && st.role !== st.division ? ` (${st.role})` : ''}`,
-      joinDate: bio.tanggal_bergabung || '-',
-      scEligible: scEligible ? 'Berhak SC' : '',
-      noKtp: bio.no_ktp ? String(bio.no_ktp) : '-',
-      fullName: bio.nama_lengkap || '-',
-      alamat: bio.alamat_sekarang || '-',
-      telpDarurat: bio.telp_darurat ? String(bio.telp_darurat) : '-',
-      namaBank: bio.nama_bank || '-',
-      namaRek: bio.nama_rekening || '-',
-      noRek: bio.nomor_rekening ? String(bio.nomor_rekening) : '-',
-      fotoKtp: bio.foto_ktp_url || '-',
-      status: isComplete ? 'Lengkap' : 'Belum Diisi'
+    const rowIdx = 5 + idx;
+    const row = sheet.getRow(rowIdx);
+    const alamatText = bio.alamat_sekarang || '-';
+
+    const vals = [
+      idx + 1,
+      String(st.legacy_code || st.id || ''),
+      st.name || '-',
+      inactive ? 'NON-AKTIF' : 'Aktif',
+      bio.outlet || st.venue || '-',
+      `${st.division || '-'}${st.role && st.role !== st.division ? ` (${st.role})` : ''}`,
+      bio.tanggal_bergabung || '-',
+      scEligible ? 'Berhak SC' : 'Belum Berhak',
+      bio.no_ktp ? String(bio.no_ktp) : '-',
+      bio.nama_lengkap || '-',
+      alamatText,
+      bio.telp_darurat ? String(bio.telp_darurat) : '-',
+      bio.nama_bank || '-',
+      bio.nama_rekening || '-',
+      bio.nomor_rekening ? String(bio.nomor_rekening) : '-',
+      bio.foto_ktp_url || '-',
+      isComplete ? 'Lengkap' : 'Belum Lengkap'
+    ];
+    row.values = vals;
+
+    const baseBg = inactive ? 'FFFFF1F2' : (idx % 2 === 0 ? 'FFFFFFFF' : 'FFF8FAFC');
+    cols.forEach((col, i) => {
+      const cell = row.getCell(i + 1);
+      cell.font = { name: 'Segoe UI', size: 9.5, color: { argb: 'FF1E293B' } };
+      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: baseBg } };
+      cell.border = {
+        top: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+        bottom: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+        left: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+        right: { style: 'thin', color: { argb: 'FFE2E8F0' } }
+      };
+      const leftCols = ['staffName', 'division', 'fullName', 'alamat', 'namaRek'];
+      cell.alignment = {
+        vertical: 'middle',
+        horizontal: leftCols.includes(col.key) ? 'left' : 'center',
+        wrapText: true,
+        indent: leftCols.includes(col.key) ? 1 : 0
+      };
+
+      if (col.key === 'staffId') cell.font = { name: 'Consolas', size: 9, color: { argb: 'FF475569' } };
+      if (col.key === 'staffName') cell.font = { name: 'Segoe UI', size: 9.5, bold: true, color: { argb: 'FF0F172A' } };
+      if (['noKtp', 'telpDarurat', 'noRek'].includes(col.key)) {
+        cell.numFmt = '@';
+        cell.font = { name: 'Consolas', size: 9.5, color: { argb: 'FF0F172A' } };
+      }
+      if (col.key === 'empStatus') {
+        cell.font = { name: 'Segoe UI', size: 9, bold: true, color: { argb: inactive ? 'FFBE123C' : 'FF047857' } };
+      }
+      if (col.key === 'scEligible') {
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: scEligible && !inactive ? 'FFDCFCE7' : 'FFF1F5F9' } };
+        cell.font = { name: 'Segoe UI', size: 9, bold: scEligible && !inactive, color: { argb: scEligible && !inactive ? 'FF166534' : 'FF64748B' } };
+      }
+      if (col.key === 'status') {
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: isComplete ? 'FFDCFCE7' : 'FFFEF3C7' } };
+        cell.font = { name: 'Segoe UI', size: 9, bold: true, color: { argb: isComplete ? 'FF166534' : 'FF92400E' } };
+      }
     });
-    if (scEligible && !inactive) {
-      row.getCell('scEligible').font = { bold: true, color: { argb: 'FF047857' } };
-    }
-    if (inactive) {
-      row.eachCell((cell) => {
-        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFF1F2' } };
-      });
-      row.getCell('empStatus').font = { bold: true, color: { argb: 'FFBE123C' } };
-    } else {
-      row.getCell('empStatus').font = { bold: true, color: { argb: 'FF047857' } };
-    }
-    row.getCell('noKtp').numFmt = '@';
-    row.getCell('telpDarurat').numFmt = '@';
-    row.getCell('noRek').numFmt = '@';
+
     if (bio.foto_ktp_url && String(bio.foto_ktp_url).startsWith('http')) {
-      row.getCell('fotoKtp').value = { text: 'Lihat Foto KTP', hyperlink: bio.foto_ktp_url };
-      row.getCell('fotoKtp').font = { color: { argb: 'FF2563EB' }, underline: true };
+      const ktpCell = row.getCell(16);
+      ktpCell.value = { text: 'Lihat Foto KTP', hyperlink: bio.foto_ktp_url };
+      ktpCell.font = { name: 'Segoe UI', size: 9.5, color: { argb: 'FF2563EB' }, underline: true };
     }
+
+    const estAlamatLines = Math.ceil(String(alamatText).length / 36);
+    row.height = Math.max(26, estAlamatLines * 14 + 10);
   });
 }
 
