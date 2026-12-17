@@ -254,6 +254,38 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
     }
   };
 
+  const loadPendingLateCount = async (activeSchedules) => {
+    try {
+      const CLEAN_RESET_DATE = '2026-11-23';
+      const opToday = getOperationalDateYMD(new Date());
+      const [y, m] = opToday.split('-');
+      const monthStart = `${y}-${m}-01`;
+      const startDate = monthStart < CLEAN_RESET_DATE ? CLEAN_RESET_DATE : monthStart;
+      const lastDay = new Date(Number(y), Number(m), 0).getDate();
+      const endDate = `${y}-${m}-${String(lastDay).padStart(2, '0')}`;
+      const [rows, scheds] = await Promise.all([
+        getShifts({ startDate, endDate }),
+        Array.isArray(activeSchedules) && activeSchedules.length > 0 ? Promise.resolve(activeSchedules) : getShiftSchedules().catch(() => [])
+      ]);
+      const count = (Array.isArray(rows) ? rows : []).filter((s) => {
+        if (!s.checkin_time && !s.check_in_time) return false;
+        const flags = Array.isArray(s.flags) ? s.flags : [];
+        const isApproved = s.late_status === 'APPROVED' || s.late_status === 'CLEARED_BY_MANAGER' || flags.includes('FLAG_LATE_EXCUSED');
+        const isPartial = s.late_status === 'PARTIAL_APPROVED' || flags.includes('FLAG_LATE_PARTIAL');
+        const isRejected = s.late_status === 'REJECTED';
+        if (isApproved || isPartial || isRejected) return false;
+        const isPendingReview = String(s.late_status || '').toUpperCase() === 'PENDING_REVIEW';
+        const hasLateFlag = flags.some((f) => String(f).toLowerCase().includes('late'));
+        const info = resolveShift(s, scheds || []);
+        const resolvedMins = computeShiftLateMinutes(s, scheds || [], info);
+        return isPendingReview || hasLateFlag || resolvedMins > 0;
+      }).length;
+      setPendingLateCount(count);
+    } catch (e) {
+      console.warn('Failed to load pending late count:', e);
+    }
+  };
+
   const loadPendingLeaveCount = async () => {
     try {
       const data = await getLeaveRequests({ status: 'PENDING' });
@@ -304,7 +336,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
   };
 
   useEffect(() => {
-    loadSchedules();
+    loadSchedules(); loadPendingLateCount();
     loadPendingLeaveCount();
     loadPendingPointsCount();
     loadPendingReportsAndSuggestionsCount();
@@ -330,8 +362,8 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
   useEffect(() => {
     const onMasterRefresh = () => {
       loadDataRef.current?.();
-      loadSchedules();
-      loadPendingLeaveCount();
+      loadSchedules(); loadPendingLateCount();
+      loadPendingLeaveCount(); loadPendingLateCount();
       loadPendingPointsCount();
       loadPendingOvertimeCount();
       loadPendingReportsAndSuggestionsCount();
@@ -684,7 +716,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
       if (shiftDebounceTimer) clearTimeout(shiftDebounceTimer);
       shiftDebounceTimer = setTimeout(() => {
         loadData();
-        loadPendingLeaveCount();
+        loadPendingLeaveCount(); loadPendingLateCount();
       }, 1500);
     };
 
@@ -692,7 +724,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
       if (typeof document !== 'undefined' && !document.hidden && pendingShiftRefresh) {
         pendingShiftRefresh = false;
         loadData();
-        loadPendingLeaveCount();
+        loadPendingLeaveCount(); loadPendingLateCount();
       }
     };
     if (typeof document !== 'undefined') {
@@ -703,7 +735,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
       if (eventType === 'SHIFT_UPDATE') {
         triggerShiftRefresh();
       } else if (eventType === 'LEAVE_UPDATE') {
-        loadPendingLeaveCount();
+        loadPendingLeaveCount(); loadPendingLateCount();
       } else if (eventType === 'OVERTIME_UPDATE') {
         loadPendingOvertimeCount();
       } else if (eventType === 'ANNOUNCEMENT_UPDATE' || eventType === 'ANNOUNCEMENT_READ') {
@@ -2229,7 +2261,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
               isReadOnly={isStrictViewOnly}
               onRefreshData={() => {
                 loadData();
-                loadPendingLeaveCount();
+                loadPendingLeaveCount(); loadPendingLateCount();
               }}
             />
           </div>
@@ -2420,7 +2452,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
             isReadOnly={isReadOnly || isStrictViewOnly}
             onShiftUpdated={() => {
               loadData();
-              loadPendingLeaveCount();
+              loadPendingLeaveCount(); loadPendingLateCount();
             }}
             onClose={() => setInspectData(null)}
           />
@@ -2435,7 +2467,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
             onClose={() => setLateReviewShift(null)}
             onShiftUpdated={() => {
               loadData();
-              loadPendingLeaveCount();
+              loadPendingLeaveCount(); loadPendingLateCount();
             }}
           />
         )}

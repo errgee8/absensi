@@ -280,6 +280,11 @@ export default function StaffReportsTab({ adminAuth, isReadOnly = false, onCount
         >
           <ShieldAlert className="w-4 h-4" />
           <span>Laporan Integritas ({reports.length})</span>
+          {reports.filter((r) => !r.status || r.status === 'PENDING').length > 0 && (
+            <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-400 text-slate-950 animate-pulse">
+              {reports.filter((r) => !r.status || r.status === 'PENDING').length} Pending
+            </span>
+          )}
         </button>
 
         <button
