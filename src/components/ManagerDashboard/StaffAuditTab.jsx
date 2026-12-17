@@ -1693,9 +1693,9 @@ return (
                                       {s.duration_minutes ? ` · Durasi: ${formatDuration(s.duration_minutes)}` : ''}
                                     </div>
                                     <div className="flex flex-wrap items-center gap-1.5 text-[10.5px] text-[#71716A]">
-                                      {s.distance_meters != null && (
+                                      {(s.checkin_distance ?? s.distance_meters) != null && (
                                         <span className="px-1.5 py-0.5 rounded bg-white border border-[#E7E5DE]">
-                                          GPS {Math.round(s.distance_meters)}m
+                                          GPS {Math.round(s.checkin_distance ?? s.distance_meters)}m
                                         </span>
                                       )}
                                       {flags.length > 0 && (
@@ -1712,25 +1712,80 @@ return (
                                         </span>
                                       )}
                                     </div>
-                                    {(breaksList.length > 0 || s.break_start_time) && (
-                                      <div className="text-[10.5px] text-[#52524B] pt-0.5">
-                                        {breaksList.length > 0 ? (
-                                          breaksList.map((b, bi) => (
-                                            <span key={b.id || bi} className="inline-block mr-2 px-2 py-0.5 rounded bg-white border border-[#E7E5DE]">
-                                              Istirahat: {b.start_time ? formatWitaTimeOnly(b.start_time) : '-'} – {b.end_time ? formatWitaTimeOnly(b.end_time) : 'Berjalan'}
-                                              {b.start_acc_by ? ` (Mulai ACC: ${b.start_acc_by}` : ''}
-                                              {b.end_acc_by ? ` · Selesai ACC: ${b.end_acc_by})` : b.start_acc_by ? ')' : ''}
-                                            </span>
-                                          ))
-                                        ) : (
-                                          <span className="inline-block px-2 py-0.5 rounded bg-white border border-[#E7E5DE]">
-                                            Istirahat: {formatWitaTimeOnly(s.break_start_time)} – {s.break_end_time ? formatWitaTimeOnly(s.break_end_time) : 'Berjalan'}
-                                            {parsedNotes?.break_start_acc_by ? ` (Mulai ACC: ${parsedNotes.break_start_acc_by}` : ''}
-                                            {parsedNotes?.break_end_acc_by ? ` · Selesai ACC: ${parsedNotes.break_end_acc_by})` : parsedNotes?.break_start_acc_by ? ')' : ''}
+                                    <div className="text-[11px] text-[#52524B] pt-0.5 space-y-1">
+                                      {breaksList.length > 0 ? (
+                                        breaksList.map((b, bi) => {
+                                          const bStart = b.start_time || b.break_start;
+                                          const bEnd = b.end_time || b.break_end;
+                                          const bDur = b.duration_minutes ?? (bStart && bEnd ? Math.max(0, Math.round((new Date(bEnd) - new Date(bStart)) / 60000)) : null);
+                                          const accStart = b.start_acc_by || b.break_start_authorized_by;
+                                          const accEnd = b.end_acc_by || b.break_end_authorized_by;
+                                          return (
+                                            <div key={b.id || bi} className="inline-flex flex-wrap items-center gap-1.5 mr-2 px-2.5 py-1 rounded-lg bg-white border border-[#E7E5DE] font-mono">
+                                              <span className="font-bold text-amber-700">Istirahat:</span>
+                                              <span>{bStart ? formatWitaTimeOnly(bStart) : '-'}</span>
+                                              <span>–</span>
+                                              <span>{bEnd ? formatWitaTimeOnly(bEnd) : 'Masih Istirahat'}</span>
+                                              {bDur != null && <span className="text-[#71716A]">({bDur} mnt)</span>}
+                                              {(accStart || accEnd) && (
+                                                <span className="text-[10px] font-sans text-[#71716A]">
+                                                  · {accStart ? `Mulai ACC: ${accStart}` : ''}{accStart && accEnd ? ' · ' : ''}{accEnd ? `Selesai ACC: ${accEnd}` : ''}
+                                                </span>
+                                              )}
+                                            </div>
+                                          );
+                                        })
+                                      ) : s.break_start_time ? (
+                                        <div className="inline-flex flex-wrap items-center gap-2 px-2.5 py-1 rounded-lg bg-white border border-[#E7E5DE]">
+                                          <span className="font-mono">
+                                            <strong className="text-amber-700">Istirahat:</strong>{' '}
+                                            {formatWitaTimeOnly(s.break_start_time)} – {s.break_end_time ? formatWitaTimeOnly(s.break_end_time) : 'Masih Istirahat'}
+                                            {(() => {
+                                              const bDur = s.break_duration_minutes ?? (s.break_start_time && s.break_end_time
+                                                ? Math.max(0, Math.round((new Date(s.break_end_time) - new Date(s.break_start_time)) / 60000))
+                                                : null);
+                                              return bDur != null ? ` (${bDur} mnt)` : '';
+                                            })()}
                                           </span>
-                                        )}
-                                      </div>
-                                    )}
+                                          {(() => {
+                                            const accStart = s.break_start_authorized_by || parsedNotes?.break_start_authorized_by || parsedNotes?.break_start_acc_by;
+                                            const accEnd = s.break_end_authorized_by || parsedNotes?.break_end_authorized_by || parsedNotes?.break_end_acc_by;
+                                            if (!accStart && !accEnd) return null;
+                                            return (
+                                              <span className="text-[10px] text-[#71716A]">
+                                                {accStart ? `Mulai ACC: ${accStart}` : ''}{accStart && accEnd ? ' · ' : ''}{accEnd ? `Selesai ACC: ${accEnd}` : ''}
+                                              </span>
+                                            );
+                                          })()}
+                                          {(s.break_start_photo || s.break_end_photo) && onInspectPhoto && (
+                                            <span className="inline-flex items-center gap-1">
+                                              {s.break_start_photo && (
+                                                <button
+                                                  type="button"
+                                                  onClick={() => onInspectPhoto({ ...s, checkin_photo: s.break_start_photo }, 'in')}
+                                                  className="px-1.5 py-0.5 rounded bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-[10px] font-bold cursor-pointer"
+                                                >
+                                                  Foto Mulai Break
+                                                </button>
+                                              )}
+                                              {s.break_end_photo && (
+                                                <button
+                                                  type="button"
+                                                  onClick={() => onInspectPhoto({ ...s, checkout_photo: s.break_end_photo }, 'out')}
+                                                  className="px-1.5 py-0.5 rounded bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-[10px] font-bold cursor-pointer"
+                                                >
+                                                  Foto Selesai Break
+                                                </button>
+                                              )}
+                                            </span>
+                                          )}
+                                        </div>
+                                      ) : (
+                                        <span className="inline-block px-2 py-0.5 rounded bg-white border border-[#E7E5DE] text-[10.5px] text-[#8E8E86]">
+                                          Istirahat: Tidak ada catatan break
+                                        </span>
+                                      )}
+                                    </div>
                                   </div>
                                 </div>
 
