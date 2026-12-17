@@ -447,7 +447,7 @@ function buildVenuePayrollSheet({
     venueTotalLateMinutes > 0 ? 'FF991B1B' : 'FF166534'
   );
 
-  if (columns.length >= 10) {
+  if (cfg.include_leave && cfg.include_overtime && columns.length >= 10) {
     worksheet.mergeCells('H4:I4');
     formatKpiCard(worksheet, 'H4', 'TOTAL IZIN / CUTI', `${venueTotalIzin} Hari`, 'FFE0F2FE', 'FF075985');
 
@@ -460,7 +460,7 @@ function buildVenuePayrollSheet({
       'FFEDE9FE',
       'FF5B21B6'
     );
-  } else if (columns.length >= 8) {
+  } else if ((cfg.include_leave || cfg.include_overtime) && columns.length >= 8) {
     worksheet.mergeCells(`H4:${lastColLetter}4`);
     formatKpiCard(
       worksheet,
@@ -469,8 +469,8 @@ function buildVenuePayrollSheet({
       cfg.include_overtime
         ? `${formatMinutesShort(venueTotalOvertimeMinutes)} (${venueTotalOvertimeMinutes} mnt)`
         : `${venueTotalIzin} Hari`,
-      'FFEDE9FE',
-      'FF5B21B6'
+      cfg.include_overtime ? 'FFEDE9FE' : 'FFE0F2FE',
+      cfg.include_overtime ? 'FF5B21B6' : 'FF075985'
     );
   }
   worksheet.getRow(4).height = 26;
@@ -1426,7 +1426,8 @@ function buildVisualRosterSheet({
   dates = [],
   periodStart = '',
   periodEnd = '',
-  logoId = null
+  logoId = null,
+  includeExpectedReal = true
 }) {
   const ws = workbook.addWorksheet(sheetName, {
     views: [{ state: 'frozen', xSplit: 2, ySplit: 5 }]
@@ -1600,6 +1601,7 @@ function buildVisualRosterSheet({
   });
 
   // Detailed List Per Staff (Expected vs Real) below Legend
+  if (!includeExpectedReal) return;
   curRow += 2;
   ws.mergeCells(curRow, 1, curRow, 11);
   const detTitle = ws.getCell(curRow, 1);
@@ -1692,7 +1694,11 @@ export async function exportMonthlyPayrollReport({
         include_points: true,
         include_overtime: true,
         include_leave: true,
-        include_sc_eligibility: true
+        include_sc_eligibility: true,
+        include_roster_expected_real: true,
+        include_bio_ktp: true,
+        include_bio_contact: true,
+        include_bio_bank: true
       }
     : exportConfig;
   const workbook = new ExcelJS.Workbook();
@@ -1822,7 +1828,8 @@ export async function exportMonthlyPayrollReport({
         dates: rosterAudit.dates,
         periodStart,
         periodEnd,
-        logoId
+        logoId,
+        includeExpectedReal: cfg.include_roster_expected_real !== false
       });
     }
 
@@ -1835,7 +1842,8 @@ export async function exportMonthlyPayrollReport({
         dates: rosterAudit.dates,
         periodStart,
         periodEnd,
-        logoId
+        logoId,
+        includeExpectedReal: cfg.include_roster_expected_real !== false
       });
     }
   }
@@ -1846,7 +1854,8 @@ export async function exportMonthlyPayrollReport({
       staffList: allStaff || [],
       biodataMap: biodataMap || {},
       venueFilter: 'ALL',
-      refDateYmd: periodEnd
+      refDateYmd: periodEnd,
+      exportConfig: cfg
     });
   }
 
@@ -1913,7 +1922,16 @@ export async function exportTimesheetToExcel({ shifts = [], venueName = 'JP Kara
   });
 }
 
-function addBiodataSheetToWorkbook(workbook, { staffList = [], biodataMap = {}, venueFilter = 'ALL', refDateYmd = '' }) {
+function addBiodataSheetToWorkbook(workbook, { staffList = [], biodataMap = {}, venueFilter = 'ALL', refDateYmd = '', exportConfig = null }) {
+  const bioCfg = !exportConfig || exportConfig.include_all
+    ? { include_sc_eligibility: true, include_bio_ktp: true, include_bio_contact: true, include_bio_bank: true }
+    : {
+        include_sc_eligibility: exportConfig.include_sc_eligibility !== false,
+        include_bio_ktp: exportConfig.include_bio_ktp !== false,
+        include_bio_contact: exportConfig.include_bio_contact !== false,
+        include_bio_bank: exportConfig.include_bio_bank !== false
+      };
+
   const sheet = workbook.addWorksheet('Data Detail Karyawan', {
     views: [{ state: 'frozen', xSplit: 3, ySplit: 4, showGridLines: true }],
     pageSetup: { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 }
@@ -1936,7 +1954,7 @@ function addBiodataSheetToWorkbook(workbook, { staffList = [], biodataMap = {}, 
       ? String(refDateYmd).slice(0, 10)
       : new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Makassar' }).format(new Date());
 
-  const cols = [
+  const allCols = [
     { key: 'no', header: 'No.', width: 6 },
     { key: 'staffId', header: 'ID Karyawan', width: 18 },
     { key: 'staffName', header: 'Nama Panggilan', width: 22 },
@@ -1944,20 +1962,22 @@ function addBiodataSheetToWorkbook(workbook, { staffList = [], biodataMap = {}, 
     { key: 'outlet', header: 'Outlet', width: 16 },
     { key: 'division', header: 'Divisi / Jabatan', width: 24 },
     { key: 'joinDate', header: 'Tgl Bergabung', width: 17 },
-    { key: 'scEligible', header: 'Kelayakan SC', width: 16 },
-    { key: 'noKtp', header: 'NIK (No. KTP)', width: 22 },
-    { key: 'fullName', header: 'Nama Sesuai KTP', width: 28 },
-    { key: 'alamat', header: 'Alamat Domisili', width: 44 },
-    { key: 'telpDarurat', header: 'No. Telp / Darurat', width: 22 },
-    { key: 'namaBank', header: 'Nama Bank', width: 18 },
-    { key: 'namaRek', header: 'Pemilik Rekening', width: 26 },
-    { key: 'noRek', header: 'Nomor Rekening', width: 24 },
-    { key: 'fotoKtp', header: 'Foto KTP', width: 18 },
+    { key: 'scEligible', header: 'Kelayakan SC', width: 16, show: bioCfg.include_sc_eligibility },
+    { key: 'noKtp', header: 'NIK (No. KTP)', width: 22, show: bioCfg.include_bio_ktp },
+    { key: 'fullName', header: 'Nama Sesuai KTP', width: 28, show: bioCfg.include_bio_ktp },
+    { key: 'alamat', header: 'Alamat Domisili', width: 44, show: bioCfg.include_bio_contact },
+    { key: 'telpDarurat', header: 'No. Telp / Darurat', width: 22, show: bioCfg.include_bio_contact },
+    { key: 'namaBank', header: 'Nama Bank', width: 18, show: bioCfg.include_bio_bank },
+    { key: 'namaRek', header: 'Pemilik Rekening', width: 26, show: bioCfg.include_bio_bank },
+    { key: 'noRek', header: 'Nomor Rekening', width: 24, show: bioCfg.include_bio_bank },
+    { key: 'fotoKtp', header: 'Foto KTP', width: 18, show: bioCfg.include_bio_ktp },
     { key: 'status', header: 'Kelengkapan Data', width: 18 }
   ];
+  const cols = allCols.filter((c) => c.show !== false);
+  const lastBioCol = String.fromCharCode(64 + cols.length);
 
   // Banner Row 1
-  sheet.mergeCells('A1:Q1');
+  sheet.mergeCells(`A1:${lastBioCol}1`);
   const titleCell = sheet.getCell('A1');
   titleCell.value = 'DATA DETAIL KARYAWAN & REKENING PAYROLL (JP KARAOKE & LUCKYCAT)';
   titleCell.font = { name: 'Segoe UI', size: 13, bold: true, color: { argb: 'FFFFFFFF' } };
@@ -1966,9 +1986,9 @@ function addBiodataSheetToWorkbook(workbook, { staffList = [], biodataMap = {}, 
   sheet.getRow(1).height = 32;
 
   // Subtitle Row 2
-  sheet.mergeCells('A2:Q2');
+  sheet.mergeCells(`A2:${lastBioCol}2`);
   const subCell = sheet.getCell('A2');
-  subCell.value = `Referensi Tanggal: ${dateTag}  |  Total Karyawan: ${filtered.length} Orang  |  Digunakan untuk verifikasi data diri, rekening transfer gaji, & kelayakan Service Charge`;
+  subCell.value = `Referensi Tanggal: ${dateTag}  |  Total Karyawan: ${filtered.length} Orang`;
   subCell.font = { name: 'Segoe UI', size: 9.5, italic: true, color: { argb: 'FFCBD5E1' } };
   subCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E293B' } };
   subCell.alignment = { horizontal: 'center', vertical: 'middle' };
@@ -1993,7 +2013,7 @@ function addBiodataSheetToWorkbook(workbook, { staffList = [], biodataMap = {}, 
       right: { style: 'thin', color: { argb: 'FFCBD5E1' } }
     };
   });
-  sheet.autoFilter = 'A4:Q4';
+  sheet.autoFilter = `A4:${lastBioCol}4`;
 
   filtered.forEach((st, idx) => {
     const bio = biodataMap[String(st.id)] || (st.uuid ? biodataMap[String(st.uuid)] : null) || {};
@@ -2004,26 +2024,26 @@ function addBiodataSheetToWorkbook(workbook, { staffList = [], biodataMap = {}, 
     const row = sheet.getRow(rowIdx);
     const alamatText = bio.alamat_sekarang || '-';
 
-    const vals = [
-      idx + 1,
-      String(st.legacy_code || st.id || ''),
-      st.name || '-',
-      inactive ? 'NON-AKTIF' : 'Aktif',
-      bio.outlet || st.venue || '-',
-      `${st.division || '-'}${st.role && st.role !== st.division ? ` (${st.role})` : ''}`,
-      bio.tanggal_bergabung || '-',
-      scEligible ? 'Berhak SC' : 'Belum Berhak',
-      bio.no_ktp ? String(bio.no_ktp) : '-',
-      bio.nama_lengkap || '-',
-      alamatText,
-      bio.telp_darurat ? String(bio.telp_darurat) : '-',
-      bio.nama_bank || '-',
-      bio.nama_rekening || '-',
-      bio.nomor_rekening ? String(bio.nomor_rekening) : '-',
-      bio.foto_ktp_url || '-',
-      isComplete ? 'Lengkap' : 'Belum Lengkap'
-    ];
-    row.values = vals;
+    const valByKey = {
+      no: idx + 1,
+      staffId: String(st.legacy_code || st.id || ''),
+      staffName: st.name || '-',
+      empStatus: inactive ? 'NON-AKTIF' : 'Aktif',
+      outlet: bio.outlet || st.venue || '-',
+      division: `${st.division || '-'}${st.role && st.role !== st.division ? ` (${st.role})` : ''}`,
+      joinDate: bio.tanggal_bergabung || '-',
+      scEligible: scEligible ? 'Berhak SC' : 'Belum Berhak',
+      noKtp: bio.no_ktp ? String(bio.no_ktp) : '-',
+      fullName: bio.nama_lengkap || '-',
+      alamat: alamatText,
+      telpDarurat: bio.telp_darurat ? String(bio.telp_darurat) : '-',
+      namaBank: bio.nama_bank || '-',
+      namaRek: bio.nama_rekening || '-',
+      noRek: bio.nomor_rekening ? String(bio.nomor_rekening) : '-',
+      fotoKtp: bio.foto_ktp_url || '-',
+      status: isComplete ? 'Lengkap' : 'Belum Lengkap'
+    };
+    row.values = cols.map((col) => valByKey[col.key]);
 
     const baseBg = inactive ? 'FFFFF1F2' : (idx % 2 === 0 ? 'FFFFFFFF' : 'FFF8FAFC');
     cols.forEach((col, i) => {
@@ -2057,19 +2077,17 @@ function addBiodataSheetToWorkbook(workbook, { staffList = [], biodataMap = {}, 
         cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: scEligible && !inactive ? 'FFDCFCE7' : 'FFF1F5F9' } };
         cell.font = { name: 'Segoe UI', size: 9, bold: scEligible && !inactive, color: { argb: scEligible && !inactive ? 'FF166534' : 'FF64748B' } };
       }
+      if (col.key === 'fotoKtp' && bio.foto_ktp_url && String(bio.foto_ktp_url).startsWith('http')) {
+        cell.value = { text: 'Lihat Foto KTP', hyperlink: bio.foto_ktp_url };
+        cell.font = { name: 'Segoe UI', size: 9.5, color: { argb: 'FF2563EB' }, underline: true };
+      }
       if (col.key === 'status') {
         cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: isComplete ? 'FFDCFCE7' : 'FFFEF3C7' } };
         cell.font = { name: 'Segoe UI', size: 9, bold: true, color: { argb: isComplete ? 'FF166534' : 'FF92400E' } };
       }
     });
 
-    if (bio.foto_ktp_url && String(bio.foto_ktp_url).startsWith('http')) {
-      const ktpCell = row.getCell(16);
-      ktpCell.value = { text: 'Lihat Foto KTP', hyperlink: bio.foto_ktp_url };
-      ktpCell.font = { name: 'Segoe UI', size: 9.5, color: { argb: 'FF2563EB' }, underline: true };
-    }
-
-    const estAlamatLines = Math.ceil(String(alamatText).length / 36);
+    const estAlamatLines = bioCfg.include_bio_contact ? Math.ceil(String(alamatText).length / 36) : 1;
     row.height = Math.max(26, estAlamatLines * 14 + 10);
   });
 }

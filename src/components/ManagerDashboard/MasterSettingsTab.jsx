@@ -39,17 +39,21 @@ const PERMISSION_ITEMS = [
   { key: 'TOILET', label: 'Kebersihan Toilet (QR)', desc: 'Izinkan memantau & mengelola QR toilet.' }
 ];
 
-const EXCEL_EXPORT_ITEMS = [
-  { key: 'sheet_jp_karaoke', label: 'Sheet Rekap JP Karaoke', desc: 'Ringkasan kehadiran & performa seluruh staf JP Karaoke.' },
-  { key: 'sheet_luckycat', label: 'Sheet Rekap LuckyCat', desc: 'Ringkasan kehadiran & performa seluruh staf LuckyCat.' },
-  { key: 'sheet_roster_jp', label: 'Sheet Roster Matrix JP Karaoke', desc: 'Matriks jadwal vs aktual & status harian JP Karaoke.' },
-  { key: 'sheet_roster_lc', label: 'Sheet Roster Matrix LuckyCat', desc: 'Matriks jadwal vs aktual & status harian LuckyCat.' },
-  { key: 'sheet_biodata', label: 'Sheet Data Diri Karyawan (Privat)', desc: 'Biodata lengkap, no. HP, KTP, rekening bank, dan tanggal bergabung.' },
-  { key: 'include_deductions', label: 'Kolom Potongan Gaji (Rp)', desc: 'Potongan Poin, Potongan Telat, dan Total Potongan Rupiah.' },
-  { key: 'include_points', label: 'Kolom Total Poin', desc: 'Akumulasi poin plus/minus kedisiplinan staf.' },
-  { key: 'include_overtime', label: 'Kolom Lembur & Alasan', desc: 'Total menit lembur ACC dan rincian alasan lembur.' },
-  { key: 'include_leave', label: 'Kolom Izin / Sakit / Cuti', desc: 'Jumlah hari dan detail tanggal izin/cuti staf.' },
-  { key: 'include_sc_eligibility', label: 'Label Kelayakan Service Charge', desc: 'Menampilkan status Berhak SC pada kolom catatan.' }
+const EXCEL_EXPORT_KEYS = [
+  'sheet_jp_karaoke',
+  'sheet_luckycat',
+  'sheet_roster_jp',
+  'sheet_roster_lc',
+  'sheet_biodata',
+  'include_deductions',
+  'include_points',
+  'include_overtime',
+  'include_leave',
+  'include_sc_eligibility',
+  'include_roster_expected_real',
+  'include_bio_ktp',
+  'include_bio_contact',
+  'include_bio_bank'
 ];
 
 const DEFAULT_EXCEL_EXPORT_CONFIG = {
@@ -63,7 +67,11 @@ const DEFAULT_EXCEL_EXPORT_CONFIG = {
   include_points: true,
   include_overtime: true,
   include_leave: true,
-  include_sc_eligibility: true
+  include_sc_eligibility: true,
+  include_roster_expected_real: true,
+  include_bio_ktp: true,
+  include_bio_contact: true,
+  include_bio_bank: true
 };
 
 function SettingRow({ title, description, children }) {
@@ -219,8 +227,8 @@ export default function MasterSettingsTab({ adminAuth }) {
 
   const toggleAllExportItems = (checked) => {
     const next = { include_all: Boolean(checked) };
-    EXCEL_EXPORT_ITEMS.forEach((it) => {
-      next[it.key] = Boolean(checked);
+    EXCEL_EXPORT_KEYS.forEach((k) => {
+      next[k] = Boolean(checked);
     });
     updateField('excel_export_config', next);
   };
@@ -228,7 +236,7 @@ export default function MasterSettingsTab({ adminAuth }) {
   const toggleExportItem = (key) => {
     const cur = getExportCfg();
     const next = { ...cur, [key]: !cur[key] };
-    next.include_all = EXCEL_EXPORT_ITEMS.every((it) => Boolean(next[it.key]));
+    next.include_all = EXCEL_EXPORT_KEYS.every((k) => Boolean(next[k]));
     updateField('excel_export_config', next);
   };
 
@@ -244,7 +252,11 @@ export default function MasterSettingsTab({ adminAuth }) {
       include_points: true,
       include_overtime: true,
       include_leave: true,
-      include_sc_eligibility: false
+      include_sc_eligibility: false,
+      include_roster_expected_real: true,
+      include_bio_ktp: false,
+      include_bio_contact: false,
+      include_bio_bank: false
     });
     showToast('Preset Mode Performa Captain diterapkan — klik Simpan agar tersimpan permanen.', 'info');
   };
@@ -831,9 +843,13 @@ export default function MasterSettingsTab({ adminAuth }) {
 
                   {(() => {
                     const expCfg = getExportCfg();
-                    const allChecked = Boolean(expCfg.include_all) || EXCEL_EXPORT_ITEMS.every((it) => Boolean(expCfg[it.key]));
+                    const allChecked = Boolean(expCfg.include_all) || EXCEL_EXPORT_KEYS.every((k) => Boolean(expCfg[k]));
+                    const rekapActive = Boolean(expCfg.sheet_jp_karaoke || expCfg.sheet_luckycat);
+                    const rosterActive = Boolean(expCfg.sheet_roster_jp || expCfg.sheet_roster_lc);
+                    const bioActive = Boolean(expCfg.sheet_biodata);
+
                     return (
-                      <div className="space-y-2 pb-3">
+                      <div className="space-y-3 pb-3">
                         <label className="flex items-center gap-3 p-3 rounded-lg border-2 border-[#18181B] bg-[#FAF9F6] cursor-pointer">
                           <input
                             type="checkbox"
@@ -842,34 +858,128 @@ export default function MasterSettingsTab({ adminAuth }) {
                             className="w-4 h-4 accent-[#18181B] cursor-pointer"
                           />
                           <div className="min-w-0 flex-1">
-                            <div className="text-xs font-black text-[#18181B]">ALL — Ekspor Semua Detail, Sheet &amp; Data Staf</div>
-                            <div className="text-[11px] text-[#71716A]">Centang ini untuk menyertakan seluruh sheet, potongan Rp, biodata pribadi, poin, lembur, izin, dan SC.</div>
+                            <div className="text-xs font-black text-[#18181B]">ALL — Ekspor Semua Sheet &amp; Semua Kolom</div>
+                            <div className="text-[11px] text-[#71716A]">1x centang untuk menyertakan seluruh sheet, potongan Rp, biodata pribadi, poin, lembur, izin, dan SC.</div>
                           </div>
                         </label>
 
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                          {EXCEL_EXPORT_ITEMS.map((item) => {
-                            const checked = Boolean(expCfg[item.key]);
-                            return (
-                              <label
-                                key={item.key}
-                                className={`flex items-start gap-2.5 p-2.5 rounded-lg border cursor-pointer transition ${
-                                  checked ? 'bg-white border-[#18181B]/30' : 'bg-[#FAF9F6] border-[#E7E5DE] opacity-75'
-                                }`}
-                              >
+                        {/* Group 1: Sheet Rekap Absensi & Gaji */}
+                        <div className="rounded-lg border border-[#E7E5DE] bg-white p-3 space-y-2.5">
+                          <div className="text-[11px] font-black uppercase tracking-wider text-[#18181B]">1. Sheet Rekap Absensi &amp; Performa</div>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            {[
+                              { key: 'sheet_jp_karaoke', label: 'Sheet Rekap JP Karaoke' },
+                              { key: 'sheet_luckycat', label: 'Sheet Rekap LuckyCat' }
+                            ].map((sh) => (
+                              <label key={sh.key} className="flex items-center gap-2 p-2 rounded-md border border-[#E7E5DE] bg-[#FAF9F6] cursor-pointer">
                                 <input
                                   type="checkbox"
-                                  checked={checked}
-                                  onChange={() => toggleExportItem(item.key)}
-                                  className="w-4 h-4 mt-0.5 accent-[#18181B] cursor-pointer shrink-0"
+                                  checked={Boolean(expCfg[sh.key])}
+                                  onChange={() => toggleExportItem(sh.key)}
+                                  className="w-4 h-4 accent-[#18181B] cursor-pointer"
                                 />
-                                <div className="min-w-0">
-                                  <div className="text-xs font-bold text-[#18181B]">{item.label}</div>
-                                  <div className="text-[10.5px] text-[#71716A] leading-snug">{item.desc}</div>
-                                </div>
+                                <span className="text-xs font-bold text-[#18181B]">{sh.label}</span>
                               </label>
-                            );
-                          })}
+                            ))}
+                          </div>
+                          <div className={`pl-3 border-l-2 border-[#E7E5DE] space-y-1.5 ${!rekapActive ? 'opacity-50' : ''}`}>
+                            <div className="text-[10.5px] font-bold text-[#71716A]">
+                              Kolom di dalam Sheet Rekap {!rekapActive && '(aktifkan minimal 1 Sheet Rekap di atas)'}:
+                            </div>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                              {[
+                                { key: 'include_deductions', label: 'Kolom Potongan Gaji (Rp)' },
+                                { key: 'include_points', label: 'Kolom Total Poin' },
+                                { key: 'include_overtime', label: 'Kolom Lembur & Alasan' },
+                                { key: 'include_leave', label: 'Kolom Izin / Sakit / Cuti' },
+                                { key: 'include_sc_eligibility', label: 'Label Kelayakan SC (Berhak SC)' }
+                              ].map((col) => (
+                                <label key={col.key} className={`flex items-center gap-2 p-1.5 rounded border border-[#EFECE4] ${rekapActive ? 'cursor-pointer hover:bg-[#FAF9F6]' : 'cursor-not-allowed'}`}>
+                                  <input
+                                    type="checkbox"
+                                    disabled={!rekapActive}
+                                    checked={Boolean(expCfg[col.key])}
+                                    onChange={() => toggleExportItem(col.key)}
+                                    className="w-3.5 h-3.5 accent-[#18181B]"
+                                  />
+                                  <span className="text-[11px] font-semibold text-[#18181B]">{col.label}</span>
+                                </label>
+                              ))}
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Group 2: Sheet Roster Matrix */}
+                        <div className="rounded-lg border border-[#E7E5DE] bg-white p-3 space-y-2.5">
+                          <div className="text-[11px] font-black uppercase tracking-wider text-[#18181B]">2. Sheet Roster Matrix</div>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            {[
+                              { key: 'sheet_roster_jp', label: 'Sheet Roster Matrix JP Karaoke' },
+                              { key: 'sheet_roster_lc', label: 'Sheet Roster Matrix LuckyCat' }
+                            ].map((sh) => (
+                              <label key={sh.key} className="flex items-center gap-2 p-2 rounded-md border border-[#E7E5DE] bg-[#FAF9F6] cursor-pointer">
+                                <input
+                                  type="checkbox"
+                                  checked={Boolean(expCfg[sh.key])}
+                                  onChange={() => toggleExportItem(sh.key)}
+                                  className="w-4 h-4 accent-[#18181B] cursor-pointer"
+                                />
+                                <span className="text-xs font-bold text-[#18181B]">{sh.label}</span>
+                              </label>
+                            ))}
+                          </div>
+                          <div className={`pl-3 border-l-2 border-[#E7E5DE] space-y-1.5 ${!rosterActive ? 'opacity-50' : ''}`}>
+                            <div className="text-[10.5px] font-bold text-[#71716A]">
+                              Bagian di dalam Sheet Roster {!rosterActive && '(aktifkan minimal 1 Sheet Roster di atas)'}:
+                            </div>
+                            <label className={`flex items-center gap-2 p-1.5 rounded border border-[#EFECE4] ${rosterActive ? 'cursor-pointer hover:bg-[#FAF9F6]' : 'cursor-not-allowed'}`}>
+                              <input
+                                type="checkbox"
+                                disabled={!rosterActive}
+                                checked={Boolean(expCfg.include_roster_expected_real)}
+                                onChange={() => toggleExportItem('include_roster_expected_real')}
+                                className="w-3.5 h-3.5 accent-[#18181B]"
+                              />
+                              <span className="text-[11px] font-semibold text-[#18181B]">Tabel Rincian Expected vs Real per Staf</span>
+                            </label>
+                          </div>
+                        </div>
+
+                        {/* Group 3: Sheet Data Detail Karyawan */}
+                        <div className="rounded-lg border border-[#E7E5DE] bg-white p-3 space-y-2.5">
+                          <div className="text-[11px] font-black uppercase tracking-wider text-[#18181B]">3. Sheet Data Detail Karyawan (Biodata)</div>
+                          <label className="flex items-center gap-2 p-2 rounded-md border border-[#E7E5DE] bg-[#FAF9F6] cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={Boolean(expCfg.sheet_biodata)}
+                              onChange={() => toggleExportItem('sheet_biodata')}
+                              className="w-4 h-4 accent-[#18181B] cursor-pointer"
+                            />
+                            <span className="text-xs font-bold text-[#18181B]">Sertakan Sheet Data Detail Karyawan</span>
+                          </label>
+                          <div className={`pl-3 border-l-2 border-[#E7E5DE] space-y-1.5 ${!bioActive ? 'opacity-50' : ''}`}>
+                            <div className="text-[10.5px] font-bold text-[#71716A]">
+                              Kolom di dalam Sheet Biodata {!bioActive && '(aktifkan Sheet Data Detail di atas)'}:
+                            </div>
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
+                              {[
+                                { key: 'include_bio_ktp', label: 'NIK (KTP) & Foto KTP' },
+                                { key: 'include_bio_contact', label: 'Alamat & Telp Darurat' },
+                                { key: 'include_bio_bank', label: 'Data Rekening Bank' }
+                              ].map((col) => (
+                                <label key={col.key} className={`flex items-center gap-2 p-1.5 rounded border border-[#EFECE4] ${bioActive ? 'cursor-pointer hover:bg-[#FAF9F6]' : 'cursor-not-allowed'}`}>
+                                  <input
+                                    type="checkbox"
+                                    disabled={!bioActive}
+                                    checked={Boolean(expCfg[col.key])}
+                                    onChange={() => toggleExportItem(col.key)}
+                                    className="w-3.5 h-3.5 accent-[#18181B]"
+                                  />
+                                  <span className="text-[11px] font-semibold text-[#18181B]">{col.label}</span>
+                                </label>
+                              ))}
+                            </div>
+                          </div>
                         </div>
                       </div>
                     );

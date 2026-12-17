@@ -11631,7 +11631,11 @@ const DEFAULT_MASTER_SETTINGS = {
     include_points: true,
     include_overtime: true,
     include_leave: true,
-    include_sc_eligibility: true
+    include_sc_eligibility: true,
+    include_roster_expected_real: true,
+    include_bio_ktp: true,
+    include_bio_contact: true,
+    include_bio_bank: true
   },
   // Push Notifications
   push_notify_shift_reminder: true,
