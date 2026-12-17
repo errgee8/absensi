@@ -11620,6 +11620,19 @@ const DEFAULT_MASTER_SETTINGS = {
   export_retention_days: 45,
   excel_show_inactive_staff_biodata: true,
   excel_include_berhak_sc: true,
+  excel_export_config: {
+    include_all: true,
+    sheet_jp_karaoke: true,
+    sheet_luckycat: true,
+    sheet_roster_jp: true,
+    sheet_roster_lc: true,
+    sheet_biodata: true,
+    include_deductions: true,
+    include_points: true,
+    include_overtime: true,
+    include_leave: true,
+    include_sc_eligibility: true
+  },
   // Push Notifications
   push_notify_shift_reminder: true,
   push_notify_swap_request: true,
@@ -11653,6 +11666,10 @@ async function readMasterSettings() {
     assistant_manager_permissions: {
       ...DEFAULT_MASTER_SETTINGS.assistant_manager_permissions,
       ...(saved?.assistant_manager_permissions || {})
+    },
+    excel_export_config: {
+      ...DEFAULT_MASTER_SETTINGS.excel_export_config,
+      ...(saved?.excel_export_config && typeof saved.excel_export_config === 'object' ? saved.excel_export_config : {})
     }
   };
 }
@@ -11690,6 +11707,10 @@ router.post('/admin/master-settings', async (req, res) => {
       assistant_manager_permissions: {
         ...current.assistant_manager_permissions,
         ...(incoming.assistant_manager_permissions || {})
+      },
+      excel_export_config: {
+        ...current.excel_export_config,
+        ...(incoming.excel_export_config && typeof incoming.excel_export_config === 'object' ? incoming.excel_export_config : {})
       },
       updated_at: new Date().toISOString(),
       updated_by: auth.reviewerName || 'Operational Manager'

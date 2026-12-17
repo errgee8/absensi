@@ -28,7 +28,7 @@ const MasterSettingsTab = lazyWithRetry(() => import('./MasterSettingsTab'));
 import ManagerOverviewView from './ManagerOverviewView';
 const ManagerStaffDirectoryView = lazyWithRetry(() => import('./ManagerStaffDirectoryView'));
 import '../../styles/managerMockup.css';
-import { getShifts, getShiftSchedules, getStaffList, getLeaveRequests, getAnnouncements, getAnnouncementReaders, getPoints, getStaffDayAdjustments, subscribeRealtimeEvents, sendPresenceHeartbeat, authorizeEarlyCheckout, getManagerOvertimeLogs, createManagerOvertimeLog, getRosterSwaps, getPendingRosterApprovals, getRosterAudit, getStaffReports, getAdminStaffSuggestions, getManagerStaffBiodata, getSettings, getRosterWeek, getAdminStaffList, getStaffAuditTrail, getBreakAuthCode, triggerShiftReminders } from '../../utils/api';
+import { getShifts, getShiftSchedules, getStaffList, getLeaveRequests, getAnnouncements, getAnnouncementReaders, getPoints, getStaffDayAdjustments, subscribeRealtimeEvents, sendPresenceHeartbeat, authorizeEarlyCheckout, getManagerOvertimeLogs, createManagerOvertimeLog, getRosterSwaps, getPendingRosterApprovals, getRosterAudit, getStaffReports, getAdminStaffSuggestions, getManagerStaffBiodata, getSettings, getMasterSettings, getRosterWeek, getAdminStaffList, getStaffAuditTrail, getBreakAuthCode, triggerShiftReminders } from '../../utils/api';
 import { getOperationalDateYMD, getOperationalYesterdayYMD, getWitaDateYMD, getAppNow, formatWitaDateTime, formatWitaTimeOnly, formatDuration } from '../../utils/time';
 import { resolveShift, computeShiftLateMinutes } from '../../utils/shiftResolver';
 import { readManagerCache, writeManagerCache, getManagerCacheStats } from '../../utils/managerLocalCache';
@@ -856,6 +856,11 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
           s.checkin_time
       );
 
+      let cachedMaster = null;
+      try { cachedMaster = JSON.parse(localStorage.getItem('master_settings_cache') || 'null'); } catch {}
+      const masterSettings = await getMasterSettings().catch(() => cachedMaster);
+      const exportConfig = masterSettings?.excel_export_config || cachedMaster?.excel_export_config || null;
+      if (masterSettings) { try { localStorage.setItem('master_settings_cache', JSON.stringify(masterSettings)); } catch {} }
       const { exportMonthlyPayrollReport } = await import('../../utils/excelExport');
       await exportMonthlyPayrollReport({
         shifts: completedShifts,
@@ -869,7 +874,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
         periodEnd: endDate,
         exportTimestamp,
         rosterAudit,
-        biodataMap: biodataMap || {}
+        biodataMap: biodataMap || {}, exportConfig
       });
     } catch (err) {
       console.error('Failed to export Excel payroll recap:', err);
@@ -920,6 +925,81 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
       showToast(err.message || 'Gagal memberi lembur', 'error');
     } finally {
       setGiveOvertimeSaving(false);
+    }
+  };
+
+  const handleExportPdf = async (customStart = exportStartDate, customEnd = exportEndDate) => {
+    const { todayYmd, minYmd, defaultStart } = getExportDateBounds();
+    const startDate = customStart || defaultStart;
+    const endDate = customEnd || todayYmd;
+
+    if (startDate < minYmd) {
+      showToast(`Rentang data maksimal ${EXPORT_RETENTION_DAYS} hari terakhir (sejak ${minYmd}) sesuai kapasitas penyimpanan aplikasi.`, 'error');
+      return;
+    }
+    if (startDate > endDate || endDate > todayYmd) {
+      showToast('Rentang tanggal tidak valid.', 'error');
+      return;
+    }
+
+    setExportModalOpen(false);
+    setIsExporting(true);
+    try {
+      const nowApp = getAppNow();
+      const exportTimestamp = formatWitaDateTime(nowApp.toISOString());
+      let cachedMaster = null;
+      try { cachedMaster = JSON.parse(localStorage.getItem('master_settings_cache') || 'null'); } catch {}
+      const masterSettings = await getMasterSettings().catch(() => cachedMaster);
+      const exportConfig = masterSettings?.excel_export_config || cachedMaster?.excel_export_config || null;
+
+      const monthKeys = [];
+      const yearKeys = new Set();
+      let cursor = new Date(`${startDate}T12:00:00Z`);
+      const endCursor = new Date(`${endDate}T12:00:00Z`);
+      while (cursor <= endCursor) {
+        const ym = `${cursor.getUTCFullYear()}-${String(cursor.getUTCMonth() + 1).padStart(2, '0')}`;
+        if (!monthKeys.includes(ym)) monthKeys.push(ym);
+        yearKeys.add(String(cursor.getUTCFullYear()));
+        cursor.setUTCDate(cursor.getUTCDate() + 15);
+      }
+      const endYm = endDate.slice(0, 7);
+      if (!monthKeys.includes(endYm)) monthKeys.push(endYm);
+      yearKeys.add(endDate.slice(0, 4));
+
+      const [monthShifts, allStaffList, leaveResults, adjResults, overtimeData, pointsData] = await Promise.all([
+        getShifts({ startDate, endDate }),
+        getStaffList('ALL'),
+        Promise.all(Array.from(yearKeys).map((yr) => getLeaveRequests({ year: yr }).catch(() => []))),
+        Promise.all(monthKeys.map((ym) => getStaffDayAdjustments(ym).catch(() => ({ adjustments: [] })))),
+        getManagerOvertimeLogs().catch(() => ({ logs: [] })),
+        getPoints({ cycleKey: 'ALL' }).catch(() => null)
+      ]);
+
+      const completedShifts = (monthShifts || []).filter(
+        (sh) => (sh.status === 'COMPLETED' || (sh.checkout_time && sh.status !== 'IN_PROGRESS' && sh.status !== 'ON_DUTY')) && sh.checkin_time
+      );
+
+      const { exportAttendancePdfReport } = await import('../../utils/pdfExport');
+      await exportAttendancePdfReport({
+        shifts: completedShifts,
+        allStaff: allStaffList || [],
+        leaveRequests: leaveResults.flat() || [],
+        dayAdjustments: adjResults.flatMap((r) => r?.adjustments || []),
+        overtimeLogs: overtimeData?.logs || [],
+        staffPointTotals: pointsData?.staffTotals || [],
+        schedules: schedules || [],
+        periodStart: startDate,
+        periodEnd: endDate,
+        exportTimestamp,
+        venueFilter: venue || 'ALL',
+        exportConfig
+      });
+      showToast(`PDF Rekap (${startDate} s/d ${endDate}) berhasil diunduh.`, 'success');
+    } catch (err) {
+      console.error('Failed to export PDF recap:', err);
+      showToast('Gagal mengekspor PDF: ' + (err.message || 'Terjadi kesalahan sistem'), 'error');
+    } finally {
+      setIsExporting(false);
     }
   };
 
@@ -2701,12 +2781,12 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                   </button>
                   <button
                     type="button"
-                    onClick={handlePrint}
-                    className="flex-1 py-2.5 rounded-xl bg-white border border-[#E6E8EC] hover:border-[#18181B]/50 text-[#3D434D] text-xs font-bold cursor-pointer flex items-center justify-center gap-1.5 transition"
-                    title="Cetak / simpan PDF timesheet periode ini"
+                    onClick={() => handleExportPdf(exportStartDate, exportEndDate)} disabled={isExporting}
+                    className="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-black shadow-lg shadow-rose-600/20 flex items-center justify-center gap-1.5 cursor-pointer transition disabled:opacity-50"
+                    title="Langsung download file PDF rekap periode ini"
                   >
                     <Printer className="w-4 h-4" />
-                    <span>Cetak / PDF</span>
+                    <span>Download PDF</span>
                   </button>
                   <button
                     type="button"

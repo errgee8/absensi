@@ -39,6 +39,33 @@ const PERMISSION_ITEMS = [
   { key: 'TOILET', label: 'Kebersihan Toilet (QR)', desc: 'Izinkan memantau & mengelola QR toilet.' }
 ];
 
+const EXCEL_EXPORT_ITEMS = [
+  { key: 'sheet_jp_karaoke', label: 'Sheet Rekap JP Karaoke', desc: 'Ringkasan kehadiran & performa seluruh staf JP Karaoke.' },
+  { key: 'sheet_luckycat', label: 'Sheet Rekap LuckyCat', desc: 'Ringkasan kehadiran & performa seluruh staf LuckyCat.' },
+  { key: 'sheet_roster_jp', label: 'Sheet Roster Matrix JP Karaoke', desc: 'Matriks jadwal vs aktual & status harian JP Karaoke.' },
+  { key: 'sheet_roster_lc', label: 'Sheet Roster Matrix LuckyCat', desc: 'Matriks jadwal vs aktual & status harian LuckyCat.' },
+  { key: 'sheet_biodata', label: 'Sheet Data Diri Karyawan (Privat)', desc: 'Biodata lengkap, no. HP, KTP, rekening bank, dan tanggal bergabung.' },
+  { key: 'include_deductions', label: 'Kolom Potongan Gaji (Rp)', desc: 'Potongan Poin, Potongan Telat, dan Total Potongan Rupiah.' },
+  { key: 'include_points', label: 'Kolom Total Poin', desc: 'Akumulasi poin plus/minus kedisiplinan staf.' },
+  { key: 'include_overtime', label: 'Kolom Lembur & Alasan', desc: 'Total menit lembur ACC dan rincian alasan lembur.' },
+  { key: 'include_leave', label: 'Kolom Izin / Sakit / Cuti', desc: 'Jumlah hari dan detail tanggal izin/cuti staf.' },
+  { key: 'include_sc_eligibility', label: 'Label Kelayakan Service Charge', desc: 'Menampilkan status Berhak SC pada kolom catatan.' }
+];
+
+const DEFAULT_EXCEL_EXPORT_CONFIG = {
+  include_all: true,
+  sheet_jp_karaoke: true,
+  sheet_luckycat: true,
+  sheet_roster_jp: true,
+  sheet_roster_lc: true,
+  sheet_biodata: true,
+  include_deductions: true,
+  include_points: true,
+  include_overtime: true,
+  include_leave: true,
+  include_sc_eligibility: true
+};
+
 function SettingRow({ title, description, children }) {
   return (
     <div className="py-3.5 border-b border-[#EFECE4] last:border-b-0 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -183,6 +210,43 @@ export default function MasterSettingsTab({ adminAuth }) {
         [permKey]: !prev?.assistant_manager_permissions?.[permKey]
       }
     }));
+  };
+
+  const getExportCfg = () => ({
+    ...DEFAULT_EXCEL_EXPORT_CONFIG,
+    ...(settings?.excel_export_config || {})
+  });
+
+  const toggleAllExportItems = (checked) => {
+    const next = { include_all: Boolean(checked) };
+    EXCEL_EXPORT_ITEMS.forEach((it) => {
+      next[it.key] = Boolean(checked);
+    });
+    updateField('excel_export_config', next);
+  };
+
+  const toggleExportItem = (key) => {
+    const cur = getExportCfg();
+    const next = { ...cur, [key]: !cur[key] };
+    next.include_all = EXCEL_EXPORT_ITEMS.every((it) => Boolean(next[it.key]));
+    updateField('excel_export_config', next);
+  };
+
+  const applyCaptainPerformancePreset = () => {
+    updateField('excel_export_config', {
+      include_all: false,
+      sheet_jp_karaoke: true,
+      sheet_luckycat: true,
+      sheet_roster_jp: true,
+      sheet_roster_lc: true,
+      sheet_biodata: false,
+      include_deductions: false,
+      include_points: true,
+      include_overtime: true,
+      include_leave: true,
+      include_sc_eligibility: false
+    });
+    showToast('Preset Mode Performa Captain diterapkan — klik Simpan agar tersimpan permanen.', 'info');
   };
 
   const handleUseCurrentGps = () => {
@@ -747,6 +811,70 @@ export default function MasterSettingsTab({ adminAuth }) {
                 <SettingRow title="Tampilkan Label Berhak SC di Excel" description="Beri flag Berhak SC bagi staf dengan masa kerja di atas batas bulan.">
                   <Toggle checked={settings.excel_include_berhak_sc !== false} onChange={(v) => updateField('excel_include_berhak_sc', v)} />
                 </SettingRow>
+
+                <div className="mt-4 pt-4 border-t border-[#EFECE4] space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <div className="text-[13px] font-bold text-[#18181B]">Komponen Data Export Excel &amp; PDF</div>
+                      <div className="text-[11.5px] text-[#71716A]">
+                        Pilih bagian mana saja yang disertakan saat export. Pengaturan ini tersimpan permanen setelah Anda klik Simpan.
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={applyCaptainPerformancePreset}
+                      className="px-2.5 py-1.5 rounded-md bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-[11px] font-bold cursor-pointer transition"
+                    >
+                      Mode Performa Captain (Tanpa Data Pribadi &amp; Potongan)
+                    </button>
+                  </div>
+
+                  {(() => {
+                    const expCfg = getExportCfg();
+                    const allChecked = Boolean(expCfg.include_all) || EXCEL_EXPORT_ITEMS.every((it) => Boolean(expCfg[it.key]));
+                    return (
+                      <div className="space-y-2 pb-3">
+                        <label className="flex items-center gap-3 p-3 rounded-lg border-2 border-[#18181B] bg-[#FAF9F6] cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={allChecked}
+                            onChange={(e) => toggleAllExportItems(e.target.checked)}
+                            className="w-4 h-4 accent-[#18181B] cursor-pointer"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <div className="text-xs font-black text-[#18181B]">ALL — Ekspor Semua Detail, Sheet &amp; Data Staf</div>
+                            <div className="text-[11px] text-[#71716A]">Centang ini untuk menyertakan seluruh sheet, potongan Rp, biodata pribadi, poin, lembur, izin, dan SC.</div>
+                          </div>
+                        </label>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          {EXCEL_EXPORT_ITEMS.map((item) => {
+                            const checked = Boolean(expCfg[item.key]);
+                            return (
+                              <label
+                                key={item.key}
+                                className={`flex items-start gap-2.5 p-2.5 rounded-lg border cursor-pointer transition ${
+                                  checked ? 'bg-white border-[#18181B]/30' : 'bg-[#FAF9F6] border-[#E7E5DE] opacity-75'
+                                }`}
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={() => toggleExportItem(item.key)}
+                                  className="w-4 h-4 mt-0.5 accent-[#18181B] cursor-pointer shrink-0"
+                                />
+                                <div className="min-w-0">
+                                  <div className="text-xs font-bold text-[#18181B]">{item.label}</div>
+                                  <div className="text-[10.5px] text-[#71716A] leading-snug">{item.desc}</div>
+                                </div>
+                              </label>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })()}
+                </div>
               </div>
             )}
           </div>
