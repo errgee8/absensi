@@ -70,6 +70,24 @@ function getWitaYmd(isoStr) {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Makassar' }).format(d);
 }
 
+function formatWitaFull(isoStr) {
+  if (!isoStr) return '-';
+  const d = new Date(isoStr);
+  if (Number.isNaN(d.getTime())) return String(isoStr);
+  return (
+    new Intl.DateTimeFormat('id-ID', {
+      timeZone: 'Asia/Makassar',
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: false
+    }).format(d) + ' WITA'
+  );
+}
+
 export default function StaffAuditTab({
   schedules = [],
   adminAuth,
@@ -111,6 +129,49 @@ export default function StaffAuditTab({
   const [adjReason, setAdjReason] = useState('Bonus hari (event)');
   const [selectedTrailDate, setSelectedTrailDate] = useState(todayYmd);
   const [trailRangeMode, setTrailRangeMode] = useState('14');
+  const [detailInspect, setDetailInspect] = useState(null);
+  const [lightboxPhoto, setLightboxPhoto] = useState(null);
+
+  const openOtOverride = (ot) =>
+    setOverrideModal({
+      kind: 'OVERTIME',
+      item: ot,
+      form: {
+        overtime_date: ot.overtime_date || ot.date || '',
+        status: ot.status || 'APPROVED',
+        approved_minutes: ot.approved_minutes ?? ot.requested_minutes ?? ot.duration_minutes ?? 0,
+        reason: ot.reason || '',
+        manager_note: ot.manager_note || ''
+      }
+    });
+
+  const openLeaveOverride = (lr) =>
+    setOverrideModal({
+      kind: 'LEAVE',
+      item: lr,
+      form: {
+        start_date: lr.start_date || '',
+        category: lr.category || lr.type || 'IZIN',
+        status: lr.status || 'PENDING',
+        total_days: lr.approved_days ?? lr.total_days ?? lr.requested_days ?? 1,
+        reason: lr.reason || '',
+        manager_notes: lr.manager_notes || ''
+      }
+    });
+
+  const openPointOverride = (pt) => {
+    const isPlus = pt.point_type === 'PLUS' || Number(pt.points || 0) >= 0;
+    const val = Math.abs(Number(pt.points || 0));
+    setOverrideModal({
+      kind: 'POINT',
+      item: pt,
+      form: {
+        point_type: isPlus ? 'PLUS' : 'MINUS',
+        points: val,
+        reason: pt.reason || ''
+      }
+    });
+  };
 
   useEffect(() => {
     setSelectedTrailDate((prev) => {
@@ -465,7 +526,7 @@ export default function StaffAuditTab({
 
     const getDayOt = (d) =>
       (staffData.overtime || []).filter(
-        (ot) => String(ot.date || getWitaYmd(ot.created_at)).slice(0, 10) === d
+        (ot) => String(ot.overtime_date || ot.date || getWitaYmd(ot.created_at)).slice(0, 10) === d
       );
     const getDayPoints = (d) =>
       (staffData.points || []).filter(
@@ -1699,9 +1760,14 @@ return (
                                         </span>
                                       )}
                                       {flags.length > 0 && (
-                                        <span className="px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 font-bold">
-                                          {flags.join(', ')}
-                                        </span>
+                                        <button
+                                          type="button"
+                                          onClick={() => setDetailInspect({ type: 'SHIFT', item: s })}
+                                          className="px-1.5 py-0.5 rounded bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-bold cursor-pointer transition"
+                                          title="Klik untuk lihat detail lengkap flag & shift"
+                                        >
+                                          {flags.join(', ')} ▾
+                                        </button>
                                       )}
                                       {s.late_reason && (
                                         <span className="italic">Alasan: &quot;{s.late_reason}&quot;</span>
@@ -1789,47 +1855,56 @@ return (
                                   </div>
                                 </div>
 
-                                {!isReadOnly && (
-                                  <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-                                    <button
-                                      type="button"
-                                      disabled={isBusy}
-                                      onClick={() => setEditingShift(s)}
-                                      className="px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-[10.5px] font-black cursor-pointer transition"
-                                    >
-                                      Edit Jam/Shift
-                                    </button>
-                                    {onReviewLateModal && (
+                                <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                                  <button
+                                    type="button"
+                                    onClick={() => setDetailInspect({ type: 'SHIFT', item: s })}
+                                    className="px-2.5 py-1.5 rounded-lg bg-white hover:bg-[#F0EFE9] text-[#18181B] border border-[#E7E5DE] text-[10.5px] font-black cursor-pointer transition"
+                                  >
+                                    Detail Lengkap
+                                  </button>
+                                  {!isReadOnly && (
+                                    <>
                                       <button
                                         type="button"
                                         disabled={isBusy}
-                                        onClick={() => onReviewLateModal(s)}
-                                        className="px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-[10.5px] font-black cursor-pointer transition"
+                                        onClick={() => setEditingShift(s)}
+                                        className="px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-[10.5px] font-black cursor-pointer transition"
                                       >
-                                        ACC / Ubah Telat
+                                        Edit Jam/Shift
                                       </button>
-                                    )}
-                                    {s._effectiveLate > 0 && (
+                                      {onReviewLateModal && (
+                                        <button
+                                          type="button"
+                                          disabled={isBusy}
+                                          onClick={() => onReviewLateModal(s)}
+                                          className="px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-[10.5px] font-black cursor-pointer transition"
+                                        >
+                                          ACC / Ubah Telat
+                                        </button>
+                                      )}
+                                      {s._effectiveLate > 0 && (
+                                        <button
+                                          type="button"
+                                          disabled={isBusy}
+                                          onClick={() => handleQuickClearLate(s)}
+                                          className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[10.5px] font-black cursor-pointer transition"
+                                        >
+                                          Bebaskan Telat
+                                        </button>
+                                      )}
                                       <button
                                         type="button"
                                         disabled={isBusy}
-                                        onClick={() => handleQuickClearLate(s)}
-                                        className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[10.5px] font-black cursor-pointer transition"
+                                        onClick={() => handleDeleteShift(s)}
+                                        className="px-2 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[10.5px] font-black cursor-pointer transition"
+                                        title="Hapus Shift"
                                       >
-                                        Bebaskan Telat
+                                        <Trash2 className="w-3.5 h-3.5" />
                                       </button>
-                                    )}
-                                    <button
-                                      type="button"
-                                      disabled={isBusy}
-                                      onClick={() => handleDeleteShift(s)}
-                                      className="px-2 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[10.5px] font-black cursor-pointer transition"
-                                      title="Hapus Shift"
-                                    >
-                                      <Trash2 className="w-3.5 h-3.5" />
-                                    </button>
-                                  </div>
-                                )}
+                                    </>
+                                  )}
+                                </div>
                               </div>
                             );
                           })}
@@ -1867,15 +1942,30 @@ return (
                               <p className="text-[11px] text-[#8E8E86]">Tidak ada lembur di tanggal ini.</p>
                             ) : (
                               td.overtime.map((ot) => (
-                                <div key={ot.id} className="p-2 rounded-lg bg-white border border-[#E7E5DE] flex items-center justify-between gap-2">
+                                <div
+                                  key={ot.id}
+                                  role="button"
+                                  tabIndex={0}
+                                  onClick={() => setDetailInspect({ type: 'OVERTIME', item: ot })}
+                                  onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') setDetailInspect({ type: 'OVERTIME', item: ot }); }}
+                                  className="p-2 rounded-lg bg-white hover:bg-[#F5F4F0] border border-[#E7E5DE] flex items-center justify-between gap-2 cursor-pointer transition"
+                                  title="Klik untuk lihat detail lengkap lembur"
+                                >
                                   <div className="min-w-0">
-                                    <div className="font-bold text-[#18181B]">{ot.duration_minutes} mnt · {ot.status}</div>
+                                    <div className="font-bold text-[#18181B]">
+                                      {ot.approved_minutes ?? ot.requested_minutes ?? ot.duration_minutes ?? 0} mnt · {ot.status}
+                                    </div>
                                     <div className="text-[10px] text-[#71716A] truncate">{ot.reason || '-'}</div>
+                                    {ot.reviewed_by && (
+                                      <div className="text-[9.5px] text-[#8E8E86] truncate">
+                                        Diproses: {ot.reviewed_by}
+                                      </div>
+                                    )}
                                   </div>
                                   {!isReadOnly && (
                                     <button
                                       type="button"
-                                      onClick={() => setOverrideModal({ type: 'OVERTIME', item: ot })}
+                                      onClick={(e) => { e.stopPropagation(); openOtOverride(ot); }}
                                       className="px-2 py-1 rounded bg-violet-100 hover:bg-violet-200 text-violet-800 text-[10px] font-black cursor-pointer shrink-0"
                                     >
                                       Edit
@@ -1893,23 +1983,50 @@ return (
                               <p className="text-[11px] text-[#8E8E86]">Tidak ada pengajuan izin/cuti di tanggal ini.</p>
                             ) : (
                               td.leaves.map((lv) => (
-                                <div key={lv.id} className="p-2 rounded-lg bg-white border border-[#E7E5DE] flex items-center justify-between gap-2">
+                                <div
+                                  key={lv.id}
+                                  role="button"
+                                  tabIndex={0}
+                                  onClick={() => setDetailInspect({ type: 'LEAVE', item: lv })}
+                                  onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') setDetailInspect({ type: 'LEAVE', item: lv }); }}
+                                  className={`p-2 rounded-lg bg-white hover:bg-[#F5F4F0] border flex items-center justify-between gap-2 cursor-pointer transition ${
+                                    lv.status === 'REJECTED' ? 'border-rose-200' : 'border-[#E7E5DE]'
+                                  }`}
+                                  title="Klik untuk lihat foto, alasan, waktu pengajuan & penolakan"
+                                >
                                   <div className="min-w-0">
-                                    <div className="font-bold text-[#18181B]">{lv.category || lv.type} · {lv.status}</div>
+                                    <div className="flex items-center gap-1.5 font-bold text-[#18181B]">
+                                      <span>{lv.category || lv.type}</span>
+                                      <span className={`px-1.5 py-0.2 rounded text-[9px] font-black ${
+                                        lv.status === 'APPROVED'
+                                          ? 'bg-emerald-100 text-emerald-800'
+                                          : lv.status === 'REJECTED'
+                                          ? 'bg-rose-100 text-rose-800'
+                                          : 'bg-amber-100 text-amber-800'
+                                      }`}>
+                                        {lv.status}
+                                      </span>
+                                      {(lv.photo_url || lv.document_url) && <span className="text-[10px]" title="Ada foto/lampiran">📷</span>}
+                                    </div>
                                     <div className="text-[10px] text-[#71716A] truncate">{lv.reason || '-'}</div>
+                                    {lv.reviewed_by && (
+                                      <div className="text-[9.5px] text-[#8E8E86] truncate">
+                                        {lv.status === 'REJECTED' ? 'Ditolak' : 'Diproses'} oleh {lv.reviewed_by}
+                                      </div>
+                                    )}
                                   </div>
                                   {!isReadOnly && (
                                     <div className="flex items-center gap-1 shrink-0">
                                       <button
                                         type="button"
-                                        onClick={() => setOverrideModal({ type: 'LEAVE', item: lv })}
+                                        onClick={(e) => { e.stopPropagation(); openLeaveOverride(lv); }}
                                         className="px-2 py-1 rounded bg-sky-100 hover:bg-sky-200 text-sky-800 text-[10px] font-black cursor-pointer"
                                       >
                                         Edit
                                       </button>
                                       <button
                                         type="button"
-                                        onClick={() => handleDeleteLeave(lv)}
+                                        onClick={(e) => { e.stopPropagation(); handleDeleteLeave(lv); }}
                                         className="px-1.5 py-1 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 text-[10px] font-black cursor-pointer"
                                         title="Hapus Izin"
                                       >
@@ -1928,35 +2045,47 @@ return (
                             {td.points.length === 0 ? (
                               <p className="text-[11px] text-[#8E8E86]">Tidak ada catatan poin di tanggal ini.</p>
                             ) : (
-                              td.points.map((pt) => (
-                                <div key={pt.id} className="p-2 rounded-lg bg-white border border-[#E7E5DE] flex items-center justify-between gap-2">
-                                  <div className="min-w-0">
-                                    <div className={`font-black ${Number(pt.points) >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>
-                                      {Number(pt.points) >= 0 ? `+${pt.points}` : pt.points} Poin
+                              td.points.map((pt) => {
+                                const isPlus = pt.point_type === 'PLUS' || Number(pt.points || 0) >= 0;
+                                const absVal = Math.abs(Number(pt.points || 0));
+                                return (
+                                  <div
+                                    key={pt.id}
+                                    role="button"
+                                    tabIndex={0}
+                                    onClick={() => setDetailInspect({ type: 'POINT', item: pt })}
+                                    onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') setDetailInspect({ type: 'POINT', item: pt }); }}
+                                    className="p-2 rounded-lg bg-white hover:bg-[#F5F4F0] border border-[#E7E5DE] flex items-center justify-between gap-2 cursor-pointer transition"
+                                    title="Klik untuk lihat detail poin"
+                                  >
+                                    <div className="min-w-0">
+                                      <div className={`font-black ${isPlus ? 'text-emerald-700' : 'text-rose-700'}`}>
+                                        {isPlus ? `+${absVal}` : `-${absVal}`} Poin
+                                      </div>
+                                      <div className="text-[10px] text-[#71716A] truncate">{pt.reason || '-'}</div>
                                     </div>
-                                    <div className="text-[10px] text-[#71716A] truncate">{pt.reason || '-'}</div>
+                                    {!isReadOnly && (
+                                      <div className="flex items-center gap-1 shrink-0">
+                                        <button
+                                          type="button"
+                                          onClick={(e) => { e.stopPropagation(); openPointOverride(pt); }}
+                                          className="px-2 py-1 rounded bg-amber-100 hover:bg-amber-200 text-amber-800 text-[10px] font-black cursor-pointer"
+                                        >
+                                          Edit
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={(e) => { e.stopPropagation(); handleDeletePoint(pt); }}
+                                          className="px-1.5 py-1 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 text-[10px] font-black cursor-pointer"
+                                          title="Hapus Poin"
+                                        >
+                                          <Trash2 className="w-3 h-3" />
+                                        </button>
+                                      </div>
+                                    )}
                                   </div>
-                                  {!isReadOnly && (
-                                    <div className="flex items-center gap-1 shrink-0">
-                                      <button
-                                        type="button"
-                                        onClick={() => setOverrideModal({ type: 'POINT', item: pt })}
-                                        className="px-2 py-1 rounded bg-amber-100 hover:bg-amber-200 text-amber-800 text-[10px] font-black cursor-pointer"
-                                      >
-                                        Edit
-                                      </button>
-                                      <button
-                                        type="button"
-                                        onClick={() => handleDeletePoint(pt)}
-                                        className="px-1.5 py-1 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 text-[10px] font-black cursor-pointer"
-                                        title="Hapus Poin"
-                                      >
-                                        <Trash2 className="w-3 h-3" />
-                                      </button>
-                                    </div>
-                                  )}
-                                </div>
-                              ))
+                                );
+                              })
                             )}
                             {!isReadOnly && (
                               <div className="flex items-center gap-1 pt-1">
@@ -2696,6 +2825,369 @@ return (
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Detail Inspect Modal for Leave / Overtime / Point / Shift & Flags */}
+      {detailInspect && (
+        <div
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setDetailInspect(null)}
+        >
+          <div
+            className="bg-white border border-[#E7E5DE] rounded-2xl max-w-lg w-full max-h-[85vh] overflow-y-auto shadow-2xl text-xs text-[#18181B]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-3.5 border-b border-[#E7E5DE] bg-[#FAF9F6] flex items-center justify-between sticky top-0">
+              <span className="font-black uppercase tracking-wider text-[11px]">
+                {detailInspect.type === 'LEAVE' && 'Detail Pengajuan Izin / Cuti'}
+                {detailInspect.type === 'OVERTIME' && 'Detail Lembur Staf'}
+                {detailInspect.type === 'POINT' && 'Detail Catatan Poin'}
+                {detailInspect.type === 'SHIFT' && 'Detail Lengkap Shift & Flag'}
+              </span>
+              <button
+                type="button"
+                onClick={() => setDetailInspect(null)}
+                className="px-2 py-1 rounded-lg hover:bg-[#E7E5DE] font-black cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="p-5 space-y-3">
+              {detailInspect.type === 'LEAVE' && (() => {
+                const lv = detailInspect.item;
+                return (
+                  <>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-sm font-black">{lv.category || lv.type}</span>
+                      <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-black ${
+                        lv.status === 'APPROVED'
+                          ? 'bg-emerald-100 text-emerald-800'
+                          : lv.status === 'REJECTED'
+                          ? 'bg-rose-100 text-rose-800'
+                          : 'bg-amber-100 text-amber-800'
+                      }`}>
+                        {lv.status}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2 p-3 rounded-xl bg-[#FAF9F6] border border-[#E7E5DE]">
+                      <div>
+                        <span className="text-[10px] text-[#71716A] block">Tanggal Diajukan</span>
+                        <strong className="font-mono">{lv.start_date || '-'} s/d {lv.end_date || lv.start_date || '-'} ({lv.requested_days ?? lv.total_days ?? 1} hr)</strong>
+                      </div>
+                      <div>
+                        <span className="text-[10px] text-[#71716A] block">Tanggal Disetujui</span>
+                        <strong className="font-mono">
+                          {lv.approved_start_date ? `${lv.approved_start_date} s/d ${lv.approved_end_date || lv.approved_start_date} (${lv.approved_days ?? 1} hr)` : '-'}
+                        </strong>
+                      </div>
+                      <div>
+                        <span className="text-[10px] text-[#71716A] block">Waktu Pengajuan</span>
+                        <strong className="font-mono">{formatWitaFull(lv.created_at)}</strong>
+                      </div>
+                      <div>
+                        <span className="text-[10px] text-[#71716A] block">Waktu Diproses</span>
+                        <strong className="font-mono">{formatWitaFull(lv.reviewed_at || lv.updated_at)}</strong>
+                      </div>
+                      <div className="col-span-2">
+                        <span className="text-[10px] text-[#71716A] block">Diproses / Di-ACC / Ditolak Oleh</span>
+                        <strong>{lv.reviewed_by || '-'}</strong>
+                      </div>
+                    </div>
+                    <div className="p-3 rounded-xl bg-[#FAF9F6] border border-[#E7E5DE] space-y-1.5">
+                      <div>
+                        <span className="text-[10px] font-bold text-[#71716A] block">Alasan Staf:</span>
+                        <p className="font-semibold text-[#18181B]">{lv.reason || '-'}</p>
+                      </div>
+                      {(lv.manager_notes || lv.rejection_reason) && (
+                        <div className="pt-1 border-t border-[#E7E5DE]">
+                          <span className="text-[10px] font-bold text-rose-700 block">
+                            {lv.status === 'REJECTED' ? 'Alasan Penolakan / Catatan Manager:' : 'Catatan Manager:'}
+                          </span>
+                          <p className="font-bold text-rose-900">{lv.manager_notes || lv.rejection_reason}</p>
+                        </div>
+                      )}
+                    </div>
+                    {(lv.photo_url || lv.document_url) && (
+                      <div className="space-y-1.5">
+                        <span className="text-[10px] font-bold text-[#71716A] block">Lampiran Foto / Dokumen:</span>
+                        <div className="flex flex-wrap gap-2">
+                          {lv.photo_url && (
+                            <button
+                              type="button"
+                              onClick={() => setLightboxPhoto({ url: lv.photo_url, title: 'Foto Bukti Izin' })}
+                              className="w-24 h-24 rounded-xl overflow-hidden border border-[#E7E5DE] cursor-pointer hover:ring-2 hover:ring-blue-500"
+                            >
+                              <img src={lv.photo_url} alt="Bukti Izin" className="w-full h-full object-cover" />
+                            </button>
+                          )}
+                          {lv.document_url && (
+                            <button
+                              type="button"
+                              onClick={() => setLightboxPhoto({ url: lv.document_url, title: 'Dokumen / Surat Izin' })}
+                              className="w-24 h-24 rounded-xl overflow-hidden border border-[#E7E5DE] cursor-pointer hover:ring-2 hover:ring-blue-500"
+                            >
+                              <img src={lv.document_url} alt="Dokumen Izin" className="w-full h-full object-cover" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                    {!isReadOnly && (
+                      <div className="flex justify-end gap-2 pt-2 border-t border-[#E7E5DE]">
+                        <button
+                          type="button"
+                          onClick={() => { setDetailInspect(null); openLeaveOverride(lv); }}
+                          className="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-black cursor-pointer"
+                        >
+                          Edit / Ubah Status
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => { setDetailInspect(null); handleDeleteLeave(lv); }}
+                          className="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-black cursor-pointer"
+                        >
+                          Hapus Izin
+                        </button>
+                      </div>
+                    )}
+                  </>
+                );
+              })()}
+
+              {detailInspect.type === 'OVERTIME' && (() => {
+                const ot = detailInspect.item;
+                return (
+                  <>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-sm font-black">Lembur {ot.overtime_date || ot.date || '-'}</span>
+                      <span className="px-2.5 py-0.5 rounded-full bg-violet-100 text-violet-800 text-[10px] font-black">{ot.status}</span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2 p-3 rounded-xl bg-[#FAF9F6] border border-[#E7E5DE]">
+                      <div>
+                        <span className="text-[10px] text-[#71716A] block">Durasi Diajukan / Disetujui</span>
+                        <strong className="font-mono">{ot.requested_minutes ?? ot.duration_minutes ?? 0} mnt / {ot.approved_minutes ?? 0} mnt</strong>
+                      </div>
+                      <div>
+                        <span className="text-[10px] text-[#71716A] block">Waktu Pengajuan</span>
+                        <strong className="font-mono">{formatWitaFull(ot.created_at)}</strong>
+                      </div>
+                      <div>
+                        <span className="text-[10px] text-[#71716A] block">Diproses Oleh</span>
+                        <strong>{ot.reviewed_by || '-'}</strong>
+                      </div>
+                      <div>
+                        <span className="text-[10px] text-[#71716A] block">Waktu Diproses</span>
+                        <strong className="font-mono">{formatWitaFull(ot.reviewed_at || ot.updated_at)}</strong>
+                      </div>
+                    </div>
+                    <div className="p-3 rounded-xl bg-[#FAF9F6] border border-[#E7E5DE] space-y-1.5">
+                      <div>
+                        <span className="text-[10px] font-bold text-[#71716A] block">Alasan Lembur:</span>
+                        <p className="font-semibold">{ot.reason || '-'}</p>
+                      </div>
+                      {ot.manager_note && (
+                        <div className="pt-1 border-t border-[#E7E5DE]">
+                          <span className="text-[10px] font-bold text-[#71716A] block">Catatan Manager:</span>
+                          <p className="font-semibold">{ot.manager_note}</p>
+                        </div>
+                      )}
+                    </div>
+                    {(ot.start_photo_url || ot.end_photo_url) && (
+                      <div className="flex flex-wrap gap-2">
+                        {ot.start_photo_url && (
+                          <button
+                            type="button"
+                            onClick={() => setLightboxPhoto({ url: ot.start_photo_url, title: 'Foto Mulai Lembur' })}
+                            className="w-24 h-24 rounded-xl overflow-hidden border border-[#E7E5DE] cursor-pointer"
+                          >
+                            <img src={ot.start_photo_url} alt="Start OT" className="w-full h-full object-cover" />
+                          </button>
+                        )}
+                        {ot.end_photo_url && (
+                          <button
+                            type="button"
+                            onClick={() => setLightboxPhoto({ url: ot.end_photo_url, title: 'Foto Selesai Lembur' })}
+                            className="w-24 h-24 rounded-xl overflow-hidden border border-[#E7E5DE] cursor-pointer"
+                          >
+                            <img src={ot.end_photo_url} alt="End OT" className="w-full h-full object-cover" />
+                          </button>
+                        )}
+                      </div>
+                    )}
+                    {!isReadOnly && (
+                      <div className="flex justify-end gap-2 pt-2 border-t border-[#E7E5DE]">
+                        <button
+                          type="button"
+                          onClick={() => { setDetailInspect(null); openOtOverride(ot); }}
+                          className="px-3 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-500 text-white font-black cursor-pointer"
+                        >
+                          Edit / Override Lembur
+                        </button>
+                      </div>
+                    )}
+                  </>
+                );
+              })()}
+
+              {detailInspect.type === 'POINT' && (() => {
+                const pt = detailInspect.item;
+                const isPlus = pt.point_type === 'PLUS' || Number(pt.points || 0) >= 0;
+                const absVal = Math.abs(Number(pt.points || 0));
+                return (
+                  <>
+                    <div className="flex items-center justify-between">
+                      <span className={`text-base font-black ${isPlus ? 'text-emerald-700' : 'text-rose-700'}`}>
+                        {isPlus ? `+${absVal}` : `-${absVal}`} Poin
+                      </span>
+                      <span className="font-mono text-[#71716A]">{pt.date || getWitaYmd(pt.created_at)}</span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2 p-3 rounded-xl bg-[#FAF9F6] border border-[#E7E5DE]">
+                      <div>
+                        <span className="text-[10px] text-[#71716A] block">Dicatat Pada</span>
+                        <strong className="font-mono">{formatWitaFull(pt.created_at)}</strong>
+                      </div>
+                      <div>
+                        <span className="text-[10px] text-[#71716A] block">Diberikan Oleh</span>
+                        <strong>{pt.created_by || pt.given_by || pt.author_name || 'Management'}</strong>
+                      </div>
+                      <div className="col-span-2">
+                        <span className="text-[10px] text-[#71716A] block">Alasan</span>
+                        <strong>{pt.reason || '-'}</strong>
+                      </div>
+                    </div>
+                    {!isReadOnly && (
+                      <div className="flex justify-end gap-2 pt-2 border-t border-[#E7E5DE]">
+                        <button
+                          type="button"
+                          onClick={() => { setDetailInspect(null); openPointOverride(pt); }}
+                          className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-white font-black cursor-pointer"
+                        >
+                          Edit Poin
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => { setDetailInspect(null); handleDeletePoint(pt); }}
+                          className="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-black cursor-pointer"
+                        >
+                          Hapus Poin
+                        </button>
+                      </div>
+                    )}
+                  </>
+                );
+              })()}
+
+              {detailInspect.type === 'SHIFT' && (() => {
+                const s = detailInspect.item;
+                const flags = Array.isArray(s.flags) ? s.flags : [];
+                let parsedNotes = null;
+                try {
+                  parsedNotes = typeof s.notes === 'string' && s.notes.trim().startsWith('{') ? JSON.parse(s.notes) : (typeof s.notes === 'object' ? s.notes : null);
+                } catch {}
+                return (
+                  <>
+                    <div className="grid grid-cols-2 gap-2 p-3 rounded-xl bg-[#FAF9F6] border border-[#E7E5DE]">
+                      <div>
+                        <span className="text-[10px] text-[#71716A] block">Tanggal &amp; Shift</span>
+                        <strong>{s.shift_date || '-'} · {s._info?.shiftName || '-'}</strong>
+                      </div>
+                      <div>
+                        <span className="text-[10px] text-[#71716A] block">Jadwal Seharusnya</span>
+                        <strong className="font-mono">{s._info?.startTime || '-'} – {s._info?.endTime || '-'}</strong>
+                      </div>
+                      <div>
+                        <span className="text-[10px] text-[#71716A] block">Check-In</span>
+                        <strong className="font-mono text-emerald-700">{formatWitaFull(s.checkin_time)}</strong>
+                      </div>
+                      <div>
+                        <span className="text-[10px] text-[#71716A] block">Check-Out</span>
+                        <strong className="font-mono text-sky-700">{s.checkout_time ? formatWitaFull(s.checkout_time) : 'Belum Out'}</strong>
+                      </div>
+                      <div>
+                        <span className="text-[10px] text-[#71716A] block">Status Telat</span>
+                        <strong>
+                          {s._isExcused ? 'Bebas Telat (ACC)' : s._isPartial ? `ACC Sebagian (+${s._effectiveLate} mnt)` : s._effectiveLate > 0 ? `Telat +${s._effectiveLate} mnt` : 'Tepat Waktu'}
+                          {s.late_status ? ` [${s.late_status}]` : ''}
+                        </strong>
+                      </div>
+                      <div>
+                        <span className="text-[10px] text-[#71716A] block">GPS / Wi-Fi Masuk</span>
+                        <strong className="font-mono">
+                          {(s.checkin_distance ?? s.distance_meters) != null ? `${Math.round(s.checkin_distance ?? s.distance_meters)}m` : '-'} · {s.checkin_wifi_pass ? 'Wi-Fi Venue' : (s.checkin_ip || '-')}
+                        </strong>
+                      </div>
+                      {(s.late_reviewed_by || s.late_reviewed_at) && (
+                        <div className="col-span-2">
+                          <span className="text-[10px] text-[#71716A] block">ACC / Review Telat</span>
+                          <strong>{s.late_reviewed_by || '-'} · {formatWitaFull(s.late_reviewed_at)}</strong>
+                        </div>
+                      )}
+                      {s.break_start_time && (
+                        <div className="col-span-2">
+                          <span className="text-[10px] text-[#71716A] block">Istirahat (Break)</span>
+                          <strong className="font-mono">
+                            {formatWitaTimeOnly(s.break_start_time)} – {s.break_end_time ? formatWitaTimeOnly(s.break_end_time) : 'Masih Istirahat'}
+                          </strong>
+                          {(s.break_start_authorized_by || s.break_end_authorized_by) && (
+                            <span className="block text-[10px] text-[#71716A]">
+                              Mulai ACC: {s.break_start_authorized_by || '-'} · Selesai ACC: {s.break_end_authorized_by || '-'}
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                    <div className="p-3 rounded-xl bg-[#FAF9F6] border border-[#E7E5DE] space-y-1">
+                      <span className="text-[10px] font-bold text-[#71716A] block">Flags &amp; Catatan:</span>
+                      <p className="font-mono text-[11px]">{flags.length > 0 ? flags.join(', ') : 'Tidak ada flag'}</p>
+                      {s.late_reason && <p className="text-[11px]">Alasan telat: &quot;{s.late_reason}&quot;</p>}
+                      {s.late_manager_note && <p className="text-[11px] text-rose-700 font-bold">Catatan Manager: {s.late_manager_note}</p>}
+                      {parsedNotes?.edit_reason && <p className="text-[11px] text-amber-700">Edit Manual: {parsedNotes.edit_reason} ({parsedNotes.edited_by || '-'})</p>}
+                    </div>
+                    {!isReadOnly && (
+                      <div className="flex flex-wrap justify-end gap-2 pt-2 border-t border-[#E7E5DE]">
+                        <button
+                          type="button"
+                          onClick={() => { setDetailInspect(null); setEditingShift(s); }}
+                          className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-white font-black cursor-pointer"
+                        >
+                          Edit Jam/Shift
+                        </button>
+                        {onReviewLateModal && (
+                          <button
+                            type="button"
+                            onClick={() => { setDetailInspect(null); onReviewLateModal(s); }}
+                            className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-black cursor-pointer"
+                          >
+                            ACC / Ubah Telat
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </>
+                );
+              })()}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Photo Lightbox */}
+      {lightboxPhoto && (
+        <div
+          className="fixed inset-0 z-[60] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setLightboxPhoto(null)}
+        >
+          <div className="max-w-xl w-full bg-white rounded-2xl overflow-hidden shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <div className="px-4 py-2.5 border-b border-[#E7E5DE] flex items-center justify-between text-xs font-black">
+              <span>{lightboxPhoto.title || 'Foto Lampiran'}</span>
+              <button type="button" onClick={() => setLightboxPhoto(null)} className="px-2 py-0.5 rounded hover:bg-[#F0EFE9] cursor-pointer">✕</button>
+            </div>
+            <div className="p-3 bg-[#12161f] flex items-center justify-center">
+              <img src={lightboxPhoto.url} alt={lightboxPhoto.title || 'Foto'} className="max-h-[75vh] w-auto object-contain rounded-lg" />
+            </div>
           </div>
         </div>
       )}
