@@ -182,12 +182,20 @@ export default function StaffAuditTab({
 
   useEffect(() => {
     if (!initialStaff || staffList.length === 0) return;
+    const initId = String(initialStaff.id || '');
+    const initUuid = String(initialStaff.uuid || '');
+    const initLeg = String(initialStaff.legacy_code || '');
+    const initName = String(initialStaff.name || '').trim().toLowerCase();
     const match = staffList.find((s) =>
-      String(s.id) === String(initialStaff.id) ||
-      (initialStaff.uuid && String(s.uuid) === String(initialStaff.uuid)) ||
-      (initialStaff.name && String(s.name).trim().toLowerCase() === String(initialStaff.name).trim().toLowerCase())
+      (initId && (String(s.id) === initId || String(s.uuid) === initId || String(s.legacy_code) === initId)) ||
+      (initUuid && (String(s.uuid) === initUuid || String(s.id) === initUuid)) ||
+      (initLeg && (String(s.legacy_code) === initLeg || String(s.id) === initLeg)) ||
+      (initName && String(s.name || '').trim().toLowerCase() === initName)
     );
-    if (match) setSelectedStaffId(String(match.id));
+    if (match) {
+      setStaffSearch('');
+      setSelectedStaffId(String(match.id));
+    }
   }, [initialStaff, staffList]);
 
   // Load staff directory once
@@ -212,8 +220,9 @@ export default function StaffAuditTab({
     });
   }, [staffList, staffSearch]);
 
-  // Auto-select first matching staff if search narrows to 1 result or none selected
+  // Auto-select first matching staff when user actively narrows search to 1 result
   useEffect(() => {
+    if (!staffSearch.trim()) return;
     if (filteredStaffOptions.length === 1) {
       const only = filteredStaffOptions[0];
       const key = String(only.id || only.legacy_code || '');
@@ -221,7 +230,7 @@ export default function StaffAuditTab({
         setSelectedStaffId(key);
       }
     }
-  }, [filteredStaffOptions, selectedStaffId]);
+  }, [filteredStaffOptions, selectedStaffId, staffSearch]);
 
   const selectedStaff = useMemo(() => {
     return (

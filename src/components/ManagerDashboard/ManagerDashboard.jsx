@@ -939,7 +939,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
 
   const handleOpenStaffTrail = (staffObj) => {
     if (!staffObj) return;
-    setAuditInitialStaff(staffObj);
+    setAuditInitialStaff({ ...staffObj, _openAt: Date.now() });
     setStaffHubTab('JEJAK');
     setActiveTab('STAFF');
     setMobileNavOpen(false);
