@@ -30,7 +30,7 @@ const ManagerStaffDirectoryView = lazyWithRetry(() => import('./ManagerStaffDire
 import '../../styles/managerMockup.css';
 import { getShifts, getShiftSchedules, getStaffList, getLeaveRequests, getAnnouncements, getAnnouncementReaders, getPoints, getStaffDayAdjustments, subscribeRealtimeEvents, sendPresenceHeartbeat, authorizeEarlyCheckout, getManagerOvertimeLogs, createManagerOvertimeLog, getRosterSwaps, getPendingRosterApprovals, getRosterAudit, getStaffReports, getAdminStaffSuggestions, getManagerStaffBiodata, getSettings, getMasterSettings, getRosterWeek, getAdminStaffList, getStaffAuditTrail, getBreakAuthCode, triggerShiftReminders } from '../../utils/api';
 import { getOperationalDateYMD, getOperationalYesterdayYMD, getWitaDateYMD, getAppNow, formatWitaDateTime, formatWitaTimeOnly, formatDuration } from '../../utils/time';
-import { resolveShift, computeShiftLateMinutes } from '../../utils/shiftResolver';
+import { resolveShift, computeShiftLateMinutes, computeEffectiveLateMinutes } from '../../utils/shiftResolver';
 import { readManagerCache, writeManagerCache, getManagerCacheStats } from '../../utils/managerLocalCache';
 import { showToast } from '../Common/Toast';
 import { LayoutDashboard, Users, Clock, Radio, Building2, Sparkles, Eye, ShieldAlert, Trophy, FileText, Megaphone, Activity, Award, Unlock, AlertCircle, Star, RefreshCw, Timer, FileSpreadsheet, X, Calendar, ArrowLeftRight, TrendingUp, ChevronDown, ChevronUp, Sliders, Menu, HardDriveDownload, Printer, Bell, MoreHorizontal } from 'lucide-react';
@@ -269,6 +269,8 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
       ]);
       const count = (Array.isArray(rows) ? rows : []).filter((s) => {
         if (!s.checkin_time && !s.check_in_time) return false;
+        const isFlex9h = s.scheduled_start === 'FLEXIBLE' || s.shift_number === 99 || String(s.shift_name || '').toLowerCase().includes('fleksibel 9') || String(s.scheduled_end || '').toLowerCase().includes('9 jam');
+        if (isFlex9h) return false;
         const flags = Array.isArray(s.flags) ? s.flags : [];
         const isApproved = s.late_status === 'APPROVED' || s.late_status === 'CLEARED_BY_MANAGER' || flags.includes('FLAG_LATE_EXCUSED');
         const isPartial = s.late_status === 'PARTIAL_APPROVED' || flags.includes('FLAG_LATE_PARTIAL');
@@ -277,7 +279,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
         const isPendingReview = String(s.late_status || '').toUpperCase() === 'PENDING_REVIEW';
         const hasLateFlag = flags.some((f) => String(f).toLowerCase().includes('late'));
         const info = resolveShift(s, scheds || []);
-        const resolvedMins = computeShiftLateMinutes(s, scheds || [], info);
+        const resolvedMins = computeEffectiveLateMinutes(s, scheds || [], info);
         return isPendingReview || hasLateFlag || resolvedMins > 0;
       }).length;
       setPendingLateCount(count);
