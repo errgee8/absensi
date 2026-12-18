@@ -454,7 +454,7 @@ export default function StaffReportsTab({ adminAuth, isReadOnly = false, onCount
                                 fetchSuggestions();
                                 onCountsChanged?.();
                               }}
-                              className="px-3 py-1.5 rounded-xl bg-blue-600/25 hover:bg-blue-600/40 text-blue-200 border border-blue-400/30 text-[11px] font-bold transition cursor-pointer"
+                              className="px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 text-[11px] font-bold transition cursor-pointer"
                             >
                               👀 Tandai Ditinjau
                             </button>
@@ -470,7 +470,7 @@ export default function StaffReportsTab({ adminAuth, isReadOnly = false, onCount
                                 fetchSuggestions();
                                 onCountsChanged?.();
                               }}
-                              className="px-3 py-1.5 rounded-xl bg-white/[0.04] hover:bg-rose-600/30 text-slate-400 hover:text-rose-200 border border-white/10 text-[11px] font-bold transition cursor-pointer"
+                              className="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-300 text-[11px] font-bold transition cursor-pointer"
                             >
                               Tolak
                             </button>

@@ -846,7 +846,7 @@ export default function PointManagementTab({ adminAuth, isReadOnly = false, canD
                   }}
                   className={`p-3 rounded-2xl border text-left transition flex items-center space-x-2.5 cursor-pointer ${
                     pointType === 'PLUS'
-                      ? 'bg-emerald-500/20 border-emerald-400 text-white shadow-md shadow-emerald-500/20'
+                      ? 'bg-emerald-50 border-emerald-500 text-emerald-900 shadow-md shadow-emerald-500/15'
                       : 'bg-[#12161f] border-slate-700 hover:border-slate-600 text-slate-400'
                   }`}
                 >
@@ -873,7 +873,7 @@ export default function PointManagementTab({ adminAuth, isReadOnly = false, canD
                   }}
                   className={`p-3 rounded-2xl border text-left transition flex items-center space-x-2.5 cursor-pointer ${
                     pointType === 'VIOLATION'
-                      ? 'bg-rose-500/20 border-rose-400 text-white shadow-md shadow-rose-500/20'
+                      ? 'bg-rose-50 border-rose-500 text-rose-900 shadow-md shadow-rose-500/15'
                       : 'bg-[#12161f] border-slate-700 hover:border-slate-600 text-slate-400'
                   }`}
                 >
@@ -1055,7 +1055,7 @@ export default function PointManagementTab({ adminAuth, isReadOnly = false, canD
               <button
                 type="submit"
                 disabled={submitting || selectedStaffIds.length === 0 || !pointAmount || !reason.trim()}
-                className={`w-full sm:w-auto px-5 py-3 rounded-2xl text-white text-xs font-bold shadow-lg transition flex items-center justify-center space-x-2 cursor-pointer disabled:bg-slate-800 disabled:text-slate-500 disabled:shadow-none ${
+                className={`w-full sm:w-auto px-5 py-3 rounded-2xl text-white text-xs font-bold shadow-lg transition flex items-center justify-center space-x-2 cursor-pointer disabled:bg-slate-200 disabled:text-slate-600 disabled:border disabled:border-slate-300 disabled:shadow-none disabled:cursor-not-allowed ${
                   pointType === 'PLUS'
                     ? 'bg-emerald-600 hover:bg-emerald-500 shadow-emerald-600/25'
                     : 'bg-rose-600 hover:bg-rose-500 shadow-rose-600/25'
