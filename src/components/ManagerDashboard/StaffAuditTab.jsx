@@ -1815,12 +1815,23 @@ return (
                                           <span className="font-mono">
                                             <strong className="text-amber-700">Istirahat:</strong>{' '}
                                             {formatWitaTimeOnly(s.break_start_time)} – {s.break_end_time ? formatWitaTimeOnly(s.break_end_time) : 'Masih Istirahat'}
-                                            {(() => {
-                                              const bDur = s.break_duration_minutes ?? (s.break_start_time && s.break_end_time
-                                                ? Math.max(0, Math.round((new Date(s.break_end_time) - new Date(s.break_start_time)) / 60000))
-                                                : null);
-                                              return bDur != null ? ` (${bDur} mnt)` : '';
-                                            })()}
+                                          {(() => {
+                                            const bDur = s.break_duration_minutes ?? (s.break_start_time && s.break_end_time
+                                              ? Math.max(0, Math.round((new Date(s.break_end_time) - new Date(s.break_start_time)) / 60000))
+                                              : (s.break_status === 'ON_BREAK' && s.break_start_time
+                                                ? Math.max(0, Math.round((Date.now() - new Date(s.break_start_time)) / 60000))
+                                                : null));
+                                            return (
+                                              <>
+                                                {bDur != null ? ` (${bDur} mnt)` : ''}
+                                                {bDur != null && bDur > 60 && (
+                                                  <span className="ml-1.5 px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 border border-rose-200 font-sans font-black text-[10px]">
+                                                    ⚠️ Break &gt; 60 mnt
+                                                  </span>
+                                                )}
+                                              </>
+                                            );
+                                          })()}
                                           </span>
                                           {(() => {
                                             const accStart = s.break_start_authorized_by || parsedNotes?.break_start_authorized_by || parsedNotes?.break_start_acc_by;
@@ -2268,7 +2279,16 @@ return (
                               )}
                             </td>
                             <td className="py-2.5 px-3 text-[10px] text-slate-400 max-w-xs truncate">
-                              {flags.length > 0 ? flags.join(', ') : (s.late_reason || 'Normal')}
+                              {(() => {
+                                const bDur = s.break_duration_minutes ?? (s.break_start_time && s.break_end_time
+                                  ? Math.max(0, Math.round((new Date(s.break_end_time) - new Date(s.break_start_time)) / 60000))
+                                  : 0);
+                                const parts = [...flags];
+                                if (bDur > 60 && !parts.some((f) => String(f).toLowerCase().includes('break exceeded'))) {
+                                  parts.push(`Break > 60 mnt (${bDur} mnt)`);
+                                }
+                                return parts.length > 0 ? parts.join(', ') : (s.late_reason || 'Normal');
+                              })()}
                             </td>
                             {!isReadOnly && (
             <td className="py-2.5 px-3 text-right whitespace-nowrap space-x-1">

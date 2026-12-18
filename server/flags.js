@@ -78,11 +78,12 @@ export function evaluateCheckinFlags({ clientIp, lat, lng, distance, accuracy, w
 /**
  * Evaluates flags for an end break event
  */
-export function evaluateBreakFlags({ durationMinutes, maxBreakEnd, breakEndTime, existingFlags = [] }) {
+export function evaluateBreakFlags({ durationMinutes, maxBreakEnd, breakEndTime, existingFlags = [], maxBreakDurationMinutes = 60 }) {
   const flags = new Set(existingFlags);
 
-  // Break allowed max 60 minutes + 5m grace
-  if (durationMinutes > 60) {
+  // Break allowed max 60 minutes (or master setting)
+  const maxLimit = Number(maxBreakDurationMinutes) > 0 ? Number(maxBreakDurationMinutes) : 60;
+  if (durationMinutes > maxLimit) {
     flags.add(FLAG_TYPES.BREAK_EXCEEDED);
   }
 

@@ -145,12 +145,23 @@ export default function ManagerOverviewView({
       const ci = getCheckIn(s);
       const tm = ci ? formatWitaTimeOnly(ci) : '—';
       const dist = s.checkin_distance ?? s.check_in_distance ?? 0;
-      if (flags.includes('FLAG_BREAK_EXCEEDED')) {
+      const breakMins = s.break_duration_minutes != null
+        ? Number(s.break_duration_minutes)
+        : (s.break_start_time && s.break_end_time
+          ? Math.max(0, Math.round((new Date(s.break_end_time).getTime() - new Date(s.break_start_time).getTime()) / 60000))
+          : (s.break_status === 'ON_BREAK' && s.break_start_time
+            ? Math.max(0, Math.round((Date.now() - new Date(s.break_start_time).getTime()) / 60000))
+            : 0));
+      const hasBreakExceeded =
+        breakMins > 60 ||
+        flags.includes('FLAG_BREAK_EXCEEDED') ||
+        flags.some((f) => String(f).toLowerCase().includes('break exceeded') || String(f).toLowerCase().includes('break_over'));
+      if (hasBreakExceeded) {
         items.push({
           id: `brk_${s.id}`,
           kind: 'wrn',
           icon: Clock,
-          title: 'Istirahat melebihi batas',
+          title: breakMins > 60 ? `Istirahat > 60 mnt (${breakMins} mnt)` : 'Istirahat melebihi batas',
           desc: `${s.staff_name || 'Staf'} · ${getVenue(s)}`,
           when: tm,
           staffId: s.staff_id,

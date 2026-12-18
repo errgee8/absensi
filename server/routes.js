@@ -3950,11 +3950,13 @@ router.post('/break/end', async (req, res) => {
     flags = [];
   }
 
+  const masterCfg = await readMasterSettings().catch(() => ({}));
   const updatedFlags = evaluateBreakFlags({
     durationMinutes,
     maxBreakEnd,
     breakEndTime: endTime,
-    existingFlags: flags
+    existingFlags: flags,
+    maxBreakDurationMinutes: Number(masterCfg?.break_max_duration_minutes) || 60
   });
 
   try {

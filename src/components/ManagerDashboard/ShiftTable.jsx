@@ -122,6 +122,17 @@ export default function ShiftTable({
       return true;
     });
 
+    const breakMins = shift?.break_duration_minutes != null
+      ? Number(shift.break_duration_minutes)
+      : (shift?.break_start_time && shift?.break_end_time
+        ? Math.max(0, Math.round((new Date(shift.break_end_time).getTime() - new Date(shift.break_start_time).getTime()) / 60000))
+        : (shift?.break_status === 'ON_BREAK' && shift?.break_start_time
+          ? Math.max(0, Math.round((Date.now() - new Date(shift.break_start_time).getTime()) / 60000))
+          : 0));
+    if (breakMins > 60 && !nonLateFlags.some((f) => String(f).toLowerCase().includes('break exceeded'))) {
+      nonLateFlags.push('FLAG: Break Exceeded 1 Hour');
+    }
+
     if (nonLateFlags.length === 0) {
       return (
         <span className="inline-flex items-center space-x-0.5 px-1.5 py-0.5 rounded text-[9px] font-black bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
