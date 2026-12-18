@@ -10373,6 +10373,59 @@ router.post('/roster/swaps', async (req, res) => {
   }
 });
 
+async function syncSwapOpenShifts(updated) {
+  if (!updated || updated.status !== 'APPROVED') return;
+  try {
+    const syncOpenShift = async (targetId, newStart, newEnd, newLabel) => {
+      if (!targetId || !newStart || !newEnd || !updated.date) return;
+      if (isSupabaseConfigured && supabase) {
+        const { data: openLogs } = await supabase
+          .from('attendance_logs')
+          .select('id, notes')
+          .eq('staff_id', targetId)
+          .eq('shift_date', updated.date)
+          .neq('status', 'COMPLETED');
+        for (const row of openLogs || []) {
+          let parsed = {};
+          try {
+            parsed = typeof row.notes === 'string' && row.notes.startsWith('{') ? JSON.parse(row.notes) : {};
+          } catch {}
+          parsed.scheduled_start = newStart;
+          parsed.scheduled_end = newEnd;
+          if (newLabel) parsed.scheduled_shift_name = newLabel;
+          parsed.swap_synced_at = new Date().toISOString();
+          await supabase
+            .from('attendance_logs')
+            .update({ notes: JSON.stringify(parsed), updated_at: new Date().toISOString() })
+            .eq('id', row.id);
+        }
+      }
+      try {
+        const localRows = db.prepare(`SELECT id, notes FROM shifts WHERE staff_id = ? AND date = ? AND status != 'COMPLETED'`).all(targetId, updated.date);
+        for (const lr of localRows || []) {
+          let parsed = {};
+          try {
+            parsed = typeof lr.notes === 'string' && lr.notes.startsWith('{') ? JSON.parse(lr.notes) : {};
+          } catch {}
+          parsed.scheduled_start = newStart;
+          parsed.scheduled_end = newEnd;
+          if (newLabel) parsed.scheduled_shift_name = newLabel;
+          db.prepare(`UPDATE shifts SET notes = ?, updated_at = datetime('now') WHERE id = ?`).run(JSON.stringify(parsed), lr.id);
+        }
+      } catch {}
+    };
+
+    await Promise.all([
+      syncOpenShift(updated.requesterId, updated.toStartTime, updated.toEndTime, updated.toLabel),
+      syncOpenShift(updated.targetStaffId, updated.fromStartTime, updated.fromEndTime, updated.fromLabel)
+    ]);
+    broadcastEvent('SHIFT_UPDATE', { action: 'SWAP_SYNC', date: updated.date });
+  } catch (syncErr) {
+    console.warn('Swap open shift sync note:', syncErr.message);
+  }
+  broadcastEvent('ROSTER_UPDATE', { date: updated.date });
+}
+
 router.put('/roster/swaps/:id/peer-respond', async (req, res) => {
   try {
     const { id } = req.params;
@@ -10381,17 +10434,23 @@ router.put('/roster/swaps/:id/peer-respond', async (req, res) => {
       return res.status(400).json({ error: 'Decision harus APPROVED atau REJECTED.' });
     }
     const updated = await respondPeerSwapRequest({ id, decision, note });
+    const notifyIds = updated.status === 'APPROVED'
+      ? [updated.requesterId, updated.targetStaffId].filter(Boolean)
+      : [updated.requesterId].filter(Boolean);
     await sendPushNotification({
-      staffIds: [updated.requesterId],
-      title: updated.status === 'PENDING_MANAGER' ? '👍 Teman Setuju Tukar Shift' : '❌ Ajakan Tukar Shift Ditolak',
-      body: updated.status === 'PENDING_MANAGER'
-        ? `${updated.targetStaffName || 'Rekan'} setuju tukar shift tgl ${updated.date}. Sekarang menunggu ACC Management.`
+      staffIds: notifyIds,
+      title: updated.status === 'APPROVED' ? '✅ Tukar Shift Disetujui' : '❌ Ajakan Tukar Shift Ditolak',
+      body: updated.status === 'APPROVED'
+        ? `Tukar shift tgl ${updated.date} (${updated.requesterName} ⇄ ${updated.targetStaffName || 'Rekan'}) disetujui kedua belah pihak. Roster otomatis diperbarui.`
         : `${updated.targetStaffName || 'Rekan'} menolak ajakan tukar shift tgl ${updated.date}.`,
       url: '/',
       tag: `swap-peer-res-${updated.id}`
     }).catch(() => {});
 
     broadcastEvent('ROSTER_SWAP_UPDATE', { action: 'PEER_RESPONDED', swap: updated });
+    if (updated.status === 'APPROVED') {
+      await syncSwapOpenShifts(updated);
+    }
     res.json({ success: true, swap: updated });
   } catch (err) {
     res.status(400).json({ error: err.message });
@@ -10420,56 +10479,7 @@ router.put('/roster/swaps/:id/review', requireManager, async (req, res) => {
 
     broadcastEvent('ROSTER_SWAP_UPDATE', { action: 'REVIEWED', swap: updated });
     if (updated.status === 'APPROVED') {
-      // Immediately sync active/open shifts on swap.date so checkout lock & late audit use the NEW swapped schedule
-      try {
-        const syncOpenShift = async (targetId, newStart, newEnd, newLabel) => {
-          if (!targetId || !newStart || !newEnd || !updated.date) return;
-          if (isSupabaseConfigured && supabase) {
-            const { data: openLogs } = await supabase
-              .from('attendance_logs')
-              .select('id, notes')
-              .eq('staff_id', targetId)
-              .eq('shift_date', updated.date)
-              .neq('status', 'COMPLETED');
-            for (const row of openLogs || []) {
-              let parsed = {};
-              try {
-                parsed = typeof row.notes === 'string' && row.notes.startsWith('{') ? JSON.parse(row.notes) : {};
-              } catch {}
-              parsed.scheduled_start = newStart;
-              parsed.scheduled_end = newEnd;
-              if (newLabel) parsed.scheduled_shift_name = newLabel;
-              parsed.swap_synced_at = new Date().toISOString();
-              await supabase
-                .from('attendance_logs')
-                .update({ notes: JSON.stringify(parsed), updated_at: new Date().toISOString() })
-                .eq('id', row.id);
-            }
-          }
-          try {
-            const localRows = db.prepare(`SELECT id, notes FROM shifts WHERE staff_id = ? AND date = ? AND status != 'COMPLETED'`).all(targetId, updated.date);
-            for (const lr of localRows || []) {
-              let parsed = {};
-              try {
-                parsed = typeof lr.notes === 'string' && lr.notes.startsWith('{') ? JSON.parse(lr.notes) : {};
-              } catch {}
-              parsed.scheduled_start = newStart;
-              parsed.scheduled_end = newEnd;
-              if (newLabel) parsed.scheduled_shift_name = newLabel;
-              db.prepare(`UPDATE shifts SET notes = ?, updated_at = datetime('now') WHERE id = ?`).run(JSON.stringify(parsed), lr.id);
-            }
-          } catch {}
-        };
-
-        await Promise.all([
-          syncOpenShift(updated.requesterId, updated.toStartTime, updated.toEndTime, updated.toLabel),
-          syncOpenShift(updated.targetStaffId, updated.fromStartTime, updated.fromEndTime, updated.fromLabel)
-        ]);
-        broadcastEvent('SHIFT_UPDATE', { action: 'SWAP_SYNC', date: updated.date });
-      } catch (syncErr) {
-        console.warn('Swap open shift sync note:', syncErr.message);
-      }
-      broadcastEvent('ROSTER_UPDATE', { date: updated.date });
+      await syncSwapOpenShifts(updated);
     }
     res.json({ success: true, swap: updated });
   } catch (err) {
@@ -11599,7 +11609,7 @@ const DEFAULT_MASTER_SETTINGS = {
   // Roster, Tukar Shift & Pengingat Captain
   roster_require_manager_approval: true,
   swap_require_peer_approval: true,
-  swap_require_manager_approval: true,
+  swap_require_manager_approval: false,
   captain_roster_reminder_enabled: true,
   enable_piket_toilet_validation: true,
   // Izin, Cuti & Lembur

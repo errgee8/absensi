@@ -555,6 +555,41 @@ export async function createSwapRequest(payload) {
   return item;
 }
 
+async function applyApprovedSwapToRoster(reqItem, actorLabel) {
+  const mon = getMondayOfWeekYMD(reqItem.date);
+  const bulkEntries = [
+    {
+      staffId: reqItem.requesterId,
+      date: reqItem.date,
+      scheduleId: reqItem.toScheduleId,
+      shiftNumber: reqItem.toShiftNumber,
+      label: reqItem.toLabel,
+      floor: reqItem.toFloor,
+      startTime: reqItem.toStartTime,
+      endTime: reqItem.toEndTime,
+      isOff: reqItem.toIsOff
+    }
+  ];
+  if (reqItem.targetStaffId) {
+    bulkEntries.push({
+      staffId: reqItem.targetStaffId,
+      date: reqItem.date,
+      scheduleId: reqItem.fromScheduleId,
+      shiftNumber: reqItem.fromShiftNumber,
+      label: reqItem.fromLabel,
+      floor: reqItem.fromFloor,
+      startTime: reqItem.fromStartTime,
+      endTime: reqItem.fromEndTime,
+      isOff: reqItem.fromIsOff
+    });
+  }
+  await saveRosterEntriesBulk({
+    weekStart: mon,
+    updatedBy: actorLabel,
+    entries: bulkEntries
+  });
+}
+
 export async function respondPeerSwapRequest({ id, decision, note = '' }) {
   const list = await getSwapRequests();
   const idx = list.findIndex((r) => r.id === id);
@@ -564,14 +599,26 @@ export async function respondPeerSwapRequest({ id, decision, note = '' }) {
     throw new Error('Permintaan tukar shift ini sudah diproses.');
   }
   const approved = decision === 'APPROVED';
+  const nowIso = new Date().toISOString();
+  const nextStatus = approved ? 'APPROVED' : 'REJECTED_PEER';
   list[idx] = {
     ...reqItem,
-    status: approved ? 'PENDING_MANAGER' : 'REJECTED_PEER',
+    status: nextStatus,
     peerDecision: approved ? 'APPROVED' : 'REJECTED',
-    peerRespondedAt: new Date().toISOString(),
-    peerNote: String(note || '').trim() || null
+    peerRespondedAt: nowIso,
+    peerNote: String(note || '').trim() || null,
+    ...(approved
+      ? {
+          reviewedBy: 'ACC Kedua Pihak',
+          reviewedAt: nowIso,
+          reviewNote: 'Otomatis disetujui setelah kedua pihak sepakat'
+        }
+      : {})
   };
   await writeAppSetting(APP_SETTINGS_KEYS.SHIFT_SWAP_REQUESTS, list, 'Sudden shift swap requests');
+  if (approved) {
+    await applyApprovedSwapToRoster(list[idx], `Tukar Shift (${reqItem.requesterName} ⇄ ${reqItem.targetStaffName || 'Rekan'})`);
+  }
   return list[idx];
 }
 
@@ -591,40 +638,9 @@ export async function reviewSwapRequest({ id, decision, reviewedBy = 'Manager', 
   };
   await writeAppSetting(APP_SETTINGS_KEYS.SHIFT_SWAP_REQUESTS, list, 'Sudden shift swap requests');
 
-  // If approved by Management, immediately swap BOTH staff's roster entries for that date
+  // If approved, immediately swap BOTH staff's roster entries for that date
   if (nextStatus === 'APPROVED') {
-    const mon = getMondayOfWeekYMD(reqItem.date);
-    const bulkEntries = [
-      {
-        staffId: reqItem.requesterId,
-        date: reqItem.date,
-        scheduleId: reqItem.toScheduleId,
-        shiftNumber: reqItem.toShiftNumber,
-        label: reqItem.toLabel,
-        floor: reqItem.toFloor,
-        startTime: reqItem.toStartTime,
-        endTime: reqItem.toEndTime,
-        isOff: reqItem.toIsOff
-      }
-    ];
-    if (reqItem.targetStaffId) {
-      bulkEntries.push({
-        staffId: reqItem.targetStaffId,
-        date: reqItem.date,
-        scheduleId: reqItem.fromScheduleId,
-        shiftNumber: reqItem.fromShiftNumber,
-        label: reqItem.fromLabel,
-        floor: reqItem.fromFloor,
-        startTime: reqItem.fromStartTime,
-        endTime: reqItem.fromEndTime,
-        isOff: reqItem.fromIsOff
-      });
-    }
-    await saveRosterEntriesBulk({
-      weekStart: mon,
-      updatedBy: `Tukar Shift ACC ${reviewedBy}`,
-      entries: bulkEntries
-    });
+    await applyApprovedSwapToRoster(reqItem, `Tukar Shift ACC ${reviewedBy}`);
   }
 
   return list[idx];

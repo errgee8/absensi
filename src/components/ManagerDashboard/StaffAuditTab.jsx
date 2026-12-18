@@ -160,7 +160,7 @@ export default function StaffAuditTab({
     });
 
   const openPointOverride = (pt) => {
-    const isPlus = pt.point_type === 'PLUS' || Number(pt.points || 0) >= 0;
+    const isPlus = pt.point_type ? String(pt.point_type).toUpperCase() === 'PLUS' : (pt.type ? String(pt.type).toUpperCase() === 'PLUS' : Number(pt.points || 0) >= 0);
     const val = Math.abs(Number(pt.points || 0));
     setOverrideModal({
       kind: 'POINT',
@@ -2055,7 +2055,7 @@ return (
                               <p className="text-[11px] text-[#8E8E86]">Tidak ada catatan poin di tanggal ini.</p>
                             ) : (
                               td.points.map((pt) => {
-                                const isPlus = pt.point_type === 'PLUS' || Number(pt.points || 0) >= 0;
+                                const isPlus = pt.point_type ? String(pt.point_type).toUpperCase() === 'PLUS' : (pt.type ? String(pt.type).toUpperCase() === 'PLUS' : Number(pt.points || 0) >= 0);
                                 const absVal = Math.abs(Number(pt.points || 0));
                                 return (
                                   <div
@@ -3043,7 +3043,7 @@ return (
 
               {detailInspect.type === 'POINT' && (() => {
                 const pt = detailInspect.item;
-                const isPlus = pt.point_type === 'PLUS' || Number(pt.points || 0) >= 0;
+                const isPlus = pt.point_type ? String(pt.point_type).toUpperCase() === 'PLUS' : (pt.type ? String(pt.type).toUpperCase() === 'PLUS' : Number(pt.points || 0) >= 0);
                 const absVal = Math.abs(Number(pt.points || 0));
                 return (
                   <>

@@ -742,7 +742,7 @@ export default function MasterSettingsTab({ adminAuth }) {
                   <Toggle checked={settings.swap_require_peer_approval !== false} onChange={(v) => updateField('swap_require_peer_approval', v)} />
                 </SettingRow>
                 <SettingRow title="Tukar Shift Wajib ACC Manager" description="Setelah disetujui teman, tukar shift masuk antrean ACC Management.">
-                  <Toggle checked={settings.swap_require_manager_approval !== false} onChange={(v) => updateField('swap_require_manager_approval', v)} />
+                  <Toggle checked={Boolean(settings.swap_require_manager_approval)} onChange={(v) => updateField('swap_require_manager_approval', v)} />
                 </SettingRow>
                 <SettingRow title="Reminder Captain Belum Buat Roster" description="Kirim pengingat ke Captain jika jadwal minggu depan belum dibuat.">
                   <Toggle checked={settings.captain_roster_reminder_enabled !== false} onChange={(v) => updateField('captain_roster_reminder_enabled', v)} />
