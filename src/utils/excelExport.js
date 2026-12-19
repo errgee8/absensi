@@ -1523,15 +1523,21 @@ function buildVisualRosterSheet({
     }
 
     const noteLower = String(cell.note || '').toLowerCase();
-    const isMorning = cell.startTime ? parseInt(cell.startTime.slice(0, 2), 10) < 14 : String(cell.label || '').toLowerCase().includes('1');
+    const labelLower = String(cell.label || '').toLowerCase();
+    const startH = cell.startTime ? parseInt(cell.startTime.slice(0, 2), 10) : NaN;
+    const isMiddle = labelLower.includes('mid') || (!Number.isNaN(startH) && startH >= 12 && startH < 17);
+    const isMorning = !isMiddle && (cell.startTime ? startH < 12 : labelLower.includes('1') || labelLower.includes('morning'));
     const floorPrefix = cell.floor ? `${cell.floor} ` : '';
-    const baseText = `${floorPrefix}${isMorning ? 'Morning' : 'Night'}`;
+    const baseText = `${floorPrefix}${isMiddle ? 'Middle' : isMorning ? 'Morning' : 'Night'}`;
 
     if (noteLower.includes('lt 1') || noteLower.includes('lantai 1') || noteLower.includes('runner')) {
       return { text: `${baseText} (Piket Lt1)`, bg: 'FFE8A2D6', fg: 'FF4A044E', bold: true }; // Pink/Ungu
     }
     if (noteLower.includes('lt 3') || noteLower.includes('lantai 3') || noteLower.includes('toilet') || noteLower.includes('bar') || cell.note) {
       return { text: `${baseText} (${cell.note})`, bg: 'FFFACC15', fg: 'FF422006', bold: true }; // Kuning Emas
+    }
+    if (isMiddle) {
+      return { text: baseText, bg: 'FFE0E7FF', fg: 'FF1E3A8A', bold: true }; // Indigo Muda (Middle)
     }
     if (isMorning) {
       return { text: baseText, bg: 'FF87CEEB', fg: 'FF0F172A', bold: false }; // Biru Langit

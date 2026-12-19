@@ -1755,6 +1755,19 @@ return (
                                           Tepat Waktu
                                         </span>
                                       )}
+                                      {(parsedNotes?.edited_by || parsedNotes?.edit_reason) && (
+                                        <span
+                                          className="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 border border-indigo-200 text-[10px] font-black"
+                                          title={parsedNotes.edit_reason || 'Diedit oleh Manager'}
+                                        >
+                                          ✏️ Diedit Manager{parsedNotes.edited_by ? ` (${parsedNotes.edited_by})` : ''}
+                                        </span>
+                                      )}
+                                      {(parsedNotes?.manual_entry || s.manual_entry) && (
+                                        <span className="px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 border border-sky-200 text-[10px] font-black">
+                                          + Shift Manual
+                                        </span>
+                                      )}
                                     </div>
                                     <div className="text-[11px] text-[#52524B] font-mono">
                                       Masuk: <strong className="text-emerald-700">{s.checkin_time ? formatWitaTimeOnly(s.checkin_time) : '-'}</strong>
