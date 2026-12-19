@@ -1705,7 +1705,10 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
                                 <button
                                   key={`other_${sc.id}`}
                                   type="button"
-                                  onClick={() => handleSetCell(targetSt, d.date, sc)}
+                                  onClick={() => {
+                                    handleSetCell(targetSt, d.date, sc);
+                                    showToast(`Shift ${sc.name} (${sc.start_time}-${sc.end_time}) diterapkan — klik "Simpan Roster" untuk menyimpan.`, 'success');
+                                  }}
                                   className={`py-2 px-2.5 rounded-xl border text-left leading-tight cursor-pointer transition ${
                                     active
                                       ? 'bg-blue-600 text-white border-blue-400 font-black'
@@ -1749,15 +1752,21 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
                         <button
                           type="button"
                           onClick={() => {
-                            if (!customShiftName.trim() || !customShiftStart || !customShiftEnd) return;
+                            if (!customShiftName.trim() || !customShiftStart || !customShiftEnd) {
+                              showToast('Nama shift, jam masuk, dan jam pulang wajib diisi.', 'error');
+                              return;
+                            }
+                            const nameClean = customShiftName.trim();
                             handleSetCell(targetSt, d.date, {
                               id: `custom_${customShiftStart}_${customShiftEnd}`,
-                              name: customShiftName.trim(),
+                              name: nameClean,
                               start_time: customShiftStart,
                               end_time: customShiftEnd,
                               shift_number: 2,
                               floor: ''
                             });
+                            setEditingCell(null);
+                            showToast(`Shift "${nameClean}" (${customShiftStart}-${customShiftEnd}) diterapkan! Klik "Simpan Roster" untuk menyimpan permanen.`, 'success');
                           }}
                           className="w-full py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-[11px] font-black cursor-pointer transition"
                         >
