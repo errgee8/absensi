@@ -87,6 +87,10 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
   });
   const [activeBrush, setActiveBrush] = useState(null); // kept for Auto 6-1
   const [editingCell, setEditingCell] = useState(null); // { staff, dateObj }
+  const [showAllShiftOptions, setShowAllShiftOptions] = useState(false);
+  const [customShiftName, setCustomShiftName] = useState('Middle');
+  const [customShiftStart, setCustomShiftStart] = useState('14:00');
+  const [customShiftEnd, setCustomShiftEnd] = useState('23:00');
   const [approvals, setApprovals] = useState({});
 
   // Auto-Audit state
@@ -1505,6 +1509,7 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
                                     );
                                     return;
                                   }
+                                  setShowAllShiftOptions(false);
                                   setEditingCell({ staff: st, dateObj: d });
                                 }}
                                 style={{ background: bg, boxShadow: cellBoxShadow }}
@@ -1587,8 +1592,17 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
               </div>
 
               <div className="space-y-1.5">
-                <div className="text-[10px] font-black uppercase tracking-wider text-slate-400">1. Pilih Shift & Lantai</div>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="text-[10px] font-black uppercase tracking-wider text-slate-400">1. Pilih Shift &amp; Lantai</div>
+                  <button
+                    type="button"
+                    onClick={() => setShowAllShiftOptions((v) => !v)}
+                    className="px-2 py-0.5 rounded-lg bg-blue-600/20 hover:bg-blue-600/35 text-blue-300 border border-blue-500/30 text-[10px] font-black cursor-pointer transition"
+                  >
+                    {showAllShiftOptions ? 'Tutup Pilihan Lain' : '+ Semua Shift / Custom'}
+                  </button>
+                </div>
+                <div className="grid grid-cols-2 gap-2 max-h-60 overflow-y-auto pr-0.5">
                   {staffScheds.map((sc) => {
                     const isLt1 = String(sc.floor || '').toLowerCase().includes('1');
                     const scH = sc.start_time ? parseInt(String(sc.start_time).slice(0, 2), 10) : 10;
@@ -1660,6 +1674,99 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
                     </button>
                   )}
                 </div>
+
+                {showAllShiftOptions && (() => {
+                  const seenKeys = new Set(
+                    staffScheds.map((sc) => `${String(sc.name || '').toLowerCase()}|${sc.start_time}|${sc.end_time}`)
+                  );
+                  const otherScheds = [];
+                  const sortedAll = [...(schedules || [])].sort((a, b) => {
+                    const aSameVenue = a.venue === targetSt.venue ? 0 : 1;
+                    const bSameVenue = b.venue === targetSt.venue ? 0 : 1;
+                    return aSameVenue - bSameVenue || String(a.division || '').localeCompare(String(b.division || ''));
+                  });
+                  for (const sc of sortedAll) {
+                    const k = `${String(sc.name || '').toLowerCase()}|${sc.start_time}|${sc.end_time}`;
+                    if (seenKeys.has(k)) continue;
+                    seenKeys.add(k);
+                    otherScheds.push(sc);
+                  }
+                  return (
+                    <div className="mt-2 pt-2 border-t border-slate-800 space-y-2">
+                      {otherScheds.length > 0 && (
+                        <>
+                          <div className="text-[10px] font-black uppercase tracking-wider text-blue-300">
+                            Shift Divisi Lain (Middle / Mid / dll)
+                          </div>
+                          <div className="grid grid-cols-2 gap-1.5 max-h-36 overflow-y-auto">
+                            {otherScheds.map((sc) => {
+                              const active = cell && !cell.isOff && String(cell.scheduleId) === String(sc.id);
+                              return (
+                                <button
+                                  key={`other_${sc.id}`}
+                                  type="button"
+                                  onClick={() => handleSetCell(targetSt, d.date, sc)}
+                                  className={`py-2 px-2.5 rounded-xl border text-left leading-tight cursor-pointer transition ${
+                                    active
+                                      ? 'bg-blue-600 text-white border-blue-400 font-black'
+                                      : 'bg-[#11151d] border-slate-700 text-slate-300 hover:border-blue-400'
+                                  }`}
+                                >
+                                  <div className="text-[11px] font-black truncate">{sc.name}</div>
+                                  <div className="text-[9.5px] opacity-80 font-mono">{sc.start_time} - {sc.end_time}</div>
+                                  <div className="text-[9px] text-slate-400 truncate">{sc.venue} · {sc.division}</div>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </>
+                      )}
+                      <div className="p-2.5 rounded-xl bg-[#11151d] border border-slate-700 space-y-1.5">
+                        <div className="text-[10px] font-black uppercase tracking-wider text-amber-300">
+                          Atau Buat Jam Shift Custom
+                        </div>
+                        <div className="grid grid-cols-3 gap-1.5">
+                          <input
+                            type="text"
+                            value={customShiftName}
+                            onChange={(e) => setCustomShiftName(e.target.value)}
+                            placeholder="Nama (Middle)"
+                            className="px-2 py-1 rounded-lg bg-[#161b24] border border-slate-700 text-[11px] text-white font-bold"
+                          />
+                          <input
+                            type="time"
+                            value={customShiftStart}
+                            onChange={(e) => setCustomShiftStart(e.target.value)}
+                            className="px-1.5 py-1 rounded-lg bg-[#161b24] border border-slate-700 text-[11px] text-white font-mono"
+                          />
+                          <input
+                            type="time"
+                            value={customShiftEnd}
+                            onChange={(e) => setCustomShiftEnd(e.target.value)}
+                            className="px-1.5 py-1 rounded-lg bg-[#161b24] border border-slate-700 text-[11px] text-white font-mono"
+                          />
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (!customShiftName.trim() || !customShiftStart || !customShiftEnd) return;
+                            handleSetCell(targetSt, d.date, {
+                              id: `custom_${customShiftStart}_${customShiftEnd}`,
+                              name: customShiftName.trim(),
+                              start_time: customShiftStart,
+                              end_time: customShiftEnd,
+                              shift_number: 2,
+                              floor: ''
+                            });
+                          }}
+                          className="w-full py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-[11px] font-black cursor-pointer transition"
+                        >
+                          Terapkan Shift Custom ({customShiftName.trim() || 'Custom'} {customShiftStart}-{customShiftEnd})
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })()}
               </div>
 
               {!isOff && (
