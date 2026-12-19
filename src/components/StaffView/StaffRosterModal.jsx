@@ -117,6 +117,7 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
       const isCS = isCleaningServiceDiv(myRosterDiv);
       const isLCServerCap = isLuckyCatServer(staff.venue, myRosterDiv);
       const sameDiv = (Array.isArray(allStaff) ? allStaff : []).filter((s) => {
+        if (String(s.name || '').trim().toLowerCase() === 'testt' || String(s.pin || '').trim() === '9399') return false;
         const targetDiv = getEffectiveRosterDivision(s);
         if (isCS) return isCleaningServiceDiv(targetDiv);
         if (isLCServerCap) return s.venue === staff.venue && (targetDiv === 'Server' || targetDiv === 'Cashier');

@@ -131,7 +131,9 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
         getRosterAudit({ startDate: weekStart, endDate: weekEnd }).catch(() => null)
       ]);
       const pendingArr = Array.isArray(pendingList) ? pendingList : [];
-      const activeStaff = (Array.isArray(allStaff) ? allStaff : []).filter((s) => s.is_active);
+      const activeStaff = (Array.isArray(allStaff) ? allStaff : []).filter(
+        (s) => s.is_active && String(s.name || '').trim().toLowerCase() !== 'testt' && String(s.pin || '').trim() !== '9399'
+      );
       const nextWeekAuditMap = {};
       for (const row of weekAuditRes?.rows || []) {
         const sidKey = String(row.staffId || '');

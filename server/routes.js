@@ -9939,6 +9939,10 @@ async function loadLiveSchedulesWithFloors() {
   }));
 }
 
+function isMockTestStaff(s) {
+  return String(s?.name || '').trim().toLowerCase() === 'testt' || String(s?.pin || '').trim() === '9399';
+}
+
 async function loadAllActiveStaffBasic() {
   if (isSupabaseConfigured) {
     try {
@@ -9949,11 +9953,16 @@ async function loadAllActiveStaffBasic() {
         .order('venue', { ascending: true })
         .order('name', { ascending: true });
       if (!error && Array.isArray(data) && data.length > 0) {
-        return data.map((s) => ({ ...s, id: s.legacy_code || s.id, uuid: s.id }));
+        return data
+          .filter((s) => !isMockTestStaff(s))
+          .map((s) => ({ ...s, id: s.legacy_code || s.id, uuid: s.id }));
       }
     } catch {}
   }
-  return db.prepare('SELECT id, name, venue, division, role, department, shift_start, shift_end, is_active, created_at FROM staff WHERE is_active = 1 ORDER BY venue ASC, division ASC, name ASC').all();
+  return db
+    .prepare('SELECT id, name, venue, division, role, department, shift_start, shift_end, is_active, created_at FROM staff WHERE is_active = 1 ORDER BY venue ASC, division ASC, name ASC')
+    .all()
+    .filter((s) => !isMockTestStaff(s));
 }
 
 // 19a. Captain Roster Permission Management
