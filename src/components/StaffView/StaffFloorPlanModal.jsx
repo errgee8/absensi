@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { X, Map as MapIcon, Send, CheckCircle2, Clock, Sparkles, Users } from 'lucide-react';
+import { X, Map as MapIcon, Send, CheckCircle2, Clock, Sparkles, Users, AlertTriangle, Copy } from 'lucide-react';
 import { getPublicFloorPlan, submitFloorPlan, getRosterWeek, getStaffList, isLuckyCatServer } from '../../utils/api';
 import { getOperationalDateYMD } from '../../utils/time';
 import {
@@ -28,10 +28,12 @@ export default function StaffFloorPlanModal({
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [schedule, setSchedule] = useState(null);
+  const [allSchedules, setAllSchedules] = useState({});
   const [stations, setStations] = useState([]);
   const [defaultStations, setDefaultStations] = useState([]);
+  const [defaultPresets, setDefaultPresets] = useState({});
   const [selectedStationId, setSelectedStationId] = useState(null);
-  const [rosterInfo, setRosterInfo] = useState({ total: 0, excluded: 0, activeStaff: [] });
+  const [rosterInfo, setRosterInfo] = useState({ total: 0, excluded: 0, activeStaff: [], excludedStaff: [] });
 
   const floorConfig = FLOOR_CONFIGS[activeFloor] || FLOOR_CONFIGS.lt3;
   const staffPin = useMemo(() => {
@@ -61,6 +63,7 @@ export default function StaffFloorPlanModal({
       .then(([fp, rosterRes, allStaff]) => {
         if (!mounted) return;
         const activeStaff = [];
+        const excludedStaff = [];
         let excluded = 0;
         if (rosterRes && Array.isArray(allStaff)) {
           const entriesByStaff = rosterRes.entriesByStaff || {};
@@ -79,18 +82,22 @@ export default function StaffFloorPlanModal({
             const isLeave = labelLow.includes('izin') || labelLow.includes('sakit') || labelLow.includes('cuti') || Boolean(cell.leaveApproved || cell.leave_status === 'APPROVED');
             if (isAlpha || isLeave) {
               excluded += 1;
+              excludedStaff.push({ name: st.name, reason: isAlpha ? 'Alpha' : 'Izin/Sakit ACC' });
               return;
             }
             activeStaff.push({ id: st.id, name: st.name, division: st.division || 'Server' });
           });
         }
 
-        setRosterInfo({ total: activeStaff.length + excluded, excluded, activeStaff });
+        setRosterInfo({ total: activeStaff.length + excluded, excluded, activeStaff, excludedStaff });
 
         const tpl = Array.isArray(fp?.defaultStations) && fp.defaultStations.length > 0
           ? fp.defaultStations
           : floorConfig.defaultStations;
+        const presets = fp?.defaultPresets && typeof fp.defaultPresets === 'object' ? fp.defaultPresets : {};
         setDefaultStations(tpl);
+        setDefaultPresets(presets);
+        setAllSchedules(fp?.schedules && typeof fp.schedules === 'object' ? fp.schedules : {});
         setSchedule(fp?.schedule || null);
 
         if (fp?.schedule?.stations?.length) {
@@ -98,7 +105,7 @@ export default function StaffFloorPlanModal({
           const mySt = fp.schedule.stations.find((s) => String(s.staffName || '').trim().toLowerCase() === String(staff?.name || '').trim().toLowerCase());
           setSelectedStationId(mySt?.id || fp.schedule.stations[0].id);
         } else if (isCaptain) {
-          const adaptive = computeAdaptiveStations(tpl, activeStaff.length > 0 ? activeStaff.length : tpl.length);
+          const adaptive = computeAdaptiveStations(tpl, activeStaff.length > 0 ? activeStaff.length : tpl.length, null, presets);
           setStations(adaptive);
           setSelectedStationId(adaptive[0]?.id || null);
         } else {
@@ -133,11 +140,37 @@ export default function StaffFloorPlanModal({
 
   const handleApplyAdaptive = () => {
     if (!isCaptain || rosterInfo.activeStaff.length === 0) return;
-    const adapted = computeAdaptiveStations(defaultStations, rosterInfo.activeStaff.length, stations);
+    const adapted = computeAdaptiveStations(defaultStations, rosterInfo.activeStaff.length, stations, defaultPresets);
     setStations(adapted);
     setSelectedStationId(adapted[0]?.id || null);
-    showToast(`Jumlah station disesuaikan menjadi ${rosterInfo.activeStaff.length} sesuai roster aktif.`, 'info');
+    showToast(`Jumlah station disesuaikan menjadi ${rosterInfo.activeStaff.length} sesuai preset/roster aktif.`, 'info');
   };
+
+  const handleCopyFromDate = (deltaDays, label) => {
+    if (!isCaptain) return;
+    const srcDate = shiftYMD(selectedDate, deltaDays);
+    const srcKey = `${srcDate}_${selectedShift}`;
+    const src = allSchedules[srcKey];
+    if (!src?.stations?.length) {
+      showToast(`Belum ada denah tersimpan di ${label} (${srcDate}).`, 'info');
+      return;
+    }
+    setStations(src.stations.map((s) => ({ ...s, targets: Array.isArray(s.targets) ? [...s.targets] : [] })));
+    setSelectedStationId(src.stations[0]?.id || null);
+    showToast(`Susunan station disalin dari ${label} (${srcDate}) — jangan lupa Ajukan ke Management!`, 'success');
+  };
+
+  const stationConflicts = useMemo(() => {
+    if (!rosterInfo.excludedStaff?.length) return [];
+    const out = [];
+    stations.forEach((st) => {
+      const nameLow = String(st.staffName || '').trim().toLowerCase();
+      if (!nameLow) return;
+      const ex = rosterInfo.excludedStaff.find((e) => e.name.toLowerCase() === nameLow);
+      if (ex) out.push({ stationName: st.name, staffName: st.staffName, reason: ex.reason });
+    });
+    return out;
+  }, [stations, rosterInfo.excludedStaff]);
 
   const handleSubmit = async () => {
     if (!isCaptain) return;
@@ -296,6 +329,20 @@ export default function StaffFloorPlanModal({
 
             {isCaptain && (
               <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleCopyFromDate(-1, 'Kemarin')}
+                  className="px-2 py-1 rounded-xl bg-[#FAF9F6] text-[#52524B] border border-[#E7E5DE] text-[10.5px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <Copy className="w-3 h-3" /> Salin Kemarin
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleCopyFromDate(-7, 'Minggu Lalu')}
+                  className="px-2 py-1 rounded-xl bg-[#FAF9F6] text-[#52524B] border border-[#E7E5DE] text-[10.5px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <Copy className="w-3 h-3" /> Salin Minggu Lalu
+                </button>
                 <span className="px-2.5 py-1 rounded-xl bg-blue-50 text-blue-800 border border-blue-200 text-[11px] font-bold">
                   Roster Aktif: {rosterInfo.activeStaff.length} orang
                   {rosterInfo.excluded > 0 ? ` (−${rosterInfo.excluded} izin/alpha)` : ''}
@@ -313,6 +360,14 @@ export default function StaffFloorPlanModal({
               </div>
             )}
           </div>
+          {isCaptain && stationConflicts.length > 0 && (
+            <div className="rounded-xl border border-rose-300 bg-rose-50 px-3 py-1.5 flex items-center gap-2 text-[11px] font-bold text-rose-900">
+              <AlertTriangle className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+              <span>
+                Perhatian: {stationConflicts.map((c) => `${c.staffName} (${c.stationName} · ${c.reason})`).join(', ')}. Silakan atur ulang station!
+              </span>
+            </div>
+          )}
         </div>
 
         <div className="flex-1 overflow-y-auto p-3 sm:p-4 space-y-3">

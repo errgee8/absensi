@@ -29,7 +29,7 @@ const FloorPlanTab = lazyWithRetry(() => import('./FloorPlanTab'));
 import ManagerOverviewView from './ManagerOverviewView';
 const ManagerStaffDirectoryView = lazyWithRetry(() => import('./ManagerStaffDirectoryView'));
 import '../../styles/managerMockup.css';
-import { getShifts, getShiftSchedules, getStaffList, getLeaveRequests, getAnnouncements, getAnnouncementReaders, getPoints, getStaffDayAdjustments, subscribeRealtimeEvents, sendPresenceHeartbeat, authorizeEarlyCheckout, getManagerOvertimeLogs, createManagerOvertimeLog, getRosterSwaps, getPendingRosterApprovals, getRosterAudit, getStaffReports, getAdminStaffSuggestions, getManagerStaffBiodata, getSettings, getMasterSettings, getRosterWeek, getAdminStaffList, getStaffAuditTrail, getBreakAuthCode, triggerShiftReminders } from '../../utils/api';
+import { getShifts, getShiftSchedules, getStaffList, getLeaveRequests, getAnnouncements, getAnnouncementReaders, getPoints, getStaffDayAdjustments, subscribeRealtimeEvents, sendPresenceHeartbeat, authorizeEarlyCheckout, getManagerOvertimeLogs, createManagerOvertimeLog, getRosterSwaps, getPendingRosterApprovals, getFloorPlanPendingCount, getRosterAudit, getStaffReports, getAdminStaffSuggestions, getManagerStaffBiodata, getSettings, getMasterSettings, getRosterWeek, getAdminStaffList, getStaffAuditTrail, getBreakAuthCode, triggerShiftReminders } from '../../utils/api';
 import { getOperationalDateYMD, getOperationalYesterdayYMD, getWitaDateYMD, getAppNow, formatWitaDateTime, formatWitaTimeOnly, formatDuration } from '../../utils/time';
 import { resolveShift, computeShiftLateMinutes, computeEffectiveLateMinutes } from '../../utils/shiftResolver';
 import { readManagerCache, writeManagerCache, getManagerCacheStats } from '../../utils/managerLocalCache';
@@ -103,6 +103,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
   }, [adminAuth?.pin]);
   const [pendingSwapsCount, setPendingSwapsCount] = useState(0);
   const [pendingRosterCount, setPendingRosterCount] = useState(0);
+  const [pendingFloorPlanCount, setPendingFloorPlanCount] = useState(0);
   const [onDutyExpanded, setOnDutyExpanded] = useState(false);
   const [todayRosterMap, setTodayRosterMap] = useState({});
   const [todayRosterExpected, setTodayRosterExpected] = useState([]);
@@ -357,7 +358,10 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
       })
       .catch(() => {});
     getPendingRosterApprovals()
-      .then((list) => setPendingRosterCount(Array.isArray(list) ? list.length : 0))
+      .then((list) => {
+        setPendingRosterCount(Array.isArray(list) ? list.length : 0);
+        getFloorPlanPendingCount().then((r) => setPendingFloorPlanCount(Number(r?.pendingCount) || 0)).catch(() => {});
+      })
       .catch(() => {});
   }, []);
 
@@ -384,7 +388,10 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
         })
         .catch(() => {});
       getPendingRosterApprovals()
-        .then((list) => setPendingRosterCount(Array.isArray(list) ? list.length : 0))
+        .then((list) => {
+        setPendingRosterCount(Array.isArray(list) ? list.length : 0);
+        getFloorPlanPendingCount().then((r) => setPendingFloorPlanCount(Number(r?.pendingCount) || 0)).catch(() => {});
+      })
         .catch(() => {});
     };
     window.addEventListener('app:master-refresh', onMasterRefresh);
@@ -1281,7 +1288,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                 { id: 'POINT', icon: Award, label: 'Poin & Sanksi', badge: pendingPointsCount },
                 { id: 'REPORTS', icon: Star, label: 'Aduan & Bintang', badge: pendingReportsCount },
                 { id: 'TOILET', icon: Sparkles, label: 'Toilet QR' },
-                { id: 'FLOOR_PLAN', icon: MapIcon, label: 'Denah & Map Floor' },
+                { id: 'FLOOR_PLAN', icon: MapIcon, label: 'Denah & Map Floor', badge: pendingFloorPlanCount },
                 { id: 'QUIZ', icon: Trophy, label: 'Kuis' }
               ]
             },

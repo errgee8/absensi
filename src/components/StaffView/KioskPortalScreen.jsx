@@ -32,6 +32,7 @@ import {
   MapPin
 } from 'lucide-react';
 import { getBreakAuthCode, isLuckyCatServer } from '../../utils/api';
+import { getNodeLabelsText, normalizeFloorKey } from '../../utils/floorPlanConfig';
 import {
   getAppNow,
   getOperationalDateYMD,
@@ -148,6 +149,7 @@ export default function KioskPortalScreen({
   onOpenStaffLeaveModal,
   onOpenRosterModal,
   onOpenFloorPlan,
+  onOpenShiftDetails,
   myStation = null,
   onOpenMonitoring,
   onTriggerCamera,
@@ -1228,6 +1230,27 @@ export default function KioskPortalScreen({
             </button>
           )}
 
+          {onOpenShiftDetails && (
+            <button
+              type="button"
+              onClick={onOpenShiftDetails}
+              className="w-full px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#FAF9F6] transition text-left cursor-pointer border-t border-[#F0EFE9]"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-8 h-8 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center shrink-0">
+                  <Clock className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold text-[#18181B]">Shift Details</div>
+                  <div className="text-[10.5px] text-[#71716A] truncate">
+                    Shift, lantai, piket &amp; jadwal 1 minggu ke depan
+                  </div>
+                </div>
+              </div>
+              <span className="text-xs text-[#71716A] shrink-0">→</span>
+            </button>
+          )}
+
           {onOpenFloorPlan && isLuckyCatServer(staff?.venue, staff?.division) && (
             <button
               type="button"
@@ -1250,6 +1273,11 @@ export default function KioskPortalScreen({
                       </span>
                     )}
                   </div>
+                  {myStation?.targets?.length > 0 && (
+                    <div className="text-[10.5px] text-[#71716A] truncate mt-0.5">
+                      Area: {getNodeLabelsText(normalizeFloorKey(myStation.floor), myStation.targets)}
+                    </div>
+                  )}
                 </div>
               </div>
               <span className="text-xs text-[#71716A] shrink-0">→</span>

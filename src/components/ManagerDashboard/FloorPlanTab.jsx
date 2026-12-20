@@ -13,7 +13,9 @@ import {
   Calendar,
   Layers,
   Sparkles,
-  Clock
+  Clock,
+  AlertTriangle,
+  Copy
 } from 'lucide-react';
 import { getFloorPlan, saveFloorPlan, approveFloorPlan, getRosterWeek, isLuckyCatServer } from '../../utils/api';
 import { getOperationalDateYMD } from '../../utils/time';
@@ -32,12 +34,13 @@ import { showToast } from '../Common/Toast';
 export default function FloorPlanTab({ adminAuth, staffList = [], isReadOnly = false }) {
   const [activeFloor, setActiveFloor] = useState('lt3');
   const [mode, setMode] = useState('SCHEDULE');
+  const [presetCount, setPresetCount] = useState('MAIN');
   const [selectedDate, setSelectedDate] = useState(() => getOperationalDateYMD());
   const [selectedShift, setSelectedShift] = useState('night');
   const [store, setStore] = useState(null);
   const [stations, setStations] = useState(FLOOR_CONFIGS.lt3.defaultStations);
   const [selectedStationId, setSelectedStationId] = useState('st_1');
-  const [rosterInfo, setRosterInfo] = useState({ total: 0, excluded: 0, activeNames: [], activeStaff: [] });
+  const [rosterInfo, setRosterInfo] = useState({ total: 0, excluded: 0, activeNames: [], activeStaff: [], excludedStaff: [] });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
@@ -85,6 +88,7 @@ export default function FloorPlanTab({ adminAuth, staffList = [], isReadOnly = f
         if (!mounted || !res) return;
         const entriesByStaff = res.entriesByStaff || {};
         const activeStaff = [];
+        const excludedStaff = [];
         let excluded = 0;
 
         lcStaff.forEach((st) => {
@@ -103,6 +107,10 @@ export default function FloorPlanTab({ adminAuth, staffList = [], isReadOnly = f
           const isLeave = labelLow.includes('izin') || labelLow.includes('sakit') || labelLow.includes('cuti') || Boolean(cell.leaveApproved || cell.leave_status === 'APPROVED');
           if (isAlpha || isLeave) {
             excluded += 1;
+            excludedStaff.push({
+              name: st.name,
+              reason: isAlpha ? 'Alpha' : 'Izin/Sakit ACC'
+            });
             return;
           }
           activeStaff.push({ id: st.id, name: st.name, division: st.division || 'Server' });
@@ -112,11 +120,12 @@ export default function FloorPlanTab({ adminAuth, staffList = [], isReadOnly = f
           total: activeStaff.length + excluded,
           excluded,
           activeNames: activeStaff.map((x) => x.name),
-          activeStaff
+          activeStaff,
+          excludedStaff
         });
       })
       .catch(() => {
-        if (mounted) setRosterInfo({ total: 0, excluded: 0, activeNames: [], activeStaff: [] });
+        if (mounted) setRosterInfo({ total: 0, excluded: 0, activeNames: [], activeStaff: [], excludedStaff: [] });
       });
     return () => {
       mounted = false;
@@ -128,11 +137,25 @@ export default function FloorPlanTab({ adminAuth, staffList = [], isReadOnly = f
     return Array.isArray(saved) && saved.length > 0 ? saved : floorConfig.defaultStations;
   }, [store, floorConfig]);
 
+  const defaultPresets = useMemo(
+    () => (store?.defaultPresets && typeof store.defaultPresets === 'object' ? store.defaultPresets : {}),
+    [store]
+  );
+
   useEffect(() => {
     if (!store) return;
     if (mode === 'DEFAULT') {
-      setStations(templateStations);
-      setSelectedStationId(templateStations[0]?.id || 'st_1');
+      if (presetCount !== 'MAIN') {
+        const preset = defaultPresets[String(presetCount)];
+        const base = Array.isArray(preset) && preset.length > 0
+          ? preset
+          : computeAdaptiveStations(templateStations, Number(presetCount));
+        setStations(base);
+        setSelectedStationId(base[0]?.id || 'st_1');
+      } else {
+        setStations(templateStations);
+        setSelectedStationId(templateStations[0]?.id || 'st_1');
+      }
     } else {
       const sch = store.schedules?.[scheduleKey];
       if (sch?.stations?.length) {
@@ -140,13 +163,13 @@ export default function FloorPlanTab({ adminAuth, staffList = [], isReadOnly = f
         setSelectedStationId(sch.stations[0].id);
       } else {
         const targetCount = rosterInfo.activeStaff.length > 0 ? rosterInfo.activeStaff.length : templateStations.length;
-        const adaptive = computeAdaptiveStations(templateStations, targetCount);
+        const adaptive = computeAdaptiveStations(templateStations, targetCount, null, defaultPresets);
         setStations(adaptive);
         setSelectedStationId(adaptive[0]?.id || 'st_1');
       }
     }
     setDirty(false);
-  }, [store, mode, scheduleKey, templateStations, rosterInfo.activeStaff.length]);
+  }, [store, mode, presetCount, scheduleKey, templateStations, defaultPresets, rosterInfo.activeStaff.length]);
 
   const handleSwitchFloor = (nextFloor) => {
     if (nextFloor === activeFloor) return;
@@ -206,7 +229,7 @@ export default function FloorPlanTab({ adminAuth, staffList = [], isReadOnly = f
 
   const handleApplyAdaptive = () => {
     if (isReadOnly || rosterInfo.activeStaff.length === 0) return;
-    const adapted = computeAdaptiveStations(templateStations, rosterInfo.activeStaff.length, stations);
+    const adapted = computeAdaptiveStations(templateStations, rosterInfo.activeStaff.length, stations, defaultPresets);
     const withSuggestedNames = adapted.map((st, idx) => {
       if (st.staffName && rosterInfo.activeStaff.some((s) => s.name.toLowerCase() === st.staffName.toLowerCase())) {
         return st;
@@ -215,20 +238,53 @@ export default function FloorPlanTab({ adminAuth, staffList = [], isReadOnly = f
       const nextPerson = rosterInfo.activeStaff.find((s) => !alreadyUsed.has(s.name.toLowerCase())) || rosterInfo.activeStaff[idx];
       return {
         ...st,
-        staffName: st.staffName || nextPerson?.name || '',
-        staffId: st.staffId || nextPerson?.id || null
+        staffName: nextPerson?.name || '',
+        staffId: nextPerson?.id || null
       };
     });
     setStations(withSuggestedNames);
     setDirty(true);
-    showToast(`Station disesuaikan otomatis menjadi ${rosterInfo.activeStaff.length} sesuai roster aktif.`, 'info');
+    const usedPreset = Boolean(defaultPresets[String(rosterInfo.activeStaff.length)]);
+    showToast(
+      usedPreset
+        ? `Diterapkan Preset ${rosterInfo.activeStaff.length} Station sesuai roster aktif.`
+        : `Station disesuaikan otomatis menjadi ${rosterInfo.activeStaff.length} sesuai roster aktif.`,
+      'info'
+    );
   };
+
+  const handleCopyFromDate = (deltaDays, label) => {
+    if (isReadOnly) return;
+    const srcDate = shiftYMD(selectedDate, deltaDays);
+    const srcKey = `${srcDate}_${selectedShift}`;
+    const src = store?.schedules?.[srcKey];
+    if (!src?.stations?.length) {
+      showToast(`Belum ada denah tersimpan di ${label} (${srcDate}).`, 'info');
+      return;
+    }
+    setStations(src.stations.map((s) => ({ ...s, targets: Array.isArray(s.targets) ? [...s.targets] : [] })));
+    setSelectedStationId(src.stations[0]?.id || 'st_1');
+    setDirty(true);
+    showToast(`Berhasil menyalin susunan station dari ${label} (${srcDate}) — klik Simpan / Publish.`, 'success');
+  };
+
+  const stationConflicts = useMemo(() => {
+    if (mode !== 'SCHEDULE' || !rosterInfo.excludedStaff?.length) return [];
+    const out = [];
+    stations.forEach((st) => {
+      const nameLow = String(st.staffName || '').trim().toLowerCase();
+      if (!nameLow) return;
+      const ex = rosterInfo.excludedStaff.find((e) => e.name.toLowerCase() === nameLow);
+      if (ex) out.push({ stationName: st.name, staffName: st.staffName, reason: ex.reason });
+    });
+    return out;
+  }, [mode, stations, rosterInfo.excludedStaff]);
 
   const handleResetDefault = () => {
     if (isReadOnly) return;
     const target = mode === 'DEFAULT'
-      ? floorConfig.defaultStations
-      : computeAdaptiveStations(templateStations, rosterInfo.activeStaff.length || templateStations.length);
+      ? (presetCount === 'MAIN' ? floorConfig.defaultStations : computeAdaptiveStations(floorConfig.defaultStations, Number(presetCount)))
+      : computeAdaptiveStations(templateStations, rosterInfo.activeStaff.length || templateStations.length, null, defaultPresets);
     setStations(target);
     setSelectedStationId(target[0]?.id || 'st_1');
     setDirty(true);
@@ -241,9 +297,19 @@ export default function FloorPlanTab({ adminAuth, staffList = [], isReadOnly = f
     setSaving(true);
     try {
       if (mode === 'DEFAULT') {
-        const res = await saveFloorPlan({ stations }, pin, activeFloor);
+        const res = await saveFloorPlan(
+          { stations },
+          pin,
+          activeFloor,
+          presetCount !== 'MAIN' ? { presetCount } : {}
+        );
         if (res?.floorPlan) setStore(res.floorPlan);
-        showToast(`Layout Default ${floorConfig.label} berhasil disimpan!`, 'success');
+        showToast(
+          presetCount !== 'MAIN'
+            ? `Preset ${presetCount} Station untuk ${floorConfig.label} berhasil disimpan!`
+            : `Layout Default ${floorConfig.label} berhasil disimpan!`,
+          'success'
+        );
       } else {
         const res = await saveFloorPlan(
           {},
@@ -504,6 +570,26 @@ export default function FloorPlanTab({ adminAuth, staffList = [], isReadOnly = f
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
+                {!isReadOnly && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => handleCopyFromDate(-1, 'Kemarin')}
+                      className="px-2.5 py-1 rounded-xl bg-[#FAF9F6] hover:bg-[#EFECE4] text-[#52524B] border border-[#E7E5DE] text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <Copy className="w-3 h-3" />
+                      <span>Salin Kemarin</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleCopyFromDate(-7, 'Minggu Lalu')}
+                      className="px-2.5 py-1 rounded-xl bg-[#FAF9F6] hover:bg-[#EFECE4] text-[#52524B] border border-[#E7E5DE] text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <Copy className="w-3 h-3" />
+                      <span>Salin Minggu Lalu</span>
+                    </button>
+                  </>
+                )}
                 <span className="px-2.5 py-1 rounded-xl bg-blue-50 text-blue-800 border border-blue-200 text-[11px] font-bold">
                   Roster Aktif: {rosterInfo.activeStaff.length} orang
                   {rosterInfo.excluded > 0 ? ` (${rosterInfo.total} terjadwal − ${rosterInfo.excluded} izin/alpha)` : ''}
@@ -520,12 +606,53 @@ export default function FloorPlanTab({ adminAuth, staffList = [], isReadOnly = f
                 )}
               </div>
             </div>
+
+            {stationConflicts.length > 0 && (
+              <div className="rounded-xl border border-rose-300 bg-rose-50 px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-[11.5px] font-bold text-rose-900">
+                <div className="flex items-center gap-2">
+                  <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+                  <span>
+                    Perlu penyesuaian: {stationConflicts.map((c) => `${c.staffName} (${c.stationName} · ${c.reason})`).join(', ')}. Silakan isi ulang atau klik Sesuaikan Station.
+                  </span>
+                </div>
+              </div>
+            )}
           </div>
         )}
 
         {mode === 'DEFAULT' && (
-          <div className="pt-3 border-t border-[#F0EFE9] text-[11px] font-semibold text-[#52524B]">
-            Atur urutan &amp; posisi Station default untuk <strong>{floorConfig.label}</strong>. Saat jumlah staf aktif berkurang (izin ACC / alpha), sistem otomatis mengambil Station teratas sesuai urutan ini.
+          <div className="pt-3 border-t border-[#F0EFE9] space-y-2 text-[11px] font-semibold text-[#52524B]">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="font-black text-[#18181B]">Preset Khusus Manager ({floorConfig.label}):</span>
+                {[
+                  { key: 'MAIN', label: 'Utama' },
+                  { key: '3', label: '3 Station' },
+                  { key: '4', label: '4 Station' },
+                  { key: '5', label: '5 Station' },
+                  { key: '6', label: '6 Station' }
+                ].map((opt) => {
+                  const hasSaved = opt.key !== 'MAIN' && Array.isArray(defaultPresets[opt.key]) && defaultPresets[opt.key].length > 0;
+                  return (
+                    <button
+                      key={opt.key}
+                      type="button"
+                      onClick={() => setPresetCount(opt.key)}
+                      className={`px-2.5 py-1 rounded-xl border text-[11px] font-black cursor-pointer transition ${
+                        presetCount === opt.key
+                          ? 'bg-[#18181B] text-amber-400 border-[#18181B]'
+                          : 'bg-[#FAF9F6] text-[#52524B] border-[#E7E5DE] hover:border-[#18181B]/40'
+                      }`}
+                    >
+                      {opt.label}{hasSaved ? ' ✓' : ''}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            <div>
+              Atur susunan &amp; pembagian meja untuk setiap jumlah Server aktif. Hanya Manager yang dapat mengubah preset ini.
+            </div>
           </div>
         )}
       </div>

@@ -11834,13 +11834,14 @@ async function readFloorPlanStore(floorKey) {
     } catch {}
   }
   if (!saved || typeof saved !== 'object') {
-    return { floor: floorKey === 'lt1' ? 'lt1' : 'lt3', stations: [], defaultStations: [], schedules: {}, updatedAt: null, updatedBy: null };
+    return { floor: floorKey === 'lt1' ? 'lt1' : 'lt3', stations: [], defaultStations: [], defaultPresets: {}, schedules: {}, updatedAt: null, updatedBy: null };
   }
   return {
     ...saved,
     floor: floorKey === 'lt1' ? 'lt1' : 'lt3',
     stations: Array.isArray(saved.stations) ? saved.stations : (Array.isArray(saved.defaultStations) ? saved.defaultStations : []),
     defaultStations: Array.isArray(saved.defaultStations) ? saved.defaultStations : (Array.isArray(saved.stations) ? saved.stations : []),
+    defaultPresets: saved.defaultPresets && typeof saved.defaultPresets === 'object' ? saved.defaultPresets : {},
     schedules: saved.schedules && typeof saved.schedules === 'object' ? saved.schedules : {}
   };
 }
@@ -11880,6 +11881,7 @@ router.put('/floor-plan', requireManager, async (req, res) => {
     const reviewer = auth.reviewerName || 'Manager';
     const incoming = req.body?.floorPlan || {};
     const scheduleKey = req.body?.scheduleKey ? String(req.body.scheduleKey) : null;
+    const presetCount = req.body?.presetCount ? String(req.body.presetCount) : null;
 
     let payload;
     if (scheduleKey && req.body?.scheduleData) {
@@ -11905,6 +11907,16 @@ router.put('/floor-plan', requireManager, async (req, res) => {
         updatedAt: nowIso,
         updatedBy: reviewer
       };
+    } else if (presetCount && Array.isArray(incoming.stations)) {
+      payload = {
+        ...existing,
+        defaultPresets: {
+          ...(existing.defaultPresets || {}),
+          [presetCount]: incoming.stations.map((s) => ({ ...s, staffName: '', staffId: null }))
+        },
+        updatedAt: nowIso,
+        updatedBy: reviewer
+      };
     } else {
       const nextStations = Array.isArray(incoming.stations) ? incoming.stations : existing.stations;
       payload = {
@@ -11913,6 +11925,7 @@ router.put('/floor-plan', requireManager, async (req, res) => {
         floor: floorParam,
         stations: nextStations,
         defaultStations: nextStations,
+        defaultPresets: incoming.defaultPresets && typeof incoming.defaultPresets === 'object' ? incoming.defaultPresets : (existing.defaultPresets || {}),
         schedules: incoming.schedules && typeof incoming.schedules === 'object' ? incoming.schedules : existing.schedules,
         updatedAt: nowIso,
         updatedBy: reviewer
@@ -11954,12 +11967,37 @@ router.get('/floor-plan/public', async (req, res) => {
     res.json({
       floor: floorParam,
       defaultStations: store.defaultStations || store.stations || [],
+      defaultPresets: store.defaultPresets || {},
       schedule,
       schedules: approvedSchedules,
       updatedAt: store.updatedAt || null
     });
   } catch (err) {
     res.status(500).json({ error: 'Gagal memuat denah publik: ' + err.message });
+  }
+});
+
+router.get('/floor-plan/pending-count', requireManager, async (req, res) => {
+  try {
+    const [lt1, lt3] = await Promise.all([readFloorPlanStore('lt1'), readFloorPlanStore('lt3')]);
+    const items = [];
+    const scan = (floorKey, store) => {
+      Object.entries(store.schedules || {}).forEach(([key, sch]) => {
+        if (sch?.status === 'SUBMITTED') {
+          items.push({
+            floor: floorKey,
+            date: sch.date || key.split('_')[0],
+            shift: sch.shift || key.split('_')[1] || 'night',
+            submittedBy: sch.submittedBy || 'Captain'
+          });
+        }
+      });
+    };
+    scan('lt1', lt1);
+    scan('lt3', lt3);
+    res.json({ pendingCount: items.length, items });
+  } catch (err) {
+    res.status(500).json({ error: 'Gagal menghitung pengajuan denah: ' + err.message });
   }
 });
 

@@ -146,14 +146,36 @@ export function getWeekDatesFromYMD(ymd) {
   return out;
 }
 
-export function computeAdaptiveStations(templateStations, desiredCount, existingStations = null) {
-  const base = Array.isArray(templateStations) && templateStations.length > 0 ? templateStations : [];
-  const count = Math.max(1, Number(desiredCount) || base.length || 1);
+export function getNodeLabelsText(floorKey, targetIds = []) {
+  const cfg = FLOOR_CONFIGS[floorKey] || FLOOR_CONFIGS.lt3;
+  const labels = (Array.isArray(targetIds) ? targetIds : [])
+    .map((tid) => cfg.nodes.find((n) => n.id === tid)?.label || tid)
+    .filter(Boolean);
+  return labels.join(', ');
+}
+
+export function computeAdaptiveStations(templateStations, desiredCount, existingStations = null, defaultPresets = null) {
+  const count = Math.max(1, Number(desiredCount) || 1);
+  const presetMatch = defaultPresets && Array.isArray(defaultPresets[String(count)]) && defaultPresets[String(count)].length > 0
+    ? defaultPresets[String(count)]
+    : null;
+  const base = presetMatch || (Array.isArray(templateStations) && templateStations.length > 0 ? templateStations : []);
+  const finalCount = presetMatch ? presetMatch.length : count;
   const result = [];
-  for (let i = 0; i < count; i += 1) {
+  for (let i = 0; i < finalCount; i += 1) {
     const existing = Array.isArray(existingStations) ? existingStations[i] : null;
     const tpl = base[i];
-    if (existing) {
+    if (presetMatch && tpl) {
+      result.push({
+        ...tpl,
+        id: tpl.id || `st_${i + 1}`,
+        name: tpl.name || `STATION ${i + 1}`,
+        color: tpl.color || STATION_COLORS[i % STATION_COLORS.length],
+        targets: Array.isArray(tpl.targets) ? [...tpl.targets] : [],
+        staffName: existing?.staffName || '',
+        staffId: existing?.staffId ?? null
+      });
+    } else if (existing) {
       result.push({
         ...existing,
         id: existing.id || tpl?.id || `st_${i + 1}`,

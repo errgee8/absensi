@@ -1995,6 +1995,13 @@ export async function getFloorPlanAssignments({ startDate = '', endDate = '', in
   return data.assignments || [];
 }
 
+export async function getFloorPlanPendingCount() {
+  const res = await fetchWithTimeout(`${API_BASE}/floor-plan/pending-count`);
+  const data = await res.json();
+  if (!res.ok) return { pendingCount: 0, items: [] };
+  return data;
+}
+
 export async function getMyFloorPlanStation({ staffId = '', staffName = '', date = '' } = {}) {
   const params = new URLSearchParams();
   if (staffId) params.set('staffId', String(staffId));

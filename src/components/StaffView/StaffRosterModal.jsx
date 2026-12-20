@@ -351,6 +351,37 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
       showToast(`Piket Toilet wajib tepat 1 orang per shift! ${piketErrs[0]}`, 'error');
       return;
     }
+    const missingStations = [];
+    for (const st of activeEditStaff) {
+      if (!isLuckyCatServer(st.venue, st.division)) continue;
+      for (const d of dates) {
+        const c = entriesByStaff[String(st.id)]?.[d.date];
+        if (!c || c.isOff) continue;
+        const lblLow = String(c.label || '').toLowerCase();
+        const noteLow = String(c.note || '').toLowerCase();
+        if (lblLow.includes('off') || lblLow.includes('libur') || lblLow.includes('alpha') || lblLow.includes('alpa') || lblLow.includes('izin') || lblLow.includes('sakit') || lblLow.includes('cuti') || noteLow.includes('alpha')) {
+          continue;
+        }
+        const cellFloor = normalizeFloorKey(c.floor || c.location || lblLow);
+        const cellShift = normalizeShiftBucket(`${lblLow} ${c.startTime || ''}`);
+        const hasStation = stationAssignments.some(
+          (a) =>
+            a.date === d.date &&
+            a.floor === cellFloor &&
+            a.shift === cellShift &&
+            String(a.staffName || '').trim().toLowerCase() === String(st.name || '').trim().toLowerCase()
+        );
+        if (!hasStation) {
+          missingStations.push(`${st.name} (${d.date})`);
+        }
+      }
+    }
+    if (missingStations.length > 0) {
+      const preview = missingStations.slice(0, 3).join(', ');
+      const extra = missingStations.length > 3 ? ` +${missingStations.length - 3} lainnya` : '';
+      showToast(`Belum bisa diajukan! Server berikut belum memiliki Station: ${preview}${extra}.`, 'error');
+      return;
+    }
     setSaving(true);
     try {
       const list = Object.values(dirtyEntries);
