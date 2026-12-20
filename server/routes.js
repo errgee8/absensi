@@ -11812,29 +11812,55 @@ router.post('/admin/master-settings', async (req, res) => {
   }
 });
 
+async function readFloorPlanStore(floorKey) {
+  const settingKey = floorKey === 'lt1' ? 'floor_plan_lt1' : 'floor_plan_lt3';
+  let saved = null;
+  if (isSupabaseConfigured && supabase) {
+    try {
+      const { data } = await supabase
+        .from('app_settings')
+        .select('value')
+        .eq('key', settingKey)
+        .maybeSingle();
+      if (data?.value) {
+        saved = typeof data.value === 'string' ? JSON.parse(data.value) : data.value;
+      }
+    } catch {}
+  }
+  if (!saved) {
+    try {
+      const local = getSetting(settingKey);
+      if (local) saved = typeof local === 'string' ? JSON.parse(local) : local;
+    } catch {}
+  }
+  if (!saved || typeof saved !== 'object') {
+    return { floor: floorKey === 'lt1' ? 'lt1' : 'lt3', stations: [], defaultStations: [], schedules: {}, updatedAt: null, updatedBy: null };
+  }
+  return {
+    ...saved,
+    floor: floorKey === 'lt1' ? 'lt1' : 'lt3',
+    stations: Array.isArray(saved.stations) ? saved.stations : (Array.isArray(saved.defaultStations) ? saved.defaultStations : []),
+    defaultStations: Array.isArray(saved.defaultStations) ? saved.defaultStations : (Array.isArray(saved.stations) ? saved.stations : []),
+    schedules: saved.schedules && typeof saved.schedules === 'object' ? saved.schedules : {}
+  };
+}
+
+async function writeFloorPlanStore(floorKey, payload) {
+  const settingKey = floorKey === 'lt1' ? 'floor_plan_lt1' : 'floor_plan_lt3';
+  const serialized = JSON.stringify(payload);
+  try { setSetting(settingKey, serialized); } catch {}
+  if (isSupabaseConfigured && supabase) {
+    const { error } = await supabase
+      .from('app_settings')
+      .upsert({ key: settingKey, value: serialized }, { onConflict: 'key' });
+    if (error) throw error;
+  }
+}
+
 router.get('/floor-plan', requireManager, async (req, res) => {
   try {
-    const floorParam = String(req.query?.floor || 'lt3').toLowerCase();
-    const settingKey = floorParam === 'lt1' ? 'floor_plan_lt1' : 'floor_plan_lt3';
-    let saved = null;
-    if (isSupabaseConfigured && supabase) {
-      try {
-        const { data } = await supabase
-          .from('app_settings')
-          .select('value')
-          .eq('key', settingKey)
-          .maybeSingle();
-        if (data?.value) {
-          saved = typeof data.value === 'string' ? JSON.parse(data.value) : data.value;
-        }
-      } catch {}
-    }
-    if (!saved) {
-      try {
-        const local = getSetting(settingKey);
-        if (local) saved = typeof local === 'string' ? JSON.parse(local) : local;
-      } catch {}
-    }
+    const floorParam = String(req.query?.floor || 'lt3').toLowerCase() === 'lt1' ? 'lt1' : 'lt3';
+    const saved = await readFloorPlanStore(floorParam);
     res.json({ floorPlan: saved });
   } catch (err) {
     res.status(500).json({ error: 'Gagal memuat denah: ' + err.message });
@@ -11848,25 +11874,262 @@ router.put('/floor-plan', requireManager, async (req, res) => {
     if (!auth.authorized || auth.role === 'VIEW_ONLY') {
       return res.status(403).json({ error: 'Akses ditolak: Anda tidak memiliki izin mengubah denah.' });
     }
-    const floorParam = String(req.query?.floor || req.body?.floor || 'lt3').toLowerCase();
-    const settingKey = floorParam === 'lt1' ? 'floor_plan_lt1' : 'floor_plan_lt3';
-    const payload = {
-      ...(req.body?.floorPlan || {}),
-      floor: floorParam === 'lt1' ? 'lt1' : 'lt3',
-      updatedAt: new Date().toISOString(),
-      updatedBy: auth.reviewerName || 'Manager'
-    };
-    try { setSetting(settingKey, JSON.stringify(payload)); } catch {}
-    if (isSupabaseConfigured && supabase) {
-      const { error } = await supabase
-        .from('app_settings')
-        .upsert({ key: settingKey, value: JSON.stringify(payload) }, { onConflict: 'key' });
-      if (error) throw error;
+    const floorParam = String(req.query?.floor || req.body?.floor || 'lt3').toLowerCase() === 'lt1' ? 'lt1' : 'lt3';
+    const existing = await readFloorPlanStore(floorParam);
+    const nowIso = new Date().toISOString();
+    const reviewer = auth.reviewerName || 'Manager';
+    const incoming = req.body?.floorPlan || {};
+    const scheduleKey = req.body?.scheduleKey ? String(req.body.scheduleKey) : null;
+
+    let payload;
+    if (scheduleKey && req.body?.scheduleData) {
+      const prevSchedule = existing.schedules?.[scheduleKey] || {};
+      const nextStatus = req.body.scheduleData.status || prevSchedule.status || 'APPROVED';
+      const nextSchedule = {
+        ...prevSchedule,
+        ...req.body.scheduleData,
+        status: nextStatus,
+        updatedBy: reviewer,
+        updatedAt: nowIso,
+        overriddenBy: prevSchedule.submittedBy ? reviewer : prevSchedule.overriddenBy || null,
+        overriddenAt: prevSchedule.submittedBy ? nowIso : prevSchedule.overriddenAt || null,
+        approvedBy: nextStatus === 'APPROVED' ? reviewer : (prevSchedule.approvedBy || null),
+        approvedAt: nextStatus === 'APPROVED' ? nowIso : (prevSchedule.approvedAt || null)
+      };
+      payload = {
+        ...existing,
+        schedules: {
+          ...existing.schedules,
+          [scheduleKey]: nextSchedule
+        },
+        updatedAt: nowIso,
+        updatedBy: reviewer
+      };
+    } else {
+      const nextStations = Array.isArray(incoming.stations) ? incoming.stations : existing.stations;
+      payload = {
+        ...existing,
+        ...incoming,
+        floor: floorParam,
+        stations: nextStations,
+        defaultStations: nextStations,
+        schedules: incoming.schedules && typeof incoming.schedules === 'object' ? incoming.schedules : existing.schedules,
+        updatedAt: nowIso,
+        updatedBy: reviewer
+      };
     }
-    broadcastEvent('FLOOR_PLAN_UPDATE', { floor: payload.floor, updatedAt: payload.updatedAt });
+
+    await writeFloorPlanStore(floorParam, payload);
+    broadcastEvent('FLOOR_PLAN_UPDATE', { floor: floorParam, scheduleKey, updatedAt: nowIso });
     res.json({ success: true, floorPlan: payload });
   } catch (err) {
     res.status(500).json({ error: 'Gagal menyimpan denah: ' + err.message });
+  }
+});
+
+router.get('/floor-plan/public', async (req, res) => {
+  try {
+    const floorParam = String(req.query?.floor || 'lt3').toLowerCase() === 'lt1' ? 'lt1' : 'lt3';
+    const date = req.query?.date ? String(req.query.date) : null;
+    const shift = req.query?.shift ? (String(req.query.shift).toLowerCase() === 'night' ? 'night' : 'morning') : null;
+    const includeDraft = String(req.query?.includeDraft || '') === '1';
+    const store = await readFloorPlanStore(floorParam);
+
+    let schedule = null;
+    if (date && shift) {
+      const key = `${date}_${shift}`;
+      const found = store.schedules?.[key] || null;
+      if (found && (includeDraft || found.status === 'APPROVED')) {
+        schedule = found;
+      }
+    }
+
+    const approvedSchedules = {};
+    Object.entries(store.schedules || {}).forEach(([k, v]) => {
+      if (includeDraft || v?.status === 'APPROVED') {
+        approvedSchedules[k] = v;
+      }
+    });
+
+    res.json({
+      floor: floorParam,
+      defaultStations: store.defaultStations || store.stations || [],
+      schedule,
+      schedules: approvedSchedules,
+      updatedAt: store.updatedAt || null
+    });
+  } catch (err) {
+    res.status(500).json({ error: 'Gagal memuat denah publik: ' + err.message });
+  }
+});
+
+router.post('/floor-plan/submit', requireManagerOrCaptain, async (req, res) => {
+  try {
+    const floorParam = String(req.body?.floor || 'lt3').toLowerCase() === 'lt1' ? 'lt1' : 'lt3';
+    const date = String(req.body?.date || '').trim();
+    const shift = String(req.body?.shift || 'night').toLowerCase() === 'morning' ? 'morning' : 'night';
+    const stations = Array.isArray(req.body?.stations) ? req.body.stations : null;
+    if (!date || !stations) {
+      return res.status(400).json({ error: 'Tanggal dan daftar station wajib diisi.' });
+    }
+    const existing = await readFloorPlanStore(floorParam);
+    const scheduleKey = `${date}_${shift}`;
+    const nowIso = new Date().toISOString();
+    const submitter = req.body?.submittedBy || req.headers['x-staff-name'] || 'Captain';
+
+    const nextSchedule = {
+      ...(existing.schedules?.[scheduleKey] || {}),
+      date,
+      shift,
+      status: 'SUBMITTED',
+      stations,
+      submittedBy: submitter,
+      submittedAt: nowIso,
+      updatedBy: submitter,
+      updatedAt: nowIso
+    };
+
+    const payload = {
+      ...existing,
+      schedules: {
+        ...existing.schedules,
+        [scheduleKey]: nextSchedule
+      },
+      updatedAt: nowIso,
+      updatedBy: submitter
+    };
+
+    await writeFloorPlanStore(floorParam, payload);
+    broadcastEvent('FLOOR_PLAN_UPDATE', { floor: floorParam, scheduleKey, status: 'SUBMITTED', updatedAt: nowIso });
+    res.json({ success: true, schedule: nextSchedule, floorPlan: payload });
+  } catch (err) {
+    res.status(500).json({ error: 'Gagal mengajukan denah ke management: ' + err.message });
+  }
+});
+
+router.post('/floor-plan/approve', requireManager, async (req, res) => {
+  try {
+    const pin = req.headers['x-manager-pin'] || req.headers['x-admin-pin'] || req.body?.pin;
+    const auth = await verifyManagementAuth(pin);
+    if (!auth.authorized || auth.role === 'VIEW_ONLY') {
+      return res.status(403).json({ error: 'Akses ditolak: Hanya Manager yang dapat publish denah.' });
+    }
+    const floorParam = String(req.body?.floor || 'lt3').toLowerCase() === 'lt1' ? 'lt1' : 'lt3';
+    const date = String(req.body?.date || '').trim();
+    const shift = String(req.body?.shift || 'night').toLowerCase() === 'morning' ? 'morning' : 'night';
+    if (!date) {
+      return res.status(400).json({ error: 'Tanggal wajib diisi.' });
+    }
+    const existing = await readFloorPlanStore(floorParam);
+    const scheduleKey = `${date}_${shift}`;
+    const prev = existing.schedules?.[scheduleKey] || {};
+    const stations = Array.isArray(req.body?.stations) ? req.body.stations : (prev.stations || existing.defaultStations || []);
+    const nowIso = new Date().toISOString();
+    const reviewer = auth.reviewerName || 'Manager';
+
+    const nextSchedule = {
+      ...prev,
+      date,
+      shift,
+      status: 'APPROVED',
+      stations,
+      approvedBy: reviewer,
+      approvedAt: nowIso,
+      updatedBy: reviewer,
+      updatedAt: nowIso
+    };
+
+    const payload = {
+      ...existing,
+      schedules: {
+        ...existing.schedules,
+        [scheduleKey]: nextSchedule
+      },
+      updatedAt: nowIso,
+      updatedBy: reviewer
+    };
+
+    await writeFloorPlanStore(floorParam, payload);
+    broadcastEvent('FLOOR_PLAN_UPDATE', { floor: floorParam, scheduleKey, status: 'APPROVED', updatedAt: nowIso });
+    res.json({ success: true, schedule: nextSchedule, floorPlan: payload });
+  } catch (err) {
+    res.status(500).json({ error: 'Gagal publish denah: ' + err.message });
+  }
+});
+
+router.get('/floor-plan/assignments', async (req, res) => {
+  try {
+    const startDate = req.query?.startDate ? String(req.query.startDate) : null;
+    const endDate = req.query?.endDate ? String(req.query.endDate) : null;
+    const includePending = String(req.query?.includePending || '') === '1';
+    const [lt1, lt3] = await Promise.all([readFloorPlanStore('lt1'), readFloorPlanStore('lt3')]);
+    const assignments = [];
+    const collect = (floorKey, store) => {
+      Object.entries(store.schedules || {}).forEach(([key, sch]) => {
+        if (!sch || !Array.isArray(sch.stations)) return;
+        if (!includePending && sch.status !== 'APPROVED') return;
+        const d = sch.date || key.split('_')[0];
+        if (startDate && d < startDate) return;
+        if (endDate && d > endDate) return;
+        sch.stations.forEach((st) => {
+          if (!st.staffName && !st.staffId) return;
+          assignments.push({
+            floor: floorKey,
+            date: d,
+            shift: sch.shift || key.split('_')[1] || 'night',
+            status: sch.status,
+            stationId: st.id,
+            stationName: st.name,
+            color: st.color,
+            staffId: st.staffId || null,
+            staffName: st.staffName || '',
+            targets: Array.isArray(st.targets) ? st.targets : []
+          });
+        });
+      });
+    };
+    collect('lt1', lt1);
+    collect('lt3', lt3);
+    res.json({ assignments });
+  } catch (err) {
+    res.status(500).json({ error: 'Gagal memuat penugasan station: ' + err.message });
+  }
+});
+
+router.get('/floor-plan/my-station', async (req, res) => {
+  try {
+    const staffId = req.query?.staffId ? String(req.query.staffId) : '';
+    const staffName = req.query?.staffName ? String(req.query.staffName).trim().toLowerCase() : '';
+    const date = req.query?.date ? String(req.query.date) : new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
+    const [lt1, lt3] = await Promise.all([readFloorPlanStore('lt1'), readFloorPlanStore('lt3')]);
+    const matches = [];
+    const scan = (floorKey, store) => {
+      Object.entries(store.schedules || {}).forEach(([key, sch]) => {
+        if (!sch || sch.status !== 'APPROVED' || !Array.isArray(sch.stations)) return;
+        const d = sch.date || key.split('_')[0];
+        if (d !== date) return;
+        sch.stations.forEach((st) => {
+          const idMatch = staffId && st.staffId && String(st.staffId) === staffId;
+          const nameMatch = staffName && st.staffName && String(st.staffName).trim().toLowerCase() === staffName;
+          if (idMatch || nameMatch) {
+            matches.push({
+              floor: floorKey,
+              date: d,
+              shift: sch.shift || key.split('_')[1] || 'night',
+              stationId: st.id,
+              stationName: st.name,
+              color: st.color,
+              targets: Array.isArray(st.targets) ? st.targets : []
+            });
+          }
+        });
+      });
+    };
+    scan('lt1', lt1);
+    scan('lt3', lt3);
+    res.json({ date, stations: matches, primary: matches[0] || null });
+  } catch (err) {
+    res.status(500).json({ error: 'Gagal memuat station staf: ' + err.message });
   }
 });
 

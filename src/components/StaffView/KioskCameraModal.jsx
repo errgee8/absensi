@@ -2,11 +2,12 @@ import React, { useRef, useState, useEffect } from 'react';
 import { Camera, X, CheckCircle2, AlertCircle, RefreshCw, Smartphone, Loader2, SwitchCamera, Upload, AlertTriangle, Sparkles } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { captureAndWatermark, watermarkFile } from '../../utils/watermark';
-import { checkIn, checkOut, startBreak, endBreak, getBreakAuthConfig } from '../../utils/api';
+import { checkIn, checkOut, startBreak, endBreak, getBreakAuthConfig, getMyFloorPlanStation } from '../../utils/api';
 import { isWithinGeofence, calculateDistanceMeters } from '../../utils/distance';
-import { getAppNow } from '../../utils/time';
+import { getAppNow, getOperationalDateYMD } from '../../utils/time';
 import { enqueueOfflineAction } from '../../utils/offlineQueue';
 import DevicePermissionModal from './DevicePermissionModal';
+import { showToast } from '../Common/Toast';
 
 export default function KioskCameraModal({
   staff,
@@ -376,9 +377,30 @@ export default function KioskCameraModal({
 
       lastResponseRef.current = res;
       const piketNote = String(confirmedShift?.rosterNote || '').trim();
-      if (actionType === 'checkin' && piketNote) {
-        const piketLabel = /^piket/i.test(piketNote) ? piketNote : `Piket ${piketNote}`;
-        const reminderMsg = `Jangan lupa hari ini kamu dapat ${piketLabel} ya, selamat bekerja! 😊`;
+      let stationLabel = '';
+      if (actionType === 'checkin' && staff?.name) {
+        try {
+          const stRes = await getMyFloorPlanStation({
+            staffId: staff.id,
+            staffName: staff.name,
+            date: getOperationalDateYMD()
+          });
+          if (stRes?.primary?.stationName) {
+            stationLabel = stRes.primary.stationName;
+          }
+        } catch {}
+      }
+      if (actionType === 'checkin' && (piketNote || stationLabel)) {
+        const piketClean = piketNote ? (/^piket/i.test(piketNote) ? piketNote : `piket ${piketNote}`) : '';
+        const staffDisplayName = staff?.name || 'Tim';
+        let reminderMsg = '';
+        if (piketClean && stationLabel) {
+          reminderMsg = `Haloo ${staffDisplayName}, kamu hari ini mendapatkan ${piketClean} dan ${stationLabel} ya, selamat bekerja! 😊`;
+        } else if (stationLabel) {
+          reminderMsg = `Haloo ${staffDisplayName}, kamu hari ini mendapatkan ${stationLabel} ya, selamat bekerja! 😊`;
+        } else {
+          reminderMsg = `Haloo ${staffDisplayName}, kamu hari ini mendapatkan ${piketClean} ya, selamat bekerja! 😊`;
+        }
         setSuccessMessage(`${res.message || config.successMsg} • ${reminderMsg}`);
         showToast(reminderMsg, 'info');
       } else {

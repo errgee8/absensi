@@ -22,6 +22,7 @@ import {
   copyPreviousWeekRoster,
   reviewRosterSwap,
   getRosterAudit,
+  getFloorPlanAssignments,
   triggerShiftReminders,
   getAdminStaffList,
   isLuckyCatServer,
@@ -107,6 +108,7 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
     return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Makassar' }).format(new Date());
   });
   const [briefingData, setBriefingData] = useState(null);
+  const [briefingStationMap, setBriefingStationMap] = useState({});
   const [briefingLoading, setBriefingLoading] = useState(false);
   const [pendingApprovals, setPendingApprovals] = useState([]);
   const [manualShiftTarget, setManualShiftTarget] = useState(null);
@@ -225,7 +227,16 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
   const loadBriefing = async () => {
     setBriefingLoading(true);
     try {
-      const res = await getDailyShiftBriefing({ date: briefingDate, venue: venueFilter });
+      const [res, assigns] = await Promise.all([
+        getDailyShiftBriefing({ date: briefingDate, venue: venueFilter }),
+        getFloorPlanAssignments({ startDate: briefingDate, endDate: briefingDate, includePending: true }).catch(() => [])
+      ]);
+      const stMap = {};
+      (assigns || []).forEach((a) => {
+        const key = String(a.staffName || '').trim().toLowerCase();
+        if (key && !stMap[key]) stMap[key] = a;
+      });
+      setBriefingStationMap(stMap);
       setBriefingData(res);
     } catch (err) {
       showToast(err.message, 'error');
@@ -973,6 +984,7 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
                                     const nowMins = (Number(pm.hour === '24' ? 0 : pm.hour) * 60) + Number(pm.minute);
                                     return nowMins >= (hh * 60 + mm + 30);
                                   })();
+                                  const stAssign = briefingStationMap[String(st.name || '').trim().toLowerCase()] || null;
                                   return (
                                     <span
                                       key={st.name}
@@ -986,6 +998,15 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
                                     >
                                       <span>{st.status === 'MATCH' ? '✅' : st.status === 'MISMATCH' ? '⚠️' : '❌'}</span>
                                       <span>{st.name}</span>
+                                      {stAssign && (
+                                        <span
+                                          className="text-[9px] px-1.5 py-0.5 rounded font-black text-slate-950"
+                                          style={{ background: stAssign.color || '#D4AF37' }}
+                                          title={stAssign.status === 'APPROVED' ? 'Published' : 'Menunggu ACC'}
+                                        >
+                                          {stAssign.stationName}{stAssign.status !== 'APPROVED' ? '*' : ''}
+                                        </span>
+                                      )}
                                       {isMangkir && (
                                         <span className="text-[9px] px-1.5 py-0.5 rounded bg-rose-600 text-white font-black tracking-wide">
                                           MANGKIR

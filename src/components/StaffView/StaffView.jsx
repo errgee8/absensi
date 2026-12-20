@@ -18,12 +18,13 @@ import StaffReportModal from './StaffReportModal';
 import StaffQuizModal from './StaffQuizModal';
 import StaffOvertimeModal from './StaffOvertimeModal';
 import StaffRosterModal from './StaffRosterModal';
+import StaffFloorPlanModal from './StaffFloorPlanModal';
 import StaffKudosModal from './StaffKudosModal';
 import StaffSuggestionModal from './StaffSuggestionModal';
 import ShiftClearedModal from './ShiftClearedModal';
 const TeamMomentsView = lazyWithRetry(() => import('./TeamMomentsView'));
 import { getNotificationPermission } from '../../utils/pushNotifications';
-import { verifyStaffPin, getAnnouncements, acknowledgeAnnouncement, getLeaveRequests, getPoints, acknowledgeStaffPoint, subscribeRealtimeEvents, sendPresenceHeartbeat, getWeeklyQuiz, getStaffOvertimeLogs, getPortalgramUnreadCount } from '../../utils/api';
+import { verifyStaffPin, getAnnouncements, acknowledgeAnnouncement, getLeaveRequests, getPoints, acknowledgeStaffPoint, subscribeRealtimeEvents, sendPresenceHeartbeat, getWeeklyQuiz, getStaffOvertimeLogs, getPortalgramUnreadCount, getMyFloorPlanStation } from '../../utils/api';
 import { getOperationalDateYMD } from '../../utils/time';
 import { RESTROOM_LOCATIONS } from '../../utils/toiletService';
 import { CheckCircle2 } from 'lucide-react';
@@ -38,6 +39,8 @@ export default function StaffView({
   // Navigation step in Shared Kiosk: 'LOGIN' | 'PORTAL' | 'ATTENDANCE'
   const [step, setStep] = useState('LOGIN');
   const [rosterModalOpen, setRosterModalOpen] = useState(false);
+  const [floorPlanModalOpen, setFloorPlanModalOpen] = useState(false);
+  const [myStation, setMyStation] = useState(null);
   const [kudosModalOpen, setKudosModalOpen] = useState(false);
   const [kudosTargetStaff, setKudosTargetStaff] = useState(null);
   const [portalMode, setPortalMode] = useState('ABSENSI'); // 'ABSENSI' | 'MOMENTS'
@@ -198,6 +201,9 @@ export default function StaffView({
       setLeaveUpdateCount(newUpdates.length);
 
       const todayOpYmd = getOperationalDateYMD();
+      getMyFloorPlanStation({ staffId: staff.id, staffName: staff.name, date: todayOpYmd })
+        .then((res) => setMyStation(res?.primary || null))
+        .catch(() => {});
       const earlyApproved = (leaveData || []).some(r => {
         if (r.status !== 'APPROVED') return false;
         const kind = r.leave_type || r.category || '';
@@ -504,6 +510,8 @@ export default function StaffView({
             setRosterModalInitialTab(initTab);
             setRosterModalOpen(true);
           }}
+          onOpenFloorPlan={() => setFloorPlanModalOpen(true)}
+          myStation={myStation}
           onOpenMonitoring={() => {
             if (onOpenViewOnly) {
               onOpenViewOnly({ ...loggedInStaff, pin });
@@ -648,6 +656,17 @@ export default function StaffView({
           onClose={() => setRosterModalOpen(false)}
           staff={loggedInStaff}
           initialTab={rosterModalInitialTab}
+        />
+      )}
+
+      {floorPlanModalOpen && loggedInStaff && (
+        <StaffFloorPlanModal
+          isOpen={floorPlanModalOpen}
+          onClose={() => setFloorPlanModalOpen(false)}
+          staff={loggedInStaff}
+          isCaptain={Boolean(loggedInStaff.is_captain)}
+          initialFloor={myStation?.floor || (String(loggedInStaff.location || '').includes('1') ? 'lt1' : 'lt3')}
+          initialShift={myStation?.shift || 'night'}
         />
       )}
 

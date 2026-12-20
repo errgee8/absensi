@@ -1937,13 +1937,71 @@ export async function getFloorPlan(floor = 'lt3') {
   return data.floorPlan || null;
 }
 
-export async function saveFloorPlan(floorPlan, pin, floor = 'lt3') {
+export async function saveFloorPlan(floorPlan, pin, floor = 'lt3', extra = {}) {
   const res = await fetchWithTimeout(`${API_BASE}/floor-plan?floor=${encodeURIComponent(floor)}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json', ...(pin ? { 'x-manager-pin': pin } : {}) },
-    body: JSON.stringify({ floorPlan, floor, pin })
+    body: JSON.stringify({ floorPlan, floor, pin, ...extra })
   });
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || 'Gagal menyimpan denah floor');
+  return data;
+}
+
+export async function getPublicFloorPlan({ floor = 'lt3', date = '', shift = 'night', includeDraft = false } = {}) {
+  const params = new URLSearchParams({ floor });
+  if (date) params.set('date', date);
+  if (shift) params.set('shift', shift);
+  if (includeDraft) params.set('includeDraft', '1');
+  const res = await fetchWithTimeout(`${API_BASE}/floor-plan/public?${params.toString()}`);
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Gagal memuat denah floor');
+  return data;
+}
+
+export async function submitFloorPlan({ floor = 'lt3', date, shift = 'night', stations, staffId, staffPin, submittedBy }) {
+  const res = await fetchWithTimeout(`${API_BASE}/floor-plan/submit`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(staffPin ? { 'x-staff-pin': staffPin } : {})
+    },
+    body: JSON.stringify({ floor, date, shift, stations, staffId, staffPin, submittedBy })
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Gagal mengajukan denah ke management');
+  return data;
+}
+
+export async function approveFloorPlan({ floor = 'lt3', date, shift = 'night', stations, pin }) {
+  const res = await fetchWithTimeout(`${API_BASE}/floor-plan/approve`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(pin ? { 'x-manager-pin': pin } : {}) },
+    body: JSON.stringify({ floor, date, shift, stations, pin })
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Gagal publish denah');
+  return data;
+}
+
+export async function getFloorPlanAssignments({ startDate = '', endDate = '', includePending = false } = {}) {
+  const params = new URLSearchParams();
+  if (startDate) params.set('startDate', startDate);
+  if (endDate) params.set('endDate', endDate);
+  if (includePending) params.set('includePending', '1');
+  const res = await fetchWithTimeout(`${API_BASE}/floor-plan/assignments?${params.toString()}`);
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Gagal memuat penugasan station');
+  return data.assignments || [];
+}
+
+export async function getMyFloorPlanStation({ staffId = '', staffName = '', date = '' } = {}) {
+  const params = new URLSearchParams();
+  if (staffId) params.set('staffId', String(staffId));
+  if (staffName) params.set('staffName', String(staffName));
+  if (date) params.set('date', String(date));
+  const res = await fetchWithTimeout(`${API_BASE}/floor-plan/my-station?${params.toString()}`);
+  const data = await res.json();
+  if (!res.ok) return { date, stations: [], primary: null };
   return data;
 }

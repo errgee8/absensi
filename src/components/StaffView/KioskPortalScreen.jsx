@@ -28,7 +28,8 @@ import {
   Zap,
   Calendar,
   Star,
-  Lightbulb
+  Lightbulb,
+  MapPin
 } from 'lucide-react';
 import { getBreakAuthCode } from '../../utils/api';
 import {
@@ -146,6 +147,8 @@ export default function KioskPortalScreen({
   onOpenLeaderboard,
   onOpenStaffLeaveModal,
   onOpenRosterModal,
+  onOpenFloorPlan,
+  myStation = null,
   onOpenMonitoring,
   onTriggerCamera,
   onLogout,
@@ -1216,6 +1219,34 @@ export default function KioskPortalScreen({
                     {incomingSwapCount > 0 && (
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-bold animate-pulse">
                         {incomingSwapCount} ACC Tukar Shift
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+              <span className="text-xs text-[#71716A] shrink-0">→</span>
+            </button>
+          )}
+
+          {onOpenFloorPlan && !String(staff?.venue || '').toLowerCase().includes('jp') && (
+            <button
+              type="button"
+              onClick={onOpenFloorPlan}
+              className="w-full px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#FAF9F6] transition text-left cursor-pointer border-t border-[#F0EFE9]"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-8 h-8 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                  <MapPin className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold text-[#18181B] flex items-center gap-1.5 flex-wrap">
+                    <span>{staff?.is_captain ? 'Atur Station & Denah' : 'Denah & Station Saya'}</span>
+                    {myStation?.stationName && (
+                      <span
+                        className="px-1.5 py-0.5 rounded text-[9.5px] font-black text-slate-950"
+                        style={{ background: myStation.color || '#D4AF37' }}
+                      >
+                        {myStation.stationName}
                       </span>
                     )}
                   </div>

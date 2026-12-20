@@ -28,7 +28,8 @@ import {
   validateAndNormalizeServerFloors,
   validateLuckyCatServerPiketPerShift,
   getRosterApprovalKey,
-  submitRosterForApproval
+  submitRosterForApproval,
+  getFloorPlanAssignments
 } from '../../utils/api';
 import { showToast } from '../Common/Toast';
 
@@ -78,6 +79,7 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
   const [captainLeaves, setCaptainLeaves] = useState([]);
   const [leaveFilterStatus, setLeaveFilterStatus] = useState('ALL');
   const [approvals, setApprovals] = useState({});
+  const [stationAssignments, setStationAssignments] = useState([]);
   const [myApprovalStatus, setMyApprovalStatus] = useState('PUBLISHED');
   const [saving, setSaving] = useState(false);
 
@@ -97,13 +99,15 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
     if (!staff?.id) return;
     setLoading(true);
     try {
-      const [myRes, weekRes, allStaff, toiletAlertsRes, capLeavesList] = await Promise.all([
+      const [myRes, weekRes, allStaff, toiletAlertsRes, capLeavesList, stAssigns] = await Promise.all([
         getMyRoster(staff.id, weekStart),
         getRosterWeek(weekStart).catch(() => ({ entriesByStaff: {} })),
         getStaffList('ALL').catch(() => []),
         isCaptain ? getRosterToiletAlerts().catch(() => ({ alerts: [] })) : Promise.resolve({ alerts: [] }),
-        isCaptain ? getCaptainDivisionLeaves(staff.id).catch(() => []) : Promise.resolve([])
+        isCaptain ? getCaptainDivisionLeaves(staff.id).catch(() => []) : Promise.resolve([]),
+        getFloorPlanAssignments({ startDate: weekStart, endDate: addDaysYMD(weekStart, 6), includePending: isCaptain }).catch(() => [])
       ]);
+      setStationAssignments(Array.isArray(stAssigns) ? stAssigns : []);
       setToiletAlerts(Array.isArray(toiletAlertsRes?.alerts) ? toiletAlertsRes.alerts : []);
       setCaptainLeaves(Array.isArray(capLeavesList) ? capLeavesList : []);
       setDates(myRes.dates || []);
@@ -1080,6 +1084,9 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                               {dates.map((d) => {
                                 const cell = entriesByStaff[String(st.id)]?.[d.date] || (st.uuid ? entriesByStaff[String(st.uuid)]?.[d.date] : null);
                                 const sc = getSummaryCell(cell);
+                                const stAssign = stationAssignments.find(
+                                  (a) => a.date === d.date && String(a.staffName || '').trim().toLowerCase() === String(st.name || '').trim().toLowerCase()
+                                );
                                 return (
                                   <td
                                     key={d.date}
@@ -1089,6 +1096,14 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                                     <div className="font-black text-[10px] sm:text-[11px]">{sc.title}</div>
                                     {sc.sub && (
                                       <div className="text-[8.5px] font-bold text-slate-900/90 mt-0.5">{sc.sub}</div>
+                                    )}
+                                    {stAssign && (
+                                      <div
+                                        className="mt-0.5 inline-block px-1 py-0.2 rounded text-[8px] font-black text-slate-950"
+                                        style={{ background: stAssign.color || '#D4AF37' }}
+                                      >
+                                        {stAssign.stationName}
+                                      </div>
                                     )}
                                   </td>
                                 );
