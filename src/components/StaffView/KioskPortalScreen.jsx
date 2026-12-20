@@ -846,6 +846,7 @@ export default function KioskPortalScreen({
           <div className="grid grid-cols-3 gap-2">
             <button
               type="button"
+              data-tour="biodata"
               onClick={() => setBiodataModalOpen(true)}
               className={`py-2 px-2.5 rounded-xl border text-left transition cursor-pointer active:scale-95 flex items-center gap-2 ${
                 biodataComplete
@@ -1172,6 +1173,7 @@ export default function KioskPortalScreen({
           {/* C. PENGAJUAN (Izin, Cuti, Sakit, Pulang Awal) */}
           <button
             type="button"
+            data-tour="leave"
             onClick={onOpenStaffLeaveModal}
             className="bg-white hover:bg-[#FAF9F6] border border-[#E7E5DE] hover:border-[#C9C6BC] rounded-2xl p-3.5 text-left shadow-[0_1px_2px_rgba(20,20,19,0.04)] transition active:scale-[0.98] cursor-pointer flex items-start gap-3"
           >
@@ -1221,6 +1223,7 @@ export default function KioskPortalScreen({
           {/* E. PENGAJUAN & ABSEN LEMBUR */}
           <button
             type="button"
+            data-tour="overtime"
             onClick={onOpenOvertimeModal}
             className={`w-full px-4 py-3 flex items-center justify-between gap-3 transition text-left cursor-pointer ${
               activeOvertime ? 'bg-violet-50/70 hover:bg-violet-50' : 'hover:bg-[#FAF9F6]'

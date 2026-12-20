@@ -36,6 +36,11 @@ export default function StaffOnboardingTour({
   const candidateSteps = useMemo(() => {
     const base = [
       {
+        selector: '[data-tour="biodata"]',
+        title: 'Wajib: Isi Data Diri',
+        text: 'Sebelum mulai kerja, lengkapi data diri kamu dulu di sini (KTP, nomor rekening, dan kontak darurat).'
+      },
+      {
         selector: '[data-tour="absen"]',
         title: 'Absen Masuk & Pulang',
         text: 'Absen masuk & pulang di sini. Pastikan GPS aktif dan foto selfie jelas ya.'
@@ -44,6 +49,16 @@ export default function StaffOnboardingTour({
         selector: '[data-tour="shift-details"]',
         title: 'Shift Details',
         text: 'Cek shift, lantai, piket, sampai jadwal 1 minggu ke depan cukup dari sini.'
+      },
+      {
+        selector: '[data-tour="leave"]',
+        title: 'Pengajuan Izin',
+        text: 'Kalau berhalangan hadir, sakit, cuti, atau perlu pulang awal, ajukan langsung lewat sini.'
+      },
+      {
+        selector: '[data-tour="overtime"]',
+        title: 'Pengajuan Lembur',
+        text: 'Ada jam kerja tambahan? Ajukan & catat absen lembur kamu di menu ini.'
       }
     ];
     if (isLuckyCatServer) {
