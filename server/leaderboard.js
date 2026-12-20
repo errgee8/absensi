@@ -195,7 +195,7 @@ export async function computeLeaderboard(targetMonthStr) {
 
     // 1. Punctuality Check-In
     if (log.check_in_time) {
-      let schedStart = '13:00';
+      let schedStart = null;
       if (parsedLogNotes?.scheduled_start) {
         schedStart = parsedLogNotes.scheduled_start;
       } else if (log.staff?.shift_start) {
@@ -203,22 +203,27 @@ export async function computeLeaderboard(targetMonthStr) {
       }
 
       const isFlexibleShift =
-        String(schedStart).toUpperCase() === 'FLEXIBLE' || Number(log.shift_number) === 99;
+        !schedStart ||
+        String(schedStart).toUpperCase() === 'FLEXIBLE' ||
+        Number(log.shift_number) === 99;
 
-      // Check if late checkin was officially EXCUSED / WAIVED / CLEARED by management
+      const lateStatusUpper = String(parsedLogNotes?.late_status || log.late_review_status || '').trim().toUpperCase();
       const isLateExcused =
         flagsArr.includes('FLAG_LATE_EXCUSED') ||
-        parsedLogNotes?.late_status === 'APPROVED' ||
-        parsedLogNotes?.late_status === 'CLEARED_BY_MANAGER';
+        lateStatusUpper === 'APPROVED' ||
+        lateStatusUpper === 'CLEARED_BY_MANAGER' ||
+        lateStatusUpper === 'EXCUSED';
       const isPartial =
-        flagsArr.includes('FLAG_LATE_PARTIAL') || parsedLogNotes?.late_status === 'PARTIAL_APPROVED';
+        flagsArr.includes('FLAG_LATE_PARTIAL') || lateStatusUpper === 'PARTIAL_APPROVED';
+      const hasLateFlag = flagsArr.some((f) => {
+        const u = String(f).toUpperCase();
+        return u.includes('LATE') && !u.includes('EXCUSED') && !u.includes('EARLY_CHECKOUT');
+      });
       const hasExplicitLateSignal =
-        Boolean(parsedLogNotes?.scheduled_start) ||
-        flagsArr.some((f) => String(f).toLowerCase().includes('late') && !String(f).includes('EXCUSED')) ||
-        ['PENDING_REVIEW', 'REJECTED', 'PARTIAL_APPROVED'].includes(parsedLogNotes?.late_status);
+        hasLateFlag ||
+        ['PENDING_REVIEW', 'REJECTED', 'PARTIAL_APPROVED'].includes(lateStatusUpper);
 
       if (!isFlexibleShift && String(schedStart).includes(':')) {
-        // Check-in time converted to WITA
         const d = new Date(log.check_in_time);
         const witaTimeStr = d.toLocaleTimeString('en-GB', { timeZone: 'Asia/Makassar', hour12: false });
         const [wH, wM, wS] = witaTimeStr.split(':').map(Number);
@@ -227,26 +232,33 @@ export async function computeLeaderboard(targetMonthStr) {
         const [sH, sM] = schedStart.split(':').map(Number);
         const schedSecs = (sH * 3600) + (sM * 60);
 
-        const diffSecs = checkInSecs - schedSecs;
+        let diffSecs = checkInSecs - schedSecs;
+        if (diffSecs < -12 * 3600) diffSecs += 24 * 3600;
+        if (diffSecs > 12 * 3600) diffSecs -= 24 * 3600;
 
         if (diffSecs <= -900) {
-          // Rank 1: Early Bird >= 15 mins early (+2.0 pts)
           staffStats[sId].earlyBird15mCount++;
         } else if (diffSecs < 0) {
-          // Rank 2: Early Bird 1-14 mins early (+1.5 pts)
           staffStats[sId].earlyBirdCount++;
         } else if (diffSecs === 0) {
-          // Rank 3: Exactly on-time at shift start (+1.0 pt)
           staffStats[sId].onTimeExactCount++;
         } else if (diffSecs <= 600) {
-          // Rank 4: Within 10 mins grace period (+0.5 pt, NOT counted as late)
           staffStats[sId].gracePeriodCount++;
         } else if (hasExplicitLateSignal && !isLateExcused) {
-          // Rank 5: > 10 mins late (past grace period) -> PENALTY
-          staffStats[sId].lateCount++;
           if (isPartial && parsedLogNotes?.late_remaining_minutes != null) {
-            staffStats[sId].totalLateSeconds += (parsedLogNotes.late_remaining_minutes * 60);
-          } else {
+            const rem = Math.max(0, Number(parsedLogNotes.late_remaining_minutes) || 0);
+            if (rem > 0) {
+              staffStats[sId].lateCount++;
+              staffStats[sId].totalLateSeconds += (rem * 60);
+            }
+          } else if (parsedLogNotes?.late_minutes != null || log.late_minutes != null) {
+            const storedMins = Math.max(0, Number(parsedLogNotes?.late_minutes ?? log.late_minutes ?? 0));
+            if (storedMins > 0) {
+              staffStats[sId].lateCount++;
+              staffStats[sId].totalLateSeconds += (storedMins * 60);
+            }
+          } else if (diffSecs > 600 && diffSecs < 6 * 3600) {
+            staffStats[sId].lateCount++;
             staffStats[sId].totalLateSeconds += (diffSecs - 600);
           }
         }
