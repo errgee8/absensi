@@ -315,6 +315,39 @@ export function overlayApprovedLeavesOnRosterWeek(weekData, leaves = [], staffLi
   };
 }
 
+export function isSplitRosterEntry(entry) {
+  if (!entry || entry.isOff) return false;
+  return Boolean(
+    entry.isSplit ||
+    entry.scheduleId === 'cs_split' ||
+    String(entry.label || '').toUpperCase().startsWith('SPLIT')
+  );
+}
+
+export function resolveSplitSessionForTime(entry, splitCfg = {}, isoTime = new Date()) {
+  const s1Start = entry?.splitSessions?.[0]?.start || splitCfg?.cs_split_session1_start || splitCfg?.s1Start || '10:00';
+  const s1End = entry?.splitSessions?.[0]?.end || splitCfg?.cs_split_session1_end || splitCfg?.s1End || '15:00';
+  const s2Start = entry?.splitSessions?.[1]?.start || splitCfg?.cs_split_session2_start || splitCfg?.s2Start || '22:00';
+  const s2End = entry?.splitSessions?.[1]?.end || splitCfg?.cs_split_session2_end || splitCfg?.s2End || '03:00';
+
+  let hour = 10;
+  try {
+    const dt = new Date(isoTime || Date.now());
+    const hStr = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Makassar',
+      hour: '2-digit',
+      hour12: false
+    }).format(dt);
+    const parsed = parseInt(hStr, 10);
+    if (!Number.isNaN(parsed)) hour = parsed === 24 ? 0 : parsed;
+  } catch {}
+
+  if (hour >= 17 || hour < 7) {
+    return { sessionNumber: 2, startTime: s2Start, endTime: s2End, name: 'SPLIT Sesi 2' };
+  }
+  return { sessionNumber: 1, startTime: s1Start, endTime: s1End, name: 'SPLIT Sesi 1' };
+}
+
 export async function saveRosterEntriesBulk({ weekStart, entries = [], updatedBy = 'Captain', approvedLeaves = [], staffList = [], flexibleStaffIds = [] }) {
   const all = await getAllRosterWeeks();
   const nowIso = new Date().toISOString();
@@ -367,14 +400,16 @@ export async function saveRosterEntriesBulk({ weekStart, entries = [], updatedBy
       delete all[mon][sid][dStr];
       continue;
     }
+    const isSplitEntry = !item.isOff && Boolean(item.isSplit || item.scheduleId === 'cs_split' || String(item.label || '').toUpperCase().startsWith('SPLIT'));
     all[mon][sid][dStr] = {
       scheduleId: item.isOff ? null : (item.scheduleId != null ? String(item.scheduleId) : null),
       shiftNumber: item.isOff ? null : (item.shiftNumber != null ? Number(item.shiftNumber) : null),
-      label: item.isOff ? 'OFF' : String(item.label || 'Shift'),
+      label: item.isOff ? 'OFF' : (isSplitEntry ? 'SPLIT' : String(item.label || 'Shift')),
       floor: item.isOff ? '' : String(item.floor || ''),
       startTime: item.isOff ? null : (item.startTime || null),
       endTime: item.isOff ? null : (item.endTime || null),
       isOff: Boolean(item.isOff),
+      ...(isSplitEntry ? { isSplit: true, splitSessions: Array.isArray(item.splitSessions) ? item.splitSessions : null } : {}),
       note: String(item.note || '').trim(),
       updatedBy,
       updatedAt: nowIso
@@ -732,12 +767,16 @@ export function computeRosterAudit({
   }
 
   const shiftsByStaffDate = new Map();
+  const shiftIdsByStaffDate = new Map();
   for (const sh of shifts || []) {
     const d = String(sh.date || '').slice(0, 10);
     if (!d || d < startDate || d > endDate) continue;
     const keys = [sh.staff_id, sh.legacy_code].filter(Boolean).map(String);
+    const uniqId = String(sh.id || sh.checkin_time || Math.random());
     for (const k of keys) {
       shiftsByStaffDate.set(`${k}:${d}`, sh);
+      if (!shiftIdsByStaffDate.has(`${k}:${d}`)) shiftIdsByStaffDate.set(`${k}:${d}`, new Set());
+      shiftIdsByStaffDate.get(`${k}:${d}`).add(uniqId);
     }
   }
 
@@ -901,7 +940,36 @@ export function computeRosterAudit({
           }
 
           expectedDays++;
-          if (!actualShift) {
+          if (isSplitRosterEntry(entry)) {
+            let dayShiftCount = 0;
+            for (const ak of staffAliases) {
+              const set = shiftIdsByStaffDate.get(`${ak}:${d}`);
+              if (set && set.size > dayShiftCount) dayShiftCount = set.size;
+            }
+            if (dayShiftCount === 0) {
+              alpaDays++;
+              totalAlpa++;
+              findings.push({
+                date: d,
+                type: 'ALPA',
+                rosterLabel: 'SPLIT (2x Masuk)',
+                actualLabel: 'Tidak Hadir'
+              });
+              dailyMatrix[d] = { status: 'ALPA', label: 'SPLIT', isSplit: true, splitSessions: entry.splitSessions || null, floor: expFloor, startTime: expStart, endTime: expEnd, note: entry.note || '' };
+            } else if (dayShiftCount === 1) {
+              diffShiftDays++;
+              totalAnomalies++;
+              findings.push({
+                date: d,
+                type: 'BEDA_SHIFT',
+                rosterLabel: 'SPLIT (2 Sesi)',
+                actualLabel: 'Baru 1/2 Sesi'
+              });
+              dailyMatrix[d] = { status: 'BEDA_SHIFT', label: 'SPLIT (1/2)', isSplit: true, splitSessions: entry.splitSessions || null, actualStart: '1/2 Sesi', floor: expFloor, startTime: expStart, endTime: expEnd, note: entry.note || '' };
+            } else {
+              dailyMatrix[d] = { status: 'MATCH', label: 'SPLIT (2/2)', isSplit: true, splitSessions: entry.splitSessions || null, floor: expFloor, startTime: expStart, endTime: expEnd, note: entry.note || '' };
+            }
+          } else if (!actualShift) {
             alpaDays++;
             totalAlpa++;
             findings.push({

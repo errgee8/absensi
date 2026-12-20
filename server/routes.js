@@ -51,6 +51,8 @@ import {
   respondPeerSwapRequest,
   reviewSwapRequest,
   resolveRosterEntryForStaffDate,
+  isSplitRosterEntry,
+  resolveSplitSessionForTime,
   computeRosterAudit,
   computeExecutiveAnalytics,
   getToiletPicketAlerts,
@@ -3111,34 +3113,54 @@ router.post('/checkin', async (req, res) => {
     } catch {
       scheduledEnd = 'FLEXIBLE';
     }
-  } else if (!scheduledStart) {
-    const schedules = db.prepare(`
-      SELECT * FROM shift_schedules 
-      WHERE venue = ? AND division = ?
-      ORDER BY shift_number ASC
-    `).all(staff.venue, staff.division);
-
-    const rosterEntry = await resolveRosterEntryForStaffDate(staff, dateStr, schedules).catch(() => null);
-    if (rosterEntry && !rosterEntry.isOff && rosterEntry.startTime) {
-      scheduledStart = rosterEntry.startTime;
-      scheduledEnd = rosterEntry.endTime || staff.shift_end || '22:00';
-      shiftNumber = rosterEntry.shiftNumber || 1;
-      shiftName = `${rosterEntry.floor ? rosterEntry.floor + ' • ' : ''}${rosterEntry.label || `Shift ${shiftNumber}`}`;
-    } else {
-      const matchedSchedule = detectShiftSchedule(schedules, checkinTime);
-      scheduledStart = matchedSchedule ? matchedSchedule.start_time : (staff.shift_start || '13:00');
-      scheduledEnd = matchedSchedule ? matchedSchedule.end_time : (staff.shift_end || '22:00');
-      shiftNumber = matchedSchedule?.shift_number || 1;
-      shiftName = matchedSchedule?.name || `Shift ${shiftNumber}`;
-    }
-  } else if (!shiftNumber) {
+  } else {
+    let splitHandled = false;
     try {
-      const matched = db.prepare('SELECT shift_number, name FROM shift_schedules WHERE venue = ? AND division = ? AND start_time = ? LIMIT 1').get(staff.venue, staff.division, scheduledStart);
-      if (matched) {
-        shiftNumber = matched.shift_number;
-        shiftName = matched.name;
+      const liveRosterEntry = await resolveRosterEntryForStaffDate(staff, dateStr);
+      if (
+        confirmedShift?.isSplit ||
+        confirmedShift?.id === 'cs_split' ||
+        String(confirmedShift?.name || '').toUpperCase().startsWith('SPLIT') ||
+        isSplitRosterEntry(liveRosterEntry)
+      ) {
+        const mCfg = await readMasterSettings().catch(() => ({}));
+        const sess = resolveSplitSessionForTime(liveRosterEntry || confirmedShift, mCfg, checkinTime);
+        scheduledStart = sess.startTime;
+        scheduledEnd = sess.endTime;
+        shiftName = sess.name;
+        shiftNumber = sess.sessionNumber;
+        splitHandled = true;
       }
     } catch {}
+    if (!splitHandled && !scheduledStart) {
+      const schedules = db.prepare(`
+        SELECT * FROM shift_schedules 
+        WHERE venue = ? AND division = ?
+        ORDER BY shift_number ASC
+      `).all(staff.venue, staff.division);
+
+      const rosterEntry = await resolveRosterEntryForStaffDate(staff, dateStr, schedules).catch(() => null);
+      if (rosterEntry && !rosterEntry.isOff && rosterEntry.startTime) {
+        scheduledStart = rosterEntry.startTime;
+        scheduledEnd = rosterEntry.endTime || staff.shift_end || '22:00';
+        shiftNumber = rosterEntry.shiftNumber || 1;
+        shiftName = `${rosterEntry.floor ? rosterEntry.floor + ' • ' : ''}${rosterEntry.label || `Shift ${shiftNumber}`}`;
+      } else {
+        const matchedSchedule = detectShiftSchedule(schedules, checkinTime);
+        scheduledStart = matchedSchedule ? matchedSchedule.start_time : (staff.shift_start || '13:00');
+        scheduledEnd = matchedSchedule ? matchedSchedule.end_time : (staff.shift_end || '22:00');
+        shiftNumber = matchedSchedule?.shift_number || 1;
+        shiftName = matchedSchedule?.name || `Shift ${shiftNumber}`;
+      }
+    } else if (!splitHandled && !shiftNumber) {
+      try {
+        const matched = db.prepare('SELECT shift_number, name FROM shift_schedules WHERE venue = ? AND division = ? AND start_time = ? LIMIT 1').get(staff.venue, staff.division, scheduledStart);
+        if (matched) {
+          shiftNumber = matched.shift_number;
+          shiftName = matched.name;
+        }
+      } catch {}
+    }
   }
 
   const flags = evaluateCheckinFlags({
@@ -4258,8 +4280,15 @@ router.post('/checkout', async (req, res) => {
         liveRosterEntry.startTime !== 'FLEXIBLE' &&
         liveRosterEntry.endTime !== 'FLEXIBLE'
       ) {
-        effectiveSchedStart = liveRosterEntry.startTime;
-        effectiveSchedEnd = liveRosterEntry.endTime;
+        if (isSplitRosterEntry(liveRosterEntry)) {
+          const mCfg = await readMasterSettings().catch(() => ({}));
+          const sess = resolveSplitSessionForTime(liveRosterEntry, mCfg, shift.checkin_time || new Date());
+          effectiveSchedStart = sess.startTime;
+          effectiveSchedEnd = sess.endTime;
+        } else {
+          effectiveSchedStart = liveRosterEntry.startTime;
+          effectiveSchedEnd = liveRosterEntry.endTime;
+        }
       }
     }
   } catch (reErr) {
@@ -10080,12 +10109,19 @@ router.get('/roster', async (req, res) => {
     for (const [k, v] of Object.entries(approvalsMap || {})) {
       if (k.startsWith(prefix)) weekApprovals[k.slice(prefix.length)] = v;
     }
+    const mCfgForRoster = await readMasterSettings().catch(() => ({}));
     res.json({
       ...weekData,
       schedules,
       captains,
       swaps,
-      approvals: weekApprovals
+      approvals: weekApprovals,
+      splitConfig: {
+        s1Start: mCfgForRoster.cs_split_session1_start || '10:00',
+        s1End: mCfgForRoster.cs_split_session1_end || '15:00',
+        s2Start: mCfgForRoster.cs_split_session2_start || '22:00',
+        s2End: mCfgForRoster.cs_split_session2_end || '03:00'
+      }
     });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -10282,6 +10318,7 @@ router.get('/roster/my', async (req, res) => {
       myDays = filteredDays;
     }
 
+    const mCfgForMy = await readMasterSettings().catch(() => ({}));
     const mySwaps = allSwaps.filter((sw) => ids.includes(String(sw.requesterId)) || ids.includes(String(sw.targetStaffId)));
     res.json({
       weekStart: weekData.weekStart,
@@ -10289,7 +10326,13 @@ router.get('/roster/my', async (req, res) => {
       myDays,
       schedules,
       swaps: mySwaps,
-      approvalStatus: approval.status
+      approvalStatus: approval.status,
+      splitConfig: {
+        s1Start: mCfgForMy.cs_split_session1_start || '10:00',
+        s1End: mCfgForMy.cs_split_session1_end || '15:00',
+        s2Start: mCfgForMy.cs_split_session2_start || '22:00',
+        s2End: mCfgForMy.cs_split_session2_end || '03:00'
+      }
     });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -11623,6 +11666,10 @@ const DEFAULT_MASTER_SETTINGS = {
   swap_require_manager_approval: false,
   captain_roster_reminder_enabled: true,
   enable_piket_toilet_validation: true,
+  cs_split_session1_start: '10:00',
+  cs_split_session1_end: '15:00',
+  cs_split_session2_start: '22:00',
+  cs_split_session2_end: '03:00',
   // Izin, Cuti & Lembur
   annual_leave_quota_days: 12,
   annual_leave_min_notice_days: 14,

@@ -1524,6 +1524,15 @@ function buildVisualRosterSheet({
 
     const noteLower = String(cell.note || '').toLowerCase();
     const labelLower = String(cell.label || '').toLowerCase();
+    const isSplitCell = Boolean(cell.isSplit || labelLower.startsWith('split'));
+    if (isSplitCell) {
+      const s1s = cell.splitSessions?.[0]?.start || '10:00';
+      const s1e = cell.splitSessions?.[0]?.end || '15:00';
+      const s2s = cell.splitSessions?.[1]?.start || '22:00';
+      const s2e = cell.splitSessions?.[1]?.end || '03:00';
+      const txt = labelLower.includes('(') ? cell.label : `SPLIT (${s1s}-${s1e} & ${s2s}-${s2e})`;
+      return { text: txt, bg: 'FF99F6E4', fg: 'FF115E59', bold: true, borderColor: 'FF0F766E' };
+    }
     const startH = cell.startTime ? parseInt(cell.startTime.slice(0, 2), 10) : NaN;
     const isMiddle = labelLower.includes('mid') || (!Number.isNaN(startH) && startH >= 12 && startH < 17);
     const isMorning = !isMiddle && (cell.startTime ? startH < 12 : labelLower.includes('1') || labelLower.includes('morning'));
@@ -1569,7 +1578,14 @@ function buildVisualRosterSheet({
       xlCell.font = { name: 'Calibri', size: 9.5, bold: st.bold, color: { argb: st.fg } };
       xlCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: st.bg } };
       xlCell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
-      xlCell.border = { top: { style: 'thin' }, left: { style: 'thin' }, bottom: { style: 'thin' }, right: { style: 'thin' } };
+      xlCell.border = st.borderColor
+        ? {
+            top: { style: 'medium', color: { argb: st.borderColor } },
+            left: { style: 'medium', color: { argb: st.borderColor } },
+            bottom: { style: 'medium', color: { argb: st.borderColor } },
+            right: { style: 'medium', color: { argb: st.borderColor } }
+          }
+        : { top: { style: 'thin' }, left: { style: 'thin' }, bottom: { style: 'thin' }, right: { style: 'thin' } };
     });
     row.height = Math.max(32, maxLines * 14 + 10);
     curRow++;
@@ -1580,6 +1596,7 @@ function buildVisualRosterSheet({
   const legends = [
     { label: 'Morning (Shift 1)', desc: '10:00 - 19:00', bg: 'FF87CEEB', fg: 'FF0F172A' },
     { label: 'Night (Shift 2 / 3)', desc: '18:30 - 03:30', bg: 'FFFCD5B4', fg: 'FF0F172A' },
+    { label: 'SPLIT (CS 2x Masuk)', desc: 'Masuk 2 sesi dalam 1 hari (contoh 10:00-15:00 & 22:00-03:00)', bg: 'FF99F6E4', fg: 'FF115E59' },
     { label: 'Off', desc: 'Hari Libur Sesuai Roster', bg: 'FF90EE90', fg: 'FF064E3B' },
     { label: 'Piket Toilet Lt 1', desc: 'Catatan Piket Lantai 1 / Runner', bg: 'FFE8A2D6', fg: 'FF4A044E' },
     { label: 'Piket Toilet Lt 3 / Bar', desc: 'Catatan Piket Lantai 3 / Piket Bar JP', bg: 'FFFACC15', fg: 'FF422006' },

@@ -90,6 +90,7 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
   const [showAllShiftOptions, setShowAllShiftOptions] = useState(false);
   const [customShiftName, setCustomShiftName] = useState('Middle');
   const [customShiftStart, setCustomShiftStart] = useState('14:00');
+  const [splitConfig, setSplitConfig] = useState({ s1Start: '10:00', s1End: '15:00', s2Start: '22:00', s2End: '03:00' });
   const [customShiftEnd, setCustomShiftEnd] = useState('23:00');
   const [approvals, setApprovals] = useState({});
 
@@ -151,6 +152,7 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
       setDates(rosterRes.dates || []);
       setEntriesByStaff(rosterRes.entriesByStaff || {});
       setSchedules(rosterRes.schedules || []);
+      if (rosterRes.splitConfig) setSplitConfig(rosterRes.splitConfig);
       setSwaps(rosterRes.swaps || []);
       setApprovals(rosterRes.approvals || {});
       setPendingApprovals(pendingArr);
@@ -351,6 +353,9 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
           floor: resolvedOpt.floor || '',
           startTime: resolvedOpt.start_time,
           endTime: resolvedOpt.end_time,
+          ...(resolvedOpt.isSplit || resolvedOpt.id === 'cs_split' || String(resolvedOpt.name || '').toUpperCase() === 'SPLIT'
+            ? { isSplit: true, splitSessions: resolvedOpt.splitSessions || [{ start: splitConfig.s1Start, end: splitConfig.s1End }, { start: splitConfig.s2Start, end: splitConfig.s2End }] }
+            : {}),
           note: prevNote,
           ...(wasAlphaInAudit ? { convertAlphaToPresent: true } : {})
         };
@@ -1461,14 +1466,26 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
                                 sub = 'Masuk di OFF';
                               }
                             } else if (cell) {
-                              const base = isMorning ? 'Morning' : isNight ? 'Night' : (cell.label || 'Middle');
+                              const isSplitCell = Boolean(cell.isSplit || cell.scheduleId === 'cs_split' || String(cell.label || '').toUpperCase().startsWith('SPLIT'));
+                              const base = isSplitCell ? 'SPLIT' : (isMorning ? 'Morning' : isNight ? 'Night' : (cell.label || 'Middle'));
                               if (auditSt === 'ALPA' || isManualAlpha) {
                                 bg = '#dc2626';
                                 textColor = '#ffffff';
                                 subColor = 'rgba(255, 255, 255, 0.92)';
                                 cellBoxShadow = 'inset 0 0 0 2px #7f1d1d';
-                                title = 'ALPHA';
+                                title = isSplitCell ? 'ALPHA · SPLIT' : 'ALPHA';
                                 sub = isManualAlpha ? 'Manual · Tidak Masuk' : `${base}${effFloor ? ` (${effFloor})` : ''} · Tidak Masuk`;
+                              } else if (isSplitCell) {
+                                bg = '#99f6e4';
+                                textColor = '#0f172a';
+                                subColor = '#115e59';
+                                cellBoxShadow = 'inset 0 0 0 2.5px #0f766e';
+                                const s1s = cell.splitSessions?.[0]?.start || splitConfig.s1Start;
+                                const s1e = cell.splitSessions?.[0]?.end || splitConfig.s1End;
+                                const s2s = cell.splitSessions?.[1]?.start || splitConfig.s2Start;
+                                const s2e = cell.splitSessions?.[1]?.end || splitConfig.s2End;
+                                title = auditSt === 'BEDA_SHIFT' ? 'SPLIT (1/2) ⚠️' : 'SPLIT (2x)';
+                                sub = cell.note || `${s1s}-${s1e} · ${s2s}-${s2e}`;
                               } else {
                                 bg = isMorning ? '#7dd3fc' : isLt1 ? '#e9d5ff' : '#fed7aa';
                                 const noteLower = String(cell.note || '').toLowerCase();
@@ -1630,6 +1647,39 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
                       </button>
                     );
                   })}
+                  {divLow.includes('cleaning') && (() => {
+                    const isSplitActive = Boolean(cell && !cell.isOff && (cell.isSplit || cell.scheduleId === 'cs_split' || String(cell.label || '').toUpperCase().startsWith('SPLIT')));
+                    return (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          handleSetCell(targetSt, d.date, {
+                            id: 'cs_split',
+                            isSplit: true,
+                            shift_number: 3,
+                            name: 'SPLIT',
+                            start_time: splitConfig.s1Start,
+                            end_time: splitConfig.s2End,
+                            splitSessions: [
+                              { start: splitConfig.s1Start, end: splitConfig.s1End },
+                              { start: splitConfig.s2Start, end: splitConfig.s2End }
+                            ],
+                            floor: ''
+                          });
+                        }}
+                        className={`col-span-2 py-2.5 px-3 rounded-2xl border-2 text-left leading-tight cursor-pointer transition ${
+                          isSplitActive
+                            ? 'bg-teal-600 text-white border-teal-300 ring-2 ring-teal-400/40 font-black'
+                            : 'bg-[#11151d] border-teal-500/60 text-teal-300 hover:border-teal-400'
+                        }`}
+                      >
+                        <div className="text-xs font-black">SPLIT (2x Masuk · Cleaning Service)</div>
+                        <div className="text-[10px] opacity-90 font-mono">
+                          Sesi 1: {splitConfig.s1Start}-{splitConfig.s1End} · Sesi 2: {splitConfig.s2Start}-{splitConfig.s2End}
+                        </div>
+                      </button>
+                    );
+                  })()}
                   <button
                     type="button"
                     onClick={() => {

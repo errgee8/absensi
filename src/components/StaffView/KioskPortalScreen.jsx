@@ -237,7 +237,7 @@ export default function KioskPortalScreen({
       getMyRoster(staff.id)
         .then((res) => {
           const entry = res?.myDays?.[todayYMD] || null;
-          setTodayRosterEntry(entry);
+          setTodayRosterEntry(entry ? { ...entry, splitConfig: res?.splitConfig || null } : null);
           const myIds = [staff.id, staff.uuid, staff.legacy_code].filter(Boolean).map(String);
           const pendingSwaps = (res?.swaps || []).filter(
             (sw) =>
@@ -517,6 +517,35 @@ export default function KioskPortalScreen({
       todayRosterEntry.startTime
     );
     if (isScheduledWork) {
+      const isSplitToday = Boolean(
+        todayRosterEntry.isSplit ||
+        todayRosterEntry.scheduleId === 'cs_split' ||
+        String(todayRosterEntry.label || '').toUpperCase().startsWith('SPLIT')
+      );
+      if (isSplitToday) {
+        const scfg = todayRosterEntry.splitConfig || {};
+        const s1s = todayRosterEntry.splitSessions?.[0]?.start || scfg.s1Start || '10:00';
+        const s1e = todayRosterEntry.splitSessions?.[0]?.end || scfg.s1End || '15:00';
+        const s2s = todayRosterEntry.splitSessions?.[1]?.start || scfg.s2Start || '22:00';
+        const s2e = todayRosterEntry.splitSessions?.[1]?.end || scfg.s2End || '03:00';
+        let witaH = 10;
+        try {
+          const hStr = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Makassar', hour: '2-digit', hour12: false }).format(getAppNow());
+          const p = parseInt(hStr, 10);
+          if (!Number.isNaN(p)) witaH = p === 24 ? 0 : p;
+        } catch {}
+        const isSess2 = witaH >= 17 || witaH < 7;
+        onTriggerCamera('checkin', {
+          id: 'cs_split',
+          isSplit: true,
+          name: isSess2 ? 'SPLIT Sesi 2' : 'SPLIT Sesi 1',
+          start_time: isSess2 ? s2s : s1s,
+          end_time: isSess2 ? s2e : s1e,
+          shift_number: isSess2 ? 2 : 1,
+          floor: todayRosterEntry.floor || ''
+        });
+        return;
+      }
       const matched = availableSchedules.find(
         (s) =>
           (todayRosterEntry.scheduleId && String(s.id) === String(todayRosterEntry.scheduleId)) ||

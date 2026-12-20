@@ -759,6 +759,45 @@ export default function MasterSettingsTab({ adminAuth }) {
                 <SettingRow title="Wajib Foto Bukti Lembur" description="Staf wajib melampirkan foto datang & pulang saat mengajukan lembur.">
                   <Toggle checked={settings.enable_overtime_photo_proof !== false} onChange={(v) => updateField('enable_overtime_photo_proof', v)} />
                 </SettingRow>
+                <SettingRow
+                  title="Jadwal Split Shift (Cleaning Service)"
+                  description="Jam masuk & pulang 2 sesi dalam 1 hari untuk opsi SPLIT Cleaning Service."
+                >
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <div className="flex items-center gap-1 bg-[#FAF9F6] border border-[#DFDDD4] rounded-md px-2 py-1">
+                      <span className="text-[10.5px] font-bold text-[#71716A]">Sesi 1:</span>
+                      <input
+                        type="time"
+                        value={settings.cs_split_session1_start || '10:00'}
+                        onChange={(e) => updateField('cs_split_session1_start', e.target.value)}
+                        className="font-mono font-semibold bg-transparent focus:outline-none"
+                      />
+                      <span>–</span>
+                      <input
+                        type="time"
+                        value={settings.cs_split_session1_end || '15:00'}
+                        onChange={(e) => updateField('cs_split_session1_end', e.target.value)}
+                        className="font-mono font-semibold bg-transparent focus:outline-none"
+                      />
+                    </div>
+                    <div className="flex items-center gap-1 bg-[#FAF9F6] border border-[#DFDDD4] rounded-md px-2 py-1">
+                      <span className="text-[10.5px] font-bold text-[#71716A]">Sesi 2:</span>
+                      <input
+                        type="time"
+                        value={settings.cs_split_session2_start || '22:00'}
+                        onChange={(e) => updateField('cs_split_session2_start', e.target.value)}
+                        className="font-mono font-semibold bg-transparent focus:outline-none"
+                      />
+                      <span>–</span>
+                      <input
+                        type="time"
+                        value={settings.cs_split_session2_end || '03:00'}
+                        onChange={(e) => updateField('cs_split_session2_end', e.target.value)}
+                        className="font-mono font-semibold bg-transparent focus:outline-none"
+                      />
+                    </div>
+                  </div>
+                </SettingRow>
               </div>
             )}
 
