@@ -2015,6 +2015,7 @@ export async function syncFloorPlanFromRoster({
   stationId = '',
   stationName = '',
   staffPin = '',
+  managerPin = '',
   submittedBy = '',
   asApproved = false
 }) {
@@ -2022,9 +2023,10 @@ export async function syncFloorPlanFromRoster({
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      ...(staffPin ? { 'x-staff-pin': staffPin } : {})
+      ...(staffPin ? { 'x-staff-pin': staffPin } : {}),
+      ...(managerPin ? { 'x-manager-pin': managerPin } : {})
     },
-    body: JSON.stringify({ floor, date, shift, staffId, staffName, stationId, stationName, staffPin, submittedBy, asApproved })
+    body: JSON.stringify({ floor, date, shift, staffId, staffName, stationId, stationName, staffPin, pin: managerPin || undefined, submittedBy, asApproved })
   });
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || 'Gagal menyimpan station ke denah');

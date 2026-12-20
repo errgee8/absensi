@@ -23,6 +23,7 @@ import {
   reviewRosterSwap,
   getRosterAudit,
   getFloorPlanAssignments,
+  syncFloorPlanFromRoster,
   triggerShiftReminders,
   getAdminStaffList,
   isLuckyCatServer,
@@ -109,6 +110,7 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
   });
   const [briefingData, setBriefingData] = useState(null);
   const [briefingStationMap, setBriefingStationMap] = useState({});
+  const [weekStationAssignments, setWeekStationAssignments] = useState([]);
   const [briefingLoading, setBriefingLoading] = useState(false);
   const [pendingApprovals, setPendingApprovals] = useState([]);
   const [manualShiftTarget, setManualShiftTarget] = useState(null);
@@ -131,12 +133,14 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
     }
     try {
       const weekEnd = addDaysYMD(weekStart, 6);
-      const [rosterRes, allStaff, pendingList, weekAuditRes] = await Promise.all([
+      const [rosterRes, allStaff, pendingList, weekAuditRes, weekStations] = await Promise.all([
         getRosterWeek(weekStart),
         getAdminStaffList().catch(() => []),
         getPendingRosterApprovals().catch(() => []),
-        getRosterAudit({ startDate: weekStart, endDate: weekEnd }).catch(() => null)
+        getRosterAudit({ startDate: weekStart, endDate: weekEnd }).catch(() => null),
+        getFloorPlanAssignments({ startDate: weekStart, endDate: weekEnd, includePending: true }).catch(() => [])
       ]);
+      setWeekStationAssignments(Array.isArray(weekStations) ? weekStations : []);
       const pendingArr = Array.isArray(pendingList) ? pendingList : [];
       const activeStaff = (Array.isArray(allStaff) ? allStaff : []).filter(
         (s) => s.is_active && String(s.name || '').trim().toLowerCase() !== 'testt' && String(s.pin || '').trim() !== '9399'
@@ -1913,6 +1917,122 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
                   </div>
                 </div>
               )}
+
+              {!isOff && isLuckyCatServer(targetSt?.venue, targetSt?.division) && (() => {
+                const effFloorStr = String(cell?.floor || cell?.location || cell?.label || '').toLowerCase();
+                const cellFloor = effFloorStr.includes('1') ? 'lt1' : 'lt3';
+                const effShiftStr = `${cell?.label || ''} ${cell?.startTime || ''}`.toLowerCase();
+                const cellShift = (effShiftStr.includes('2') || effShiftStr.includes('night') || effShiftStr.includes('malam') || effShiftStr.includes('18:') || effShiftStr.includes('19:') || effShiftStr.includes('close')) ? 'night' : 'morning';
+                const currentAssign = weekStationAssignments.find(
+                  (a) =>
+                    a.date === d.date &&
+                    a.floor === cellFloor &&
+                    a.shift === cellShift &&
+                    String(a.staffName || '').trim().toLowerCase() === String(targetSt.name || '').trim().toLowerCase()
+                );
+                const stColors = ['#D4AF37', '#38BDF8', '#22C55E', '#F97316', '#EF4444', '#A855F7'];
+                const maxStations = cellFloor === 'lt1' ? 4 : 6;
+                const stationOptions = Array.from({ length: maxStations }, (_, i) => ({
+                  id: `st_${i + 1}`,
+                  name: `STATION ${i + 1}`,
+                  color: stColors[i % stColors.length]
+                }));
+
+                const handleManagerOverrideStation = async (opt) => {
+                  const mgrPin = (() => { try { return sessionStorage.getItem('manager_pin') || ''; } catch { return ''; } })();
+                  try {
+                    await syncFloorPlanFromRoster({
+                      floor: cellFloor,
+                      date: d.date,
+                      shift: cellShift,
+                      staffId: targetSt.id,
+                      staffName: targetSt.name,
+                      stationId: opt ? opt.id : '',
+                      stationName: opt ? opt.name : '',
+                      managerPin: mgrPin,
+                      submittedBy: 'Manager',
+                      asApproved: true
+                    });
+                    setWeekStationAssignments((prev) => {
+                      const filtered = prev.filter(
+                        (a) =>
+                          !(
+                            a.date === d.date &&
+                            a.floor === cellFloor &&
+                            a.shift === cellShift &&
+                            (String(a.staffName || '').trim().toLowerCase() === String(targetSt.name || '').trim().toLowerCase() ||
+                              (opt && a.stationId === opt.id))
+                          )
+                      );
+                      if (!opt) return filtered;
+                      return [
+                        ...filtered,
+                        {
+                          floor: cellFloor,
+                          date: d.date,
+                          shift: cellShift,
+                          status: 'APPROVED',
+                          stationId: opt.id,
+                          stationName: opt.name,
+                          color: opt.color,
+                          staffId: targetSt.id,
+                          staffName: targetSt.name
+                        }
+                      ];
+                    });
+                    showToast(
+                      opt
+                        ? `Override sukses: ${targetSt.name} → ${opt.name} (${cellFloor.toUpperCase()} • ${d.date})`
+                        : `Station ${targetSt.name} dikosongkan.`,
+                      'success'
+                    );
+                  } catch (err) {
+                    showToast(err.message || 'Gagal override station', 'error');
+                  }
+                };
+
+                return (
+                  <div className="space-y-1.5 pt-2 border-t border-slate-800">
+                    <div className="text-[10px] font-black uppercase tracking-wider text-slate-400">
+                      3. Station Denah — Override Manager ({cellFloor === 'lt1' ? 'Lt. 1' : 'Lt. 3'} • {cellShift === 'night' ? 'Malam' : 'Pagi'})
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => handleManagerOverrideStation(null)}
+                        className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold border cursor-pointer transition ${
+                          !currentAssign
+                            ? 'bg-slate-700 text-white border-slate-400'
+                            : 'bg-[#11151d] text-slate-400 border-slate-700 hover:border-slate-500'
+                        }`}
+                      >
+                        Kosong
+                      </button>
+                      {stationOptions.map((opt) => {
+                        const isSelected = currentAssign?.stationName?.toUpperCase() === opt.name;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => handleManagerOverrideStation(opt)}
+                            className={`px-2.5 py-1.5 rounded-xl text-[11px] font-black border cursor-pointer transition inline-flex items-center gap-1.5 ${
+                              isSelected
+                                ? 'text-slate-950 border-white ring-2 ring-white/40'
+                                : 'bg-[#11151d] text-slate-200 border-slate-700 hover:border-slate-400'
+                            }`}
+                            style={isSelected ? { background: opt.color } : undefined}
+                          >
+                            {!isSelected && (
+                              <span className="w-2.5 h-2.5 rounded-full" style={{ background: opt.color }} />
+                            )}
+                            <span>{opt.name}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })()}
 
               <button
                 type="button"

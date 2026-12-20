@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { X, Map as MapIcon, Send, CheckCircle2, Clock, Sparkles, Users } from 'lucide-react';
-import { getPublicFloorPlan, submitFloorPlan, getRosterWeek, getStaffList } from '../../utils/api';
+import { getPublicFloorPlan, submitFloorPlan, getRosterWeek, getStaffList, isLuckyCatServer } from '../../utils/api';
 import { getOperationalDateYMD } from '../../utils/time';
 import {
   FLOOR_CONFIGS,
@@ -66,9 +66,7 @@ export default function StaffFloorPlanModal({
           const entriesByStaff = rosterRes.entriesByStaff || {};
           allStaff.forEach((st) => {
             if (st.is_active === 0) return;
-            if (String(st.venue || '').toLowerCase().includes('jp')) return;
-            const divLow = String(st.division || '').toLowerCase();
-            if (!divLow.includes('server') && !divLow.includes('floor') && !divLow.includes('captain')) return;
+            if (!isLuckyCatServer(st.venue, st.division)) return;
             const cell = entriesByStaff[String(st.id)]?.[selectedDate] || (st.uuid ? entriesByStaff[String(st.uuid)]?.[selectedDate] : null);
             if (!cell) return;
             const labelLow = String(cell.shift_label || cell.shiftLabel || cell.label || '').toLowerCase();

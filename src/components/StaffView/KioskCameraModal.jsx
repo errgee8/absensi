@@ -2,7 +2,7 @@ import React, { useRef, useState, useEffect } from 'react';
 import { Camera, X, CheckCircle2, AlertCircle, RefreshCw, Smartphone, Loader2, SwitchCamera, Upload, AlertTriangle, Sparkles } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { captureAndWatermark, watermarkFile } from '../../utils/watermark';
-import { checkIn, checkOut, startBreak, endBreak, getBreakAuthConfig, getMyFloorPlanStation } from '../../utils/api';
+import { checkIn, checkOut, startBreak, endBreak, getBreakAuthConfig, getMyFloorPlanStation, isLuckyCatServer } from '../../utils/api';
 import { isWithinGeofence, calculateDistanceMeters } from '../../utils/distance';
 import { getAppNow, getOperationalDateYMD } from '../../utils/time';
 import { enqueueOfflineAction } from '../../utils/offlineQueue';
@@ -378,7 +378,7 @@ export default function KioskCameraModal({
       lastResponseRef.current = res;
       const piketNote = String(confirmedShift?.rosterNote || '').trim();
       let stationLabel = '';
-      if (actionType === 'checkin' && staff?.name) {
+      if (actionType === 'checkin' && staff?.name && isLuckyCatServer(staff?.venue, staff?.division)) {
         try {
           const stRes = await getMyFloorPlanStation({
             staffId: staff.id,

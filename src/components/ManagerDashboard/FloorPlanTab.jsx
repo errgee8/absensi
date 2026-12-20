@@ -15,7 +15,7 @@ import {
   Sparkles,
   Clock
 } from 'lucide-react';
-import { getFloorPlan, saveFloorPlan, approveFloorPlan, getRosterWeek } from '../../utils/api';
+import { getFloorPlan, saveFloorPlan, approveFloorPlan, getRosterWeek, isLuckyCatServer } from '../../utils/api';
 import { getOperationalDateYMD } from '../../utils/time';
 import {
   FLOOR_CONFIGS,
@@ -51,7 +51,7 @@ export default function FloorPlanTab({ adminAuth, staffList = [], isReadOnly = f
   const lcStaff = useMemo(
     () =>
       (staffList || [])
-        .filter((s) => s.is_active !== 0 && !String(s.venue || '').toLowerCase().includes('jp'))
+        .filter((s) => s.is_active !== 0 && isLuckyCatServer(s.venue, s.division))
         .sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''))),
     [staffList]
   );
@@ -88,8 +88,6 @@ export default function FloorPlanTab({ adminAuth, staffList = [], isReadOnly = f
         let excluded = 0;
 
         lcStaff.forEach((st) => {
-          const divLow = String(st.division || '').toLowerCase();
-          if (!divLow.includes('server') && !divLow.includes('floor') && !divLow.includes('captain')) return;
           const cell = entriesByStaff[String(st.id)]?.[selectedDate] || (st.uuid ? entriesByStaff[String(st.uuid)]?.[selectedDate] : null);
           if (!cell) return;
           const labelLow = String(cell.shift_label || cell.shiftLabel || cell.label || '').toLowerCase();

@@ -31,7 +31,7 @@ import {
   Lightbulb,
   MapPin
 } from 'lucide-react';
-import { getBreakAuthCode } from '../../utils/api';
+import { getBreakAuthCode, isLuckyCatServer } from '../../utils/api';
 import {
   getAppNow,
   getOperationalDateYMD,
@@ -1228,7 +1228,7 @@ export default function KioskPortalScreen({
             </button>
           )}
 
-          {onOpenFloorPlan && !String(staff?.venue || '').toLowerCase().includes('jp') && (
+          {onOpenFloorPlan && isLuckyCatServer(staff?.venue, staff?.division) && (
             <button
               type="button"
               onClick={onOpenFloorPlan}

@@ -1614,7 +1614,7 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                   </div>
                 )}
 
-                {cell && !cell.isOff && !String(staff?.venue || '').toLowerCase().includes('jp') && (() => {
+                {cell && !cell.isOff && isLuckyCatServer(targetSt?.venue, targetSt?.division) && (() => {
                   const cellFloor = normalizeFloorKey(cell.floor || cell.location || cell.label || '');
                   const cellShift = normalizeShiftBucket(`${cell.label || ''} ${cell.startTime || ''}`);
                   const currentAssign = stationAssignments.find(
