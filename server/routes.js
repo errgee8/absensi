@@ -11814,13 +11814,15 @@ router.post('/admin/master-settings', async (req, res) => {
 
 router.get('/floor-plan', requireManager, async (req, res) => {
   try {
+    const floorParam = String(req.query?.floor || 'lt3').toLowerCase();
+    const settingKey = floorParam === 'lt1' ? 'floor_plan_lt1' : 'floor_plan_lt3';
     let saved = null;
     if (isSupabaseConfigured && supabase) {
       try {
         const { data } = await supabase
           .from('app_settings')
           .select('value')
-          .eq('key', 'floor_plan_lt3')
+          .eq('key', settingKey)
           .maybeSingle();
         if (data?.value) {
           saved = typeof data.value === 'string' ? JSON.parse(data.value) : data.value;
@@ -11829,7 +11831,7 @@ router.get('/floor-plan', requireManager, async (req, res) => {
     }
     if (!saved) {
       try {
-        const local = getSetting('floor_plan_lt3');
+        const local = getSetting(settingKey);
         if (local) saved = typeof local === 'string' ? JSON.parse(local) : local;
       } catch {}
     }
@@ -11846,19 +11848,22 @@ router.put('/floor-plan', requireManager, async (req, res) => {
     if (!auth.authorized || auth.role === 'VIEW_ONLY') {
       return res.status(403).json({ error: 'Akses ditolak: Anda tidak memiliki izin mengubah denah.' });
     }
+    const floorParam = String(req.query?.floor || req.body?.floor || 'lt3').toLowerCase();
+    const settingKey = floorParam === 'lt1' ? 'floor_plan_lt1' : 'floor_plan_lt3';
     const payload = {
       ...(req.body?.floorPlan || {}),
+      floor: floorParam === 'lt1' ? 'lt1' : 'lt3',
       updatedAt: new Date().toISOString(),
       updatedBy: auth.reviewerName || 'Manager'
     };
-    try { setSetting('floor_plan_lt3', JSON.stringify(payload)); } catch {}
+    try { setSetting(settingKey, JSON.stringify(payload)); } catch {}
     if (isSupabaseConfigured && supabase) {
       const { error } = await supabase
         .from('app_settings')
-        .upsert({ key: 'floor_plan_lt3', value: JSON.stringify(payload) }, { onConflict: 'key' });
+        .upsert({ key: settingKey, value: JSON.stringify(payload) }, { onConflict: 'key' });
       if (error) throw error;
     }
-    broadcastEvent('FLOOR_PLAN_UPDATE', { updatedAt: payload.updatedAt });
+    broadcastEvent('FLOOR_PLAN_UPDATE', { floor: payload.floor, updatedAt: payload.updatedAt });
     res.json({ success: true, floorPlan: payload });
   } catch (err) {
     res.status(500).json({ error: 'Gagal menyimpan denah: ' + err.message });

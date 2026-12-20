@@ -6,7 +6,7 @@ import { showToast } from '../Common/Toast';
 const SVG_W = 1200;
 const SVG_H = 620;
 
-const FLOOR_NODES = [
+const LT3_NODES = [
   // Top-left vertical billiard tables
   { id: 'table_12', label: 'Table 12', kind: 'TABLE', x: 74, y: 105, w: 56, h: 108 },
   { id: 'table_11', label: 'Table 11', kind: 'TABLE', x: 146, y: 105, w: 56, h: 108 },
@@ -42,7 +42,7 @@ const FLOOR_NODES = [
   { id: 'mahjong', label: 'Mahjong', shortLabel: 'MAHJONG', kind: 'ROOM', x: 1088, y: 298, w: 74, h: 122 }
 ];
 
-const DEFAULT_STATIONS = [
+const LT3_DEFAULT_STATIONS = [
   { id: 'st_1', name: 'STATION 1', color: '#D4AF37', x: 245, y: 295, staffName: '', targets: ['table_10', 'table_11', 'table_12', 'table_15', 'table_16'] },
   { id: 'st_2', name: 'STATION 2', color: '#38BDF8', x: 455, y: 295, staffName: '', targets: ['table_7', 'table_8', 'table_9', 'table_13', 'lounge_atas'] },
   { id: 'st_3', name: 'STATION 3', color: '#22C55E', x: 645, y: 325, staffName: '', targets: ['table_6', 'stage', 'lounge_bawah', 'bar'] },
@@ -50,11 +50,63 @@ const DEFAULT_STATIONS = [
   { id: 'st_5', name: 'STATION 5', color: '#EF4444', x: 1018, y: 382, staffName: '', targets: ['vip_1', 'vip_2', 'mahjong'] }
 ];
 
-const STATION_COLORS = ['#D4AF37', '#38BDF8', '#22C55E', '#F97316', '#EF4444', '#A855F7', '#EC4899', '#14B8A6'];
+const LT1_NODES = [
+  // Top-center horizontal billiard tables (2 columns of 3)
+  { id: 'table_12', label: 'Table 12', kind: 'TABLE', x: 384, y: 98, w: 106, h: 48 },
+  { id: 'table_11', label: 'Table 11', kind: 'TABLE', x: 384, y: 162, w: 106, h: 48 },
+  { id: 'table_10', label: 'Table 10', kind: 'TABLE', x: 384, y: 226, w: 106, h: 48 },
+  { id: 'table_9', label: 'Table 9', kind: 'TABLE', x: 644, y: 98, w: 106, h: 48 },
+  { id: 'table_8', label: 'Table 8', kind: 'TABLE', x: 644, y: 162, w: 106, h: 48 },
+  { id: 'table_7', label: 'Table 7', kind: 'TABLE', x: 644, y: 226, w: 106, h: 48 },
 
-const NODE_BY_ID = new Map(
-  FLOOR_NODES.map((n) => [n.id, { ...n, cx: n.x + n.w / 2, cy: n.y + n.h / 2 }])
-);
+  // Top-right Bar
+  { id: 'bar', label: 'Bar', shortLabel: 'BAR', kind: 'AREA', x: 818, y: 172, w: 54, h: 102 },
+
+  // Left Wing VIP Rooms & Bottom-Left Lounge
+  { id: 'vip_2', label: 'VIP 2', kind: 'ROOM', x: 118, y: 256, w: 136, h: 98 },
+  { id: 'vip_1', label: 'VIP 1', kind: 'ROOM', x: 118, y: 364, w: 136, h: 106 },
+  { id: 'lounge', label: 'Lounge', shortLabel: 'LOUNGE', kind: 'AREA', x: 118, y: 496, w: 122, h: 60 },
+
+  // Middle row vertical billiard tables (1, 2, 3, 5, 6)
+  { id: 'table_1', label: 'Table 1', kind: 'TABLE', x: 304, y: 330, w: 56, h: 98 },
+  { id: 'table_2', label: 'Table 2', kind: 'TABLE', x: 412, y: 330, w: 56, h: 98 },
+  { id: 'table_3', label: 'Table 3', kind: 'TABLE', x: 520, y: 330, w: 56, h: 98 },
+  { id: 'table_5', label: 'Table 5', kind: 'TABLE', x: 628, y: 330, w: 56, h: 98 },
+  { id: 'table_6', label: 'Table 6', kind: 'TABLE', x: 736, y: 330, w: 56, h: 98 },
+
+  // Lower-center Kasir, Waiting Area, Emergency Exit & VIP 3
+  { id: 'kasir', label: 'Kasir', shortLabel: 'KASIR', kind: 'AREA', x: 298, y: 446, w: 196, h: 42 },
+  { id: 'waiting_area', label: 'Waiting Area', shortLabel: 'WAITING AREA', kind: 'AREA', x: 660, y: 452, w: 224, h: 104 },
+  { id: 'emergency_exit', label: 'Emergency Exit', shortLabel: 'EMERGENCY EXIT', kind: 'AREA', x: 912, y: 296, w: 168, h: 72 },
+  { id: 'vip_3', label: 'VIP 3', kind: 'ROOM', x: 912, y: 378, w: 168, h: 178 }
+];
+
+const LT1_DEFAULT_STATIONS = [
+  { id: 'st_1', name: 'STATION 1', color: '#D4AF37', x: 567, y: 190, staffName: '', targets: ['table_7', 'table_8', 'table_9', 'table_10', 'table_11', 'table_12', 'bar'] },
+  { id: 'st_2', name: 'STATION 2', color: '#38BDF8', x: 326, y: 292, staffName: '', targets: ['vip_1', 'vip_2', 'table_1', 'table_2', 'table_3'] },
+  { id: 'st_3', name: 'STATION 3', color: '#22C55E', x: 660, y: 432, staffName: '', targets: ['table_3', 'table_5', 'table_6', 'kasir', 'waiting_area', 'vip_3', 'emergency_exit'] }
+];
+
+const FLOOR_CONFIGS = {
+  lt1: {
+    key: 'lt1',
+    label: 'Lt. 1',
+    headerTitle: 'Denah & Map Floor — Lt. 1 LuckyCat Billiard',
+    svgTitle: 'LT. 1 - STATION & AREA PLAN',
+    nodes: LT1_NODES,
+    defaultStations: LT1_DEFAULT_STATIONS
+  },
+  lt3: {
+    key: 'lt3',
+    label: 'Lt. 3',
+    headerTitle: 'Denah & Map Floor — Lt. 3 LuckyCat Billiard',
+    svgTitle: 'LT. 3 - STATION & AREA PLAN',
+    nodes: LT3_NODES,
+    defaultStations: LT3_DEFAULT_STATIONS
+  }
+};
+
+const STATION_COLORS = ['#D4AF37', '#38BDF8', '#22C55E', '#F97316', '#EF4444', '#A855F7', '#EC4899', '#14B8A6'];
 
 function getEdgePoint(sx, sy, node) {
   const dx = node.cx - sx;
@@ -76,8 +128,16 @@ function getEdgePoint(sx, sy, node) {
 export default function FloorPlanTab({ adminAuth, staffList = [], isReadOnly = false }) {
   const svgRef = useRef(null);
   const dragRef = useRef(null);
-  const [stations, setStations] = useState(DEFAULT_STATIONS);
-  const [selectedStationId, setSelectedStationId] = useState('st_1');
+  const [activeFloor, setActiveFloor] = useState('lt3');
+  const floorConfig = FLOOR_CONFIGS[activeFloor] || FLOOR_CONFIGS.lt3;
+  const FLOOR_NODES = floorConfig.nodes;
+  const NODE_BY_ID = useMemo(
+    () => new Map(FLOOR_NODES.map((n) => [n.id, { ...n, cx: n.x + n.w / 2, cy: n.y + n.h / 2 }])),
+    [FLOOR_NODES]
+  );
+
+  const [stations, setStations] = useState(floorConfig.defaultStations);
+  const [selectedStationId, setSelectedStationId] = useState(floorConfig.defaultStations[0].id);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
@@ -93,8 +153,13 @@ export default function FloorPlanTab({ adminAuth, staffList = [], isReadOnly = f
 
   useEffect(() => {
     let mounted = true;
+    const cfg = FLOOR_CONFIGS[activeFloor] || FLOOR_CONFIGS.lt3;
     setLoading(true);
-    getFloorPlan()
+    setDirty(false);
+    setStations(cfg.defaultStations);
+    setSelectedStationId(cfg.defaultStations[0].id);
+    setMeta({ updatedAt: null, updatedBy: null });
+    getFloorPlan(activeFloor)
       .then((fp) => {
         if (!mounted || !fp) return;
         if (Array.isArray(fp.stations) && fp.stations.length > 0) {
@@ -110,7 +175,15 @@ export default function FloorPlanTab({ adminAuth, staffList = [], isReadOnly = f
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [activeFloor]);
+
+  const handleSwitchFloor = (nextFloor) => {
+    if (nextFloor === activeFloor) return;
+    if (dirty && !window.confirm(`Perubahan di ${floorConfig.label} belum disimpan. Pindah lantai tanpa menyimpan?`)) {
+      return;
+    }
+    setActiveFloor(nextFloor);
+  };
 
   const toSvgCoords = (clientX, clientY) => {
     const svg = svgRef.current;
@@ -202,10 +275,10 @@ export default function FloorPlanTab({ adminAuth, staffList = [], isReadOnly = f
 
   const handleResetDefault = () => {
     if (isReadOnly) return;
-    setStations(DEFAULT_STATIONS);
-    setSelectedStationId('st_1');
+    setStations(floorConfig.defaultStations);
+    setSelectedStationId(floorConfig.defaultStations[0].id);
     setDirty(true);
-    showToast('Denah dikembalikan ke posisi default — klik Simpan Denah untuk menyimpan.', 'info');
+    showToast(`Denah ${floorConfig.label} dikembalikan ke posisi default — klik Simpan Denah untuk menyimpan.`, 'info');
   };
 
   const handleSave = async () => {
@@ -213,12 +286,12 @@ export default function FloorPlanTab({ adminAuth, staffList = [], isReadOnly = f
     const pin = adminAuth?.pin || sessionStorage.getItem('manager_pin') || '';
     setSaving(true);
     try {
-      const res = await saveFloorPlan({ stations }, pin);
+      const res = await saveFloorPlan({ stations }, pin, activeFloor);
       setDirty(false);
       if (res?.floorPlan) {
         setMeta({ updatedAt: res.floorPlan.updatedAt, updatedBy: res.floorPlan.updatedBy });
       }
-      showToast('Denah & penugasan Station berhasil disimpan!', 'success');
+      showToast(`Denah & penugasan Station ${floorConfig.label} berhasil disimpan!`, 'success');
     } catch (err) {
       showToast(err.message || 'Gagal menyimpan denah', 'error');
     } finally {
@@ -248,7 +321,25 @@ export default function FloorPlanTab({ adminAuth, staffList = [], isReadOnly = f
             <MapIcon className="w-5 h-5" />
           </div>
           <div>
-            <h3 className="text-base font-black text-[#18181B]">Denah &amp; Map Floor — Lt. 3 LuckyCat Billiard</h3>
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="text-base font-black text-[#18181B]">{floorConfig.headerTitle}</h3>
+              <div className="inline-flex items-center rounded-xl bg-[#F4F3EE] p-0.5 border border-[#E7E5DE]">
+                {['lt1', 'lt3'].map((fk) => (
+                  <button
+                    key={fk}
+                    type="button"
+                    onClick={() => handleSwitchFloor(fk)}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-black cursor-pointer transition ${
+                      activeFloor === fk
+                        ? 'bg-[#18181B] text-amber-400 shadow-xs'
+                        : 'text-[#71716A] hover:text-[#18181B]'
+                    }`}
+                  >
+                    {FLOOR_CONFIGS[fk].label}
+                  </button>
+                ))}
+              </div>
+            </div>
             <p className="text-xs text-[#71716A] mt-0.5 flex flex-wrap items-center gap-3">
               <span className="inline-flex items-center gap-1">
                 <Move className="w-3.5 h-3.5 text-blue-600" />
@@ -300,7 +391,7 @@ export default function FloorPlanTab({ adminAuth, staffList = [], isReadOnly = f
       {/* Interactive Architectural Floor Plan Canvas */}
       <div className="bg-[#11151d] border border-slate-800 rounded-2xl p-3 sm:p-4 shadow-xl overflow-hidden">
         {loading ? (
-          <div className="py-16 text-center text-xs text-slate-400">Memuat denah Lt. 3...</div>
+          <div className="py-16 text-center text-xs text-slate-400">Memuat denah {floorConfig.label}...</div>
         ) : (
           <div className="w-full overflow-x-auto">
             <svg
@@ -348,36 +439,69 @@ export default function FloorPlanTab({ adminAuth, staffList = [], isReadOnly = f
 
               {/* Title Header */}
               <text x={SVG_W / 2} y="34" textAnchor="middle" fill="#E6C67A" fontSize="22" fontWeight="900" letterSpacing="2">
-                LT. 3 - STATION &amp; AREA PLAN
+                {floorConfig.svgTitle}
               </text>
               <text x={SVG_W / 2} y="54" textAnchor="middle" fill="#94A3B8" fontSize="11" fontWeight="700" letterSpacing="1.5">
                 OPERATIONAL STATION &amp; FLOOR COVERAGE • LUCKYCAT BILLIARD
               </text>
 
-              {/* Fixed Architectural Outer Walls */}
-              <path
-                d="M 52 74 L 1172 74 L 1172 560 L 1005 560 L 1005 520 L 908 520 L 908 560 L 700 560 L 700 478 L 52 478 Z"
-                fill="#161C24"
-                stroke="#E5E0D0"
-                strokeWidth="5"
-              />
-              {/* Internal Structural Walls (VIP, Mahjong, Kasir, Lifts, Lounge Dividers) */}
-              <line x1="1014" y1="74" x2="1014" y2="232" stroke="#E5E0D0" strokeWidth="3.5" />
-              <line x1="1090" y1="74" x2="1090" y2="232" stroke="#E5E0D0" strokeWidth="3.5" />
-              <line x1="1014" y1="232" x2="1172" y2="232" stroke="#E5E0D0" strokeWidth="3.5" />
-              <line x1="1084" y1="292" x2="1172" y2="292" stroke="#E5E0D0" strokeWidth="3.5" />
-              <line x1="1084" y1="292" x2="1084" y2="428" stroke="#E5E0D0" strokeWidth="3.5" />
-              <line x1="1084" y1="428" x2="1172" y2="428" stroke="#E5E0D0" strokeWidth="3.5" />
-              <line x1="890" y1="272" x2="1014" y2="272" stroke="#E5E0D0" strokeWidth="3" />
-              <line x1="890" y1="332" x2="1014" y2="332" stroke="#E5E0D0" strokeWidth="3" />
+              {activeFloor === 'lt1' ? (
+                <>
+                  {/* Lt. 1 Outer Walls */}
+                  <rect x="110" y="74" width="980" height="492" fill="#161C24" stroke="#E5E0D0" strokeWidth="5" />
+                  {/* Lt. 1 Internal Structural Walls */}
+                  <line x1="344" y1="74" x2="344" y2="250" stroke="#E5E0D0" strokeWidth="3.5" />
+                  <line x1="110" y1="250" x2="344" y2="250" stroke="#E5E0D0" strokeWidth="3.5" />
+                  <line x1="110" y1="358" x2="262" y2="358" stroke="#E5E0D0" strokeWidth="3.5" />
+                  <line x1="262" y1="250" x2="262" y2="480" stroke="#E5E0D0" strokeWidth="3.5" />
+                  <line x1="110" y1="480" x2="600" y2="480" stroke="#E5E0D0" strokeWidth="3.5" />
+                  <line x1="904" y1="74" x2="904" y2="566" stroke="#E5E0D0" strokeWidth="3.5" />
+                  <line x1="904" y1="290" x2="1090" y2="290" stroke="#E5E0D0" strokeWidth="3.5" />
+                  <line x1="904" y1="372" x2="1090" y2="372" stroke="#E5E0D0" strokeWidth="3.5" />
 
-              {/* Fixed Lifts (Non-assignable architectural landmarks) */}
-              <g>
-                <rect x="738" y="505" width="94" height="48" rx="4" fill="#1C232E" stroke="#94A3B8" strokeWidth="2" />
-                <text x="785" y="534" textAnchor="middle" fill="#CBD5E1" fontSize="13" fontWeight="800">LIFT</text>
-                <rect x="1030" y="492" width="76" height="58" rx="4" fill="#1C232E" stroke="#94A3B8" strokeWidth="2" />
-                <text x="1068" y="526" textAnchor="middle" fill="#CBD5E1" fontSize="13" fontWeight="800">LIFT</text>
-              </g>
+                  {/* Fixed Non-Assignable Architectural Landmarks (Storage, Kitchen, Lift 1 & 2) */}
+                  <g>
+                    <rect x="118" y="82" width="218" height="160" rx="4" fill="#1A2029" stroke="#475569" strokeWidth="1.5" strokeDasharray="4 3" />
+                    <text x="227" y="168" textAnchor="middle" fill="#CBD5E1" fontSize="14" fontWeight="800">STORAGE</text>
+
+                    <rect x="912" y="82" width="168" height="200" rx="4" fill="#1A2029" stroke="#475569" strokeWidth="1.5" strokeDasharray="4 3" />
+                    <text x="996" y="186" textAnchor="middle" fill="#CBD5E1" fontSize="14" fontWeight="800">KITCHEN</text>
+
+                    <rect x="256" y="502" width="76" height="54" rx="4" fill="#1C232E" stroke="#94A3B8" strokeWidth="2" />
+                    <text x="294" y="534" textAnchor="middle" fill="#CBD5E1" fontSize="12" fontWeight="800">LIFT 1</text>
+
+                    <rect x="500" y="502" width="76" height="54" rx="4" fill="#1C232E" stroke="#94A3B8" strokeWidth="2" />
+                    <text x="538" y="534" textAnchor="middle" fill="#CBD5E1" fontSize="12" fontWeight="800">LIFT 2</text>
+                  </g>
+                </>
+              ) : (
+                <>
+                  {/* Lt. 3 Fixed Architectural Outer Walls */}
+                  <path
+                    d="M 52 74 L 1172 74 L 1172 560 L 1005 560 L 1005 520 L 908 520 L 908 560 L 700 560 L 700 478 L 52 478 Z"
+                    fill="#161C24"
+                    stroke="#E5E0D0"
+                    strokeWidth="5"
+                  />
+                  {/* Internal Structural Walls (VIP, Mahjong, Kasir, Lifts, Lounge Dividers) */}
+                  <line x1="1014" y1="74" x2="1014" y2="232" stroke="#E5E0D0" strokeWidth="3.5" />
+                  <line x1="1090" y1="74" x2="1090" y2="232" stroke="#E5E0D0" strokeWidth="3.5" />
+                  <line x1="1014" y1="232" x2="1172" y2="232" stroke="#E5E0D0" strokeWidth="3.5" />
+                  <line x1="1084" y1="292" x2="1172" y2="292" stroke="#E5E0D0" strokeWidth="3.5" />
+                  <line x1="1084" y1="292" x2="1084" y2="428" stroke="#E5E0D0" strokeWidth="3.5" />
+                  <line x1="1084" y1="428" x2="1172" y2="428" stroke="#E5E0D0" strokeWidth="3.5" />
+                  <line x1="890" y1="272" x2="1014" y2="272" stroke="#E5E0D0" strokeWidth="3" />
+                  <line x1="890" y1="332" x2="1014" y2="332" stroke="#E5E0D0" strokeWidth="3" />
+
+                  {/* Fixed Lifts (Non-assignable architectural landmarks) */}
+                  <g>
+                    <rect x="738" y="505" width="94" height="48" rx="4" fill="#1C232E" stroke="#94A3B8" strokeWidth="2" />
+                    <text x="785" y="534" textAnchor="middle" fill="#CBD5E1" fontSize="13" fontWeight="800">LIFT</text>
+                    <rect x="1030" y="492" width="76" height="58" rx="4" fill="#1C232E" stroke="#94A3B8" strokeWidth="2" />
+                    <text x="1068" y="526" textAnchor="middle" fill="#CBD5E1" fontSize="13" fontWeight="800">LIFT</text>
+                  </g>
+                </>
+              )}
 
               {/* Fixed Clickable Tables & Areas */}
               {FLOOR_NODES.map((node) => {

@@ -1930,18 +1930,18 @@ export async function saveMasterSettings(settings, pin) {
   return data;
 }
 
-export async function getFloorPlan() {
-  const res = await fetchWithTimeout(`${API_BASE}/floor-plan`);
+export async function getFloorPlan(floor = 'lt3') {
+  const res = await fetchWithTimeout(`${API_BASE}/floor-plan?floor=${encodeURIComponent(floor)}`);
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || 'Gagal memuat denah floor');
   return data.floorPlan || null;
 }
 
-export async function saveFloorPlan(floorPlan, pin) {
-  const res = await fetchWithTimeout(`${API_BASE}/floor-plan`, {
+export async function saveFloorPlan(floorPlan, pin, floor = 'lt3') {
+  const res = await fetchWithTimeout(`${API_BASE}/floor-plan?floor=${encodeURIComponent(floor)}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json', ...(pin ? { 'x-manager-pin': pin } : {}) },
-    body: JSON.stringify({ floorPlan, pin })
+    body: JSON.stringify({ floorPlan, floor, pin })
   });
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || 'Gagal menyimpan denah floor');
