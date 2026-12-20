@@ -6496,11 +6496,17 @@ router.get('/points', async (req, res) => {
     const normalized = (allPoints || []).map((p) => {
       const isWhistleblower = (p.reason && p.reason.includes('[Apresiasi Whistleblower]')) ||
                               (p.cycle_label && p.cycle_label.includes('Apresiasi'));
-      const pointType = isWhistleblower ? 'PLUS' : (p.point_type || p.type || 'MINUS');
+      const rawPtType = String(p.point_type || '').trim().toUpperCase();
+      const rawLegacyType = String(p.type || '').trim().toUpperCase();
+      const resolvedType = rawPtType || rawLegacyType || (isWhistleblower ? 'PLUS' : 'MINUS');
+      const isPlusResolved = isWhistleblower
+        ? (rawPtType === 'MINUS' || rawPtType === 'VIOLATION' ? false : true)
+        : (resolvedType === 'PLUS' || resolvedType === 'REWARD' || resolvedType === 'BONUS' || resolvedType === 'MERIT');
+      const pointType = isPlusResolved ? 'PLUS' : (resolvedType === 'VIOLATION' ? 'VIOLATION' : 'MINUS');
       const cInfo = p.created_at ? getPointCycleInfo(p.created_at) : (p.cycle_key ? getPointCycleFromKey(p.cycle_key) : currentCycle);
       return {
         ...p,
-        points: Number(p.points || 0),
+        points: Math.abs(Number(p.points || 0)),
         point_type: pointType,
         type: pointType,
         cycle_key: cInfo.cycleKey,
@@ -6532,7 +6538,8 @@ router.get('/points', async (req, res) => {
       ? staffScopedPoints
           .filter((p) => p.cycle_key === currentCycle.cycleKey)
           .reduce((sum, p) => {
-            const isPlus = p.point_type === 'PLUS' || p.type === 'PLUS';
+            const t = String(p.point_type || p.type || '').trim().toUpperCase();
+            const isPlus = t === 'PLUS' || t === 'REWARD' || t === 'BONUS' || t === 'MERIT';
             const pts = Math.abs(Number(p.points || 0));
             return isPlus ? sum + pts : sum - pts;
           }, 0)
@@ -6605,7 +6612,8 @@ router.get('/points', async (req, res) => {
         });
       }
       const entry = summaryMap.get(matchedKey);
-      const isPlus = p.point_type === 'PLUS' || p.type === 'PLUS';
+      const t = String(p.point_type || p.type || '').trim().toUpperCase();
+      const isPlus = t === 'PLUS' || t === 'REWARD' || t === 'BONUS' || t === 'MERIT';
       const pts = Math.abs(Number(p.points || 0));
       if (isPlus) {
         entry.plus_points = Math.round(((entry.plus_points || 0) + pts) * 100) / 100;
@@ -6657,7 +6665,7 @@ router.get('/points', async (req, res) => {
 });
 
 router.post('/points', async (req, res) => {
-  const { pin, staffId, staffIds, points, pointType, reason, proofPhotoBase64, proofPhoto } = req.body || {};
+  const { pin, staffId, staffIds, points, pointType, point_type, reason, proofPhotoBase64, proofPhoto } = req.body || {};
 
   const auth = await verifyManagementAuth(pin);
   if (!auth.authorized) {
@@ -6684,7 +6692,9 @@ router.post('/points', async (req, res) => {
     return res.status(400).json({ error: 'Alasan pemberian poin wajib diisi.' });
   }
 
-  const isPlusMode = pointType === 'PLUS' || (pointType !== 'VIOLATION' && String(points).startsWith('+'));
+  const rawReqType = String(pointType || point_type || '').trim().toUpperCase();
+  const isExplicitMinus = rawReqType === 'MINUS' || rawReqType === 'VIOLATION' || rawReqType === 'DEMERIT' || rawReqType === 'PENALTY' || numericPoints < 0;
+  const isPlusMode = !isExplicitMinus && (rawReqType === 'PLUS' || rawReqType === 'REWARD' || rawReqType === 'BONUS' || String(points).trim().startsWith('+'));
   const cleanPointType = isPlusMode ? 'PLUS' : 'VIOLATION';
 
   // Handle optional violation proof photo
@@ -9858,19 +9868,36 @@ router.patch('/points/:id', async (req, res) => {
     if (isSupabaseConfigured && supabase) {
       const { data, error } = await supabase
         .from('staff_points')
-        .update({ point_type: nextType, points: rawVal, reason: nextReason })
+        .update({ point_type: nextType, type: nextType, points: rawVal, reason: nextReason })
         .eq('id', id)
         .select('*')
         .maybeSingle();
       if (!error && data) updated = data;
+      if (error) {
+        const { data: fallbackData } = await supabase
+          .from('staff_points')
+          .update({ point_type: nextType, points: rawVal, reason: nextReason })
+          .eq('id', id)
+          .select('*')
+          .maybeSingle();
+        if (fallbackData) updated = fallbackData;
+      }
     }
     try {
-      db.prepare('UPDATE staff_points SET point_type = ?, points = ?, reason = ? WHERE id = ?')
-        .run(nextType, rawVal, nextReason, id);
+      db.prepare('UPDATE staff_points SET point_type = ?, type = ?, points = ?, reason = ? WHERE id = ?')
+        .run(nextType, nextType, rawVal, nextReason, id);
       if (!updated) {
         updated = db.prepare('SELECT * FROM staff_points WHERE id = ?').get(id);
       }
-    } catch {}
+    } catch {
+      try {
+        db.prepare('UPDATE staff_points SET point_type = ?, points = ?, reason = ? WHERE id = ?')
+          .run(nextType, rawVal, nextReason, id);
+        if (!updated) {
+          updated = db.prepare('SELECT * FROM staff_points WHERE id = ?').get(id);
+        }
+      } catch {}
+    }
 
     if (!updated) return res.status(404).json({ error: 'Catatan poin tidak ditemukan.' });
     broadcastEvent('POINTS_UPDATE', { action: 'OVERRIDE', pointId: id });

@@ -1,4 +1,5 @@
 import React, { useMemo, useState, useEffect } from 'react';
+import { getSignedPointValue } from '../../utils/pointsHelper';
 import { Search, Plus, History, Edit3 } from 'lucide-react';
 import {
   getStaffList,
@@ -169,11 +170,7 @@ export default function ManagerStaffDirectoryView({
             String(p.staff_uuid || '') === idStr ||
             (uuidStr && (String(p.staff_id) === uuidStr || String(p.staff_uuid || '') === uuidStr))
         )
-        .reduce((acc, p) => {
-          const val = Number(p.points) || 0;
-          const signed = String(p.point_type || '').toUpperCase() === 'VIOLATION' ? -Math.abs(val) : val;
-          return acc + signed;
-        }, 0);
+        .reduce((acc, p) => acc + getSignedPointValue(p), 0);
 
       const streak = streaksMap[idStr]?.current_streak ?? streaksMap[uuidStr]?.current_streak ?? 0;
 

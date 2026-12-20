@@ -65,6 +65,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
   const [persistedUi] = useState(() => readManagerUiState(isReadOnly, isStrictViewOnly));
   const [activeTab, setActiveTab] = useState(persistedUi.activeTab);
   const [staffHubTab, setStaffHubTab] = useState(persistedUi.staffHubTab);
+  const [staffManageSubTab, setStaffManageSubTab] = useState('LIST');
   const [rosterHubTab, setRosterHubTab] = useState(persistedUi.rosterHubTab);
   const [auditHubTab, setAuditHubTab] = useState(persistedUi.auditHubTab);
   const [settingsHubTab, setSettingsHubTab] = useState(persistedUi.settingsHubTab);
@@ -1564,7 +1565,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                   {/* Tab: STAFF hub (Direktori | Kelola Staf | Jejak & Audit) */}
                   {visitedTabs.has('STAFF') && (
                     <div className={activeTab === 'STAFF' ? 'space-y-4 block' : 'hidden'}>
-                      <div className="flex flex-wrap items-center gap-2">
+                      <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 flex-nowrap sm:flex-wrap">
                         <button
                           type="button"
                           onClick={() => setStaffHubTab('DIRECTORY')}
@@ -1573,13 +1574,11 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                           Direktori Staf
                         </button>
                         {!isReadOnly && (
-                          <button
-                            type="button"
-                            onClick={() => setStaffHubTab('MANAGE')}
-                            className={`px-3.5 py-2 rounded-xl text-xs font-black transition cursor-pointer ${staffHubTab === 'MANAGE' ? 'bg-[#18181B] text-white shadow-md' : 'bg-white border border-[#E6E8EC] text-[#3D434D] hover:border-[#18181B]/50'}`}
-                          >
-                            Kelola Staf & PIN
-                          </button>
+                          <>
+                            <button type="button" onClick={() => { setStaffHubTab('MANAGE'); setStaffManageSubTab('LIST'); }} className={`px-3.5 py-2 rounded-xl text-xs font-black transition cursor-pointer whitespace-nowrap shrink-0 ${staffHubTab === 'MANAGE' && staffManageSubTab === 'LIST' ? 'bg-[#18181B] text-white shadow-md' : 'bg-white border border-[#E6E8EC] text-[#3D434D] hover:border-[#18181B]/50'}`}>Daftar &amp; PIN</button>
+                            <button type="button" onClick={() => { setStaffHubTab('MANAGE'); setStaffManageSubTab('CAPTAINS'); }} className={`px-3.5 py-2 rounded-xl text-xs font-black transition cursor-pointer whitespace-nowrap shrink-0 ${staffHubTab === 'MANAGE' && staffManageSubTab === 'CAPTAINS' ? 'bg-[#18181B] text-white shadow-md' : 'bg-white border border-[#E6E8EC] text-[#3D434D] hover:border-[#18181B]/50'}`}>Hak Captain</button>
+                            <button type="button" onClick={() => { setStaffHubTab('MANAGE'); setStaffManageSubTab('BIODATA'); }} className={`px-3.5 py-2 rounded-xl text-xs font-black transition cursor-pointer whitespace-nowrap shrink-0 ${staffHubTab === 'MANAGE' && staffManageSubTab === 'BIODATA' ? 'bg-[#18181B] text-white shadow-md' : 'bg-white border border-[#E6E8EC] text-[#3D434D] hover:border-[#18181B]/50'}`}>Data Diri</button>
+                          </>
                         )}
                         <button
                           type="button"
@@ -1602,6 +1601,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                         <StaffManagementTab
                           adminAuth={adminAuth}
                           globalVenue={venue}
+                          controlledSubTab={staffManageSubTab}
                           onOpenStaffTrail={handleOpenStaffTrail}
                           onStaffUpdated={() => {
                             loadData();

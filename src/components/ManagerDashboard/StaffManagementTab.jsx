@@ -46,9 +46,11 @@ import {
 import { showToast } from '../Common/Toast';
 import { formatWitaDateTime, formatWitaDateOnly, formatWitaTimeOnly, formatDuration } from '../../utils/time';
 
-export default function StaffManagementTab({ onStaffUpdated, adminAuth, globalVenue = 'ALL', onOpenStaffTrail }) {
+export default function StaffManagementTab({ onStaffUpdated, adminAuth, globalVenue = 'ALL', onOpenStaffTrail, controlledSubTab = null }) {
   const [staffRoster, setStaffRoster] = useState([]);
-  const [staffSubTab, setStaffSubTab] = useState('LIST'); // 'LIST' | 'CAPTAINS'
+  const [internalSubTab, setInternalSubTab] = useState('LIST');
+  const staffSubTab = controlledSubTab || internalSubTab;
+  const setStaffSubTab = setInternalSubTab;
   const [captainIds, setCaptainIds] = useState([]);
   const [biodataMap, setBiodataMap] = useState({});
   const [savingCaptainId, setSavingCaptainId] = useState(null);
@@ -442,7 +444,7 @@ export default function StaffManagementTab({ onStaffUpdated, adminAuth, globalVe
         </button>
       </div>
 
-      {/* Sub-Tab Switcher: Daftar Staff vs Hak Captain Roster */}
+      {!controlledSubTab && (
       <div className="flex flex-wrap items-center gap-2 bg-[#161b24] p-1.5 rounded-2xl border border-slate-800 w-fit">
         <button
           onClick={() => setStaffSubTab('LIST')}
@@ -488,6 +490,7 @@ export default function StaffManagementTab({ onStaffUpdated, adminAuth, globalVe
           </span>
         </button>
       </div>
+      )}
 
       {/* Filter and Search */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">

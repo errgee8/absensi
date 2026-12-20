@@ -114,7 +114,13 @@ export async function computeLeaderboard(targetMonthStr) {
       const ptTime = new Date(pt.created_at);
       if (ptTime < new Date('2026-11-22T16:00:00.000Z')) continue;
     }
-    const isPlus = pt.point_type === 'PLUS' || pt.type === 'PLUS' || (pt.reason && pt.reason.includes('[Apresiasi Whistleblower]'));
+    const rawPtType = String(pt.point_type || '').trim().toUpperCase();
+    const rawLegacyType = String(pt.type || '').trim().toUpperCase();
+    const isPlus = rawPtType
+      ? (rawPtType === 'PLUS' || rawPtType === 'REWARD' || rawPtType === 'BONUS' || rawPtType === 'MERIT')
+      : rawLegacyType
+      ? (rawLegacyType === 'PLUS' || rawLegacyType === 'REWARD' || rawLegacyType === 'BONUS' || rawLegacyType === 'MERIT')
+      : Boolean(pt.reason && pt.reason.includes('[Apresiasi Whistleblower]'));
     const pts = Math.abs(Number(pt.points) || 0);
     const signedPts = isPlus ? pts : -pts;
     staffPointsMap[pt.staff_id] = (staffPointsMap[pt.staff_id] || 0) + signedPts;

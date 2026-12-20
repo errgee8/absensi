@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { isPointPlus, getSignedPointValue } from '../../utils/pointsHelper';
 import { X, AlertTriangle, Camera, CheckCircle2, Clock, Calendar, Award, ShieldCheck } from 'lucide-react';
 import { getPoints } from '../../utils/api';
 import { formatWitaDateTime, getPointCycleInfo } from '../../utils/time';
@@ -40,11 +41,7 @@ export default function StaffPointHistoryModal({
 
   const currentCycle = data?.currentCycle || getPointCycleInfo();
   const points = data?.points || [];
-  const totalInSelectedCycle = points.reduce((sum, p) => {
-    const isPlus = p.point_type === 'PLUS' || p.type === 'PLUS';
-    const pts = Math.abs(Number(p.points || 0));
-    return isPlus ? sum + pts : sum - pts;
-  }, 0);
+  const totalInSelectedCycle = points.reduce((sum, p) => sum + getSignedPointValue(p), 0);
   const currentTotal = data?.currentCycleTotalForStaff ?? 0;
   const pendingCount = (data?.pendingForStaff || []).length;
 
@@ -167,7 +164,7 @@ export default function StaffPointHistoryModal({
             <div className="space-y-2.5">
               {points.map((pt) => {
                 const isAck = pt.status === 'ACKNOWLEDGED';
-                const isPlus = pt.point_type === 'PLUS' || pt.type === 'PLUS' || (pt.points > 0 && String(pt.points).startsWith('+'));
+                const isPlus = isPointPlus(pt);
                 return (
                   <div
                     key={pt.id}

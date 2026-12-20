@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { isPointPlus, getSignedPointValue } from '../../utils/pointsHelper';
 import {
   Search,
   Calendar,
@@ -160,7 +161,7 @@ export default function StaffAuditTab({
     });
 
   const openPointOverride = (pt) => {
-    const isPlus = pt.point_type ? String(pt.point_type).toUpperCase() === 'PLUS' : (pt.type ? String(pt.type).toUpperCase() === 'PLUS' : Number(pt.points || 0) >= 0);
+    const isPlus = isPointPlus(pt);
     const val = Math.abs(Number(pt.points || 0));
     setOverrideModal({
       kind: 'POINT',
@@ -410,11 +411,7 @@ export default function StaffAuditTab({
       const pYmd = getWitaYmd(p.created_at || p.awarded_at || p.date) || String(p.date || '').slice(0, 10);
       return pYmd ? inRange(pYmd) : true;
     });
-    const totalPoints = staffPoints.reduce((sum, p) => {
-      const isPlus = p.point_type === 'PLUS' || p.type === 'PLUS';
-      const val = Math.abs(Number(p.points || 0));
-      return isPlus ? sum + val : sum - val;
-    }, 0);
+    const totalPoints = staffPoints.reduce((sum, p) => sum + getSignedPointValue(p), 0);
 
     const auditRow = (rosterAuditRows || []).find((r) => {
       const rid = String(r.staffId || '').toUpperCase();

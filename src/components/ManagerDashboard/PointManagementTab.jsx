@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { isPointPlus } from '../../utils/pointsHelper';
 import ExcelJS from 'exceljs';
 import {
   AlertTriangle,
@@ -268,7 +269,7 @@ export default function PointManagementTab({ adminAuth, isReadOnly = false, canD
     let plusCount = 0;
     let violationCount = 0;
     allPoints.forEach((p) => {
-      const isPlus = p.point_type === 'PLUS' || p.type === 'PLUS';
+      const isPlus = isPointPlus(p);
       const pts = Math.abs(Number(p.points || 0));
       if (isPlus) {
         plusSum += pts;
