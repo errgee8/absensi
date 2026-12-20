@@ -33,6 +33,7 @@ import {
   HelpCircle
 } from 'lucide-react';
 import StaffOnboardingTour, { hasStaffSeenOnboarding } from './StaffOnboardingTour';
+import { isLiteModeEnabled, setLiteModeEnabled, applyLiteModeClass } from '../../utils/liteMode';
 import { getBreakAuthCode, isLuckyCatServer } from '../../utils/api';
 import { getNodeLabelsText, normalizeFloorKey } from '../../utils/floorPlanConfig';
 import {
@@ -179,6 +180,19 @@ export default function KioskPortalScreen({
   const [savingMood, setSavingMood] = useState(false);
   const [permModalOpen, setPermModalOpen] = useState(false);
   const [showTour, setShowTour] = useState(false);
+  const [liteMode, setLiteMode] = useState(() => isLiteModeEnabled());
+
+  useEffect(() => {
+    applyLiteModeClass(liteMode);
+    return () => applyLiteModeClass(false);
+  }, [liteMode]);
+
+  const handleToggleLiteMode = () => {
+    const next = !liteMode;
+    setLiteMode(next);
+    setLiteModeEnabled(next);
+    setToastMessage(next ? 'Mode Lite aktif — lebih ringan & cepat di HP.' : 'Mode Normal aktif.');
+  };
 
   useEffect(() => {
     if (!staff?.id) return;
@@ -708,6 +722,20 @@ export default function KioskPortalScreen({
                 />
                 <span>{isOnBreak ? 'Istirahat' : isOnDuty ? 'On Duty' : 'Off Duty'}</span>
               </span>
+
+              <button
+                type="button"
+                onClick={handleToggleLiteMode}
+                className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold transition cursor-pointer border ${
+                  liteMode
+                    ? 'bg-emerald-600 text-white border-emerald-700'
+                    : 'bg-[#FAF9F6] hover:bg-emerald-50 hover:text-emerald-800 hover:border-emerald-200 text-[#52524B] border-[#E5E3DC]'
+                }`}
+                title="Mode Lite: matikan animasi & efek berat agar lebih ringan di HP"
+              >
+                <Zap className="w-3 h-3" />
+                <span>{liteMode ? 'Lite ON' : 'Lite'}</span>
+              </button>
 
               <button
                 type="button"
