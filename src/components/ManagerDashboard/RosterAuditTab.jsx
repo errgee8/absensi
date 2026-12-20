@@ -770,7 +770,7 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
 
       {/* SUBTAB -1: DEDICATED PENDING ROSTER APPROVALS QUEUE (ALL WEEKS) */}
       {subTab === 'PENDING_APPROVALS' && (
-        <div className="bg-[#161b24] border border-slate-800 rounded-3xl p-4 space-y-3">
+        <div className="bg-[#161b24] border border-slate-800 rounded-3xl p-3 sm:p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
             <div>
               <h3 className="text-sm font-black text-white">📥 Antrean ACC Pengajuan Roster Mingguan ({pendingApprovals.length})</h3>

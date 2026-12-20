@@ -194,9 +194,9 @@ export default function StaffShiftDetailsModal({ isOpen, onClose, staff }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-2.5 sm:p-4">
-      <div className="bg-[#FAF9F6] rounded-3xl w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden shadow-2xl border border-[#E7E5DE]">
-        <div className="px-4 sm:px-5 py-3.5 bg-white border-b border-[#E7E5DE] flex items-center justify-between gap-2">
+    <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div className="bg-[#FAF9F6] rounded-t-3xl sm:rounded-3xl w-full max-w-2xl h-[90vh] sm:h-auto sm:max-h-[92vh] flex flex-col overflow-hidden shadow-2xl border border-[#E7E5DE]">
+        <div className="px-4 sm:px-5 py-3 bg-white border-b border-[#E7E5DE] flex items-center justify-between gap-2 shrink-0">
           <div className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-xl bg-[#18181B] text-amber-400 flex items-center justify-center shrink-0">
               <ClipboardList className="w-4 h-4" />
@@ -215,8 +215,8 @@ export default function StaffShiftDetailsModal({ isOpen, onClose, staff }) {
           </button>
         </div>
 
-        <div className="px-4 sm:px-5 py-2.5 bg-white border-b border-[#F0EFE9] flex flex-wrap items-center justify-between gap-2 text-xs">
-          <div className="flex flex-wrap items-center gap-1.5">
+        <div className="px-3.5 sm:px-5 py-2.5 bg-white border-b border-[#F0EFE9] flex items-center justify-between gap-2 text-xs overflow-x-auto flex-nowrap sm:flex-wrap shrink-0" style={{ WebkitOverflowScrolling: 'touch' }}>
+          <div className="flex items-center gap-1.5 shrink-0">
             {[
               { key: 'TODAY', label: 'Hari Ini', date: todayYmd },
               { key: 'TOMORROW', label: 'Besok', date: shiftYMD(todayYmd, 1) },

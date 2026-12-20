@@ -561,7 +561,7 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/80 backdrop-blur-sm p-0 sm:p-4">
-      <div className={`bg-[#0f131a] border border-slate-800 rounded-t-3xl sm:rounded-3xl w-full ${(tab === 'SUMMARY' || tab === 'CAPTAIN') ? 'max-w-lg sm:max-w-3xl' : 'max-w-lg'} max-h-[92vh] flex flex-col overflow-hidden shadow-2xl`}>
+      <div className={`bg-[#0f131a] border border-slate-800 rounded-t-3xl sm:rounded-3xl w-full ${(tab === 'SUMMARY' || tab === 'CAPTAIN') ? 'max-w-lg sm:max-w-3xl' : 'max-w-lg'} h-[94vh] sm:h-auto sm:max-h-[92vh] flex flex-col overflow-hidden shadow-2xl`}>
         {/* Header */}
         <div className="p-4 bg-[#161b24] border-b border-slate-800 flex items-center justify-between">
           <div>

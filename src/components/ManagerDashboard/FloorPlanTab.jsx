@@ -501,7 +501,7 @@ export default function FloorPlanTab({ adminAuth, staffList = [], isReadOnly = f
                 type="button"
                 disabled={saving}
                 onClick={handleSave}
-                className={`px-3.5 py-2 rounded-xl text-xs font-black inline-flex items-center gap-1.5 cursor-pointer transition disabled:opacity-50 ${
+                className={`px-3 sm:px-3.5 py-2 rounded-xl text-xs font-black inline-flex items-center gap-1.5 cursor-pointer transition disabled:opacity-50 ${
                   dirty
                     ? 'bg-[#18181B] hover:bg-[#27272A] text-white shadow-md'
                     : 'bg-[#F4F3EE] text-[#52524B]'
@@ -510,43 +510,12 @@ export default function FloorPlanTab({ adminAuth, staffList = [], isReadOnly = f
                 {dirty ? <Save className="w-3.5 h-3.5" /> : <Check className="w-3.5 h-3.5" />}
                 <span>{saving ? 'Menyimpan...' : dirty ? 'Simpan *' : 'Tersimpan'}</span>
               </button>
-              {pendingItems.length > 0 && (
-          <div className="rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 flex flex-wrap items-center gap-2 text-xs">
-            <span className="font-black text-amber-900 inline-flex items-center gap-1.5">
-              <Clock className="w-3.5 h-3.5 text-amber-600" />
-              Pengajuan Captain Menunggu ACC ({pendingItems.length}):
-            </span>
-            {pendingItems.map((it) => {
-              const isCurrent = it.floor === activeFloor && it.date === selectedDate && it.shift === selectedShift && mode === 'SCHEDULE';
-              return (
-                <button
-                  key={`${it.floor}_${it.date}_${it.shift}`}
-                  type="button"
-                  onClick={() => {
-                    setMode('SCHEDULE');
-                    setActiveFloor(it.floor);
-                    setSelectedDate(it.date);
-                    setSelectedShift(it.shift);
-                  }}
-                  className={`px-2.5 py-1 rounded-xl border text-[11px] font-black cursor-pointer transition ${
-                    isCurrent
-                      ? 'bg-[#18181B] text-amber-400 border-[#18181B]'
-                      : 'bg-white hover:bg-amber-100 text-amber-950 border-amber-400'
-                  }`}
-                >
-                  {it.floor === 'lt1' ? 'Lt. 1' : 'Lt. 3'} · {it.date} · {it.shift === 'night' ? 'Malam' : 'Pagi'} ({it.submittedBy})
-                </button>
-              );
-            })}
-          </div>
-        )}
-
-        {mode === 'SCHEDULE' && (
+              {mode === 'SCHEDULE' && (
                 <button
                   type="button"
                   disabled={saving}
                   onClick={handleApprovePublish}
-                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black inline-flex items-center gap-1.5 cursor-pointer shadow-sm disabled:opacity-50"
+                  className="px-3.5 sm:px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black inline-flex items-center gap-1.5 cursor-pointer shadow-sm disabled:opacity-50"
                 >
                   <CheckCircle2 className="w-3.5 h-3.5" />
                   <span>{scheduleStatus === 'APPROVED' ? 'Update Publish' : 'ACC & Publish'}</span>
@@ -588,13 +557,13 @@ export default function FloorPlanTab({ adminAuth, staffList = [], isReadOnly = f
         )}
 
         {mode === 'SCHEDULE' && (
-          <div className="pt-3 border-t border-[#F0EFE9] space-y-2.5 text-xs">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-1.5">
+          <div className="pt-3 border-t border-[#F0EFE9] space-y-2 text-xs">
+            <div className="flex items-center justify-between gap-2 overflow-x-auto pb-0.5 flex-nowrap sm:flex-wrap" style={{ WebkitOverflowScrolling: 'touch' }}>
+              <div className="flex items-center gap-1.5 shrink-0">
                 <button
                   type="button"
                   onClick={() => setSelectedDate((d) => shiftYMD(d, -7))}
-                  className="px-2 py-1 rounded-lg bg-[#F4F3EE] hover:bg-[#E7E5DE] font-black text-[#18181B] cursor-pointer"
+                  className="px-2 py-1 rounded-lg bg-[#F4F3EE] hover:bg-[#E7E5DE] font-black text-[#18181B] cursor-pointer shrink-0"
                   title="Minggu Sebelumnya"
                 >
                   ◀
@@ -610,7 +579,7 @@ export default function FloorPlanTab({ adminAuth, staffList = [], isReadOnly = f
                       key={wd.date}
                       type="button"
                       onClick={() => setSelectedDate(wd.date)}
-                      className={`px-2.5 py-1 rounded-xl border text-[11px] font-bold cursor-pointer transition relative ${
+                      className={`px-2.5 py-1 rounded-xl border text-[11px] font-bold cursor-pointer transition relative whitespace-nowrap shrink-0 ${
                         isActive
                           ? 'bg-[#18181B] text-amber-400 border-[#18181B]'
                           : 'bg-[#FAF9F6] text-[#52524B] border-[#E7E5DE] hover:border-[#18181B]/40'
@@ -630,7 +599,7 @@ export default function FloorPlanTab({ adminAuth, staffList = [], isReadOnly = f
                 <button
                   type="button"
                   onClick={() => setSelectedDate((d) => shiftYMD(d, 7))}
-                  className="px-2 py-1 rounded-lg bg-[#F4F3EE] hover:bg-[#E7E5DE] font-black text-[#18181B] cursor-pointer"
+                  className="px-2 py-1 rounded-lg bg-[#F4F3EE] hover:bg-[#E7E5DE] font-black text-[#18181B] cursor-pointer shrink-0"
                   title="Minggu Berikutnya"
                 >
                   ▶
@@ -640,11 +609,11 @@ export default function FloorPlanTab({ adminAuth, staffList = [], isReadOnly = f
                 type="date"
                 value={selectedDate}
                 onChange={(e) => setSelectedDate(e.target.value)}
-                className="px-2.5 py-1 rounded-xl border border-[#E7E5DE] bg-[#FAF9F6] font-bold text-[#18181B]"
+                className="px-2.5 py-1 rounded-xl border border-[#E7E5DE] bg-[#FAF9F6] font-bold text-[#18181B] shrink-0"
               />
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex items-center justify-between gap-2 overflow-x-auto pb-0.5 flex-nowrap sm:flex-wrap" style={{ WebkitOverflowScrolling: 'touch' }}>
               <div className="flex flex-wrap items-center gap-2">
                 <div className="inline-flex rounded-xl bg-[#F4F3EE] p-0.5 border border-[#E7E5DE]">
                   <button
