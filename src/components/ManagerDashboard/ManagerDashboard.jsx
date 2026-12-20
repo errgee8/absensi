@@ -7,6 +7,7 @@ import LateReviewModal from './LateReviewModal';
 import PrintableTimesheet from './PrintableTimesheet';
 const StaffManagementTab = lazyWithRetry(() => import('./StaffManagementTab'));
 const UnifiedStaffHub = lazyWithRetry(() => import('./UnifiedStaffHub'));
+const ManagerAuditLogsTab = lazyWithRetry(() => import('./ManagerAuditLogsTab'));
 const ShiftSchedulesTab = lazyWithRetry(() => import('./ShiftSchedulesTab'));
 const ToiletInspectionTab = lazyWithRetry(() => import('./ToiletInspectionTab'));
 const LeaveManagementTab = lazyWithRetry(() => import('./LeaveManagementTab'));
@@ -30,7 +31,7 @@ const FloorPlanTab = lazyWithRetry(() => import('./FloorPlanTab'));
 import ManagerOverviewView from './ManagerOverviewView';
 const ManagerStaffDirectoryView = lazyWithRetry(() => import('./ManagerStaffDirectoryView'));
 import '../../styles/managerMockup.css';
-import { getShifts, getShiftSchedules, getStaffList, getLeaveRequests, getAnnouncements, getAnnouncementReaders, getPoints, getStaffDayAdjustments, subscribeRealtimeEvents, sendPresenceHeartbeat, authorizeEarlyCheckout, getManagerOvertimeLogs, createManagerOvertimeLog, getRosterSwaps, getPendingRosterApprovals, getFloorPlanPendingCount, getRosterAudit, getStaffReports, getAdminStaffSuggestions, getManagerStaffBiodata, getSettings, getMasterSettings, getRosterWeek, getAdminStaffList, getStaffAuditTrail, getBreakAuthCode, triggerShiftReminders } from '../../utils/api';
+import { getShifts, getShiftSchedules, getStaffList, getLeaveRequests, getAnnouncements, getAnnouncementReaders, getPoints, getStaffDayAdjustments, subscribeRealtimeEvents, sendPresenceHeartbeat, authorizeEarlyCheckout, getManagerOvertimeLogs, createManagerOvertimeLog, getRosterSwaps, getPendingRosterApprovals, getFloorPlanPendingCount, getManagerAlertsSummary, getRosterAudit, getStaffReports, getAdminStaffSuggestions, getManagerStaffBiodata, getSettings, getMasterSettings, getRosterWeek, getAdminStaffList, getStaffAuditTrail, getBreakAuthCode, triggerShiftReminders } from '../../utils/api';
 import { getOperationalDateYMD, getOperationalYesterdayYMD, getWitaDateYMD, getAppNow, formatWitaDateTime, formatWitaTimeOnly, formatDuration } from '../../utils/time';
 import { resolveShift, computeShiftLateMinutes, computeEffectiveLateMinutes } from '../../utils/shiftResolver';
 import { readManagerCache, writeManagerCache, getManagerCacheStats } from '../../utils/managerLocalCache';
@@ -107,6 +108,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
   const [pendingSwapsCount, setPendingSwapsCount] = useState(0);
   const [pendingRosterCount, setPendingRosterCount] = useState(0);
   const [pendingFloorPlanCount, setPendingFloorPlanCount] = useState(0);
+  const [overdueBreaks, setOverdueBreaks] = useState([]);
   const [onDutyExpanded, setOnDutyExpanded] = useState(false);
   const [todayRosterMap, setTodayRosterMap] = useState({});
   const [todayRosterExpected, setTodayRosterExpected] = useState([]);
@@ -363,7 +365,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
     getPendingRosterApprovals()
       .then((list) => {
         setPendingRosterCount(Array.isArray(list) ? list.length : 0);
-        getFloorPlanPendingCount().then((r) => setPendingFloorPlanCount(Number(r?.pendingCount) || 0)).catch(() => {});
+        getManagerAlertsSummary().then((r) => { setPendingFloorPlanCount(Number(r?.pendingFloorPlanCount) || 0); setOverdueBreaks(Array.isArray(r?.overdueBreaks) ? r.overdueBreaks : []); }).catch(() => {});
       })
       .catch(() => {});
   }, []);
@@ -1616,6 +1618,13 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
               Review Keterlambatan
               {pendingLateCount > 0 && <span className="mc-bdg">{pendingLateCount}</span>}
             </button>
+            <button
+              type="button"
+              onClick={() => setAuditHubTab('LOGS')}
+              className={`px-3.5 py-2 rounded-xl text-xs font-black transition cursor-pointer whitespace-nowrap shrink-0 ${auditHubTab === 'LOGS' ? 'bg-[#18181B] text-white shadow-md' : 'bg-white border border-[#E6E8EC] text-[#3D434D] hover:border-[#18181B]/50'}`}
+            >
+              Audit Log Manager
+            </button>
           </div>
           {auditHubTab === 'LOG' && (
           <div className="space-y-6">
@@ -2226,6 +2235,9 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
               onCountChange={setPendingLateCount}
               onDataChanged={() => loadData()}
             />
+          )}
+                  {auditHubTab === 'LOGS' && (
+            <ManagerAuditLogsTab isActive={activeTab === 'AUDIT' && auditHubTab === 'LOGS'} />
           )}
         </div>
         )}

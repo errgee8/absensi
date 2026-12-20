@@ -1,0 +1,135 @@
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { ShieldCheck, RefreshCw, Search, Clock } from 'lucide-react';
+import { getManagerAuditLogs } from '../../utils/api';
+
+const ACTION_BADGES = {
+  POINT_EDIT: { label: 'Edit Poin', cls: 'bg-amber-100 text-amber-900 border-amber-300' },
+  POINT_CREATE: { label: 'Tambah Poin', cls: 'bg-emerald-100 text-emerald-900 border-emerald-300' },
+  POINT_DELETE: { label: 'Hapus Poin', cls: 'bg-rose-100 text-rose-900 border-rose-300' },
+  FLOOR_PLAN_APPROVE: { label: 'ACC Denah', cls: 'bg-emerald-100 text-emerald-900 border-emerald-300' },
+  FLOOR_PLAN_OVERRIDE: { label: 'Override Denah', cls: 'bg-sky-100 text-sky-900 border-sky-300' },
+  FLOOR_PLAN_DEFAULT: { label: 'Preset/Default Denah', cls: 'bg-slate-100 text-slate-800 border-slate-300' }
+};
+
+export default function ManagerAuditLogsTab({ isActive = true }) {
+  const [logs, setLogs] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState('');
+  const [actionFilter, setActionFilter] = useState('ALL');
+
+  const loadLogs = useCallback(async () => {
+    setLoading(true);
+    try {
+      const list = await getManagerAuditLogs(250);
+      setLogs(Array.isArray(list) ? list : []);
+    } catch {
+      setLogs([]);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (isActive) loadLogs();
+  }, [isActive, loadLogs]);
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return logs.filter((l) => {
+      if (actionFilter !== 'ALL' && l.action !== actionFilter) return false;
+      if (q) {
+        const hay = `${l.actor} ${l.target} ${l.detail} ${l.action}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [logs, search, actionFilter]);
+
+  return (
+    <div className="space-y-3.5 animate-fade-in">
+      <div className="bg-white border border-[#E7E5DE] rounded-2xl p-3.5 sm:p-4 shadow-sm space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-xl bg-[#18181B] text-amber-400 flex items-center justify-center shrink-0">
+              <ShieldCheck className="w-4 h-4" />
+            </div>
+            <div>
+              <h3 className="text-sm sm:text-base font-black text-[#18181B]">Audit Log Perubahan Manager / HOD</h3>
+              <p className="text-[11px] text-[#71716A]">Catatan permanen siapa mengubah apa &amp; kapan (maks. 500 aktivitas terbaru).</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={loadLogs}
+            className="px-3 py-1.5 rounded-xl bg-[#FAF9F6] hover:bg-[#EFECE4] border border-[#E7E5DE] text-xs font-bold text-[#52524B] inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+            <span>Refresh</span>
+          </button>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative flex-1 min-w-[200px] max-w-sm">
+            <Search className="w-3.5 h-3.5 text-[#71716A] absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Cari nama manager, staf, atau detail..."
+              className="w-full pl-8 pr-3 py-1.5 rounded-xl border border-[#E7E5DE] bg-[#FAF9F6] text-xs font-bold text-[#18181B]"
+            />
+          </div>
+          <select
+            value={actionFilter}
+            onChange={(e) => setActionFilter(e.target.value)}
+            className="px-2.5 py-1.5 rounded-xl border border-[#E7E5DE] bg-[#FAF9F6] text-xs font-bold text-[#18181B]"
+          >
+            <option value="ALL">Semua Aksi</option>
+            <option value="POINT_EDIT">Edit Poin</option>
+            <option value="FLOOR_PLAN_APPROVE">ACC Denah</option>
+            <option value="FLOOR_PLAN_OVERRIDE">Override Denah</option>
+            <option value="FLOOR_PLAN_DEFAULT">Preset/Default Denah</option>
+          </select>
+        </div>
+      </div>
+
+      <div className="bg-white border border-[#E7E5DE] rounded-2xl shadow-sm overflow-hidden">
+        {loading && logs.length === 0 ? (
+          <div className="py-12 text-center text-xs font-bold text-[#71716A]">Memuat audit log...</div>
+        ) : filtered.length === 0 ? (
+          <div className="py-12 text-center text-xs font-bold text-[#71716A]">
+            Belum ada catatan perubahan yang sesuai filter.
+          </div>
+        ) : (
+          <div className="divide-y divide-[#F0EFE9]">
+            {filtered.map((item) => {
+              const badge = ACTION_BADGES[item.action] || { label: item.action, cls: 'bg-slate-100 text-slate-800 border-slate-300' };
+              const timeText = item.at
+                ? new Date(item.at).toLocaleString('id-ID', { timeZone: 'Asia/Makassar' }) + ' WITA'
+                : '—';
+              return (
+                <div key={item.id} className="p-3.5 sm:px-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs hover:bg-[#FAF9F6]">
+                  <div className="space-y-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className={`px-2 py-0.5 rounded-md border text-[10px] font-black ${badge.cls}`}>
+                        {badge.label}
+                      </span>
+                      <span className="font-black text-[#18181B]">{item.actor}</span>
+                      <span className="text-[#71716A]">→</span>
+                      <span className="font-bold text-[#18181B] truncate">{item.target || '-'}</span>
+                    </div>
+                    <div className="text-[#52524B] leading-snug">{item.detail}</div>
+                  </div>
+                  <div className="text-[10.5px] font-mono text-[#71716A] inline-flex items-center gap-1 shrink-0">
+                    <Clock className="w-3 h-3" />
+                    <span>{timeText}</span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

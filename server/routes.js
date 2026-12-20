@@ -10,6 +10,8 @@ import { evaluateCheckinFlags, evaluateCheckoutFlags, evaluateBreakFlags, auditO
 import { isSupabaseConfigured, uploadPhotoToSupabase, resolveAttendancePhotoUrls, cloudDb, supabase, findStaffInSupabase, autoPurgeOldAttendancePhotos, getCloudEgressHealth } from './supabase.js';
 import { detectShiftSchedule, getBreakCutoff, isBreakAllowedNow, getWitaTimeString, getWitaDateYMD, getOperationalDateYMD, getOperationalYesterdayYMD, getPointCycleInfo, getPointCycleFromKey, getRecentPointCycles } from './shifts.js';
 import { computeLeaderboard } from './leaderboard.js';
+import { readAuditLogs, recordAuditLog } from './auditLog.js';
+import { isPointPlus } from './metricsHelper.js';
 import { getVapidPublicKey, savePushSubscription, sendPushNotification } from './push.js';
 import { createSystemSnapshot, listSystemBackups, restoreSystemSnapshot } from './backup.js';
 import { verifyFaceMatch } from './faceBiometrics.js';
@@ -9900,6 +9902,13 @@ router.patch('/points/:id', async (req, res) => {
     }
 
     if (!updated) return res.status(404).json({ error: 'Catatan poin tidak ditemukan.' });
+    recordAuditLog({
+      actor: auth.reviewerName || 'Manager',
+      role: auth.role || 'MANAGER',
+      action: 'POINT_EDIT',
+      target: updated.staff_name || id,
+      detail: `Ubah poin menjadi ${nextType === 'PLUS' ? '+' : '-'}${rawVal} (${nextReason || '-'})`
+    }).catch(() => {});
     broadcastEvent('POINTS_UPDATE', { action: 'OVERRIDE', pointId: id });
     return res.json({ success: true, point: updated, updated_at: nowIso });
   } catch (err) {
@@ -11961,6 +11970,13 @@ router.put('/floor-plan', requireManager, async (req, res) => {
     }
 
     await writeFloorPlanStore(floorParam, payload);
+    recordAuditLog({
+      actor: reviewer,
+      role: auth.role || 'MANAGER',
+      action: scheduleKey ? 'FLOOR_PLAN_OVERRIDE' : 'FLOOR_PLAN_DEFAULT',
+      target: `${floorParam.toUpperCase()}${scheduleKey ? ` · ${scheduleKey}` : ''}`,
+      detail: presetCount ? `Simpan preset ${presetCount} station` : (scheduleKey ? `Override jadwal denah` : `Update layout default`)
+    }).catch(() => {});
     broadcastEvent('FLOOR_PLAN_UPDATE', { floor: floorParam, scheduleKey, updatedAt: nowIso });
     res.json({ success: true, floorPlan: payload });
   } catch (err) {
@@ -12116,6 +12132,13 @@ router.post('/floor-plan/approve', requireManager, async (req, res) => {
     };
 
     await writeFloorPlanStore(floorParam, payload);
+    recordAuditLog({
+      actor: reviewer,
+      role: auth.role || 'MANAGER',
+      action: 'FLOOR_PLAN_APPROVE',
+      target: `${floorParam.toUpperCase()} · ${date} (${shift})`,
+      detail: `ACC & publish denah (${stations.length} station)`
+    }).catch(() => {});
     broadcastEvent('FLOOR_PLAN_UPDATE', { floor: floorParam, scheduleKey, status: 'APPROVED', updatedAt: nowIso });
     res.json({ success: true, schedule: nextSchedule, floorPlan: payload });
   } catch (err) {
@@ -12289,6 +12312,65 @@ router.get('/floor-plan/my-station', async (req, res) => {
     res.json({ date, stations: matches, primary: matches[0] || null });
   } catch (err) {
     res.status(500).json({ error: 'Gagal memuat station staf: ' + err.message });
+  }
+});
+
+router.get('/manager/audit-logs', requireManager, async (req, res) => {
+  try {
+    const logs = await readAuditLogs();
+    const limit = Math.max(10, Math.min(500, Number(req.query?.limit) || 200));
+    res.json({ logs: logs.slice(0, limit), total: logs.length });
+  } catch (err) {
+    res.status(500).json({ error: 'Gagal memuat audit log: ' + err.message });
+  }
+});
+
+router.get('/manager/alerts/summary', requireManager, async (req, res) => {
+  try {
+    const nowMs = Date.now();
+    const overdueBreaks = [];
+    let openShifts = [];
+    if (isSupabaseConfigured && supabase) {
+      try {
+        const { data } = await supabase
+          .from('attendance_logs')
+          .select('id, staff_id, staff_name, venue, division, break_status, break_start_time')
+          .eq('break_status', 'ON_BREAK');
+        if (Array.isArray(data)) openShifts = data;
+      } catch {}
+    }
+    if (openShifts.length === 0) {
+      try {
+        openShifts = db.prepare("SELECT id, staff_id, staff_name, venue, division, break_status, break_start_time FROM shifts WHERE break_status = 'ON_BREAK'").all();
+      } catch {}
+    }
+    openShifts.forEach((sh) => {
+      if (!sh.break_start_time) return;
+      const elapsedMins = Math.floor((nowMs - new Date(sh.break_start_time).getTime()) / 60000);
+      if (elapsedMins > 60) {
+        overdueBreaks.push({
+          id: sh.id,
+          staffId: sh.staff_id,
+          staffName: sh.staff_name || 'Staf',
+          venue: sh.venue || '',
+          division: sh.division || '',
+          elapsedMinutes: elapsedMins,
+          breakStartTime: sh.break_start_time
+        });
+      }
+    });
+
+    const [lt1, lt3] = await Promise.all([readFloorPlanStore('lt1'), readFloorPlanStore('lt3')]);
+    let pendingFloorPlanCount = 0;
+    [lt1, lt3].forEach((store) => {
+      Object.values(store.schedules || {}).forEach((sch) => {
+        if (sch?.status === 'SUBMITTED') pendingFloorPlanCount += 1;
+      });
+    });
+
+    res.json({ overdueBreaks, pendingFloorPlanCount, checkedAt: new Date(nowMs).toISOString() });
+  } catch (err) {
+    res.status(500).json({ error: 'Gagal memuat ringkasan peringatan: ' + err.message });
   }
 });
 

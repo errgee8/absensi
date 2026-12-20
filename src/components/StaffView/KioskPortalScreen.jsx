@@ -1253,6 +1253,19 @@ export default function KioskPortalScreen({
             <span className="text-xs font-medium text-[#71716A] shrink-0">{activeOvertime ? 'Selesai →' : '→'}</span>
           </button>
 
+          {onOpenRosterModal && staff?.is_captain && (
+            <button
+              type="button"
+              onClick={() => onOpenRosterModal('CAPTAIN')}
+              className="w-full px-4 py-2.5 flex items-center justify-between gap-2 bg-amber-50 hover:bg-amber-100/80 border-b border-amber-200 text-left cursor-pointer"
+            >
+              <span className="text-[11px] font-bold text-amber-900">
+                ⭐ Reminder Captain: pastikan Roster &amp; Station minggu depan sudah diajukan ke Management.
+              </span>
+              <span className="text-[10.5px] font-black text-amber-800 shrink-0">Cek →</span>
+            </button>
+          )}
+
           {/* Highlighted Top Card: Lapor Integritas & SOP (Rahasia & Berhadiah +Poin) */}
           <button
             type="button"

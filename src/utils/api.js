@@ -2006,6 +2006,20 @@ export async function getFloorPlanAssignments({ startDate = '', endDate = '', in
   return data.assignments || [];
 }
 
+export async function getManagerAuditLogs(limit = 200) {
+  const res = await fetchWithTimeout(`${API_BASE}/manager/audit-logs?limit=${encodeURIComponent(limit)}`);
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Gagal memuat audit log');
+  return data.logs || [];
+}
+
+export async function getManagerAlertsSummary() {
+  const res = await fetchWithTimeout(`${API_BASE}/manager/alerts/summary`);
+  const data = await res.json();
+  if (!res.ok) return { overdueBreaks: [], pendingFloorPlanCount: 0 };
+  return data;
+}
+
 export async function getFloorPlanPendingCount() {
   const res = await fetchWithTimeout(`${API_BASE}/floor-plan/pending-count`);
   const data = await res.json();
