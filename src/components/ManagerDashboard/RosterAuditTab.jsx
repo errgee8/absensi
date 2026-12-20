@@ -324,10 +324,18 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
     let prevNote = entriesByStaff[sid]?.[date]?.note || '';
     let resolvedOpt = option;
     if (option && !option.isOff) {
-      const effDiv = staff.roster_division || staff.division;
-      const match = schedules.find(
-        (sc) => sc.venue === staff.venue && (sc.division === effDiv || sc.division === staff.division) && sc.start_time === option.start_time
+      const keepExplicit = Boolean(
+        option.isSplit ||
+        option.id === 'cs_split' ||
+        String(option.id || '').startsWith('custom_') ||
+        String(option.name || '').toUpperCase().startsWith('SPLIT')
       );
+      const effDiv = staff.roster_division || staff.division;
+      const match = keepExplicit
+        ? null
+        : schedules.find(
+            (sc) => sc.venue === staff.venue && (sc.division === effDiv || sc.division === staff.division) && sc.start_time === option.start_time
+          );
       if (match) {
         resolvedOpt = { ...match, floor: option.floor || '' };
       }
