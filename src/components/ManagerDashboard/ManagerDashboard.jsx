@@ -33,6 +33,7 @@ import { getShifts, getShiftSchedules, getStaffList, getLeaveRequests, getAnnoun
 import { getOperationalDateYMD, getOperationalYesterdayYMD, getWitaDateYMD, getAppNow, formatWitaDateTime, formatWitaTimeOnly, formatDuration } from '../../utils/time';
 import { resolveShift, computeShiftLateMinutes, computeEffectiveLateMinutes } from '../../utils/shiftResolver';
 import { readManagerCache, writeManagerCache, getManagerCacheStats } from '../../utils/managerLocalCache';
+import { subscribeDataMutated } from '../../utils/dataSync';
 import { showToast } from '../Common/Toast';
 import { LayoutDashboard, Users, Clock, Radio, Building2, Sparkles, Eye, ShieldAlert, Trophy, FileText, Megaphone, Activity, Award, Unlock, AlertCircle, Star, RefreshCw, Timer, FileSpreadsheet, X, Calendar, ArrowLeftRight, TrendingUp, ChevronDown, ChevronUp, Sliders, Menu, HardDriveDownload, Printer, Bell, MoreHorizontal, Map as MapIcon } from 'lucide-react';
 
@@ -364,6 +365,21 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
         getFloorPlanPendingCount().then((r) => setPendingFloorPlanCount(Number(r?.pendingCount) || 0)).catch(() => {});
       })
       .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    let timer = null;
+    const unsub = subscribeDataMutated(['ALL'], () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        try { loadData(); } catch {}
+        getFloorPlanPendingCount().then((r) => setPendingFloorPlanCount(Number(r?.pendingCount) || 0)).catch(() => {});
+      }, 450);
+    });
+    return () => {
+      if (timer) clearTimeout(timer);
+      unsub();
+    };
   }, []);
 
   // Listen to global Master Refresh button (refreshes all data in-place without logout/reload)

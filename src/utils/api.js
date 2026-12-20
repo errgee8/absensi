@@ -1,4 +1,5 @@
 import { syncServerTime } from './time';
+import { invalidateAndBroadcast } from './dataSync';
 import { supabase, isSupabaseClientConfigured, fetchSettingFromSupabase } from './supabaseClient';
 
 const API_BASE = '/api';
@@ -326,6 +327,7 @@ export async function saveAdminBreakAuthSettings(pin, payload) {
   });
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || 'Gagal menyimpan pengaturan PIN istirahat');
+  invalidateAndBroadcast('SETTINGS');
   return data;
 }
 
@@ -415,6 +417,7 @@ export async function submitLeaveRequest(payload) {
   });
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || 'Gagal mengirim pengajuan cuti/izin');
+  invalidateAndBroadcast(['LEAVES', 'ROSTER', 'SHIFTS']);
   return data;
 }
 
@@ -763,6 +766,7 @@ export async function createStaffPoint(payload) {
   });
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || 'Gagal memberikan poin');
+  invalidateAndBroadcast('POINTS');
   return data;
 }
 
@@ -774,6 +778,7 @@ export async function acknowledgeStaffPoint(id, payload) {
   });
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || 'Gagal menyetujui pemberitahuan poin');
+  invalidateAndBroadcast('POINTS');
   return data;
 }
 
@@ -791,6 +796,7 @@ export async function deleteStaffPoint(id, pin, reason = 'Dihapus oleh Manajer')
   });
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || 'Gagal menghapus catatan poin');
+  invalidateAndBroadcast('POINTS');
   return data;
 }
 
@@ -878,6 +884,7 @@ export async function deleteLeaveRequest(id, pin, reason) {
   });
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || 'Gagal menghapus riwayat izin/cuti');
+  invalidateAndBroadcast(['LEAVES', 'ROSTER', 'SHIFTS']);
   return data;
 }
 
@@ -1056,6 +1063,7 @@ export async function rewardStaffReport(reportId, pinOrOptions, pointsArg, reaso
   });
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || 'Gagal memberikan poin apresiasi');
+  invalidateAndBroadcast(['POINTS', 'REPORTS']);
   return data;
 }
 
@@ -1945,6 +1953,7 @@ export async function saveFloorPlan(floorPlan, pin, floor = 'lt3', extra = {}) {
   });
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || 'Gagal menyimpan denah floor');
+  invalidateAndBroadcast(['FLOOR_PLAN', 'ROSTER'], { floor });
   return data;
 }
 
@@ -1970,6 +1979,7 @@ export async function submitFloorPlan({ floor = 'lt3', date, shift = 'night', st
   });
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || 'Gagal mengajukan denah ke management');
+  invalidateAndBroadcast(['FLOOR_PLAN', 'ROSTER'], { floor, date, shift });
   return data;
 }
 
@@ -1981,6 +1991,7 @@ export async function approveFloorPlan({ floor = 'lt3', date, shift = 'night', s
   });
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || 'Gagal publish denah');
+  invalidateAndBroadcast(['FLOOR_PLAN', 'ROSTER'], { floor, date, shift });
   return data;
 }
 
@@ -2037,5 +2048,6 @@ export async function syncFloorPlanFromRoster({
   });
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || 'Gagal menyimpan station ke denah');
+  invalidateAndBroadcast(['FLOOR_PLAN', 'ROSTER'], { floor, date, shift });
   return data;
 }

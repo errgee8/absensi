@@ -26,6 +26,22 @@ export function writeManagerCache(key, data) {
   }
 }
 
+export function clearManagerCacheByPrefixes(prefixes = []) {
+  try {
+    if (!Array.isArray(prefixes) || prefixes.length === 0) return;
+    const toRemove = [];
+    for (let i = 0; i < localStorage.length; i += 1) {
+      const k = localStorage.key(i);
+      if (!k || !k.startsWith(CACHE_PREFIX)) continue;
+      const shortKey = k.slice(CACHE_PREFIX.length);
+      if (prefixes.includes('*') || prefixes.some((pf) => shortKey.startsWith(pf))) {
+        toRemove.push(k);
+      }
+    }
+    toRemove.forEach((k) => localStorage.removeItem(k));
+  } catch {}
+}
+
 export function getManagerCacheStats() {
   try {
     let bytes = 0;
