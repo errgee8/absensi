@@ -4,6 +4,7 @@ import { getPublicFloorPlan, submitFloorPlan, getRosterWeek, getStaffList, isLuc
 import { getOperationalDateYMD } from '../../utils/time';
 import {
   FLOOR_CONFIGS,
+  STATION_NOTE_PRESETS,
   computeAdaptiveStations,
   normalizeFloorKey,
   normalizeShiftBucket,
@@ -376,7 +377,7 @@ export default function StaffFloorPlanModal({
               <div className="flex items-center gap-2">
                 <span className="w-3 h-3 rounded-full" style={{ background: myStation.color }} />
                 <span className="font-black text-amber-950">
-                  Penempatan kamu: {myStation.name}
+                  Penempatan kamu: {myStation.name}{myStation.note ? ` · ${myStation.note}` : ''}
                 </span>
                 {myTableLabels && (
                   <span className="text-amber-800 font-semibold">· Area: {myTableLabels}</span>
@@ -409,31 +410,76 @@ export default function StaffFloorPlanModal({
           </div>
 
           {isCaptain && selectedStation && (
-            <div className="bg-[#FAF9F6] border border-[#E7E5DE] rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
-              <div className="flex items-center gap-2">
-                <span className="w-3.5 h-3.5 rounded-full border border-black/20" style={{ background: selectedStation.color }} />
-                <span className="font-black text-[#18181B]">{selectedStation.name}</span>
+            <div className="bg-[#FAF9F6] border border-[#E7E5DE] rounded-2xl p-3.5 space-y-2.5 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <span className="w-3.5 h-3.5 rounded-full border border-black/20" style={{ background: selectedStation.color }} />
+                  <span className="font-black text-[#18181B]">{selectedStation.name}</span>
+                  {selectedStation.note && (
+                    <span className="px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 text-[10px] font-black">
+                      {selectedStation.note}
+                    </span>
+                  )}
+                </div>
+                <div className="flex items-center gap-2 min-w-[220px] flex-1 sm:flex-none">
+                  <Users className="w-3.5 h-3.5 text-[#71716A]" />
+                  <select
+                    value={selectedStation.staffName || ''}
+                    onChange={(e) => {
+                      const v = e.target.value;
+                      const found = rosterInfo.activeStaff.find((s) => s.name === v);
+                      setStations((prev) =>
+                        prev.map((s) =>
+                          s.id === selectedStation.id ? { ...s, staffName: v, staffId: found?.id || null } : s
+                        )
+                      );
+                    }}
+                    className="flex-1 px-3 py-1.5 rounded-xl border border-[#E7E5DE] bg-white font-bold text-[#18181B]"
+                  >
+                    <option value="">— Pilih PIC / Staf —</option>
+                    {rosterInfo.activeStaff.map((st) => (
+                      <option key={`cap_${st.name}`} value={st.name}>{st.name} ({st.division})</option>
+                    ))}
+                  </select>
+                </div>
               </div>
-              <div className="flex items-center gap-2 min-w-[220px] flex-1 sm:flex-none">
-                <Users className="w-3.5 h-3.5 text-[#71716A]" />
-                <select
-                  value={selectedStation.staffName || ''}
+
+              <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-[#E7E5DE]">
+                <span className="text-[10.5px] font-bold text-[#71716A] mr-1">Note:</span>
+                <button
+                  type="button"
+                  onClick={() => setStations((prev) => prev.map((s) => (s.id === selectedStation.id ? { ...s, note: '' } : s)))}
+                  className={`px-2 py-1 rounded-lg text-[10.5px] font-bold border cursor-pointer ${
+                    !selectedStation.note ? 'bg-[#18181B] text-white border-[#18181B]' : 'bg-white text-[#71716A] border-[#E7E5DE]'
+                  }`}
+                >
+                  Kosong
+                </button>
+                {STATION_NOTE_PRESETS.map((preset) => {
+                  const active = String(selectedStation.note || '').toUpperCase() === preset;
+                  return (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => setStations((prev) => prev.map((s) => (s.id === selectedStation.id ? { ...s, note: preset } : s)))}
+                      className={`px-2 py-1 rounded-lg text-[10.5px] font-black border cursor-pointer ${
+                        active ? 'bg-amber-400 text-slate-950 border-amber-500' : 'bg-white text-[#52524B] border-[#E7E5DE]'
+                      }`}
+                    >
+                      {preset}
+                    </button>
+                  );
+                })}
+                <input
+                  type="text"
+                  placeholder="Ketik manual..."
+                  value={selectedStation.note || ''}
                   onChange={(e) => {
                     const v = e.target.value;
-                    const found = rosterInfo.activeStaff.find((s) => s.name === v);
-                    setStations((prev) =>
-                      prev.map((s) =>
-                        s.id === selectedStation.id ? { ...s, staffName: v, staffId: found?.id || null } : s
-                      )
-                    );
+                    setStations((prev) => prev.map((s) => (s.id === selectedStation.id ? { ...s, note: v } : s)));
                   }}
-                  className="flex-1 px-3 py-1.5 rounded-xl border border-[#E7E5DE] bg-white font-bold text-[#18181B]"
-                >
-                  <option value="">— Pilih PIC / Staf —</option>
-                  {rosterInfo.activeStaff.map((st) => (
-                    <option key={`cap_${st.name}`} value={st.name}>{st.name} ({st.division})</option>
-                  ))}
-                </select>
+                  className="flex-1 min-w-[130px] max-w-[200px] px-2.5 py-1 rounded-lg border border-[#E7E5DE] bg-white font-bold text-[#18181B] text-[10.5px]"
+                />
               </div>
             </div>
           )}

@@ -12209,6 +12209,7 @@ router.get('/floor-plan/assignments', async (req, res) => {
             status: sch.status,
             stationId: st.id,
             stationName: st.name,
+            note: st.note || '',
             color: st.color,
             staffId: st.staffId || null,
             staffName: st.staffName || '',
@@ -12247,6 +12248,7 @@ router.get('/floor-plan/my-station', async (req, res) => {
               shift: sch.shift || key.split('_')[1] || 'night',
               stationId: st.id,
               stationName: st.name,
+              note: st.note || '',
               color: st.color,
               targets: Array.isArray(st.targets) ? st.targets : []
             });

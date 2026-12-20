@@ -172,7 +172,7 @@ export default function StaffShiftDetailsModal({ isOpen, onClose, staff }) {
                       className="inline-block px-2 py-0.5 rounded-md text-xs font-black text-slate-950"
                       style={{ background: stAssign.color || '#D4AF37' }}
                     >
-                      {stAssign.stationName}
+                      {stAssign.stationName}{stAssign.note ? ` · ${stAssign.note}` : ''}
                     </span>
                     {tableLabels && (
                       <div className="text-[11px] font-semibold text-[#52524B] mt-1 leading-snug">
@@ -291,7 +291,7 @@ export default function StaffShiftDetailsModal({ isOpen, onClose, staff }) {
                           className="px-2 py-0.5 rounded-md text-[10px] font-black text-slate-950"
                           style={{ background: stAssign.color || '#D4AF37' }}
                         >
-                          {stAssign.stationName}
+                          {stAssign.stationName}{stAssign.note ? ` · ${stAssign.note}` : ''}
                         </span>
                       )}
                       <span className="text-xs text-[#71716A]">→</span>

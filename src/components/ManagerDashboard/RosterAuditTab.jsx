@@ -1008,7 +1008,7 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
                                           style={{ background: stAssign.color || '#D4AF37' }}
                                           title={stAssign.status === 'APPROVED' ? 'Published' : 'Menunggu ACC'}
                                         >
-                                          {stAssign.stationName}{stAssign.status !== 'APPROVED' ? '*' : ''}
+                                          {stAssign.stationName}{stAssign.note ? ` · ${stAssign.note}` : ''}{stAssign.status !== 'APPROVED' ? '*' : ''}
                                         </span>
                                       )}
                                       {isMangkir && (

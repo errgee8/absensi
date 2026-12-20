@@ -386,7 +386,9 @@ export default function KioskCameraModal({
             date: getOperationalDateYMD()
           });
           if (stRes?.primary?.stationName) {
-            stationLabel = stRes.primary.stationName;
+            stationLabel = stRes.primary.note
+              ? `${stRes.primary.stationName} (${stRes.primary.note})`
+              : stRes.primary.stationName;
           }
         } catch {}
       }

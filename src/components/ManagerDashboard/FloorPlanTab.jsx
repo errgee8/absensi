@@ -22,6 +22,7 @@ import { getOperationalDateYMD } from '../../utils/time';
 import {
   FLOOR_CONFIGS,
   STATION_COLORS,
+  STATION_NOTE_PRESETS,
   computeAdaptiveStations,
   normalizeFloorKey,
   normalizeShiftBucket,
@@ -777,6 +778,62 @@ export default function FloorPlanTab({ adminAuth, staffList = [], isReadOnly = f
                   />
                 ))}
               </div>
+            </div>
+          </div>
+
+          <div className="pt-2 border-t border-[#F0EFE9] space-y-2 text-xs">
+            <label className="text-[11px] font-bold text-[#71716A] block">
+              Note / Peran Station (Opsional — mis. RUNNER)
+            </label>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                disabled={isReadOnly}
+                onClick={() => {
+                  setStations((prev) => prev.map((s) => (s.id === selectedStation.id ? { ...s, note: '' } : s)));
+                  setDirty(true);
+                }}
+                className={`px-2.5 py-1 rounded-xl text-[11px] font-bold border cursor-pointer transition ${
+                  !selectedStation.note
+                    ? 'bg-[#18181B] text-white border-[#18181B]'
+                    : 'bg-[#FAF9F6] text-[#71716A] border-[#E7E5DE] hover:border-[#18181B]/40'
+                }`}
+              >
+                Kosong
+              </button>
+              {STATION_NOTE_PRESETS.map((preset) => {
+                const active = String(selectedStation.note || '').toUpperCase() === preset;
+                return (
+                  <button
+                    key={preset}
+                    type="button"
+                    disabled={isReadOnly}
+                    onClick={() => {
+                      setStations((prev) => prev.map((s) => (s.id === selectedStation.id ? { ...s, note: preset } : s)));
+                      setDirty(true);
+                    }}
+                    className={`px-2.5 py-1 rounded-xl text-[11px] font-black border cursor-pointer transition ${
+                      active
+                        ? 'bg-amber-400 text-slate-950 border-amber-500'
+                        : 'bg-[#FAF9F6] text-[#52524B] border-[#E7E5DE] hover:border-amber-400'
+                    }`}
+                  >
+                    {preset}
+                  </button>
+                );
+              })}
+              <input
+                type="text"
+                disabled={isReadOnly}
+                placeholder="Atau ketik note manual..."
+                value={selectedStation.note || ''}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  setStations((prev) => prev.map((s) => (s.id === selectedStation.id ? { ...s, note: v } : s)));
+                  setDirty(true);
+                }}
+                className="flex-1 min-w-[160px] max-w-[260px] px-3 py-1 rounded-xl border border-[#E7E5DE] bg-[#FAF9F6] font-bold text-[#18181B] text-[11px]"
+              />
             </div>
           </div>
 

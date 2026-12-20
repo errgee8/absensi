@@ -12,6 +12,15 @@ export const STATION_COLORS = [
   '#14B8A6'
 ];
 
+export const STATION_NOTE_PRESETS = [
+  'RUNNER',
+  'HOST',
+  'GREETER',
+  'SUPPORT',
+  'COVER VIP',
+  'STANDBY'
+];
+
 export const LT3_NODES = [
   { id: 'table_12', label: 'Table 12', kind: 'TABLE', x: 82, y: 108, w: 62, h: 120 },
   { id: 'table_11', label: 'Table 11', kind: 'TABLE', x: 162, y: 108, w: 62, h: 120 },
@@ -170,6 +179,7 @@ export function computeAdaptiveStations(templateStations, desiredCount, existing
         ...tpl,
         id: tpl.id || `st_${i + 1}`,
         name: tpl.name || `STATION ${i + 1}`,
+        note: tpl.note || '',
         color: tpl.color || STATION_COLORS[i % STATION_COLORS.length],
         targets: Array.isArray(tpl.targets) ? [...tpl.targets] : [],
         staffName: existing?.staffName || '',
@@ -180,6 +190,7 @@ export function computeAdaptiveStations(templateStations, desiredCount, existing
         ...existing,
         id: existing.id || tpl?.id || `st_${i + 1}`,
         name: existing.name || tpl?.name || `STATION ${i + 1}`,
+        note: existing.note ?? tpl?.note ?? '',
         color: existing.color || tpl?.color || STATION_COLORS[i % STATION_COLORS.length],
         x: typeof existing.x === 'number' ? existing.x : (tpl?.x ?? (240 + (i % 4) * 240)),
         y: typeof existing.y === 'number' ? existing.y : (tpl?.y ?? (320 + Math.floor(i / 4) * 90)),

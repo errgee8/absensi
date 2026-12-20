@@ -1135,7 +1135,7 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                                         className="mt-0.5 inline-block px-1 py-0.2 rounded text-[8px] font-black text-slate-950"
                                         style={{ background: stAssign.color || '#D4AF37' }}
                                       >
-                                        {stAssign.stationName}
+                                        {stAssign.stationName}{stAssign.note ? ` · ${stAssign.note}` : ''}
                                       </div>
                                     )}
                                   </td>

@@ -1269,7 +1269,7 @@ export default function KioskPortalScreen({
                         className="px-1.5 py-0.5 rounded text-[9.5px] font-black text-slate-950"
                         style={{ background: myStation.color || '#D4AF37' }}
                       >
-                        {myStation.stationName}
+                        {myStation.stationName}{myStation.note ? ` · ${myStation.note}` : ''}
                       </span>
                     )}
                   </div>

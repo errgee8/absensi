@@ -358,10 +358,11 @@ export default function FloorPlanSvgCanvas({
             const isMine = normalizedHighlight && String(st.staffName || '').trim().toLowerCase() === normalizedHighlight;
             const count = (st.targets || []).length;
             const hasStaff = Boolean(st.staffName && String(st.staffName).trim());
+            const noteText = String(st.note || '').trim();
             const displayName = hasStaff ? String(st.staffName).trim() : `${count} meja/area`;
-            const pillTitle = `${st.name}${isMine ? ' ★' : ''}`;
+            const pillTitle = `${st.name}${noteText ? ` · ${noteText}` : ''}${isMine ? ' ★' : ''}`;
             const maxChars = Math.max(pillTitle.length + 2, displayName.length);
-            const pillW = Math.max(128, Math.min(240, Math.round(maxChars * (hasStaff ? 8.6 : 7.2) + 28)));
+            const pillW = Math.max(128, Math.min(270, Math.round(maxChars * (hasStaff ? 8.6 : 7.4) + 28)));
             const pillH = hasStaff ? 42 : 31;
 
             return (
@@ -443,7 +444,7 @@ export default function FloorPlanSvgCanvas({
                 }`}
               >
                 <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: st.color }} />
-                <span>{st.name}</span>
+                <span>{st.name}{st.note ? ` · ${st.note}` : ''}</span>
                 {st.staffName && <span className="text-amber-300">· {st.staffName}</span>}
                 <span className="text-slate-400">({(st.targets || []).length})</span>
               </button>
