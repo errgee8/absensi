@@ -316,6 +316,17 @@ export default function FloorPlanTab({ adminAuth, staffList = [], isReadOnly = f
                 <pattern id="fp-grid" width="40" height="40" patternUnits="userSpaceOnUse">
                   <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1E2633" strokeWidth="1" />
                 </pattern>
+                {FLOOR_NODES.map((node) => (
+                  <clipPath key={`clip_${node.id}`} id={`clip_${node.id}`}>
+                    <rect
+                      x={node.x}
+                      y={node.y}
+                      width={node.w}
+                      height={node.h}
+                      rx={node.kind === 'TABLE' ? 6 : 4}
+                    />
+                  </clipPath>
+                ))}
                 {stations.map((st) => (
                   <marker
                     key={`mk_${st.id}`}
@@ -371,10 +382,12 @@ export default function FloorPlanTab({ adminAuth, staffList = [], isReadOnly = f
               {/* Fixed Clickable Tables & Areas */}
               {FLOOR_NODES.map((node) => {
                 const owners = ownerByNode.get(node.id) || [];
+                const isSplit = owners.length >= 2;
                 const assignedToSelected = selectedStation && (selectedStation.targets || []).includes(node.id);
                 const primaryColor = assignedToSelected
                   ? selectedStation.color
                   : owners[0]?.color || null;
+                const rxVal = node.kind === 'TABLE' ? 6 : 4;
 
                 return (
                   <g
@@ -387,11 +400,81 @@ export default function FloorPlanTab({ adminAuth, staffList = [], isReadOnly = f
                       y={node.y}
                       width={node.w}
                       height={node.h}
-                      rx={node.kind === 'TABLE' ? 6 : 4}
-                      fill={assignedToSelected ? `${selectedStation.color}26` : '#1B222C'}
-                      stroke={primaryColor || '#8A95A5'}
+                      rx={rxVal}
+                      fill={!isSplit && assignedToSelected ? `${selectedStation.color}26` : '#1B222C'}
+                      stroke={isSplit ? 'none' : (primaryColor || '#8A95A5')}
                       strokeWidth={assignedToSelected ? 3 : primaryColor ? 2 : 1.5}
                     />
+                    {isSplit && (
+                      <g clipPath={`url(#clip_${node.id})`}>
+                        {owners.map((ow, idx) => {
+                          const bandW = node.w / owners.length;
+                          const isSelectedOwner = selectedStation && ow.id === selectedStation.id;
+                          return (
+                            <rect
+                              key={`split_fill_${node.id}_${ow.id}`}
+                              x={node.x + idx * bandW}
+                              y={node.y}
+                              width={bandW + 0.5}
+                              height={node.h}
+                              fill={ow.color}
+                              fillOpacity={isSelectedOwner ? 0.34 : 0.22}
+                            />
+                          );
+                        })}
+                        {owners.slice(1).map((ow, idx) => {
+                          const divX = node.x + ((idx + 1) * node.w) / owners.length;
+                          return (
+                            <line
+                              key={`split_div_${node.id}_${ow.id}`}
+                              x1={divX}
+                              y1={node.y}
+                              x2={divX}
+                              y2={node.y + node.h}
+                              stroke="#0F172A"
+                              strokeWidth="1.5"
+                              strokeDasharray="3 2"
+                            />
+                          );
+                        })}
+                        {owners.map((ow, idx) => {
+                          const segW = node.w / owners.length;
+                          return (
+                            <g key={`split_bar_${node.id}_${ow.id}`}>
+                              <line
+                                x1={node.x + idx * segW}
+                                y1={node.y + 1.5}
+                                x2={node.x + (idx + 1) * segW}
+                                y2={node.y + 1.5}
+                                stroke={ow.color}
+                                strokeWidth="3.5"
+                              />
+                              <line
+                                x1={node.x + idx * segW}
+                                y1={node.y + node.h - 1.5}
+                                x2={node.x + (idx + 1) * segW}
+                                y2={node.y + node.h - 1.5}
+                                stroke={ow.color}
+                                strokeWidth="3.5"
+                              />
+                            </g>
+                          );
+                        })}
+                      </g>
+                    )}
+                    {isSplit && (
+                      <rect
+                        x={node.x}
+                        y={node.y}
+                        width={node.w}
+                        height={node.h}
+                        rx={rxVal}
+                        fill="none"
+                        stroke={assignedToSelected ? selectedStation.color : '#E2E8F0'}
+                        strokeOpacity={assignedToSelected ? 0.95 : 0.55}
+                        strokeWidth={assignedToSelected ? 2.5 : 1.5}
+                      />
+                    )}
                     {node.kind === 'TABLE' && (
                       <rect
                         x={node.x + 6}
@@ -400,14 +483,14 @@ export default function FloorPlanTab({ adminAuth, staffList = [], isReadOnly = f
                         height={node.h - 12}
                         rx={3}
                         fill="none"
-                        stroke={primaryColor || '#64748B'}
-                        strokeOpacity="0.45"
+                        stroke={isSplit ? '#E2E8F0' : (primaryColor || '#64748B')}
+                        strokeOpacity={isSplit ? 0.35 : 0.45}
                         strokeWidth="1"
                       />
                     )}
                     <text
                       x={node.x + node.w / 2}
-                      y={node.y + node.h / 2 + 4}
+                      y={node.y + node.h / 2 + (isSplit ? 1 : 4)}
                       textAnchor="middle"
                       fill="#F1F5F9"
                       fontSize={node.kind === 'TABLE' ? '11.5' : '12'}
@@ -415,12 +498,37 @@ export default function FloorPlanTab({ adminAuth, staffList = [], isReadOnly = f
                     >
                       {node.shortLabel || node.label}
                     </text>
-                    {owners.length > 0 && (
+                    {isSplit && (
+                      <text
+                        x={node.x + node.w / 2}
+                        y={node.y + node.h / 2 + 13}
+                        textAnchor="middle"
+                        fill="#E2E8F0"
+                        fontSize="7.5"
+                        fontWeight="800"
+                        letterSpacing="0.4"
+                      >
+                        SPLIT {owners.length} ST
+                      </text>
+                    )}
+                    {owners.length === 1 && (
                       <g transform={`translate(${node.x + node.w - 10}, ${node.y + 10})`}>
                         <circle r="7" fill={primaryColor} stroke="#131820" strokeWidth="1.5" />
-                        <text y="3" textAnchor="middle" fill="#131820" fontSize="8" fontWeight="900">
-                          {owners.length > 1 ? owners.length : ''}
-                        </text>
+                      </g>
+                    )}
+                    {isSplit && (
+                      <g transform={`translate(${node.x + node.w - 8 - (owners.length - 1) * 11}, ${node.y + 10})`}>
+                        {owners.map((ow, idx) => (
+                          <circle
+                            key={`dot_${node.id}_${ow.id}`}
+                            cx={idx * 11}
+                            cy={0}
+                            r="5.5"
+                            fill={ow.color}
+                            stroke="#131820"
+                            strokeWidth="1.5"
+                          />
+                        ))}
                       </g>
                     )}
                   </g>
@@ -645,20 +753,33 @@ export default function FloorPlanTab({ adminAuth, staffList = [], isReadOnly = f
               <div className="flex flex-wrap gap-1.5">
                 {FLOOR_NODES.map((node) => {
                   const active = (selectedStation.targets || []).includes(node.id);
+                  const owners = ownerByNode.get(node.id) || [];
                   return (
                     <button
                       key={node.id}
                       type="button"
                       disabled={isReadOnly}
                       onClick={() => toggleTargetOnSelected(node.id)}
-                      className={`px-2 py-1 rounded-lg text-[10.5px] font-bold border cursor-pointer transition ${
+                      className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-lg text-[10.5px] font-bold border cursor-pointer transition ${
                         active
                           ? 'text-white border-transparent shadow-xs'
                           : 'bg-[#FAF9F6] text-[#52524B] border-[#E7E5DE] hover:border-[#18181B]/40'
                       }`}
                       style={active ? { background: selectedStation.color, color: '#0F172A' } : undefined}
                     >
-                      {active ? '✓ ' : ''}{node.label}
+                      <span>{active ? '✓ ' : ''}{node.label}</span>
+                      {owners.length > 0 && (
+                        <span className="inline-flex items-center gap-0.5">
+                          {owners.map((ow) => (
+                            <span
+                              key={`btn_dot_${node.id}_${ow.id}`}
+                              className="w-2 h-2 rounded-full border border-[#0F172A]/50"
+                              style={{ background: ow.color }}
+                              title={ow.name}
+                            />
+                          ))}
+                        </span>
+                      )}
                     </button>
                   );
                 })}
