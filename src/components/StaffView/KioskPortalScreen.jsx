@@ -542,7 +542,8 @@ export default function KioskPortalScreen({
           start_time: isSess2 ? s2s : s1s,
           end_time: isSess2 ? s2e : s1e,
           shift_number: isSess2 ? 2 : 1,
-          floor: todayRosterEntry.floor || ''
+          floor: todayRosterEntry.floor || '',
+          rosterNote: todayRosterEntry.note || ''
         });
         return;
       }
@@ -552,14 +553,15 @@ export default function KioskPortalScreen({
           (todayRosterEntry.startTime && s.start_time === todayRosterEntry.startTime)
       );
       const rosterShift = matched
-        ? { ...matched, floor: todayRosterEntry.floor || matched.floor || '' }
+        ? { ...matched, floor: todayRosterEntry.floor || matched.floor || '', rosterNote: todayRosterEntry.note || '' }
         : {
             id: todayRosterEntry.scheduleId || null,
             name: todayRosterEntry.label || 'Shift Terjadwal',
             start_time: todayRosterEntry.startTime,
             end_time: todayRosterEntry.endTime || '',
             shift_number: todayRosterEntry.shiftNumber || null,
-            floor: todayRosterEntry.floor || ''
+            floor: todayRosterEntry.floor || '',
+            rosterNote: todayRosterEntry.note || ''
           };
       onTriggerCamera('checkin', rosterShift);
       return;

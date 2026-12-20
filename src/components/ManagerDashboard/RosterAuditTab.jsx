@@ -1103,9 +1103,24 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
         const getVisualCell = (cell, st) => {
           if (!cell) return { bg: '#f1f5f9', title: '-', sub: '', floor: '', isWork: false };
           const leaveLbl = cell.leaveType || (['CUTI', 'IZIN', 'SAKIT'].includes(String(cell.label || '').toUpperCase()) ? String(cell.label).toUpperCase() : '');
-          if (leaveLbl) return { bg: '#bae6fd', title: leaveLbl, sub: 'ACC', floor: '', isWork: false };
-          if (cell.lockedByFlexible || cell.startTime === 'FLEXIBLE') return { bg: '#ddd6fe', title: 'Fleksibel 9J 🔒', sub: 'Terkunci', floor: '', isWork: true };
+          if (leaveLbl) return { bg: '#bae6fd', boxShadow: 'inset 0 0 0 2px #0284c7', title: leaveLbl, sub: 'ACC', floor: '', isWork: false };
+          if (cell.lockedByFlexible || cell.startTime === 'FLEXIBLE') return { bg: '#ddd6fe', boxShadow: 'inset 0 0 0 2px #6d28d9', title: 'Fleksibel 9J 🔒', sub: 'Terkunci', floor: '', isWork: true };
           if (cell.isOff) return { bg: '#86efac', title: 'Off', sub: '', floor: '', isWork: false };
+          const isSplitCell = Boolean(cell.isSplit || cell.scheduleId === 'cs_split' || String(cell.label || '').toUpperCase().startsWith('SPLIT'));
+          if (isSplitCell) {
+            const s1s = cell.splitSessions?.[0]?.start || splitConfig.s1Start;
+            const s1e = cell.splitSessions?.[0]?.end || splitConfig.s1End;
+            const s2s = cell.splitSessions?.[1]?.start || splitConfig.s2Start;
+            const s2e = cell.splitSessions?.[1]?.end || splitConfig.s2End;
+            return {
+              bg: '#99f6e4',
+              boxShadow: 'inset 0 0 0 2.5px #0f766e',
+              title: 'SPLIT (2x)',
+              sub: cell.note || `${s1s}-${s1e} · ${s2s}-${s2e}`,
+              floor: '',
+              isWork: true
+            };
+          }
           const startH = cell.startTime ? parseInt(String(cell.startTime).slice(0, 2), 10) : 10;
           const isMorning = !Number.isNaN(startH) && startH < 14;
           const lcFloorDiv = st && isLuckyCatFloorDivision(st.venue, st.division);
@@ -1115,9 +1130,15 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
           const isLt1 = String(effectiveFloor).toLowerCase().includes('1');
           const isLt3 = String(effectiveFloor).toLowerCase().includes('3');
           let bg = isMorning ? (isLt1 ? '#ddd6fe' : '#7dd3fc') : isMiddle ? '#99f6e4' : (isLt1 ? '#e9d5ff' : '#fed7aa');
+          let boxShadow;
           const noteLower = String(cell.note || '').toLowerCase();
-          if (noteLower.includes('lt 1') || noteLower.includes('lantai 1')) bg = '#f0abfc';
-          else if (cell.note) bg = '#fde047';
+          if (noteLower.includes('lt 1') || noteLower.includes('lantai 1')) {
+            bg = '#f0abfc';
+            boxShadow = 'inset 0 0 0 2px #a21caf';
+          } else if (cell.note) {
+            bg = '#fde047';
+            boxShadow = 'inset 0 0 0 2px #b45309';
+          }
           const baseLabel = isMorning ? 'Morning' : isMiddle ? 'Middle' : 'Night';
           const title = isLt1
             ? `${baseLabel} (Lt. 1)`
@@ -1128,6 +1149,7 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
                 : baseLabel;
           return {
             bg,
+            boxShadow,
             title,
             sub: [effectiveFloor, cell.note].filter(Boolean).join(' • '),
             floor: effectiveFloor,
@@ -1321,7 +1343,7 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
                                 return (
                                   <td
                                     key={d.date}
-                                    style={{ background: vc.bg, opacity: dimmed ? 0.25 : 1 }}
+                                    style={{ background: vc.bg, boxShadow: vc.boxShadow, opacity: dimmed ? 0.25 : 1 }}
                                     className="border border-slate-700 py-1 px-1 leading-tight text-slate-950"
                                   >
                                     <div className="font-black text-[10px] sm:text-[11px]">{vc.title}</div>

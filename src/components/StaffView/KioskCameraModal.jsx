@@ -375,7 +375,15 @@ export default function KioskCameraModal({
       }
 
       lastResponseRef.current = res;
-      setSuccessMessage(res.message || config.successMsg);
+      const piketNote = String(confirmedShift?.rosterNote || '').trim();
+      if (actionType === 'checkin' && piketNote) {
+        const piketLabel = /^piket/i.test(piketNote) ? piketNote : `Piket ${piketNote}`;
+        const reminderMsg = `Jangan lupa hari ini kamu dapat ${piketLabel} ya, selamat bekerja! 😊`;
+        setSuccessMessage(`${res.message || config.successMsg} • ${reminderMsg}`);
+        showToast(reminderMsg, 'info');
+      } else {
+        setSuccessMessage(res.message || config.successMsg);
+      }
 
       setTimeout(() => {
         setFlashing(false);

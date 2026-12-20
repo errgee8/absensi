@@ -667,18 +667,34 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                   const floor = liveSched?.floor ?? entry?.floor ?? '';
                   const label = leaveLbl ? `${leaveLbl} (ACC)` : isOff ? 'OFF (Libur)' : `${floor ? floor + ' • ' : ''}${liveSched?.name || entry?.label}`;
                   const isLt1 = !isOff && String(floor).toLowerCase().includes('1');
+                  const isSplitMy = !isOff && Boolean(entry?.isSplit || entry?.scheduleId === 'cs_split' || String(entry?.label || '').toUpperCase().startsWith('SPLIT'));
+                  const hasNoteMy = Boolean(entry?.note);
+                  const noteLowerMy = String(entry?.note || '').toLowerCase();
+                  const cardFrameCls = leaveLbl
+                    ? 'border-2 border-sky-400 bg-sky-950/20'
+                    : isSplitMy
+                      ? 'border-2 border-teal-400 bg-teal-950/25'
+                      : hasNoteMy
+                        ? (noteLowerMy.includes('lt 1') || noteLowerMy.includes('lantai 1'))
+                          ? 'border-2 border-fuchsia-400 bg-fuchsia-950/20'
+                          : 'border-2 border-amber-400 bg-amber-950/20'
+                        : 'border border-slate-800';
 
                   return (
-                    <div key={d.date} className="bg-[#161b24] border border-slate-800 rounded-2xl p-3 flex items-center justify-between gap-2">
+                    <div key={d.date} className={`bg-[#161b24] ${cardFrameCls} rounded-2xl p-3 flex items-center justify-between gap-2`}>
                       <div>
                         <div className="text-xs font-black text-white">{d.dayName}, {d.date}</div>
                         <div className={`text-xs font-black mt-0.5 ${
-                          leaveLbl ? 'text-sky-300' : isOff ? 'text-slate-400' : isLt1 ? 'text-amber-300' : 'text-blue-300'
+                          leaveLbl ? 'text-sky-300' : isOff ? 'text-slate-400' : isSplitMy ? 'text-teal-300' : isLt1 ? 'text-amber-300' : 'text-blue-300'
                         }`}>
-                          {label} {!isOff && startT ? `(${startT}–${endT})` : ''}
+                          {isSplitMy ? `SPLIT (2x Masuk · ${splitConfig.s1Start}-${splitConfig.s1End} & ${splitConfig.s2Start}-${splitConfig.s2End})` : `${label}${!isOff && startT ? ` (${startT}–${endT})` : ''}`}
                         </div>
                         {entry?.note && (
-                          <div className="mt-1 inline-block px-2 py-0.5 rounded-md bg-teal-500/20 border border-teal-500/30 text-[10px] font-black text-teal-200">
+                          <div className={`mt-1 inline-block px-2 py-0.5 rounded-md border text-[10px] font-black ${
+                            noteLowerMy.includes('lt 1') || noteLowerMy.includes('lantai 1')
+                              ? 'bg-fuchsia-500/20 border-fuchsia-400/50 text-fuchsia-200'
+                              : 'bg-amber-500/20 border-amber-400/50 text-amber-200'
+                          }`}>
                             📝 {entry.note}
                           </div>
                         )}
@@ -741,9 +757,17 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
               const getSummaryCell = (cell) => {
                 if (!cell) return { bg: '#f1f5f9', title: '-', sub: '' };
                 const leaveLbl = cell.leaveType || (['CUTI', 'IZIN', 'SAKIT'].includes(String(cell.label || '').toUpperCase()) ? String(cell.label).toUpperCase() : '');
-                if (leaveLbl) return { bg: '#bae6fd', title: leaveLbl, sub: 'ACC Manager' };
-                if (cell.lockedByFlexible || cell.startTime === 'FLEXIBLE') return { bg: '#ddd6fe', title: 'Fleksibel 9J 🔒', sub: 'Terkunci' };
+                if (leaveLbl) return { bg: '#bae6fd', boxShadow: 'inset 0 0 0 2px #0284c7', title: leaveLbl, sub: 'ACC Manager' };
+                if (cell.lockedByFlexible || cell.startTime === 'FLEXIBLE') return { bg: '#ddd6fe', boxShadow: 'inset 0 0 0 2px #6d28d9', title: 'Fleksibel 9J 🔒', sub: 'Terkunci' };
                 if (cell.isOff) return { bg: '#86efac', title: 'Off', sub: '' };
+                const isSplitCell = Boolean(cell.isSplit || cell.scheduleId === 'cs_split' || String(cell.label || '').toUpperCase().startsWith('SPLIT'));
+                if (isSplitCell) {
+                  const s1s = cell.splitSessions?.[0]?.start || splitConfig.s1Start;
+                  const s1e = cell.splitSessions?.[0]?.end || splitConfig.s1End;
+                  const s2s = cell.splitSessions?.[1]?.start || splitConfig.s2Start;
+                  const s2e = cell.splitSessions?.[1]?.end || splitConfig.s2End;
+                  return { bg: '#99f6e4', boxShadow: 'inset 0 0 0 2.5px #0f766e', title: 'SPLIT (2x)', sub: cell.note || `${s1s}-${s1e} · ${s2s}-${s2e}` };
+                }
                 const startH = cell.startTime ? parseInt(String(cell.startTime).slice(0, 2), 10) : 10;
                 const isMorning = !Number.isNaN(startH) && startH < 14;
                 const isNight = !Number.isNaN(startH) && startH >= 18;
@@ -753,9 +777,15 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                 const isLt1 = String(effectiveFloor).toLowerCase().includes('1');
                 const isLt3 = String(effectiveFloor).toLowerCase().includes('3');
                 let bg = isMorning ? (isLt1 ? '#ddd6fe' : '#7dd3fc') : isMiddle ? '#99f6e4' : (isLt1 ? '#e9d5ff' : '#fed7aa');
+                let boxShadow;
                 const noteLower = String(cell.note || '').toLowerCase();
-                if (noteLower.includes('lt 1') || noteLower.includes('lantai 1')) bg = '#f0abfc';
-                else if (cell.note) bg = '#fde047';
+                if (noteLower.includes('lt 1') || noteLower.includes('lantai 1')) {
+                  bg = '#f0abfc';
+                  boxShadow = 'inset 0 0 0 2px #a21caf';
+                } else if (cell.note) {
+                  bg = '#fde047';
+                  boxShadow = 'inset 0 0 0 2px #b45309';
+                }
                 const baseLabel = isMorning ? 'Morning' : isMiddle ? 'Middle' : 'Night';
                 const title = isLt1
                   ? `${baseLabel} (Lt. 1)`
@@ -765,7 +795,7 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                       ? `${baseLabel} (Pilih Lt!)`
                       : baseLabel;
                 const sub = [effectiveFloor, cell.note].filter(Boolean).join(' • ');
-                return { bg, title, sub };
+                return { bg, boxShadow, title, sub };
               };
 
               const legends = [
@@ -1053,7 +1083,7 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                                 return (
                                   <td
                                     key={d.date}
-                                    style={{ background: sc.bg }}
+                                    style={{ background: sc.bg, boxShadow: sc.boxShadow }}
                                     className="border border-slate-700 py-1 px-1 leading-tight text-slate-950"
                                   >
                                     <div className="font-black text-[10px] sm:text-[11px]">{sc.title}</div>
