@@ -15,7 +15,8 @@ import {
   Trash2,
   Power,
   RefreshCw,
-  Save
+  Save,
+  Pencil
 } from 'lucide-react';
 import {
   getAdminStaffList,
@@ -234,7 +235,7 @@ export default function UnifiedStaffHub({
     setBusyId(`cap_${st.id}`);
     try {
       const next = !st.isCap;
-      await setRosterCaptainStatus(st.id, next);
+      await setRosterCaptainStatus({ staffId: st.id, isCaptain: next });
       showToast(next ? `${st.name} dijadikan Captain Roster.` : `Hak Captain ${st.name} dicabut.`, 'success');
       await loadAll();
       if (onDataChanged) onDataChanged();
@@ -458,8 +459,25 @@ export default function UnifiedStaffHub({
                         </div>
                       </td>
                       <td className="py-2.5 px-3">
-                        <div className="font-bold text-[#18181B]">{st.division}</div>
-                        <div className="text-[10.5px] text-[#71716A]">{st.venue}</div>
+                        <div className="flex items-center gap-2">
+                          <div>
+                            <div className="font-bold text-[#18181B]">{st.division}</div>
+                            <div className="text-[10.5px] text-[#71716A]">{st.venue}</div>
+                          </div>
+                          {!isReadOnly && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                openDrawer(st, 'AKSES');
+                              }}
+                              className="p-1 rounded-lg hover:bg-[#EFECE4] text-[#71716A] hover:text-[#18181B] cursor-pointer"
+                              title="Ubah Outlet / Divisi / PIN"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
                       </td>
                       <td className="py-2.5 px-3" onClick={(e) => e.stopPropagation()}>
                         <div className="inline-flex items-center gap-1.5 font-mono text-[11px] font-bold text-[#18181B]">

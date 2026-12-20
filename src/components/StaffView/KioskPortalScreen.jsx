@@ -29,8 +29,10 @@ import {
   Calendar,
   Star,
   Lightbulb,
-  MapPin
+  MapPin,
+  HelpCircle
 } from 'lucide-react';
+import StaffOnboardingTour, { hasStaffSeenOnboarding } from './StaffOnboardingTour';
 import { getBreakAuthCode, isLuckyCatServer } from '../../utils/api';
 import { getNodeLabelsText, normalizeFloorKey } from '../../utils/floorPlanConfig';
 import {
@@ -176,6 +178,15 @@ export default function KioskPortalScreen({
   const [moodDropdownOpen, setMoodDropdownOpen] = useState(false);
   const [savingMood, setSavingMood] = useState(false);
   const [permModalOpen, setPermModalOpen] = useState(false);
+  const [showTour, setShowTour] = useState(false);
+
+  useEffect(() => {
+    if (!staff?.id) return;
+    if (!hasStaffSeenOnboarding(staff.id)) {
+      const t = setTimeout(() => setShowTour(true), 600);
+      return () => clearTimeout(t);
+    }
+  }, [staff?.id]);
 
   const [photoModalOpen, setPhotoModalOpen] = useState(false);
   const [photoPreview, setPhotoPreview] = useState(null);
@@ -700,6 +711,16 @@ export default function KioskPortalScreen({
 
               <button
                 type="button"
+                onClick={() => setShowTour(true)}
+                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold transition cursor-pointer border bg-[#FAF9F6] hover:bg-amber-50 hover:text-amber-800 hover:border-amber-200 text-[#52524B] border-[#E5E3DC]"
+                title="Lihat panduan singkat Portal"
+              >
+                <HelpCircle className="w-3 h-3" />
+                <span>Panduan</span>
+              </button>
+
+              <button
+                type="button"
                 onClick={onLogout}
                 className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold transition cursor-pointer border bg-[#FAF9F6] hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 text-[#52524B] border-[#E5E3DC]"
                 title="Keluar dari akun staff"
@@ -871,6 +892,7 @@ export default function KioskPortalScreen({
           <div className="grid grid-cols-3 gap-2 pt-1 border-t border-[#EFECE4]">
             <button
               type="button"
+              data-tour="points"
               onClick={handleClickPointsCard}
               className="bg-[#FAF9F6] hover:bg-[#F3F2ED] border border-[#EFECE4] rounded-xl p-2.5 text-left transition cursor-pointer active:scale-95"
             >
@@ -1016,6 +1038,7 @@ export default function KioskPortalScreen({
             {/* Absen Masuk */}
             <button
               type="button"
+              data-tour="absen"
               onClick={handleClickCheckIn}
               disabled={Boolean(activeShift)}
               className={`w-full px-4 py-3.5 rounded-xl flex items-center justify-between text-xs font-semibold transition ${
@@ -1145,6 +1168,7 @@ export default function KioskPortalScreen({
           {/* D. SCAN QR TOILET */}
           <button
             type="button"
+            data-tour="toilet-qr"
             onClick={onSelectToilet}
             className="bg-white hover:bg-[#FAF9F6] border border-[#E7E5DE] hover:border-[#C9C6BC] rounded-2xl p-3.5 text-left shadow-[0_1px_2px_rgba(20,20,19,0.04)] transition active:scale-[0.98] cursor-pointer flex items-start gap-3"
           >
@@ -1203,6 +1227,7 @@ export default function KioskPortalScreen({
           {onOpenRosterModal && (staff?.is_captain || (!String(staff?.division || '').toLowerCase().includes('management') && !String(staff?.role || '').toLowerCase().includes('view only'))) && (
             <button
               type="button"
+              data-tour="roster"
               onClick={() => onOpenRosterModal(incomingSwapCount > 0 ? 'MY' : (staff?.is_captain ? 'CAPTAIN' : 'MY'))}
               className="w-full px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#FAF9F6] transition text-left cursor-pointer"
             >
@@ -1233,6 +1258,7 @@ export default function KioskPortalScreen({
           {onOpenShiftDetails && (
             <button
               type="button"
+              data-tour="shift-details"
               onClick={onOpenShiftDetails}
               className="w-full px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#FAF9F6] transition text-left cursor-pointer border-t border-[#F0EFE9]"
             >
@@ -1254,6 +1280,7 @@ export default function KioskPortalScreen({
           {onOpenFloorPlan && isLuckyCatServer(staff?.venue, staff?.division) && (
             <button
               type="button"
+              data-tour="floor-plan"
               onClick={onOpenFloorPlan}
               className="w-full px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#FAF9F6] transition text-left cursor-pointer border-t border-[#F0EFE9]"
             >
@@ -1840,6 +1867,13 @@ export default function KioskPortalScreen({
         onSelectStaff={(target) => {
           setVisitedStaffId(target.id || target.uuid);
         }}
+      />
+
+      <StaffOnboardingTour
+        staff={staff}
+        isOpen={showTour}
+        onFinish={() => setShowTour(false)}
+        isLuckyCatServer={isLuckyCatServer(staff?.venue, staff?.division)}
       />
     </div>
   );

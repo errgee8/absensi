@@ -1,0 +1,239 @@
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { Sparkles, X, ChevronRight, Check } from 'lucide-react';
+
+export const ONBOARDING_STORAGE_VERSION = 'v1';
+
+export function getOnboardingStorageKey(staffId) {
+  return `jplc_onboarding_${ONBOARDING_STORAGE_VERSION}_${staffId}`;
+}
+
+export function hasStaffSeenOnboarding(staffId) {
+  if (!staffId) return true;
+  try {
+    return localStorage.getItem(getOnboardingStorageKey(staffId)) === '1';
+  } catch {
+    return true;
+  }
+}
+
+export function markStaffSeenOnboarding(staffId) {
+  if (!staffId) return;
+  try {
+    localStorage.setItem(getOnboardingStorageKey(staffId), '1');
+  } catch {}
+}
+
+export default function StaffOnboardingTour({
+  staff,
+  isOpen,
+  onFinish,
+  isLuckyCatServer = false
+}) {
+  const [stepIdx, setStepIdx] = useState(0);
+  const [rect, setRect] = useState(null);
+  const [viewport, setViewport] = useState({ w: 390, h: 800 });
+
+  const candidateSteps = useMemo(() => {
+    const base = [
+      {
+        selector: '[data-tour="absen"]',
+        title: 'Absen Masuk & Pulang',
+        text: 'Absen masuk & pulang di sini. Pastikan GPS aktif dan foto selfie jelas ya.'
+      },
+      {
+        selector: '[data-tour="shift-details"]',
+        title: 'Shift Details',
+        text: 'Cek shift, lantai, piket, sampai jadwal 1 minggu ke depan cukup dari sini.'
+      }
+    ];
+    if (isLuckyCatServer) {
+      base.push({
+        selector: '[data-tour="floor-plan"]',
+        title: staff?.is_captain ? 'Atur Station & Denah' : 'Denah & Station',
+        text: staff?.is_captain
+          ? 'Atur pembagian station & meja tim Server di sini, lalu ajukan ke Management.'
+          : 'Lihat station dan meja tanggung jawab kamu hari ini di sini.'
+      });
+    }
+    if (staff?.is_captain) {
+      base.push({
+        selector: '[data-tour="roster"]',
+        title: 'Roster Divisi',
+        text: 'Susun jadwal mingguan tim dan langsung pilih station tiap Server dari sini.'
+      });
+    }
+    base.push(
+      {
+        selector: '[data-tour="toilet-qr"]',
+        title: 'QR Checklist',
+        text: 'Habis cek atau bersihin area, langsung scan QR lewat sini buat laporan.'
+      },
+      {
+        selector: '[data-tour="points"]',
+        title: 'Poin & Performa',
+        text: 'Pantau poin plus/minus dan disiplin kamu di sini. Jangan sampai kena minus!'
+      }
+    );
+    return base;
+  }, [staff?.is_captain, isLuckyCatServer]);
+
+  const activeSteps = useMemo(() => {
+    if (!isOpen || typeof document === 'undefined') return [];
+    return candidateSteps.filter((st) => Boolean(document.querySelector(st.selector)));
+  }, [isOpen, candidateSteps]);
+
+  const currentStep = activeSteps[stepIdx] || null;
+
+  const measureCurrent = useCallback(() => {
+    if (!currentStep) {
+      setRect(null);
+      return;
+    }
+    const el = document.querySelector(currentStep.selector);
+    if (!el) {
+      setRect(null);
+      return;
+    }
+    const r = el.getBoundingClientRect();
+    setViewport({ w: window.innerWidth, h: window.innerHeight });
+    setRect({
+      top: Math.max(4, r.top - 6),
+      left: Math.max(4, r.left - 6),
+      width: Math.min(window.innerWidth - 8, r.width + 12),
+      height: r.height + 12
+    });
+  }, [currentStep]);
+
+  useEffect(() => {
+    if (!isOpen) {
+      setStepIdx(0);
+      setRect(null);
+      return;
+    }
+    if (activeSteps.length === 0) {
+      if (staff?.id) markStaffSeenOnboarding(staff.id);
+      if (onFinish) onFinish();
+    }
+  }, [isOpen, activeSteps.length, staff?.id, onFinish]);
+
+  useEffect(() => {
+    if (!isOpen || !currentStep) return;
+    const el = document.querySelector(currentStep.selector);
+    if (!el) return;
+    try {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    } catch {}
+    const t = setTimeout(measureCurrent, 280);
+    const onResizeOrScroll = () => measureCurrent();
+    window.addEventListener('resize', onResizeOrScroll);
+    window.addEventListener('scroll', onResizeOrScroll, true);
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener('resize', onResizeOrScroll);
+      window.removeEventListener('scroll', onResizeOrScroll, true);
+    };
+  }, [isOpen, currentStep, measureCurrent]);
+
+  if (!isOpen || !currentStep) return null;
+
+  const isLast = stepIdx >= activeSteps.length - 1;
+  const finishTour = () => {
+    if (staff?.id) markStaffSeenOnboarding(staff.id);
+    if (onFinish) onFinish();
+  };
+
+  const handleNext = () => {
+    if (isLast) {
+      finishTour();
+    } else {
+      setStepIdx((i) => i + 1);
+    }
+  };
+
+  const pad = 12;
+  const cardW = Math.min(340, viewport.w - pad * 2);
+  const targetCenterY = rect ? rect.top + rect.height / 2 : viewport.h / 2;
+  const showAbove = targetCenterY > viewport.h * 0.54;
+  const cardLeft = rect
+    ? Math.max(pad, Math.min(viewport.w - cardW - pad, rect.left + rect.width / 2 - cardW / 2))
+    : Math.max(pad, (viewport.w - cardW) / 2);
+
+  const cardStyle = rect
+    ? showAbove
+      ? {
+          left: `${cardLeft}px`,
+          bottom: `${Math.max(12, viewport.h - rect.top + 14)}px`,
+          width: `${cardW}px`
+        }
+      : {
+          left: `${cardLeft}px`,
+          top: `${Math.min(viewport.h - 190, rect.top + rect.height + 14)}px`,
+          width: `${cardW}px`
+        }
+    : {
+        left: `${cardLeft}px`,
+        top: '50%',
+        transform: 'translateY(-50%)',
+        width: `${cardW}px`
+      };
+
+  return (
+    <div className="fixed inset-0 z-[9990]" onClick={(e) => e.stopPropagation()}>
+      <div className="absolute inset-0" style={{ pointerEvents: 'auto' }} />
+
+      {rect ? (
+        <div
+          className="fixed rounded-2xl border-2 border-amber-400 pointer-events-none transition-all duration-300"
+          style={{
+            top: `${rect.top}px`,
+            left: `${rect.left}px`,
+            width: `${rect.width}px`,
+            height: `${rect.height}px`,
+            boxShadow: '0 0 0 9999px rgba(9, 13, 22, 0.78)'
+          }}
+        />
+      ) : (
+        <div className="fixed inset-0 bg-[#090d16]/80 pointer-events-none" />
+      )}
+
+      <div
+        className="fixed z-[9995] bg-[#161b24] border border-slate-700 text-white rounded-2xl p-4 shadow-2xl transition-all duration-300"
+        style={cardStyle}
+      >
+        <div className="flex items-start justify-between gap-2 mb-1.5">
+          <div className="flex items-center gap-1.5">
+            <Sparkles className="w-4 h-4 text-amber-400 shrink-0" />
+            <span className="text-sm font-black text-white">{currentStep.title}</span>
+          </div>
+          <span className="text-[10.5px] font-bold text-slate-400 bg-slate-800 px-2 py-0.5 rounded-full shrink-0">
+            {stepIdx + 1}/{activeSteps.length}
+          </span>
+        </div>
+
+        <p className="text-xs text-slate-200 leading-relaxed mb-3.5">
+          {currentStep.text}
+        </p>
+
+        <div className="flex items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={finishTour}
+            className="text-[11px] font-bold text-slate-400 hover:text-white inline-flex items-center gap-1 cursor-pointer"
+          >
+            <X className="w-3.5 h-3.5" />
+            <span>Lewati</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleNext}
+            className="px-4 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-black inline-flex items-center gap-1 cursor-pointer"
+          >
+            <span>{isLast ? 'Selesai' : 'Lanjut'}</span>
+            {isLast ? <Check className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
