@@ -66,7 +66,7 @@ const UNIVERSAL_RULES = [
       'Hadir selambat-lambatnya 30 menit sebelum jam shift dimulai untuk persiapan area kerja.',
       'Toleransi keterlambatan/pulang awal di aplikasi: 10 menit. Keterlambatan/ketidakhadiran tak terencana wajib lapor atasan minimal 60 menit sebelum shift.',
       'Pengajuan cuti tahunan / keperluan pribadi wajib minimal 14 hari kerja sebelumnya melalui aplikasi.',
-      'Dilarang menitipkan absensi atau memalsukan data kehadiran (pelanggaran berat: -20 Point).',
+      'Dilarang menitipkan absensi atau memalsukan data kehadiran (pelanggaran berat: -50 Point).',
       'Karyawan yang sedang Day-Off (libur) dilarang keras memasuki area khusus staf (STAFF ONLY AREA/ROOM/BUILDING).',
       'Jaga kerahasiaan kata sandi, data perusahaan, dan data pelanggan. Dilarang menyambungkan USB/penyimpanan eksternal tanpa izin.'
     ]
@@ -274,7 +274,6 @@ function detectDefaultSopKey(staff) {
 export default function StaffSopModal({ isOpen, onClose, staff }) {
   const defaultKey = useMemo(() => detectDefaultSopKey(staff), [staff]);
   const [tab, setTab] = useState('DIVISION');
-  const [selectedKey, setSelectedKey] = useState(defaultKey);
   const [ackAt, setAckAt] = useState(() => {
     try {
       return staff?.id ? localStorage.getItem(getSopAckKey(staff.id)) : null;
@@ -285,7 +284,7 @@ export default function StaffSopModal({ isOpen, onClose, staff }) {
 
   if (!isOpen || !staff) return null;
 
-  const sopData = DIVISION_SOPS[selectedKey] || DIVISION_SOPS[defaultKey];
+  const sopData = DIVISION_SOPS[defaultKey];
 
   const handleAcknowledge = () => {
     const nowText = new Date().toLocaleString('id-ID', { timeZone: 'Asia/Makassar' }) + ' WITA';
@@ -339,17 +338,9 @@ export default function StaffSopModal({ isOpen, onClose, staff }) {
         <div className="flex-1 overflow-y-auto p-3.5 sm:p-5 space-y-3" style={{ WebkitOverflowScrolling: 'touch' }}>
           {tab === 'DIVISION' && (
             <>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <label className="text-[11px] font-bold text-[#71716A]">Pilih SOP Divisi:</label>
-                <select
-                  value={selectedKey}
-                  onChange={(e) => setSelectedKey(e.target.value)}
-                  className="px-3 py-1.5 rounded-xl border border-[#E7E5DE] bg-white text-xs font-black text-[#18181B]"
-                >
-                  {Object.entries(DIVISION_SOPS).map(([k, v]) => (
-                    <option key={k} value={k}>{v.label}</option>
-                  ))}
-                </select>
+              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#18181B] text-amber-400 text-xs font-black">
+                <ClipboardCheck className="w-3.5 h-3.5" />
+                <span>{sopData.label}</span>
               </div>
 
               <div className="rounded-2xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs flex items-start gap-2">
@@ -408,7 +399,41 @@ export default function StaffSopModal({ isOpen, onClose, staff }) {
                 </p>
               </div>
               <div className="bg-rose-50 border border-rose-200 rounded-2xl p-4 font-bold text-rose-900">
-                Menitipkan absensi atau memalsukan data kehadiran = Pelanggaran Berat (-20 Point).
+                Menitipkan absensi atau memalsukan data kehadiran = Pelanggaran Berat (-50 Point).
+              </div>
+
+              <div className="bg-white border border-[#E7E5DE] rounded-2xl p-4 space-y-2.5">
+                <div className="font-black text-[#18181B] text-xs uppercase tracking-wider">Aturan Denda Telat (Potongan Service Charge)</div>
+                <ul className="space-y-1 text-[#3D434D] list-disc pl-4 leading-relaxed">
+                  <li><strong>Toleransi (Grace Period):</strong> 10 menit pertama tidak dianggap telat.</li>
+                  <li><strong>Interval Kelipatan:</strong> setiap kelipatan <strong>10 menit</strong> keterlambatan (tanpa ACC Manager) dikenakan potongan <strong>Rp 50.000</strong>.</li>
+                  <li><strong>Berhak SC:</strong> masa kerja strictly lebih dari <strong>3 bulan</strong>.</li>
+                </ul>
+                <div className="rounded-xl bg-[#FAF9F6] border border-[#E7E5DE] p-3 text-[11px] space-y-1 text-[#18181B]">
+                  <div className="font-black">Contoh Perhitungan Denda Telat:</div>
+                  <div>• Telat <strong>8 menit</strong> → Rp 0 (masih dalam toleransi 10 menit)</div>
+                  <div>• Telat <strong>15 menit</strong> → melewati 10 menit pertama (1× kelipatan) = <strong>Rp 50.000</strong></div>
+                  <div>• Telat <strong>25 menit</strong> → 2× kelipatan = <strong>Rp 100.000</strong></div>
+                  <div>• Jika sudah <strong>di-ACC penuh</strong> oleh Management → tidak dikenakan denda</div>
+                </div>
+              </div>
+
+              <div className="bg-white border border-[#E7E5DE] rounded-2xl p-4 space-y-2.5">
+                <div className="font-black text-[#18181B] text-xs uppercase tracking-wider">Aturan Denda Poin Minus</div>
+                <ul className="space-y-1 text-[#3D434D] list-disc pl-4 leading-relaxed">
+                  <li>Total poin adalah gabungan <strong>Poin Plus (+)</strong> dan <strong>Poin Minus (−)</strong> pada periode berjalan.</li>
+                  <li>Apabila <strong>total poin negatif</strong>, setiap <strong>−1 poin</strong> memotong <strong>Rp 5.000</strong>.</li>
+                  <li>Poin Plus (+) dari kinerja baik atau laporan integritas valid dapat menutup poin minus.</li>
+                </ul>
+                <div className="rounded-xl bg-[#FAF9F6] border border-[#E7E5DE] p-3 text-[11px] space-y-1 text-[#18181B]">
+                  <div className="font-black">Contoh Perhitungan Denda Poin:</div>
+                  <div>• Poin <strong>+5</strong> &amp; <strong>−3</strong> → Total <strong>+2</strong> → Denda <strong>Rp 0</strong></div>
+                  <div>• Total poin <strong>−10</strong> → 10 × Rp 5.000 = <strong>Rp 50.000</strong></div>
+                  <div>• Titip absen (<strong>−50 poin</strong>) → 50 × Rp 5.000 = <strong>Rp 250.000</strong> (+ evaluasi berat/SP)</div>
+                </div>
+              </div>
+              <div className="text-[10.5px] text-[#71716A] italic">
+                *Nominal default mengacu pada Master Settings aktif dan dapat disesuaikan oleh Management.
               </div>
             </div>
           )}

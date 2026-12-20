@@ -89,6 +89,11 @@ export default function StaffOnboardingTour({
         text: 'Habis cek atau bersihin area, langsung scan QR lewat sini buat laporan.'
       },
       {
+        selector: '[data-tour="lapor-integritas"]',
+        title: 'Lapor Integritas (Rahasia & +Poin)',
+        text: 'Lihat titip absen, pelanggaran SOP, atau kecurangan? Laporkan secara rahasia di sini — identitas terlindungi dan laporan valid berhadiah +Poin!'
+      },
+      {
         selector: '[data-tour="points"]',
         title: 'Poin & Performa',
         text: 'Pantau poin plus/minus dan disiplin kamu di sini. Jangan sampai kena minus!'

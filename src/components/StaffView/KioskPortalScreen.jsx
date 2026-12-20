@@ -1253,7 +1253,30 @@ export default function KioskPortalScreen({
             <span className="text-xs font-medium text-[#71716A] shrink-0">{activeOvertime ? 'Selesai →' : '→'}</span>
           </button>
 
-          <div className="px-4 py-2 bg-[#FAF9F6] text-[10px] font-black uppercase tracking-wider text-[#71716A]">Tim</div>
+          {/* Highlighted Top Card: Lapor Integritas & SOP (Rahasia & Berhadiah +Poin) */}
+          <button
+            type="button"
+            data-tour="lapor-integritas"
+            onClick={onOpenStaffReportModal}
+            className="w-full px-4 py-3 flex items-center justify-between gap-3 bg-gradient-to-r from-rose-50 via-amber-50 to-white hover:from-rose-100/70 transition text-left cursor-pointer border-b-2 border-rose-200"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-9 h-9 rounded-xl bg-rose-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+                <ShieldAlert className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <div className="text-xs font-black text-rose-950 flex items-center gap-1.5">
+                  <span>Lapor Integritas &amp; SOP</span>
+                </div>
+                <div className="text-[10.5px] font-semibold text-rose-800/90 mt-0.5 truncate">
+                  Rahasia &amp; terlindungi · Lihat pelanggaran/titip absen? Laporkan!
+                </div>
+              </div>
+            </div>
+            <span className="px-2.5 py-1 rounded-lg bg-rose-600 text-white text-[10px] font-black shrink-0">+Poin</span>
+          </button>
+
+          <div className="px-4 py-2 bg-[#FAF9F6] text-[10px] font-black uppercase tracking-wider text-[#71716A]">Jadwal, Station &amp; SOP</div>
 
           {/* C2. JADWAL ROSTER & CAPTAIN ROSTER */}
           {onOpenRosterModal && (staff?.is_captain || (!String(staff?.division || '').toLowerCase().includes('management') && !String(staff?.role || '').toLowerCase().includes('view only'))) && (
@@ -1440,22 +1463,7 @@ export default function KioskPortalScreen({
             </button>
           )}
 
-          {/* A. LAPOR INTEGRITAS */}
-          <button
-            type="button"
-            onClick={onOpenStaffReportModal}
-            className="w-full px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#FAF9F6] transition text-left cursor-pointer"
-          >
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="w-8 h-8 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center shrink-0">
-                <ShieldAlert className="w-4 h-4" />
-              </div>
-              <div className="min-w-0">
-                <div className="text-xs font-semibold text-[#18181B]">Lapor Integritas &amp; SOP</div>
-              </div>
-            </div>
-            <span className="px-2 py-0.5 rounded-md bg-rose-50 text-rose-700 text-[10.5px] font-semibold shrink-0">+Poin</span>
-          </button>
+          {/* A. LAPOR INTEGRITAS (Moved to top highlighted banner) */}
         </div>
 
         {/* =========================================================
