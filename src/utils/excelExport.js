@@ -364,11 +364,11 @@ function buildVenuePayrollSheet({
     // 5. Total Points (0 if none) & Service Charge / Late Deductions
     const ptEntry = (staffPointTotals || []).find((p) => matchesStaff(p));
     const totalPoints = Number(ptEntry?.total_points ?? 0);
-    const serviceChargeDeduction = totalPoints < 0 ? totalPoints * 5000 : 0;
+    const serviceChargeDeduction = totalPoints < 0 ? totalPoints * 5000 : totalPoints > 0 ? totalPoints * 10000 : 0;
     const lateDeduction = Math.floor(totalLateMinutes / 10) * -50000;
     const totalDeduction = serviceChargeDeduction + lateDeduction;
 
-    let statusLabel = totalDeduction < 0 ? 'Ada Potongan' : 'Normal';
+    let statusLabel = totalDeduction < 0 ? 'Ada Potongan' : totalDeduction > 0 ? 'Ada Tambahan' : 'Normal';
     let statusBg = totalDeduction < 0 ? 'FFFEF3C7' : 'FFDCFCE7';
     let statusText = totalDeduction < 0 ? 'FF92400E' : 'FF166534';
 
@@ -606,7 +606,7 @@ function buildVenuePayrollSheet({
         ot_detail: otText,
         points: metric.totalPoints,
         sc_deduction: ptsColLetter
-          ? { formula: `IF(${ptsColLetter}${currentRowIdx}<0,${ptsColLetter}${currentRowIdx}*5000,0)`, result: metric.serviceChargeDeduction }
+          ? { formula: `IF(${ptsColLetter}${currentRowIdx}<0,${ptsColLetter}${currentRowIdx}*5000,IF(${ptsColLetter}${currentRowIdx}>0,${ptsColLetter}${currentRowIdx}*10000,0))`, result: metric.serviceChargeDeduction }
           : metric.serviceChargeDeduction,
         late_deduction: { formula: `INT(${lateColLetter}${currentRowIdx}/10)*-50000`, result: metric.lateDeduction },
         total_deduction: scDedColLetter && lateDedColLetter

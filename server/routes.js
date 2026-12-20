@@ -11672,6 +11672,7 @@ const DEFAULT_MASTER_SETTINGS = {
   late_penalty_interval_minutes: 10,
   late_penalty_amount_rp: 50000,
   point_minus_deduction_rp: 5000,
+  point_plus_bonus_rp: 10000,
   sc_eligibility_months: 3,
   toilet_check_interval_minutes: 120,
   portalgram_max_photos_per_day: 3,

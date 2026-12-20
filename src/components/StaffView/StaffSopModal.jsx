@@ -419,17 +419,19 @@ export default function StaffSopModal({ isOpen, onClose, staff }) {
               </div>
 
               <div className="bg-white border border-[#E7E5DE] rounded-2xl p-4 space-y-2.5">
-                <div className="font-black text-[#18181B] text-xs uppercase tracking-wider">Aturan Denda Poin Minus</div>
+                <div className="font-black text-[#18181B] text-xs uppercase tracking-wider">Aturan Perhitungan Poin (Minus &amp; Plus)</div>
                 <ul className="space-y-1 text-[#3D434D] list-disc pl-4 leading-relaxed">
-                  <li>Total poin adalah gabungan <strong>Poin Plus (+)</strong> dan <strong>Poin Minus (−)</strong> pada periode berjalan.</li>
-                  <li>Apabila <strong>total poin negatif</strong>, setiap <strong>−1 poin</strong> memotong <strong>Rp 5.000</strong>.</li>
-                  <li>Poin Plus (+) dari kinerja baik atau laporan integritas valid dapat menutup poin minus.</li>
+                  <li><strong>Total poin = 0:</strong> tidak ada perhitungan (Rp 0).</li>
+                  <li><strong>Poin Minus (−1):</strong> potongan <strong>Rp 5.000 / poin minus</strong>.</li>
+                  <li><strong>Poin Plus (+1):</strong> bonus <strong>Rp 10.000 / poin plus</strong>.</li>
+                  <li><strong>Poin Plus (+) hanya bisa didapatkan dari:</strong> Laporan Integritas yang valid, Pemberian Ide yang disetujui/dijalankan, dan/atau pemberian manual dari Management berdasarkan penilaian objektif di lapangan.</li>
                 </ul>
                 <div className="rounded-xl bg-[#FAF9F6] border border-[#E7E5DE] p-3 text-[11px] space-y-1 text-[#18181B]">
-                  <div className="font-black">Contoh Perhitungan Denda Poin:</div>
-                  <div>• Poin <strong>+5</strong> &amp; <strong>−3</strong> → Total <strong>+2</strong> → Denda <strong>Rp 0</strong></div>
-                  <div>• Total poin <strong>−10</strong> → 10 × Rp 5.000 = <strong>Rp 50.000</strong></div>
-                  <div>• Titip absen (<strong>−50 poin</strong>) → 50 × Rp 5.000 = <strong>Rp 250.000</strong> (+ evaluasi berat/SP)</div>
+                  <div className="font-black">Contoh Perhitungan Poin:</div>
+                  <div>• Total poin <strong>0</strong> → Tidak ada potongan / bonus (<strong>Rp 0</strong>)</div>
+                  <div>• Total poin <strong>+3</strong> → 3 × Rp 10.000 = <strong>Bonus +Rp 30.000</strong></div>
+                  <div>• Total poin <strong>−10</strong> → 10 × Rp 5.000 = <strong>Potongan −Rp 50.000</strong></div>
+                  <div>• Titip absen (<strong>−50 poin</strong>) → 50 × Rp 5.000 = <strong>Potongan −Rp 250.000</strong> (+ evaluasi berat/SP)</div>
                 </div>
               </div>
               <div className="text-[10.5px] text-[#71716A] italic">

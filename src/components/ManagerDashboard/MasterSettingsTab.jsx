@@ -727,6 +727,9 @@ export default function MasterSettingsTab({ adminAuth }) {
                 <SettingRow title="Potongan per Poin Minus" description="Jika total poin staf negatif, setiap -1 poin memotong nominal ini.">
                   <NumberUnit value={settings.point_minus_deduction_rp ?? 5000} onChange={(v) => updateField('point_minus_deduction_rp', v)} min={0} step={1000} unit="Rp" width="w-24" />
                 </SettingRow>
+                <SettingRow title="Tambahan per Poin Plus" description="Jika total poin staf positif, setiap +1 poin menambah nominal ini (hanya dari Laporan Integritas, Ide, atau pemberian objektif Management).">
+                  <NumberUnit value={settings.point_plus_bonus_rp ?? 10000} onChange={(v) => updateField('point_plus_bonus_rp', v)} min={0} step={1000} unit="Rp" width="w-24" />
+                </SettingRow>
                 <SettingRow title="Masa Kerja Minimum Berhak SC" description="Staf berlabel Berhak SC jika masa kerja strictly lebih dari jumlah bulan ini.">
                   <NumberUnit value={settings.sc_eligibility_months ?? 3} onChange={(v) => updateField('sc_eligibility_months', v)} min={0} max={24} unit="bulan" width="w-16" />
                 </SettingRow>

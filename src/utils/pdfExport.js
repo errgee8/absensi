@@ -167,7 +167,7 @@ export async function exportAttendancePdfReport({
 
       const pts = ptMap.get(sid) ?? ptMap.get(sleg) ?? ptMap.get(sname) ?? 0;
       const lateDed = Math.floor(lateMins / 10) * 50000;
-      const ptDed = pts < 0 ? Math.abs(pts) * 5000 : 0;
+      const ptDed = pts < 0 ? Math.abs(pts) * 5000 : pts > 0 ? -(pts * 10000) : 0;
       const totalDed = lateDed + ptDed;
 
       return {

@@ -444,7 +444,7 @@ export default function PointManagementTab({ adminAuth, isReadOnly = false, canD
       let totalScDeduction = 0;
       filteredRecap.forEach((row, idx) => {
         const pts = Number(row.total_points || 0);
-        const deduction = pts < 0 ? pts * 5000 : 0;
+        const deduction = pts < 0 ? pts * 5000 : pts > 0 ? pts * 10000 : 0;
         totalAccumPts += pts;
         totalScDeduction += deduction;
         const rIdx = 5 + idx;
@@ -455,7 +455,7 @@ export default function PointManagementTab({ adminAuth, isReadOnly = false, canD
           row.staff_division || row.staff_role,
           row.violation_count,
           pts,
-          { formula: `IF(F${rIdx}<0,F${rIdx}*5000,0)`, result: deduction },
+          { formula: `IF(F${rIdx}<0,F${rIdx}*5000,IF(F${rIdx}>0,F${rIdx}*10000,0))`, result: deduction },
           row.acknowledged_count,
           row.pending_count
         ]);
@@ -1276,8 +1276,12 @@ export default function PointManagementTab({ adminAuth, isReadOnly = false, canD
                           <span className="inline-block px-2.5 py-1 rounded-xl bg-rose-950/80 text-rose-300 border border-rose-500/40 font-black text-xs">
                             -Rp {Math.abs(Number(row.total_points || 0) * 5000).toLocaleString('id-ID')}
                           </span>
+                        ) : Number(row.total_points || 0) > 0 ? (
+                          <span className="inline-block px-2.5 py-1 rounded-xl bg-emerald-950/80 text-emerald-300 border border-emerald-500/40 font-black text-xs">
+                            +Rp {(Number(row.total_points || 0) * 10000).toLocaleString('id-ID')}
+                          </span>
                         ) : (
-                          <span className="inline-block px-2.5 py-1 rounded-xl bg-emerald-950/50 text-emerald-300 border border-emerald-500/30 font-bold text-xs">
+                          <span className="inline-block px-2.5 py-1 rounded-xl bg-slate-800/60 text-slate-300 border border-slate-700 font-bold text-xs">
                             Rp 0
                           </span>
                         )}
