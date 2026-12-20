@@ -46,6 +46,11 @@ export default function StaffOnboardingTour({
         text: 'Absen masuk & pulang di sini. Pastikan GPS aktif dan foto selfie jelas ya.'
       },
       {
+        selector: '[data-tour="sop"]',
+        title: 'Wajib: SOP AND RULES',
+        text: 'Baca SOP divisi & tata tertib kerja (HP, grooming, 3S, aksesoris, sanksi) di sini supaya tidak salah langkah.'
+      },
+      {
         selector: '[data-tour="shift-details"]',
         title: 'Shift Details',
         text: 'Cek shift, lantai, piket, sampai jadwal 1 minggu ke depan cukup dari sini.'

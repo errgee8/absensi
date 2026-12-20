@@ -153,6 +153,7 @@ export default function KioskPortalScreen({
   onOpenRosterModal,
   onOpenFloorPlan,
   onOpenShiftDetails,
+  onOpenSopModal,
   myStation = null,
   onOpenMonitoring,
   onTriggerCamera,
@@ -1279,6 +1280,28 @@ export default function KioskPortalScreen({
                         {incomingSwapCount} ACC Tukar Shift
                       </span>
                     )}
+                  </div>
+                </div>
+              </div>
+              <span className="text-xs text-[#71716A] shrink-0">→</span>
+            </button>
+          )}
+
+          {onOpenSopModal && (
+            <button
+              type="button"
+              data-tour="sop"
+              onClick={onOpenSopModal}
+              className="w-full px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#FAF9F6] transition text-left cursor-pointer border-t border-[#F0EFE9]"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-8 h-8 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center shrink-0">
+                  <BookOpen className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold text-[#18181B]">SOP AND RULES</div>
+                  <div className="text-[10.5px] text-[#71716A] truncate">
+                    SOP divisi, tata tertib, grooming &amp; sanksi
                   </div>
                 </div>
               </div>

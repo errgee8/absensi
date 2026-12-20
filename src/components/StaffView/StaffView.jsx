@@ -20,6 +20,7 @@ import StaffOvertimeModal from './StaffOvertimeModal';
 import StaffRosterModal from './StaffRosterModal';
 import StaffFloorPlanModal from './StaffFloorPlanModal';
 import StaffShiftDetailsModal from './StaffShiftDetailsModal';
+import StaffSopModal from './StaffSopModal';
 import StaffKudosModal from './StaffKudosModal';
 import StaffSuggestionModal from './StaffSuggestionModal';
 import ShiftClearedModal from './ShiftClearedModal';
@@ -42,6 +43,7 @@ export default function StaffView({
   const [rosterModalOpen, setRosterModalOpen] = useState(false);
   const [floorPlanModalOpen, setFloorPlanModalOpen] = useState(false);
   const [shiftDetailsOpen, setShiftDetailsOpen] = useState(false);
+  const [sopModalOpen, setSopModalOpen] = useState(false);
   const [myStation, setMyStation] = useState(null);
   const [kudosModalOpen, setKudosModalOpen] = useState(false);
   const [kudosTargetStaff, setKudosTargetStaff] = useState(null);
@@ -518,6 +520,7 @@ export default function StaffView({
           }}
           onOpenFloorPlan={() => setFloorPlanModalOpen(true)}
           onOpenShiftDetails={() => setShiftDetailsOpen(true)}
+          onOpenSopModal={() => setSopModalOpen(true)}
           myStation={myStation}
           onOpenMonitoring={() => {
             if (onOpenViewOnly) {
@@ -681,6 +684,14 @@ export default function StaffView({
         <StaffShiftDetailsModal
           isOpen={shiftDetailsOpen}
           onClose={() => setShiftDetailsOpen(false)}
+          staff={loggedInStaff}
+        />
+      )}
+
+      {sopModalOpen && loggedInStaff && (
+        <StaffSopModal
+          isOpen={sopModalOpen}
+          onClose={() => setSopModalOpen(false)}
           staff={loggedInStaff}
         />
       )}
