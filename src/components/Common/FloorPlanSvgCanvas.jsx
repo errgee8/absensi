@@ -1,4 +1,5 @@
-import React, { useRef, useMemo } from 'react';
+import React, { useRef, useMemo, useState } from 'react';
+import { ZoomIn, ZoomOut } from 'lucide-react';
 import {
   SVG_W,
   SVG_H,
@@ -20,6 +21,8 @@ export default function FloorPlanSvgCanvas({
 }) {
   const svgRef = useRef(null);
   const dragRef = useRef(null);
+  const [zoomed, setZoomed] = useState(false);
+  const isDragActive = !readOnly && canDrag && Boolean(onMoveStation);
   const floorConfig = FLOOR_CONFIGS[floorKey] || FLOOR_CONFIGS.lt3;
   const nodes = floorConfig.nodes;
 
@@ -89,14 +92,33 @@ export default function FloorPlanSvgCanvas({
 
   return (
     <div className="w-full">
-      <div className="w-full overflow-x-auto">
+      <div className="flex items-center justify-between gap-2 mb-2 px-0.5 sm:hidden">
+        <span className="text-[10.5px] font-bold text-slate-400">
+          {zoomed ? 'Geser layar untuk melihat semua area' : 'Tampilan penuh layar'}
+        </span>
+        <button
+          type="button"
+          onClick={() => setZoomed((z) => !z)}
+          className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-[10.5px] font-bold text-slate-100 inline-flex items-center gap-1 cursor-pointer shrink-0"
+        >
+          {zoomed ? <ZoomOut className="w-3 h-3" /> : <ZoomIn className="w-3 h-3" />}
+          <span>{zoomed ? 'Fit Layar' : 'Perbesar'}</span>
+        </button>
+      </div>
+
+      <div
+        className="w-full overflow-x-auto overflow-y-hidden rounded-xl"
+        style={{ WebkitOverflowScrolling: 'touch', touchAction: 'pan-x pan-y' }}
+      >
         <svg
           ref={svgRef}
           viewBox={`0 0 ${SVG_W} ${SVG_H}`}
           onPointerMove={handleSvgPointerMove}
           onPointerUp={handleSvgPointerUp}
           onPointerCancel={handleSvgPointerUp}
-          className="w-full min-w-[780px] h-auto select-none touch-none rounded-xl"
+          className={`h-auto select-none rounded-xl ${
+            zoomed ? 'min-w-[920px] w-[920px]' : 'w-full'
+          } sm:w-full sm:min-w-[780px] ${isDragActive ? 'touch-none' : 'touch-pan-x touch-pan-y'}`}
           style={{ background: '#131820' }}
         >
           <defs>
