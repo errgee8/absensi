@@ -25,6 +25,7 @@ const StaffAuditTab = lazyWithRetry(() => import('./StaffAuditTab'));
 const RosterAuditTab = lazyWithRetry(() => import('./RosterAuditTab'));
 const ExecutiveAnalyticsTab = lazyWithRetry(() => import('./ExecutiveAnalyticsTab'));
 const MasterSettingsTab = lazyWithRetry(() => import('./MasterSettingsTab'));
+const FloorPlanTab = lazyWithRetry(() => import('./FloorPlanTab'));
 import ManagerOverviewView from './ManagerOverviewView';
 const ManagerStaffDirectoryView = lazyWithRetry(() => import('./ManagerStaffDirectoryView'));
 import '../../styles/managerMockup.css';
@@ -33,7 +34,7 @@ import { getOperationalDateYMD, getOperationalYesterdayYMD, getWitaDateYMD, getA
 import { resolveShift, computeShiftLateMinutes, computeEffectiveLateMinutes } from '../../utils/shiftResolver';
 import { readManagerCache, writeManagerCache, getManagerCacheStats } from '../../utils/managerLocalCache';
 import { showToast } from '../Common/Toast';
-import { LayoutDashboard, Users, Clock, Radio, Building2, Sparkles, Eye, ShieldAlert, Trophy, FileText, Megaphone, Activity, Award, Unlock, AlertCircle, Star, RefreshCw, Timer, FileSpreadsheet, X, Calendar, ArrowLeftRight, TrendingUp, ChevronDown, ChevronUp, Sliders, Menu, HardDriveDownload, Printer, Bell, MoreHorizontal } from 'lucide-react';
+import { LayoutDashboard, Users, Clock, Radio, Building2, Sparkles, Eye, ShieldAlert, Trophy, FileText, Megaphone, Activity, Award, Unlock, AlertCircle, Star, RefreshCw, Timer, FileSpreadsheet, X, Calendar, ArrowLeftRight, TrendingUp, ChevronDown, ChevronUp, Sliders, Menu, HardDriveDownload, Printer, Bell, MoreHorizontal, Map as MapIcon } from 'lucide-react';
 
 const MANAGER_UI_STORAGE_KEY = 'manager_ui_state';
 
@@ -43,7 +44,7 @@ function readManagerUiState(isReadOnly, isStrictViewOnly) {
     const raw = localStorage.getItem(MANAGER_UI_STORAGE_KEY);
     if (!raw) return fallback;
     const saved = JSON.parse(raw);
-    const allowedTabs = ['OVERVIEW', 'STAFF', 'ROSTER', 'AUDIT', 'LEAVE', 'OVERTIME', 'POINT', 'REPORTS', 'TOILET', 'QUIZ', 'ANALYTICS', 'SETTINGS'];
+    const allowedTabs = ['OVERVIEW', 'STAFF', 'ROSTER', 'AUDIT', 'LEAVE', 'OVERTIME', 'POINT', 'REPORTS', 'TOILET', 'QUIZ', 'FLOOR_PLAN', 'ANALYTICS', 'SETTINGS'];
     let activeTab = allowedTabs.includes(saved.activeTab) ? saved.activeTab : 'OVERVIEW';
     if (isReadOnly && (activeTab === 'SETTINGS' || activeTab === 'ANALYTICS')) activeTab = 'OVERVIEW';
     if (isStrictViewOnly && activeTab === 'ANALYTICS') activeTab = 'OVERVIEW';
@@ -1280,6 +1281,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                 { id: 'POINT', icon: Award, label: 'Poin & Sanksi', badge: pendingPointsCount },
                 { id: 'REPORTS', icon: Star, label: 'Aduan & Bintang', badge: pendingReportsCount },
                 { id: 'TOILET', icon: Sparkles, label: 'Toilet QR' },
+                { id: 'FLOOR_PLAN', icon: MapIcon, label: 'Denah & Map Floor' },
                 { id: 'QUIZ', icon: Trophy, label: 'Kuis' }
               ]
             },
@@ -2249,6 +2251,12 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
         )}
 
         {/* Tab 2: TOILET (Preserved in DOM for instant 0ms switching) */}
+        {visitedTabs.has('FLOOR_PLAN') && (
+          <div className={activeTab === 'FLOOR_PLAN' ? 'block' : 'hidden'}>
+            <FloorPlanTab adminAuth={adminAuth} staffList={directoryStaffList} isReadOnly={isStrictViewOnly} />
+          </div>
+        )}
+
         {visitedTabs.has('TOILET') && (
           <div className={activeTab === 'TOILET' ? 'block' : 'hidden'}>
             <ToiletInspectionTab isReadOnly={isStrictViewOnly} />

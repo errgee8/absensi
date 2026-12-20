@@ -1929,3 +1929,21 @@ export async function saveMasterSettings(settings, pin) {
   if (!res.ok) throw new Error(data.error || 'Gagal menyimpan Master Settings');
   return data;
 }
+
+export async function getFloorPlan() {
+  const res = await fetchWithTimeout(`${API_BASE}/floor-plan`);
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Gagal memuat denah floor');
+  return data.floorPlan || null;
+}
+
+export async function saveFloorPlan(floorPlan, pin) {
+  const res = await fetchWithTimeout(`${API_BASE}/floor-plan`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...(pin ? { 'x-manager-pin': pin } : {}) },
+    body: JSON.stringify({ floorPlan, pin })
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Gagal menyimpan denah floor');
+  return data;
+}

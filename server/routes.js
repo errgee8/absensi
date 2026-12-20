@@ -11812,4 +11812,57 @@ router.post('/admin/master-settings', async (req, res) => {
   }
 });
 
+router.get('/floor-plan', requireManager, async (req, res) => {
+  try {
+    let saved = null;
+    if (isSupabaseConfigured && supabase) {
+      try {
+        const { data } = await supabase
+          .from('app_settings')
+          .select('value')
+          .eq('key', 'floor_plan_lt3')
+          .maybeSingle();
+        if (data?.value) {
+          saved = typeof data.value === 'string' ? JSON.parse(data.value) : data.value;
+        }
+      } catch {}
+    }
+    if (!saved) {
+      try {
+        const local = getSetting('floor_plan_lt3');
+        if (local) saved = typeof local === 'string' ? JSON.parse(local) : local;
+      } catch {}
+    }
+    res.json({ floorPlan: saved });
+  } catch (err) {
+    res.status(500).json({ error: 'Gagal memuat denah: ' + err.message });
+  }
+});
+
+router.put('/floor-plan', requireManager, async (req, res) => {
+  try {
+    const pin = req.headers['x-manager-pin'] || req.headers['x-admin-pin'] || req.body?.pin;
+    const auth = await verifyManagementAuth(pin);
+    if (!auth.authorized || auth.role === 'VIEW_ONLY') {
+      return res.status(403).json({ error: 'Akses ditolak: Anda tidak memiliki izin mengubah denah.' });
+    }
+    const payload = {
+      ...(req.body?.floorPlan || {}),
+      updatedAt: new Date().toISOString(),
+      updatedBy: auth.reviewerName || 'Manager'
+    };
+    try { setSetting('floor_plan_lt3', JSON.stringify(payload)); } catch {}
+    if (isSupabaseConfigured && supabase) {
+      const { error } = await supabase
+        .from('app_settings')
+        .upsert({ key: 'floor_plan_lt3', value: JSON.stringify(payload) }, { onConflict: 'key' });
+      if (error) throw error;
+    }
+    broadcastEvent('FLOOR_PLAN_UPDATE', { updatedAt: payload.updatedAt });
+    res.json({ success: true, floorPlan: payload });
+  } catch (err) {
+    res.status(500).json({ error: 'Gagal menyimpan denah: ' + err.message });
+  }
+});
+
 export default router;
