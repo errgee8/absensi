@@ -6,7 +6,9 @@ import {
   FLOOR_CONFIGS,
   computeAdaptiveStations,
   normalizeFloorKey,
-  normalizeShiftBucket
+  normalizeShiftBucket,
+  getWeekDatesFromYMD,
+  shiftYMD
 } from '../../utils/floorPlanConfig';
 import FloorPlanSvgCanvas from '../Common/FloorPlanSvgCanvas';
 import { showToast } from '../Common/Toast';
@@ -209,21 +211,40 @@ export default function StaffFloorPlanModal({
           </div>
         </div>
 
-        <div className="px-4 sm:px-5 py-2.5 border-b border-[#F0EFE9] flex flex-wrap items-center justify-between gap-2 text-xs bg-white">
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex rounded-xl bg-[#F4F3EE] p-0.5 border border-[#E7E5DE]">
-              {['lt1', 'lt3'].map((fk) => (
-                <button
-                  key={fk}
-                  type="button"
-                  onClick={() => setActiveFloor(fk)}
-                  className={`px-3 py-1 rounded-lg text-[11px] font-black cursor-pointer ${
-                    activeFloor === fk ? 'bg-[#18181B] text-amber-400' : 'text-[#71716A]'
-                  }`}
-                >
-                  {FLOOR_CONFIGS[fk].label}
-                </button>
-              ))}
+        <div className="px-4 sm:px-5 py-2.5 border-b border-[#F0EFE9] space-y-2 text-xs bg-white">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setSelectedDate((d) => shiftYMD(d, -7))}
+                className="px-2 py-1 rounded-lg bg-[#F4F3EE] hover:bg-[#E7E5DE] font-black text-[#18181B] cursor-pointer"
+              >
+                ◀
+              </button>
+              {getWeekDatesFromYMD(selectedDate).map((wd) => {
+                const isActive = wd.date === selectedDate;
+                return (
+                  <button
+                    key={wd.date}
+                    type="button"
+                    onClick={() => setSelectedDate(wd.date)}
+                    className={`px-2 py-1 rounded-xl border text-[10.5px] font-bold cursor-pointer ${
+                      isActive
+                        ? 'bg-[#18181B] text-amber-400 border-[#18181B]'
+                        : 'bg-[#FAF9F6] text-[#52524B] border-[#E7E5DE]'
+                    }`}
+                  >
+                    {wd.dayName} {wd.dayNum}
+                  </button>
+                );
+              })}
+              <button
+                type="button"
+                onClick={() => setSelectedDate((d) => shiftYMD(d, 7))}
+                className="px-2 py-1 rounded-lg bg-[#F4F3EE] hover:bg-[#E7E5DE] font-black text-[#18181B] cursor-pointer"
+              >
+                ▶
+              </button>
             </div>
             <input
               type="date"
@@ -231,50 +252,69 @@ export default function StaffFloorPlanModal({
               onChange={(e) => setSelectedDate(e.target.value)}
               className="px-2.5 py-1 rounded-xl border border-[#E7E5DE] bg-[#FAF9F6] font-bold text-[#18181B]"
             />
-            <div className="inline-flex rounded-xl bg-[#F4F3EE] p-0.5 border border-[#E7E5DE]">
-              <button
-                type="button"
-                onClick={() => setSelectedShift('morning')}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer ${
-                  selectedShift === 'morning' ? 'bg-white text-[#18181B] shadow-xs' : 'text-[#71716A]'
-                }`}
-              >
-                Pagi
-              </button>
-              <button
-                type="button"
-                onClick={() => setSelectedShift('night')}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer ${
-                  selectedShift === 'night' ? 'bg-white text-[#18181B] shadow-xs' : 'text-[#71716A]'
-                }`}
-              >
-                Malam
-              </button>
-            </div>
-            <span className={`px-2.5 py-1 rounded-full text-[10.5px] font-black border inline-flex items-center gap-1 ${statusBadge.cls}`}>
-              <StatusIcon className="w-3 h-3" />
-              {statusBadge.label}
-            </span>
           </div>
 
-          {isCaptain && (
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="px-2.5 py-1 rounded-xl bg-blue-50 text-blue-800 border border-blue-200 text-[11px] font-bold">
-                Roster Aktif: {rosterInfo.activeStaff.length} orang
-                {rosterInfo.excluded > 0 ? ` (−${rosterInfo.excluded} izin/alpha)` : ''}
-              </span>
-              {rosterInfo.activeStaff.length > 0 && rosterInfo.activeStaff.length !== stations.length && (
+              <div className="inline-flex rounded-xl bg-[#F4F3EE] p-0.5 border border-[#E7E5DE]">
+                {['lt1', 'lt3'].map((fk) => (
+                  <button
+                    key={fk}
+                    type="button"
+                    onClick={() => setActiveFloor(fk)}
+                    className={`px-3 py-1 rounded-lg text-[11px] font-black cursor-pointer ${
+                      activeFloor === fk ? 'bg-[#18181B] text-amber-400' : 'text-[#71716A]'
+                    }`}
+                  >
+                    {FLOOR_CONFIGS[fk].label}
+                  </button>
+                ))}
+              </div>
+              <div className="inline-flex rounded-xl bg-[#F4F3EE] p-0.5 border border-[#E7E5DE]">
                 <button
                   type="button"
-                  onClick={handleApplyAdaptive}
-                  className="px-2.5 py-1 rounded-xl bg-amber-100 text-amber-900 border border-amber-300 text-[11px] font-black inline-flex items-center gap-1 cursor-pointer"
+                  onClick={() => setSelectedShift('morning')}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer ${
+                    selectedShift === 'morning' ? 'bg-white text-[#18181B] shadow-xs' : 'text-[#71716A]'
+                  }`}
                 >
-                  <Sparkles className="w-3 h-3" />
-                  Sesuaikan ({rosterInfo.activeStaff.length})
+                  Pagi
                 </button>
-              )}
+                <button
+                  type="button"
+                  onClick={() => setSelectedShift('night')}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer ${
+                    selectedShift === 'night' ? 'bg-white text-[#18181B] shadow-xs' : 'text-[#71716A]'
+                  }`}
+                >
+                  Malam
+                </button>
+              </div>
+              <span className={`px-2.5 py-1 rounded-full text-[10.5px] font-black border inline-flex items-center gap-1 ${statusBadge.cls}`}>
+                <StatusIcon className="w-3 h-3" />
+                {statusBadge.label}
+              </span>
             </div>
-          )}
+
+            {isCaptain && (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="px-2.5 py-1 rounded-xl bg-blue-50 text-blue-800 border border-blue-200 text-[11px] font-bold">
+                  Roster Aktif: {rosterInfo.activeStaff.length} orang
+                  {rosterInfo.excluded > 0 ? ` (−${rosterInfo.excluded} izin/alpha)` : ''}
+                </span>
+                {rosterInfo.activeStaff.length > 0 && rosterInfo.activeStaff.length !== stations.length && (
+                  <button
+                    type="button"
+                    onClick={handleApplyAdaptive}
+                    className="px-2.5 py-1 rounded-xl bg-amber-100 text-amber-900 border border-amber-300 text-[11px] font-black inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <Sparkles className="w-3 h-3" />
+                    Sesuaikan ({rosterInfo.activeStaff.length})
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
         </div>
 
         <div className="flex-1 overflow-y-auto p-3 sm:p-4 space-y-3">

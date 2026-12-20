@@ -124,6 +124,28 @@ export function normalizeShiftBucket(shiftLabel) {
   return 'morning';
 }
 
+export function shiftYMD(ymd, deltaDays) {
+  const d = new Date(`${ymd}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + deltaDays);
+  return d.toISOString().slice(0, 10);
+}
+
+export function getWeekDatesFromYMD(ymd) {
+  const d = new Date(`${ymd}T00:00:00Z`);
+  const day = d.getUTCDay();
+  const diff = (day === 0 ? -6 : 1) - day;
+  d.setUTCDate(d.getUTCDate() + diff);
+  const labels = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+  const out = [];
+  for (let i = 0; i < 7; i += 1) {
+    const cur = new Date(d);
+    cur.setUTCDate(d.getUTCDate() + i);
+    const iso = cur.toISOString().slice(0, 10);
+    out.push({ date: iso, dayName: labels[i], dayNum: iso.slice(8, 10) });
+  }
+  return out;
+}
+
 export function computeAdaptiveStations(templateStations, desiredCount, existingStations = null) {
   const base = Array.isArray(templateStations) && templateStations.length > 0 ? templateStations : [];
   const count = Math.max(1, Number(desiredCount) || base.length || 1);

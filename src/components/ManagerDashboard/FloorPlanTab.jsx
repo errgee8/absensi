@@ -22,7 +22,9 @@ import {
   STATION_COLORS,
   computeAdaptiveStations,
   normalizeFloorKey,
-  normalizeShiftBucket
+  normalizeShiftBucket,
+  getWeekDatesFromYMD,
+  shiftYMD
 } from '../../utils/floorPlanConfig';
 import FloorPlanSvgCanvas from '../Common/FloorPlanSvgCanvas';
 import { showToast } from '../Common/Toast';
@@ -419,55 +421,106 @@ export default function FloorPlanTab({ adminAuth, staffList = [], isReadOnly = f
         </div>
 
         {mode === 'SCHEDULE' && (
-          <div className="pt-3 border-t border-[#F0EFE9] flex flex-wrap items-center justify-between gap-2.5 text-xs">
-            <div className="flex flex-wrap items-center gap-2">
+          <div className="pt-3 border-t border-[#F0EFE9] space-y-2.5 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setSelectedDate((d) => shiftYMD(d, -7))}
+                  className="px-2 py-1 rounded-lg bg-[#F4F3EE] hover:bg-[#E7E5DE] font-black text-[#18181B] cursor-pointer"
+                  title="Minggu Sebelumnya"
+                >
+                  ◀
+                </button>
+                {getWeekDatesFromYMD(selectedDate).map((wd) => {
+                  const isActive = wd.date === selectedDate;
+                  const keyMorning = `${wd.date}_morning`;
+                  const keyNight = `${wd.date}_night`;
+                  const hasSubmitted = store?.schedules?.[keyMorning]?.status === 'SUBMITTED' || store?.schedules?.[keyNight]?.status === 'SUBMITTED';
+                  const hasApproved = store?.schedules?.[keyMorning]?.status === 'APPROVED' || store?.schedules?.[keyNight]?.status === 'APPROVED';
+                  return (
+                    <button
+                      key={wd.date}
+                      type="button"
+                      onClick={() => setSelectedDate(wd.date)}
+                      className={`px-2.5 py-1 rounded-xl border text-[11px] font-bold cursor-pointer transition relative ${
+                        isActive
+                          ? 'bg-[#18181B] text-amber-400 border-[#18181B]'
+                          : 'bg-[#FAF9F6] text-[#52524B] border-[#E7E5DE] hover:border-[#18181B]/40'
+                      }`}
+                    >
+                      <span>{wd.dayName} {wd.dayNum}</span>
+                      {(hasSubmitted || hasApproved) && (
+                        <span
+                          className={`ml-1 inline-block w-1.5 h-1.5 rounded-full ${
+                            hasSubmitted ? 'bg-amber-400' : 'bg-emerald-500'
+                          }`}
+                        />
+                      )}
+                    </button>
+                  );
+                })}
+                <button
+                  type="button"
+                  onClick={() => setSelectedDate((d) => shiftYMD(d, 7))}
+                  className="px-2 py-1 rounded-lg bg-[#F4F3EE] hover:bg-[#E7E5DE] font-black text-[#18181B] cursor-pointer"
+                  title="Minggu Berikutnya"
+                >
+                  ▶
+                </button>
+              </div>
               <input
                 type="date"
                 value={selectedDate}
                 onChange={(e) => setSelectedDate(e.target.value)}
-                className="px-2.5 py-1.5 rounded-xl border border-[#E7E5DE] bg-[#FAF9F6] font-bold text-[#18181B]"
+                className="px-2.5 py-1 rounded-xl border border-[#E7E5DE] bg-[#FAF9F6] font-bold text-[#18181B]"
               />
-              <div className="inline-flex rounded-xl bg-[#F4F3EE] p-0.5 border border-[#E7E5DE]">
-                <button
-                  type="button"
-                  onClick={() => setSelectedShift('morning')}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer ${
-                    selectedShift === 'morning' ? 'bg-white text-[#18181B] shadow-xs' : 'text-[#71716A]'
-                  }`}
-                >
-                  Pagi (Shift 1)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSelectedShift('night')}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer ${
-                    selectedShift === 'night' ? 'bg-white text-[#18181B] shadow-xs' : 'text-[#71716A]'
-                  }`}
-                >
-                  Malam (Shift 2)
-                </button>
-              </div>
-              <span className={`px-2.5 py-1 rounded-full text-[10.5px] font-black border inline-flex items-center gap-1 ${statusMeta.cls}`}>
-                {scheduleStatus === 'SUBMITTED' ? <Clock className="w-3 h-3" /> : <CheckCircle2 className="w-3 h-3" />}
-                {statusMeta.label}
-              </span>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="px-2.5 py-1 rounded-xl bg-blue-50 text-blue-800 border border-blue-200 text-[11px] font-bold">
-                Roster Aktif: {rosterInfo.activeStaff.length} orang
-                {rosterInfo.excluded > 0 ? ` (${rosterInfo.total} terjadwal − ${rosterInfo.excluded} izin/alpha)` : ''}
-              </span>
-              {!isReadOnly && rosterInfo.activeStaff.length > 0 && rosterInfo.activeStaff.length !== stations.length && (
-                <button
-                  type="button"
-                  onClick={handleApplyAdaptive}
-                  className="px-2.5 py-1 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 text-[11px] font-black inline-flex items-center gap-1 cursor-pointer"
-                >
-                  <Sparkles className="w-3 h-3" />
-                  <span>Sesuaikan ({rosterInfo.activeStaff.length} Station)</span>
-                </button>
-              )}
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="inline-flex rounded-xl bg-[#F4F3EE] p-0.5 border border-[#E7E5DE]">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedShift('morning')}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer ${
+                      selectedShift === 'morning' ? 'bg-white text-[#18181B] shadow-xs' : 'text-[#71716A]'
+                    }`}
+                  >
+                    Pagi (Shift 1)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedShift('night')}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer ${
+                      selectedShift === 'night' ? 'bg-white text-[#18181B] shadow-xs' : 'text-[#71716A]'
+                    }`}
+                  >
+                    Malam (Shift 2)
+                  </button>
+                </div>
+                <span className={`px-2.5 py-1 rounded-full text-[10.5px] font-black border inline-flex items-center gap-1 ${statusMeta.cls}`}>
+                  {scheduleStatus === 'SUBMITTED' ? <Clock className="w-3 h-3" /> : <CheckCircle2 className="w-3 h-3" />}
+                  {statusMeta.label}
+                </span>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="px-2.5 py-1 rounded-xl bg-blue-50 text-blue-800 border border-blue-200 text-[11px] font-bold">
+                  Roster Aktif: {rosterInfo.activeStaff.length} orang
+                  {rosterInfo.excluded > 0 ? ` (${rosterInfo.total} terjadwal − ${rosterInfo.excluded} izin/alpha)` : ''}
+                </span>
+                {!isReadOnly && rosterInfo.activeStaff.length > 0 && rosterInfo.activeStaff.length !== stations.length && (
+                  <button
+                    type="button"
+                    onClick={handleApplyAdaptive}
+                    className="px-2.5 py-1 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 text-[11px] font-black inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <Sparkles className="w-3 h-3" />
+                    <span>Sesuaikan ({rosterInfo.activeStaff.length} Station)</span>
+                  </button>
+                )}
+              </div>
             </div>
           </div>
         )}

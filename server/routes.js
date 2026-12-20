@@ -12057,6 +12057,97 @@ router.post('/floor-plan/approve', requireManager, async (req, res) => {
   }
 });
 
+router.post('/floor-plan/sync-from-roster', requireManagerOrCaptain, async (req, res) => {
+  try {
+    const floorParam = String(req.body?.floor || 'lt3').toLowerCase() === 'lt1' ? 'lt1' : 'lt3';
+    const date = String(req.body?.date || '').trim();
+    const shift = String(req.body?.shift || 'night').toLowerCase() === 'morning' ? 'morning' : 'night';
+    const staffName = String(req.body?.staffName || '').trim();
+    const staffId = req.body?.staffId || null;
+    const targetStationId = req.body?.stationId ? String(req.body.stationId) : '';
+    const targetStationName = req.body?.stationName ? String(req.body.stationName).trim() : '';
+    const asApproved = Boolean(req.body?.asApproved);
+    const actor = req.body?.submittedBy || req.headers['x-staff-name'] || 'Captain';
+
+    if (!date || !staffName) {
+      return res.status(400).json({ error: 'Tanggal dan nama staf wajib diisi.' });
+    }
+
+    const existing = await readFloorPlanStore(floorParam);
+    const scheduleKey = `${date}_${shift}`;
+    const prev = existing.schedules?.[scheduleKey] || {};
+    const templateStations = existing.defaultStations?.length ? existing.defaultStations : (existing.stations || []);
+    const defaultColors = ['#D4AF37', '#38BDF8', '#22C55E', '#F97316', '#EF4444', '#A855F7', '#EC4899', '#14B8A6'];
+
+    let baseStations = Array.isArray(prev.stations) && prev.stations.length > 0
+      ? prev.stations.map((s) => ({ ...s }))
+      : templateStations.map((s) => ({ ...s, staffName: '', staffId: null }));
+
+    baseStations = baseStations.map((s) => {
+      const sameStaff =
+        (staffId && s.staffId && String(s.staffId) === String(staffId)) ||
+        (s.staffName && String(s.staffName).trim().toLowerCase() === staffName.toLowerCase());
+      return sameStaff ? { ...s, staffName: '', staffId: null } : s;
+    });
+
+    if (targetStationId || targetStationName) {
+      let foundIdx = baseStations.findIndex(
+        (s) => (targetStationId && s.id === targetStationId) || (targetStationName && String(s.name || '').toLowerCase() === targetStationName.toLowerCase())
+      );
+      if (foundIdx === -1) {
+        const idxNum = Number(String(targetStationName || targetStationId).replace(/[^0-9]/g, '')) || (baseStations.length + 1);
+        const tpl = templateStations[idxNum - 1];
+        baseStations.push({
+          id: targetStationId || tpl?.id || `st_${idxNum}`,
+          name: targetStationName || tpl?.name || `STATION ${idxNum}`,
+          color: tpl?.color || defaultColors[(idxNum - 1) % defaultColors.length],
+          x: typeof tpl?.x === 'number' ? tpl.x : (240 + ((idxNum - 1) % 4) * 240),
+          y: typeof tpl?.y === 'number' ? tpl.y : (320 + Math.floor((idxNum - 1) / 4) * 90),
+          targets: Array.isArray(tpl?.targets) ? [...tpl.targets] : [],
+          staffName,
+          staffId
+        });
+      } else {
+        baseStations[foundIdx] = {
+          ...baseStations[foundIdx],
+          staffName,
+          staffId
+        };
+      }
+    }
+
+    const nowIso = new Date().toISOString();
+    const nextStatus = asApproved ? 'APPROVED' : (prev.status === 'APPROVED' ? 'APPROVED' : 'SUBMITTED');
+    const nextSchedule = {
+      ...prev,
+      date,
+      shift,
+      status: nextStatus,
+      stations: baseStations,
+      submittedBy: prev.submittedBy || actor,
+      submittedAt: prev.submittedAt || nowIso,
+      updatedBy: actor,
+      updatedAt: nowIso
+    };
+
+    const payload = {
+      ...existing,
+      schedules: {
+        ...existing.schedules,
+        [scheduleKey]: nextSchedule
+      },
+      updatedAt: nowIso,
+      updatedBy: actor
+    };
+
+    await writeFloorPlanStore(floorParam, payload);
+    broadcastEvent('FLOOR_PLAN_UPDATE', { floor: floorParam, scheduleKey, status: nextStatus, updatedAt: nowIso });
+    res.json({ success: true, schedule: nextSchedule });
+  } catch (err) {
+    res.status(500).json({ error: 'Gagal sinkronisasi station dari roster: ' + err.message });
+  }
+});
+
 router.get('/floor-plan/assignments', async (req, res) => {
   try {
     const startDate = req.query?.startDate ? String(req.query.startDate) : null;

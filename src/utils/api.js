@@ -2005,3 +2005,28 @@ export async function getMyFloorPlanStation({ staffId = '', staffName = '', date
   if (!res.ok) return { date, stations: [], primary: null };
   return data;
 }
+
+export async function syncFloorPlanFromRoster({
+  floor = 'lt3',
+  date,
+  shift = 'night',
+  staffId = null,
+  staffName,
+  stationId = '',
+  stationName = '',
+  staffPin = '',
+  submittedBy = '',
+  asApproved = false
+}) {
+  const res = await fetchWithTimeout(`${API_BASE}/floor-plan/sync-from-roster`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(staffPin ? { 'x-staff-pin': staffPin } : {})
+    },
+    body: JSON.stringify({ floor, date, shift, staffId, staffName, stationId, stationName, staffPin, submittedBy, asApproved })
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Gagal menyimpan station ke denah');
+  return data;
+}

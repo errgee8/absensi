@@ -357,7 +357,12 @@ export default function FloorPlanSvgCanvas({
             const isSel = st.id === selectedStationId;
             const isMine = normalizedHighlight && String(st.staffName || '').trim().toLowerCase() === normalizedHighlight;
             const count = (st.targets || []).length;
-            const subText = st.staffName ? `PIC: ${st.staffName}` : `${count} meja/area`;
+            const hasStaff = Boolean(st.staffName && String(st.staffName).trim());
+            const displayName = hasStaff ? String(st.staffName).trim() : `${count} meja/area`;
+            const pillTitle = `${st.name}${isMine ? ' ★' : ''}`;
+            const maxChars = Math.max(pillTitle.length + 2, displayName.length);
+            const pillW = Math.max(128, Math.min(240, Math.round(maxChars * (hasStaff ? 8.6 : 7.2) + 28)));
+            const pillH = hasStaff ? 42 : 31;
 
             return (
               <g
@@ -368,35 +373,49 @@ export default function FloorPlanSvgCanvas({
               >
                 {(isSel || isMine) && (
                   <circle
-                    r="24"
+                    r="25"
                     fill="none"
                     stroke={isMine ? '#FDE047' : '#FFFFFF'}
-                    strokeWidth={isMine ? 2.6 : 2}
+                    strokeWidth={isMine ? 2.8 : 2}
                     strokeDasharray="4 3"
                   />
                 )}
-                <circle r="17" fill={st.color} stroke="#0F172A" strokeWidth="2.5" />
-                <text y="4.5" textAnchor="middle" fill="#0F172A" fontSize="12" fontWeight="900">
+                <circle r="18" fill={st.color} stroke="#0F172A" strokeWidth="2.8" />
+                <text y="5" textAnchor="middle" fill="#0F172A" fontSize="13" fontWeight="900">
                   {st.name.replace(/[^0-9]/g, '') || 'S'}
                 </text>
 
-                <g transform="translate(0, 29)">
+                <g transform="translate(0, 32)">
                   <rect
-                    x="-58"
+                    x={-pillW / 2}
                     y="-10"
-                    width="116"
-                    height="29"
-                    rx="7"
-                    fill="#0F172A"
-                    fillOpacity="0.92"
+                    width={pillW}
+                    height={pillH}
+                    rx="9"
+                    fill="#0B1120"
+                    fillOpacity="0.96"
                     stroke={isMine ? '#FDE047' : st.color}
-                    strokeWidth={isSel || isMine ? 2 : 1}
+                    strokeWidth={isSel || isMine ? 2.2 : 1.4}
                   />
-                  <text y="2.5" textAnchor="middle" fill={isMine ? '#FDE047' : st.color} fontSize="10" fontWeight="900" letterSpacing="0.5">
-                    {st.name}{isMine ? ' ★' : ''}
+                  <text
+                    y={hasStaff ? '4' : '2.5'}
+                    textAnchor="middle"
+                    fill={isMine ? '#FDE047' : st.color}
+                    fontSize="10.5"
+                    fontWeight="900"
+                    letterSpacing="0.6"
+                  >
+                    {pillTitle}
                   </text>
-                  <text y="13.5" textAnchor="middle" fill={st.staffName ? '#FDE68A' : '#94A3B8'} fontSize="8.5" fontWeight="700">
-                    {subText}
+                  <text
+                    y={hasStaff ? '22' : '14.5'}
+                    textAnchor="middle"
+                    fill={hasStaff ? '#FFFFFF' : '#94A3B8'}
+                    fontSize={hasStaff ? '13.5' : '9.5'}
+                    fontWeight={hasStaff ? '800' : '700'}
+                    letterSpacing={hasStaff ? '0.2' : '0'}
+                  >
+                    {displayName}
                   </text>
                 </g>
               </g>

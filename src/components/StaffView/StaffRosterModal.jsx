@@ -29,8 +29,10 @@ import {
   validateLuckyCatServerPiketPerShift,
   getRosterApprovalKey,
   submitRosterForApproval,
-  getFloorPlanAssignments
+  getFloorPlanAssignments,
+  syncFloorPlanFromRoster
 } from '../../utils/api';
+import { STATION_COLORS, normalizeFloorKey, normalizeShiftBucket } from '../../utils/floorPlanConfig';
 import { showToast } from '../Common/Toast';
 
 function isCleaningServiceDiv(div) {
@@ -1611,6 +1613,118 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                     </div>
                   </div>
                 )}
+
+                {cell && !cell.isOff && !String(staff?.venue || '').toLowerCase().includes('jp') && (() => {
+                  const cellFloor = normalizeFloorKey(cell.floor || cell.location || cell.label || '');
+                  const cellShift = normalizeShiftBucket(`${cell.label || ''} ${cell.startTime || ''}`);
+                  const currentAssign = stationAssignments.find(
+                    (a) =>
+                      a.date === d.date &&
+                      a.floor === cellFloor &&
+                      a.shift === cellShift &&
+                      String(a.staffName || '').trim().toLowerCase() === String(targetSt.name || '').trim().toLowerCase()
+                  );
+                  const maxStations = cellFloor === 'lt1' ? 4 : 6;
+                  const stationOptions = Array.from({ length: maxStations }, (_, i) => ({
+                    id: `st_${i + 1}`,
+                    name: `STATION ${i + 1}`,
+                    color: STATION_COLORS[i % STATION_COLORS.length]
+                  }));
+
+                  const handlePickStation = async (opt) => {
+                    const staffPinVal = (() => { try { return sessionStorage.getItem('staff_pin') || ''; } catch { return ''; } })();
+                    try {
+                      await syncFloorPlanFromRoster({
+                        floor: cellFloor,
+                        date: d.date,
+                        shift: cellShift,
+                        staffId: targetSt.id,
+                        staffName: targetSt.name,
+                        stationId: opt ? opt.id : '',
+                        stationName: opt ? opt.name : '',
+                        staffPin: staffPinVal,
+                        submittedBy: staff?.name || 'Captain'
+                      });
+                      setStationAssignments((prev) => {
+                        const filtered = prev.filter(
+                          (a) =>
+                            !(
+                              a.date === d.date &&
+                              a.floor === cellFloor &&
+                              a.shift === cellShift &&
+                              (String(a.staffName || '').trim().toLowerCase() === String(targetSt.name || '').trim().toLowerCase() ||
+                                (opt && a.stationId === opt.id))
+                            )
+                        );
+                        if (!opt) return filtered;
+                        return [
+                          ...filtered,
+                          {
+                            floor: cellFloor,
+                            date: d.date,
+                            shift: cellShift,
+                            status: 'SUBMITTED',
+                            stationId: opt.id,
+                            stationName: opt.name,
+                            color: opt.color,
+                            staffId: targetSt.id,
+                            staffName: targetSt.name
+                          }
+                        ];
+                      });
+                      showToast(
+                        opt
+                          ? `${targetSt.name} ditempatkan di ${opt.name} (${cellFloor.toUpperCase()} • ${d.date})!`
+                          : `Station ${targetSt.name} dikosongkan.`,
+                        'success'
+                      );
+                    } catch (err) {
+                      showToast(err.message || 'Gagal menyimpan station', 'error');
+                    }
+                  };
+
+                  return (
+                    <div className="space-y-1.5 pt-2 border-t border-slate-800">
+                      <div className="text-[10px] font-black uppercase tracking-wider text-slate-400">
+                        3. Station Denah ({cellFloor === 'lt1' ? 'Lt. 1' : 'Lt. 3'} • {cellShift === 'night' ? 'Malam' : 'Pagi'})
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handlePickStation(null)}
+                          className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold border cursor-pointer transition ${
+                            !currentAssign
+                              ? 'bg-slate-700 text-white border-slate-400'
+                              : 'bg-[#11151d] text-slate-400 border-slate-700 hover:border-slate-500'
+                          }`}
+                        >
+                          Kosong
+                        </button>
+                        {stationOptions.map((opt) => {
+                          const isSelected = currentAssign?.stationName?.toUpperCase() === opt.name;
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => handlePickStation(opt)}
+                              className={`px-2.5 py-1.5 rounded-xl text-[11px] font-black border cursor-pointer transition inline-flex items-center gap-1.5 ${
+                                isSelected
+                                  ? 'text-slate-950 border-white ring-2 ring-white/40'
+                                  : 'bg-[#11151d] text-slate-200 border-slate-700 hover:border-slate-400'
+                              }`}
+                              style={isSelected ? { background: opt.color } : undefined}
+                            >
+                              {!isSelected && (
+                                <span className="w-2.5 h-2.5 rounded-full" style={{ background: opt.color }} />
+                              )}
+                              <span>{opt.name}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })()}
 
                 <button
                   type="button"
