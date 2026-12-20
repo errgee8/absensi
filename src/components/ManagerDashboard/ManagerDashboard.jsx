@@ -2260,7 +2260,13 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
         {/* Tab 2: TOILET (Preserved in DOM for instant 0ms switching) */}
         {visitedTabs.has('FLOOR_PLAN') && (
           <div className={activeTab === 'FLOOR_PLAN' ? 'block' : 'hidden'}>
-            <FloorPlanTab adminAuth={adminAuth} staffList={directoryStaffList} isReadOnly={isStrictViewOnly} />
+            <FloorPlanTab
+              adminAuth={adminAuth}
+              staffList={directoryStaffList}
+              isReadOnly={isStrictViewOnly}
+              isActive={activeTab === 'FLOOR_PLAN'}
+              onPendingChange={setPendingFloorPlanCount}
+            />
           </div>
         )}
 

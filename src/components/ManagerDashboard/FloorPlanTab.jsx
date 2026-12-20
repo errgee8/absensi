@@ -15,9 +15,10 @@ import {
   Sparkles,
   Clock,
   AlertTriangle,
-  Copy
+  Copy,
+  RefreshCw
 } from 'lucide-react';
-import { getFloorPlan, saveFloorPlan, approveFloorPlan, getRosterWeek, isLuckyCatServer } from '../../utils/api';
+import { getFloorPlan, saveFloorPlan, approveFloorPlan, getRosterWeek, getFloorPlanPendingCount, subscribeRealtimeEvents, isLuckyCatServer } from '../../utils/api';
 import { getOperationalDateYMD } from '../../utils/time';
 import {
   FLOOR_CONFIGS,
@@ -32,13 +33,14 @@ import {
 import FloorPlanSvgCanvas from '../Common/FloorPlanSvgCanvas';
 import { showToast } from '../Common/Toast';
 
-export default function FloorPlanTab({ adminAuth, staffList = [], isReadOnly = false }) {
+export default function FloorPlanTab({ adminAuth, staffList = [], isReadOnly = false, isActive = true, onPendingChange = null }) {
   const [activeFloor, setActiveFloor] = useState('lt3');
   const [mode, setMode] = useState('SCHEDULE');
   const [presetCount, setPresetCount] = useState('MAIN');
   const [selectedDate, setSelectedDate] = useState(() => getOperationalDateYMD());
   const [selectedShift, setSelectedShift] = useState('night');
   const [store, setStore] = useState(null);
+  const [pendingItems, setPendingItems] = useState([]);
   const [stations, setStations] = useState(FLOOR_CONFIGS.lt3.defaultStations);
   const [selectedStationId, setSelectedStationId] = useState('st_1');
   const [rosterInfo, setRosterInfo] = useState({ total: 0, excluded: 0, activeNames: [], activeStaff: [], excludedStaff: [] });
@@ -60,6 +62,15 @@ export default function FloorPlanTab({ adminAuth, staffList = [], isReadOnly = f
     [staffList]
   );
 
+  const loadPendingItems = useCallback(async () => {
+    try {
+      const res = await getFloorPlanPendingCount();
+      const list = Array.isArray(res?.items) ? res.items : [];
+      setPendingItems(list);
+      if (onPendingChange) onPendingChange(list.length);
+    } catch {}
+  }, [onPendingChange]);
+
   const loadData = useCallback(async (floorKey) => {
     setLoading(true);
     try {
@@ -74,7 +85,27 @@ export default function FloorPlanTab({ adminAuth, staffList = [], isReadOnly = f
 
   useEffect(() => {
     loadData(activeFloor);
-  }, [activeFloor, loadData]);
+    loadPendingItems();
+  }, [activeFloor, loadData, loadPendingItems]);
+
+  useEffect(() => {
+    if (isActive) {
+      loadData(activeFloor);
+      loadPendingItems();
+    }
+  }, [isActive, activeFloor, loadData, loadPendingItems]);
+
+  useEffect(() => {
+    const unsub = subscribeRealtimeEvents((evt) => {
+      if (evt?.type === 'FLOOR_PLAN_UPDATE' || evt?.event === 'FLOOR_PLAN_UPDATE') {
+        loadData(activeFloor);
+        loadPendingItems();
+      }
+    });
+    return () => {
+      if (typeof unsub === 'function') unsub();
+    };
+  }, [activeFloor, loadData, loadPendingItems]);
 
   useEffect(() => {
     let mounted = true;
@@ -351,6 +382,7 @@ export default function FloorPlanTab({ adminAuth, staffList = [], isReadOnly = f
       });
       if (res?.floorPlan) setStore(res.floorPlan);
       setDirty(false);
+      loadPendingItems();
       showToast(`Denah ${floorConfig.label} (${selectedDate}) di-ACC & dipublish ke dashboard staf!`, 'success');
     } catch (err) {
       showToast(err.message || 'Gagal publish denah', 'error');
@@ -443,6 +475,14 @@ export default function FloorPlanTab({ adminAuth, staffList = [], isReadOnly = f
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
+                onClick={() => { loadData(activeFloor); loadPendingItems(); }}
+                className="px-2.5 py-2 rounded-xl bg-[#FAF9F6] hover:bg-[#EFECE4] border border-[#E7E5DE] text-xs font-bold text-[#52524B] inline-flex items-center gap-1 cursor-pointer"
+                title="Muat ulang denah terbaru"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+              </button>
+              <button
+                type="button"
                 onClick={handleAddStation}
                 className="px-3 py-2 rounded-xl bg-[#FAF9F6] hover:bg-[#EFECE4] border border-[#E7E5DE] text-xs font-bold text-[#18181B] inline-flex items-center gap-1.5 cursor-pointer"
               >
@@ -470,7 +510,38 @@ export default function FloorPlanTab({ adminAuth, staffList = [], isReadOnly = f
                 {dirty ? <Save className="w-3.5 h-3.5" /> : <Check className="w-3.5 h-3.5" />}
                 <span>{saving ? 'Menyimpan...' : dirty ? 'Simpan *' : 'Tersimpan'}</span>
               </button>
-              {mode === 'SCHEDULE' && (
+              {pendingItems.length > 0 && (
+          <div className="rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 flex flex-wrap items-center gap-2 text-xs">
+            <span className="font-black text-amber-900 inline-flex items-center gap-1.5">
+              <Clock className="w-3.5 h-3.5 text-amber-600" />
+              Pengajuan Captain Menunggu ACC ({pendingItems.length}):
+            </span>
+            {pendingItems.map((it) => {
+              const isCurrent = it.floor === activeFloor && it.date === selectedDate && it.shift === selectedShift && mode === 'SCHEDULE';
+              return (
+                <button
+                  key={`${it.floor}_${it.date}_${it.shift}`}
+                  type="button"
+                  onClick={() => {
+                    setMode('SCHEDULE');
+                    setActiveFloor(it.floor);
+                    setSelectedDate(it.date);
+                    setSelectedShift(it.shift);
+                  }}
+                  className={`px-2.5 py-1 rounded-xl border text-[11px] font-black cursor-pointer transition ${
+                    isCurrent
+                      ? 'bg-[#18181B] text-amber-400 border-[#18181B]'
+                      : 'bg-white hover:bg-amber-100 text-amber-950 border-amber-400'
+                  }`}
+                >
+                  {it.floor === 'lt1' ? 'Lt. 1' : 'Lt. 3'} · {it.date} · {it.shift === 'night' ? 'Malam' : 'Pagi'} ({it.submittedBy})
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {mode === 'SCHEDULE' && (
                 <button
                   type="button"
                   disabled={saving}
@@ -484,6 +555,37 @@ export default function FloorPlanTab({ adminAuth, staffList = [], isReadOnly = f
             </div>
           )}
         </div>
+
+        {pendingItems.length > 0 && (
+          <div className="rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 flex flex-wrap items-center gap-2 text-xs">
+            <span className="font-black text-amber-900 inline-flex items-center gap-1.5">
+              <Clock className="w-3.5 h-3.5 text-amber-600" />
+              Pengajuan Captain Menunggu ACC ({pendingItems.length}):
+            </span>
+            {pendingItems.map((it) => {
+              const isCurrent = it.floor === activeFloor && it.date === selectedDate && it.shift === selectedShift && mode === 'SCHEDULE';
+              return (
+                <button
+                  key={`${it.floor}_${it.date}_${it.shift}`}
+                  type="button"
+                  onClick={() => {
+                    setMode('SCHEDULE');
+                    setActiveFloor(it.floor);
+                    setSelectedDate(it.date);
+                    setSelectedShift(it.shift);
+                  }}
+                  className={`px-2.5 py-1 rounded-xl border text-[11px] font-black cursor-pointer transition ${
+                    isCurrent
+                      ? 'bg-[#18181B] text-amber-400 border-[#18181B]'
+                      : 'bg-white hover:bg-amber-100 text-amber-950 border-amber-400'
+                  }`}
+                >
+                  {it.floor === 'lt1' ? 'Lt. 1' : 'Lt. 3'} · {it.date} · {it.shift === 'night' ? 'Malam' : 'Pagi'} ({it.submittedBy})
+                </button>
+              );
+            })}
+          </div>
+        )}
 
         {mode === 'SCHEDULE' && (
           <div className="pt-3 border-t border-[#F0EFE9] space-y-2.5 text-xs">
