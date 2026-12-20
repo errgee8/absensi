@@ -8,7 +8,9 @@ const ACTION_BADGES = {
   POINT_DELETE: { label: 'Hapus Poin', cls: 'bg-rose-100 text-rose-900 border-rose-300' },
   FLOOR_PLAN_APPROVE: { label: 'ACC Denah', cls: 'bg-emerald-100 text-emerald-900 border-emerald-300' },
   FLOOR_PLAN_OVERRIDE: { label: 'Override Denah', cls: 'bg-sky-100 text-sky-900 border-sky-300' },
-  FLOOR_PLAN_DEFAULT: { label: 'Preset/Default Denah', cls: 'bg-slate-100 text-slate-800 border-slate-300' }
+  FLOOR_PLAN_DEFAULT: { label: 'Preset/Default Denah', cls: 'bg-slate-100 text-slate-800 border-slate-300' },
+  LEAVE_APPROVE: { label: 'ACC Izin/Cuti', cls: 'bg-emerald-100 text-emerald-900 border-emerald-300' },
+  LEAVE_REJECT: { label: 'Tolak Izin/Cuti', cls: 'bg-rose-100 text-rose-900 border-rose-300' }
 };
 
 export default function ManagerAuditLogsTab({ isActive = true }) {
@@ -85,7 +87,11 @@ export default function ManagerAuditLogsTab({ isActive = true }) {
             className="px-2.5 py-1.5 rounded-xl border border-[#E7E5DE] bg-[#FAF9F6] text-xs font-bold text-[#18181B]"
           >
             <option value="ALL">Semua Aksi</option>
+            <option value="POINT_CREATE">Tambah Poin</option>
             <option value="POINT_EDIT">Edit Poin</option>
+            <option value="POINT_DELETE">Hapus Poin</option>
+            <option value="LEAVE_APPROVE">ACC Izin/Cuti</option>
+            <option value="LEAVE_REJECT">Tolak Izin/Cuti</option>
             <option value="FLOOR_PLAN_APPROVE">ACC Denah</option>
             <option value="FLOOR_PLAN_OVERRIDE">Override Denah</option>
             <option value="FLOOR_PLAN_DEFAULT">Preset/Default Denah</option>

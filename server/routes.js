@@ -12317,9 +12317,122 @@ router.get('/floor-plan/my-station', async (req, res) => {
 
 router.get('/manager/audit-logs', requireManager, async (req, res) => {
   try {
-    const logs = await readAuditLogs();
-    const limit = Math.max(10, Math.min(500, Number(req.query?.limit) || 200));
-    res.json({ logs: logs.slice(0, limit), total: logs.length });
+    const limit = Math.max(10, Math.min(500, Number(req.query?.limit) || 250));
+    const liveLogs = await readAuditLogs();
+    const combined = [...liveLogs];
+
+    try {
+      let pts = [];
+      if (isSupabaseConfigured && supabase) {
+        const { data } = await supabase
+          .from('staff_points')
+          .select('id, staff_name, points, point_type, type, reason, given_by, created_at')
+          .order('created_at', { ascending: false })
+          .limit(120);
+        if (Array.isArray(data)) pts = data;
+      } else {
+        pts = db.prepare('SELECT id, staff_name, points, point_type, type, reason, given_by, created_at FROM staff_points ORDER BY created_at DESC LIMIT 120').all();
+      }
+      pts.forEach((p) => {
+        if (!p.created_at) return;
+        const plus = isPointPlus(p);
+        combined.push({
+          id: `hist_pt_${p.id}`,
+          at: p.created_at,
+          actor: p.given_by || 'Management',
+          role: 'MANAGER',
+          action: 'POINT_CREATE',
+          target: p.staff_name || '-',
+          detail: `${plus ? '+' : '-'}${Math.abs(Number(p.points || 0))} poin · ${p.reason || '-'}`
+        });
+      });
+    } catch {}
+
+    try {
+      let delLogs = [];
+      if (isSupabaseConfigured && supabase) {
+        const { data } = await supabase
+          .from('point_deletion_logs')
+          .select('id, staff_name, points, point_type, reason, deleted_by, deleted_at')
+          .order('deleted_at', { ascending: false })
+          .limit(80);
+        if (Array.isArray(data)) delLogs = data;
+      } else {
+        delLogs = db.prepare('SELECT id, staff_name, points, point_type, reason, deleted_by, deleted_at FROM point_deletion_logs ORDER BY deleted_at DESC LIMIT 80').all();
+      }
+      delLogs.forEach((d) => {
+        if (!d.deleted_at) return;
+        combined.push({
+          id: `hist_pdel_${d.id}`,
+          at: d.deleted_at,
+          actor: d.deleted_by || 'Management',
+          role: 'MANAGER',
+          action: 'POINT_DELETE',
+          target: d.staff_name || '-',
+          detail: `Hapus poin ${Math.abs(Number(d.points || 0))} · ${d.reason || '-'}`
+        });
+      });
+    } catch {}
+
+    try {
+      let leaves = [];
+      if (isSupabaseConfigured && supabase) {
+        const { data } = await supabase
+          .from('leave_requests')
+          .select('id, staff_name, leave_type, status, start_date, end_date, reviewed_by, reviewed_at, updated_at')
+          .in('status', ['APPROVED', 'REJECTED'])
+          .order('updated_at', { ascending: false })
+          .limit(120);
+        if (Array.isArray(data)) leaves = data;
+      } else {
+        leaves = db.prepare("SELECT id, staff_name, leave_type, status, start_date, end_date, reviewed_by, reviewed_at, updated_at FROM leave_requests WHERE status IN ('APPROVED', 'REJECTED') ORDER BY updated_at DESC LIMIT 120").all();
+      }
+      leaves.forEach((lr) => {
+        const ts = lr.reviewed_at || lr.updated_at;
+        if (!ts) return;
+        combined.push({
+          id: `hist_lr_${lr.id}`,
+          at: ts,
+          actor: lr.reviewed_by || 'Management',
+          role: 'MANAGER',
+          action: lr.status === 'APPROVED' ? 'LEAVE_APPROVE' : 'LEAVE_REJECT',
+          target: lr.staff_name || '-',
+          detail: `${lr.leave_type || 'Izin'} (${lr.start_date || ''}${lr.end_date && lr.end_date !== lr.start_date ? ` s/d ${lr.end_date}` : ''}) — ${lr.status}`
+        });
+      });
+    } catch {}
+
+    try {
+      const [lt1, lt3] = await Promise.all([readFloorPlanStore('lt1'), readFloorPlanStore('lt3')]);
+      const pushFloor = (fk, st) => {
+        Object.entries(st.schedules || {}).forEach(([key, sch]) => {
+          const ts = sch?.approvedAt || sch?.submittedAt || sch?.updatedAt;
+          if (!ts) return;
+          combined.push({
+            id: `hist_fp_${fk}_${key}`,
+            at: ts,
+            actor: sch.approvedBy || sch.submittedBy || sch.updatedBy || 'Management',
+            role: sch.approvedBy ? 'MANAGER' : 'CAPTAIN',
+            action: sch.status === 'APPROVED' ? 'FLOOR_PLAN_APPROVE' : 'FLOOR_PLAN_OVERRIDE',
+            target: `${fk.toUpperCase()} · ${sch.date || key}`,
+            detail: `${sch.status === 'APPROVED' ? 'ACC & publish' : 'Pengajuan/update'} denah (${Array.isArray(sch.stations) ? sch.stations.length : 0} station)`
+          });
+        });
+      };
+      pushFloor('lt1', lt1);
+      pushFloor('lt3', lt3);
+    } catch {}
+
+    const seen = new Set();
+    const deduped = combined
+      .filter((it) => {
+        if (!it?.id || seen.has(it.id)) return false;
+        seen.add(it.id);
+        return true;
+      })
+      .sort((a, b) => String(b.at || '').localeCompare(String(a.at || '')));
+
+    res.json({ logs: deduped.slice(0, limit), total: deduped.length });
   } catch (err) {
     res.status(500).json({ error: 'Gagal memuat audit log: ' + err.message });
   }
