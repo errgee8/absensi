@@ -3,88 +3,88 @@ import { Map as MapIcon, Save, RotateCcw, Plus, Trash2, Move, MousePointerClick,
 import { getFloorPlan, saveFloorPlan } from '../../utils/api';
 import { showToast } from '../Common/Toast';
 
-const SVG_W = 1200;
-const SVG_H = 620;
+const SVG_W = 1320;
+const SVG_H = 720;
 
 const LT3_NODES = [
   // Top-left vertical billiard tables
-  { id: 'table_12', label: 'Table 12', kind: 'TABLE', x: 74, y: 105, w: 56, h: 108 },
-  { id: 'table_11', label: 'Table 11', kind: 'TABLE', x: 146, y: 105, w: 56, h: 108 },
-  { id: 'table_10', label: 'Table 10', kind: 'TABLE', x: 218, y: 105, w: 56, h: 108 },
-  { id: 'table_9', label: 'Table 9', kind: 'TABLE', x: 290, y: 105, w: 56, h: 108 },
-  { id: 'table_8', label: 'Table 8', kind: 'TABLE', x: 362, y: 105, w: 56, h: 108 },
-  { id: 'table_7', label: 'Table 7', kind: 'TABLE', x: 434, y: 105, w: 56, h: 108 },
+  { id: 'table_12', label: 'Table 12', kind: 'TABLE', x: 82, y: 108, w: 62, h: 120 },
+  { id: 'table_11', label: 'Table 11', kind: 'TABLE', x: 162, y: 108, w: 62, h: 120 },
+  { id: 'table_10', label: 'Table 10', kind: 'TABLE', x: 242, y: 108, w: 62, h: 120 },
+  { id: 'table_9', label: 'Table 9', kind: 'TABLE', x: 322, y: 108, w: 62, h: 120 },
+  { id: 'table_8', label: 'Table 8', kind: 'TABLE', x: 402, y: 108, w: 62, h: 120 },
+  { id: 'table_7', label: 'Table 7', kind: 'TABLE', x: 482, y: 108, w: 62, h: 120 },
 
   // Center-top Lounge
-  { id: 'lounge_atas', label: 'Lounge Atas', shortLabel: 'LOUNGE', kind: 'AREA', x: 512, y: 92, w: 120, h: 148 },
+  { id: 'lounge_atas', label: 'Lounge Atas', shortLabel: 'LOUNGE', kind: 'AREA', x: 566, y: 96, w: 134, h: 166 },
 
   // Top-right vertical billiard tables
-  { id: 'table_6', label: 'Table 6', kind: 'TABLE', x: 656, y: 105, w: 56, h: 108 },
-  { id: 'table_5', label: 'Table 5', kind: 'TABLE', x: 728, y: 105, w: 56, h: 108 },
-  { id: 'table_3', label: 'Table 3', kind: 'TABLE', x: 800, y: 105, w: 56, h: 108 },
-  { id: 'table_2', label: 'Table 2', kind: 'TABLE', x: 872, y: 105, w: 56, h: 108 },
-  { id: 'table_1', label: 'Table 1', kind: 'TABLE', x: 944, y: 105, w: 56, h: 108 },
+  { id: 'table_6', label: 'Table 6', kind: 'TABLE', x: 722, y: 108, w: 62, h: 120 },
+  { id: 'table_5', label: 'Table 5', kind: 'TABLE', x: 802, y: 108, w: 62, h: 120 },
+  { id: 'table_3', label: 'Table 3', kind: 'TABLE', x: 882, y: 108, w: 62, h: 120 },
+  { id: 'table_2', label: 'Table 2', kind: 'TABLE', x: 962, y: 108, w: 62, h: 120 },
+  { id: 'table_1', label: 'Table 1', kind: 'TABLE', x: 1042, y: 108, w: 62, h: 120 },
 
   // VIP Rooms (Top-Right)
-  { id: 'vip_1', label: 'VIP 1', kind: 'ROOM', x: 1020, y: 78, w: 68, h: 148 },
-  { id: 'vip_2', label: 'VIP 2', kind: 'ROOM', x: 1094, y: 78, w: 68, h: 148 },
+  { id: 'vip_1', label: 'VIP 1', kind: 'ROOM', x: 1122, y: 84, w: 66, h: 168 },
+  { id: 'vip_2', label: 'VIP 2', kind: 'ROOM', x: 1194, y: 84, w: 64, h: 168 },
 
   // Bottom-left horizontal billiard tables
-  { id: 'table_16', label: 'Table 16', kind: 'TABLE', x: 96, y: 392, w: 108, h: 56 },
-  { id: 'table_15', label: 'Table 15', kind: 'TABLE', x: 222, y: 392, w: 108, h: 56 },
-  { id: 'table_13', label: 'Table 13', kind: 'TABLE', x: 348, y: 392, w: 108, h: 56 },
+  { id: 'table_16', label: 'Table 16', kind: 'TABLE', x: 96, y: 452, w: 120, h: 62 },
+  { id: 'table_15', label: 'Table 15', kind: 'TABLE', x: 240, y: 452, w: 120, h: 62 },
+  { id: 'table_13', label: 'Table 13', kind: 'TABLE', x: 384, y: 452, w: 120, h: 62 },
 
   // Stage, Lounge Bawah, Bar, Kasir, Mahjong
-  { id: 'stage', label: 'Stage', shortLabel: 'STAGE', kind: 'AREA', x: 482, y: 388, w: 172, h: 74 },
-  { id: 'lounge_bawah', label: 'Lounge Bawah', shortLabel: 'LOUNGE', kind: 'AREA', x: 748, y: 356, w: 132, h: 66 },
-  { id: 'bar', label: 'Bar', shortLabel: 'BAR', kind: 'AREA', x: 730, y: 444, w: 172, h: 54 },
-  { id: 'kasir', label: 'Kasir', shortLabel: 'KASIR', kind: 'AREA', x: 896, y: 278, w: 106, h: 48 },
-  { id: 'mahjong', label: 'Mahjong', shortLabel: 'MAHJONG', kind: 'ROOM', x: 1088, y: 298, w: 74, h: 122 }
+  { id: 'stage', label: 'Stage', shortLabel: 'STAGE', kind: 'AREA', x: 534, y: 450, w: 192, h: 80 },
+  { id: 'lounge_bawah', label: 'Lounge Bawah', shortLabel: 'LOUNGE', kind: 'AREA', x: 816, y: 404, w: 146, h: 72 },
+  { id: 'bar', label: 'Bar', shortLabel: 'BAR', kind: 'AREA', x: 794, y: 500, w: 192, h: 58 },
+  { id: 'kasir', label: 'Kasir', shortLabel: 'KASIR', kind: 'AREA', x: 984, y: 312, w: 118, h: 54 },
+  { id: 'mahjong', label: 'Mahjong', shortLabel: 'MAHJONG', kind: 'ROOM', x: 1178, y: 342, w: 78, h: 142 }
 ];
 
 const LT3_DEFAULT_STATIONS = [
-  { id: 'st_1', name: 'STATION 1', color: '#D4AF37', x: 245, y: 295, staffName: '', targets: ['table_10', 'table_11', 'table_12', 'table_15', 'table_16'] },
-  { id: 'st_2', name: 'STATION 2', color: '#38BDF8', x: 455, y: 295, staffName: '', targets: ['table_7', 'table_8', 'table_9', 'table_13', 'lounge_atas'] },
-  { id: 'st_3', name: 'STATION 3', color: '#22C55E', x: 645, y: 325, staffName: '', targets: ['table_6', 'stage', 'lounge_bawah', 'bar'] },
-  { id: 'st_4', name: 'STATION 4', color: '#F97316', x: 865, y: 295, staffName: '', targets: ['table_1', 'table_2', 'table_3', 'table_5', 'kasir'] },
-  { id: 'st_5', name: 'STATION 5', color: '#EF4444', x: 1018, y: 382, staffName: '', targets: ['vip_1', 'vip_2', 'mahjong'] }
+  { id: 'st_1', name: 'STATION 1', color: '#D4AF37', x: 270, y: 342, staffName: '', targets: ['table_10', 'table_11', 'table_12', 'table_15', 'table_16'] },
+  { id: 'st_2', name: 'STATION 2', color: '#38BDF8', x: 495, y: 342, staffName: '', targets: ['table_7', 'table_8', 'table_9', 'table_13', 'lounge_atas'] },
+  { id: 'st_3', name: 'STATION 3', color: '#22C55E', x: 705, y: 376, staffName: '', targets: ['table_6', 'stage', 'lounge_bawah', 'bar'] },
+  { id: 'st_4', name: 'STATION 4', color: '#F97316', x: 940, y: 332, staffName: '', targets: ['table_1', 'table_2', 'table_3', 'table_5', 'kasir'] },
+  { id: 'st_5', name: 'STATION 5', color: '#EF4444', x: 1114, y: 448, staffName: '', targets: ['vip_1', 'vip_2', 'mahjong'] }
 ];
 
 const LT1_NODES = [
   // Top-center horizontal billiard tables (2 columns of 3)
-  { id: 'table_12', label: 'Table 12', kind: 'TABLE', x: 384, y: 98, w: 106, h: 48 },
-  { id: 'table_11', label: 'Table 11', kind: 'TABLE', x: 384, y: 162, w: 106, h: 48 },
-  { id: 'table_10', label: 'Table 10', kind: 'TABLE', x: 384, y: 226, w: 106, h: 48 },
-  { id: 'table_9', label: 'Table 9', kind: 'TABLE', x: 644, y: 98, w: 106, h: 48 },
-  { id: 'table_8', label: 'Table 8', kind: 'TABLE', x: 644, y: 162, w: 106, h: 48 },
-  { id: 'table_7', label: 'Table 7', kind: 'TABLE', x: 644, y: 226, w: 106, h: 48 },
+  { id: 'table_12', label: 'Table 12', kind: 'TABLE', x: 404, y: 100, w: 120, h: 54 },
+  { id: 'table_11', label: 'Table 11', kind: 'TABLE', x: 404, y: 174, w: 120, h: 54 },
+  { id: 'table_10', label: 'Table 10', kind: 'TABLE', x: 404, y: 248, w: 120, h: 54 },
+  { id: 'table_9', label: 'Table 9', kind: 'TABLE', x: 716, y: 100, w: 120, h: 54 },
+  { id: 'table_8', label: 'Table 8', kind: 'TABLE', x: 716, y: 174, w: 120, h: 54 },
+  { id: 'table_7', label: 'Table 7', kind: 'TABLE', x: 716, y: 248, w: 120, h: 54 },
 
   // Top-right Bar
-  { id: 'bar', label: 'Bar', shortLabel: 'BAR', kind: 'AREA', x: 818, y: 172, w: 54, h: 102 },
+  { id: 'bar', label: 'Bar', shortLabel: 'BAR', kind: 'AREA', x: 912, y: 186, w: 64, h: 122 },
 
   // Left Wing VIP Rooms & Bottom-Left Lounge
-  { id: 'vip_2', label: 'VIP 2', kind: 'ROOM', x: 118, y: 256, w: 136, h: 98 },
-  { id: 'vip_1', label: 'VIP 1', kind: 'ROOM', x: 118, y: 364, w: 136, h: 106 },
-  { id: 'lounge', label: 'Lounge', shortLabel: 'LOUNGE', kind: 'AREA', x: 118, y: 496, w: 122, h: 60 },
+  { id: 'vip_2', label: 'VIP 2', kind: 'ROOM', x: 108, y: 280, w: 152, h: 116 },
+  { id: 'vip_1', label: 'VIP 1', kind: 'ROOM', x: 108, y: 406, w: 152, h: 124 },
+  { id: 'lounge', label: 'Lounge', shortLabel: 'LOUNGE', kind: 'AREA', x: 108, y: 560, w: 142, h: 76 },
 
   // Middle row vertical billiard tables (1, 2, 3, 5, 6)
-  { id: 'table_1', label: 'Table 1', kind: 'TABLE', x: 304, y: 330, w: 56, h: 98 },
-  { id: 'table_2', label: 'Table 2', kind: 'TABLE', x: 412, y: 330, w: 56, h: 98 },
-  { id: 'table_3', label: 'Table 3', kind: 'TABLE', x: 520, y: 330, w: 56, h: 98 },
-  { id: 'table_5', label: 'Table 5', kind: 'TABLE', x: 628, y: 330, w: 56, h: 98 },
-  { id: 'table_6', label: 'Table 6', kind: 'TABLE', x: 736, y: 330, w: 56, h: 98 },
+  { id: 'table_1', label: 'Table 1', kind: 'TABLE', x: 318, y: 378, w: 64, h: 112 },
+  { id: 'table_2', label: 'Table 2', kind: 'TABLE', x: 444, y: 378, w: 64, h: 112 },
+  { id: 'table_3', label: 'Table 3', kind: 'TABLE', x: 570, y: 378, w: 64, h: 112 },
+  { id: 'table_5', label: 'Table 5', kind: 'TABLE', x: 696, y: 378, w: 64, h: 112 },
+  { id: 'table_6', label: 'Table 6', kind: 'TABLE', x: 822, y: 378, w: 64, h: 112 },
 
   // Lower-center Kasir, Waiting Area, Emergency Exit & VIP 3
-  { id: 'kasir', label: 'Kasir', shortLabel: 'KASIR', kind: 'AREA', x: 298, y: 446, w: 196, h: 42 },
-  { id: 'waiting_area', label: 'Waiting Area', shortLabel: 'WAITING AREA', kind: 'AREA', x: 660, y: 452, w: 224, h: 104 },
-  { id: 'emergency_exit', label: 'Emergency Exit', shortLabel: 'EMERGENCY EXIT', kind: 'AREA', x: 912, y: 296, w: 168, h: 72 },
-  { id: 'vip_3', label: 'VIP 3', kind: 'ROOM', x: 912, y: 378, w: 168, h: 178 }
+  { id: 'kasir', label: 'Kasir', shortLabel: 'KASIR', kind: 'AREA', x: 310, y: 508, w: 222, h: 48 },
+  { id: 'waiting_area', label: 'Waiting Area', shortLabel: 'WAITING AREA', kind: 'AREA', x: 726, y: 518, w: 262, h: 118 },
+  { id: 'emergency_exit', label: 'Emergency Exit', shortLabel: 'EMERGENCY EXIT', kind: 'AREA', x: 1018, y: 326, w: 194, h: 86 },
+  { id: 'vip_3', label: 'VIP 3', kind: 'ROOM', x: 1018, y: 422, w: 194, h: 214 }
 ];
 
 const LT1_DEFAULT_STATIONS = [
-  { id: 'st_1', name: 'STATION 1', color: '#D4AF37', x: 567, y: 190, staffName: '', targets: ['table_7', 'table_8', 'table_9', 'table_10', 'table_11', 'table_12', 'bar'] },
-  { id: 'st_2', name: 'STATION 2', color: '#38BDF8', x: 326, y: 292, staffName: '', targets: ['vip_1', 'vip_2', 'table_1', 'table_2', 'table_3'] },
-  { id: 'st_3', name: 'STATION 3', color: '#22C55E', x: 660, y: 432, staffName: '', targets: ['table_3', 'table_5', 'table_6', 'kasir', 'waiting_area', 'vip_3', 'emergency_exit'] }
+  { id: 'st_1', name: 'STATION 1', color: '#D4AF37', x: 620, y: 204, staffName: '', targets: ['table_7', 'table_8', 'table_9', 'table_10', 'table_11', 'table_12', 'bar'] },
+  { id: 'st_2', name: 'STATION 2', color: '#38BDF8', x: 350, y: 324, staffName: '', targets: ['vip_1', 'vip_2', 'table_1', 'table_2', 'table_3'] },
+  { id: 'st_3', name: 'STATION 3', color: '#22C55E', x: 728, y: 494, staffName: '', targets: ['table_3', 'table_5', 'table_6', 'kasir', 'waiting_area', 'vip_3', 'emergency_exit'] }
 ];
 
 const FLOOR_CONFIGS = {
@@ -142,6 +142,7 @@ export default function FloorPlanTab({ adminAuth, staffList = [], isReadOnly = f
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [meta, setMeta] = useState({ updatedAt: null, updatedBy: null });
+  const [showNodePicker, setShowNodePicker] = useState(false);
 
   const lcStaff = useMemo(
     () =>
@@ -221,8 +222,8 @@ export default function FloorPlanTab({ adminAuth, staffList = [], isReadOnly = f
   const handleSvgPointerMove = (e) => {
     if (!dragRef.current || isReadOnly) return;
     const pt = toSvgCoords(e.clientX, e.clientY);
-    const nx = Math.max(70, Math.min(1130, Math.round(pt.x + dragRef.current.offsetX)));
-    const ny = Math.max(95, Math.min(545, Math.round(pt.y + dragRef.current.offsetY)));
+    const nx = Math.max(80, Math.min(1240, Math.round(pt.x + dragRef.current.offsetX)));
+    const ny = Math.max(95, Math.min(625, Math.round(pt.y + dragRef.current.offsetY)));
     const dragId = dragRef.current.id;
     setStations((prev) => prev.map((s) => (s.id === dragId ? { ...s, x: nx, y: ny } : s)));
     setDirty(true);
@@ -321,7 +322,7 @@ export default function FloorPlanTab({ adminAuth, staffList = [], isReadOnly = f
             <MapIcon className="w-5 h-5" />
           </div>
           <div>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2.5">
               <h3 className="text-base font-black text-[#18181B]">{floorConfig.headerTitle}</h3>
               <div className="inline-flex items-center rounded-xl bg-[#F4F3EE] p-0.5 border border-[#E7E5DE]">
                 {['lt1', 'lt3'].map((fk) => (
@@ -329,7 +330,7 @@ export default function FloorPlanTab({ adminAuth, staffList = [], isReadOnly = f
                     key={fk}
                     type="button"
                     onClick={() => handleSwitchFloor(fk)}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-black cursor-pointer transition ${
+                    className={`px-3 py-1 rounded-lg text-[11px] font-black cursor-pointer transition ${
                       activeFloor === fk
                         ? 'bg-[#18181B] text-amber-400 shadow-xs'
                         : 'text-[#71716A] hover:text-[#18181B]'
@@ -340,14 +341,14 @@ export default function FloorPlanTab({ adminAuth, staffList = [], isReadOnly = f
                 ))}
               </div>
             </div>
-            <p className="text-xs text-[#71716A] mt-0.5 flex flex-wrap items-center gap-3">
+            <p className="text-[11px] text-[#71716A] mt-1 flex flex-wrap items-center gap-x-4 gap-y-1">
               <span className="inline-flex items-center gap-1">
-                <Move className="w-3.5 h-3.5 text-blue-600" />
-                <strong>Drag &amp; drop</strong> titik Station untuk memindahkan posisi
+                <Move className="w-3 h-3 text-blue-600" />
+                Drag titik Station
               </span>
               <span className="inline-flex items-center gap-1">
-                <MousePointerClick className="w-3.5 h-3.5 text-emerald-600" />
-                Pilih Station lalu <strong>klik meja/area</strong> untuk pasang atau lepas panah tanggung jawab
+                <MousePointerClick className="w-3 h-3 text-emerald-600" />
+                Klik meja/area untuk pasang/lepas panah
               </span>
             </p>
           </div>
@@ -448,57 +449,57 @@ export default function FloorPlanTab({ adminAuth, staffList = [], isReadOnly = f
               {activeFloor === 'lt1' ? (
                 <>
                   {/* Lt. 1 Outer Walls */}
-                  <rect x="110" y="74" width="980" height="492" fill="#161C24" stroke="#E5E0D0" strokeWidth="5" />
+                  <rect x="100" y="76" width="1120" height="570" rx="4" fill="#161C24" stroke="#E5E0D0" strokeWidth="4.5" />
                   {/* Lt. 1 Internal Structural Walls */}
-                  <line x1="344" y1="74" x2="344" y2="250" stroke="#E5E0D0" strokeWidth="3.5" />
-                  <line x1="110" y1="250" x2="344" y2="250" stroke="#E5E0D0" strokeWidth="3.5" />
-                  <line x1="110" y1="358" x2="262" y2="358" stroke="#E5E0D0" strokeWidth="3.5" />
-                  <line x1="262" y1="250" x2="262" y2="480" stroke="#E5E0D0" strokeWidth="3.5" />
-                  <line x1="110" y1="480" x2="600" y2="480" stroke="#E5E0D0" strokeWidth="3.5" />
-                  <line x1="904" y1="74" x2="904" y2="566" stroke="#E5E0D0" strokeWidth="3.5" />
-                  <line x1="904" y1="290" x2="1090" y2="290" stroke="#E5E0D0" strokeWidth="3.5" />
-                  <line x1="904" y1="372" x2="1090" y2="372" stroke="#E5E0D0" strokeWidth="3.5" />
+                  <line x1="362" y1="76" x2="362" y2="272" stroke="#E5E0D0" strokeWidth="3" />
+                  <line x1="100" y1="272" x2="362" y2="272" stroke="#E5E0D0" strokeWidth="3" />
+                  <line x1="100" y1="400" x2="270" y2="400" stroke="#E5E0D0" strokeWidth="3" />
+                  <line x1="270" y1="272" x2="270" y2="540" stroke="#E5E0D0" strokeWidth="3" />
+                  <line x1="100" y1="540" x2="660" y2="540" stroke="#E5E0D0" strokeWidth="3" />
+                  <line x1="1008" y1="76" x2="1008" y2="646" stroke="#E5E0D0" strokeWidth="3" />
+                  <line x1="1008" y1="320" x2="1220" y2="320" stroke="#E5E0D0" strokeWidth="3" />
+                  <line x1="1008" y1="416" x2="1220" y2="416" stroke="#E5E0D0" strokeWidth="3" />
 
                   {/* Fixed Non-Assignable Architectural Landmarks (Storage, Kitchen, Lift 1 & 2) */}
                   <g>
-                    <rect x="118" y="82" width="218" height="160" rx="4" fill="#1A2029" stroke="#475569" strokeWidth="1.5" strokeDasharray="4 3" />
-                    <text x="227" y="168" textAnchor="middle" fill="#CBD5E1" fontSize="14" fontWeight="800">STORAGE</text>
+                    <rect x="108" y="84" width="246" height="180" rx="4" fill="#192029" stroke="#334155" strokeWidth="1.5" strokeDasharray="4 3" />
+                    <text x="231" y="179" textAnchor="middle" fill="#64748B" fontSize="13" fontWeight="800" letterSpacing="1">STORAGE</text>
 
-                    <rect x="912" y="82" width="168" height="200" rx="4" fill="#1A2029" stroke="#475569" strokeWidth="1.5" strokeDasharray="4 3" />
-                    <text x="996" y="186" textAnchor="middle" fill="#CBD5E1" fontSize="14" fontWeight="800">KITCHEN</text>
+                    <rect x="1016" y="84" width="196" height="228" rx="4" fill="#192029" stroke="#334155" strokeWidth="1.5" strokeDasharray="4 3" />
+                    <text x="1114" y="202" textAnchor="middle" fill="#64748B" fontSize="13" fontWeight="800" letterSpacing="1">KITCHEN</text>
 
-                    <rect x="256" y="502" width="76" height="54" rx="4" fill="#1C232E" stroke="#94A3B8" strokeWidth="2" />
-                    <text x="294" y="534" textAnchor="middle" fill="#CBD5E1" fontSize="12" fontWeight="800">LIFT 1</text>
+                    <rect x="268" y="568" width="88" height="64" rx="4" fill="#1A222D" stroke="#475569" strokeWidth="1.5" />
+                    <text x="312" y="605" textAnchor="middle" fill="#94A3B8" fontSize="12" fontWeight="800">LIFT 1</text>
 
-                    <rect x="500" y="502" width="76" height="54" rx="4" fill="#1C232E" stroke="#94A3B8" strokeWidth="2" />
-                    <text x="538" y="534" textAnchor="middle" fill="#CBD5E1" fontSize="12" fontWeight="800">LIFT 2</text>
+                    <rect x="548" y="568" width="88" height="64" rx="4" fill="#1A222D" stroke="#475569" strokeWidth="1.5" />
+                    <text x="592" y="605" textAnchor="middle" fill="#94A3B8" fontSize="12" fontWeight="800">LIFT 2</text>
                   </g>
                 </>
               ) : (
                 <>
                   {/* Lt. 3 Fixed Architectural Outer Walls */}
                   <path
-                    d="M 52 74 L 1172 74 L 1172 560 L 1005 560 L 1005 520 L 908 520 L 908 560 L 700 560 L 700 478 L 52 478 Z"
+                    d="M 56 76 L 1264 76 L 1264 646 L 1080 646 L 1080 600 L 976 600 L 976 646 L 760 646 L 760 554 L 56 554 Z"
                     fill="#161C24"
                     stroke="#E5E0D0"
-                    strokeWidth="5"
+                    strokeWidth="4.5"
                   />
-                  {/* Internal Structural Walls (VIP, Mahjong, Kasir, Lifts, Lounge Dividers) */}
-                  <line x1="1014" y1="74" x2="1014" y2="232" stroke="#E5E0D0" strokeWidth="3.5" />
-                  <line x1="1090" y1="74" x2="1090" y2="232" stroke="#E5E0D0" strokeWidth="3.5" />
-                  <line x1="1014" y1="232" x2="1172" y2="232" stroke="#E5E0D0" strokeWidth="3.5" />
-                  <line x1="1084" y1="292" x2="1172" y2="292" stroke="#E5E0D0" strokeWidth="3.5" />
-                  <line x1="1084" y1="292" x2="1084" y2="428" stroke="#E5E0D0" strokeWidth="3.5" />
-                  <line x1="1084" y1="428" x2="1172" y2="428" stroke="#E5E0D0" strokeWidth="3.5" />
-                  <line x1="890" y1="272" x2="1014" y2="272" stroke="#E5E0D0" strokeWidth="3" />
-                  <line x1="890" y1="332" x2="1014" y2="332" stroke="#E5E0D0" strokeWidth="3" />
+                  {/* Internal Structural Walls */}
+                  <line x1="1116" y1="76" x2="1116" y2="258" stroke="#E5E0D0" strokeWidth="3" />
+                  <line x1="1191" y1="76" x2="1191" y2="258" stroke="#E5E0D0" strokeWidth="3" />
+                  <line x1="1116" y1="258" x2="1264" y2="258" stroke="#E5E0D0" strokeWidth="3" />
+                  <line x1="1172" y1="336" x2="1264" y2="336" stroke="#E5E0D0" strokeWidth="3" />
+                  <line x1="1172" y1="336" x2="1172" y2="490" stroke="#E5E0D0" strokeWidth="3" />
+                  <line x1="1172" y1="490" x2="1264" y2="490" stroke="#E5E0D0" strokeWidth="3" />
+                  <line x1="978" y1="306" x2="1116" y2="306" stroke="#E5E0D0" strokeWidth="2.5" />
+                  <line x1="978" y1="372" x2="1116" y2="372" stroke="#E5E0D0" strokeWidth="2.5" />
 
                   {/* Fixed Lifts (Non-assignable architectural landmarks) */}
                   <g>
-                    <rect x="738" y="505" width="94" height="48" rx="4" fill="#1C232E" stroke="#94A3B8" strokeWidth="2" />
-                    <text x="785" y="534" textAnchor="middle" fill="#CBD5E1" fontSize="13" fontWeight="800">LIFT</text>
-                    <rect x="1030" y="492" width="76" height="58" rx="4" fill="#1C232E" stroke="#94A3B8" strokeWidth="2" />
-                    <text x="1068" y="526" textAnchor="middle" fill="#CBD5E1" fontSize="13" fontWeight="800">LIFT</text>
+                    <rect x="804" y="584" width="104" height="52" rx="4" fill="#1A222D" stroke="#475569" strokeWidth="1.5" />
+                    <text x="856" y="615" textAnchor="middle" fill="#94A3B8" fontSize="12" fontWeight="800">LIFT</text>
+                    <rect x="1118" y="572" width="84" height="64" rx="4" fill="#1A222D" stroke="#475569" strokeWidth="1.5" />
+                    <text x="1160" y="609" textAnchor="middle" fill="#94A3B8" fontSize="12" fontWeight="800">LIFT</text>
                   </g>
                 </>
               )}
@@ -614,34 +615,21 @@ export default function FloorPlanTab({ adminAuth, staffList = [], isReadOnly = f
                     )}
                     <text
                       x={node.x + node.w / 2}
-                      y={node.y + node.h / 2 + (isSplit ? 1 : 4)}
+                      y={node.y + node.h / 2 + 4}
                       textAnchor="middle"
                       fill="#F1F5F9"
-                      fontSize={node.kind === 'TABLE' ? '11.5' : '12'}
+                      fontSize={node.kind === 'TABLE' ? '12' : '12.5'}
                       fontWeight="800"
                     >
                       {node.shortLabel || node.label}
                     </text>
-                    {isSplit && (
-                      <text
-                        x={node.x + node.w / 2}
-                        y={node.y + node.h / 2 + 13}
-                        textAnchor="middle"
-                        fill="#E2E8F0"
-                        fontSize="7.5"
-                        fontWeight="800"
-                        letterSpacing="0.4"
-                      >
-                        SPLIT {owners.length} ST
-                      </text>
-                    )}
                     {owners.length === 1 && (
                       <g transform={`translate(${node.x + node.w - 10}, ${node.y + 10})`}>
-                        <circle r="7" fill={primaryColor} stroke="#131820" strokeWidth="1.5" />
+                        <circle r="6" fill={primaryColor} stroke="#131820" strokeWidth="1.5" />
                       </g>
                     )}
                     {isSplit && (
-                      <g transform={`translate(${node.x + node.w - 8 - (owners.length - 1) * 11}, ${node.y + 10})`}>
+                      <g transform={`translate(${node.x + node.w - 9 - (owners.length - 1) * 11}, ${node.y + 11})`}>
                         {owners.map((ow, idx) => (
                           <circle
                             key={`dot_${node.id}_${ow.id}`}
@@ -686,12 +674,8 @@ export default function FloorPlanTab({ adminAuth, staffList = [], isReadOnly = f
               {/* Draggable Station Nodes */}
               {stations.map((st) => {
                 const isSel = st.id === selectedStationId;
-                const targetLabels = (st.targets || [])
-                  .map((tid) => NODE_BY_ID.get(tid)?.label || tid)
-                  .join(', ');
-                const summaryText = targetLabels
-                  ? `(${targetLabels.length > 34 ? targetLabels.slice(0, 32) + '..' : targetLabels})`
-                  : '(Belum ada meja/area)';
+                const count = (st.targets || []).length;
+                const subText = st.staffName ? `PIC: ${st.staffName}` : `${count} meja/area`;
 
                 return (
                   <g
@@ -704,177 +688,172 @@ export default function FloorPlanTab({ adminAuth, staffList = [], isReadOnly = f
                       <circle r="24" fill="none" stroke="#FFFFFF" strokeWidth="2" strokeDasharray="4 3" />
                     )}
                     <circle
-                      r="16"
+                      r="17"
                       fill={st.color}
                       stroke="#0F172A"
                       strokeWidth="2.5"
                     />
-                    <text y="4" textAnchor="middle" fill="#0F172A" fontSize="11" fontWeight="900">
+                    <text y="4.5" textAnchor="middle" fill="#0F172A" fontSize="12" fontWeight="900">
                       {st.name.replace(/[^0-9]/g, '') || 'S'}
                     </text>
 
-                    {/* Station Label Pill */}
-                    <g transform="translate(0, 28)">
+                    {/* Compact Station Label Pill */}
+                    <g transform="translate(0, 29)">
                       <rect
-                        x="-78"
+                        x="-58"
                         y="-10"
-                        width="156"
-                        height={st.staffName ? 38 : 28}
-                        rx="6"
+                        width="116"
+                        height="29"
+                        rx="7"
                         fill="#0F172A"
-                        fillOpacity="0.88"
+                        fillOpacity="0.9"
                         stroke={st.color}
                         strokeWidth={isSel ? 1.8 : 1}
                       />
-                      <text y="3" textAnchor="middle" fill={st.color} fontSize="10.5" fontWeight="900">
+                      <text y="2.5" textAnchor="middle" fill={st.color} fontSize="10" fontWeight="900" letterSpacing="0.5">
                         {st.name}
                       </text>
-                      <text y="14" textAnchor="middle" fill="#CBD5E1" fontSize="8.5" fontWeight="600">
-                        {summaryText}
+                      <text y="13.5" textAnchor="middle" fill={st.staffName ? '#FDE68A' : '#94A3B8'} fontSize="8.5" fontWeight="700">
+                        {subText}
                       </text>
-                      {st.staffName && (
-                        <text y="24" textAnchor="middle" fill="#FDE68A" fontSize="8.5" fontWeight="800">
-                          PIC: {st.staffName}
-                        </text>
-                      )}
                     </g>
                   </g>
                 );
               })}
             </svg>
+
+            {/* Clean Legend Strip */}
+            <div className="mt-3 pt-3 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-2 px-1">
+              <div className="flex flex-wrap items-center gap-2">
+                {stations.map((st) => {
+                  const isSel = st.id === selectedStationId;
+                  return (
+                    <button
+                      key={`leg_${st.id}`}
+                      type="button"
+                      onClick={() => setSelectedStationId(st.id)}
+                      className={`inline-flex items-center gap-2 px-2.5 py-1 rounded-full text-[11px] font-bold transition cursor-pointer border ${
+                        isSel
+                          ? 'bg-slate-800 text-white border-slate-500'
+                          : 'bg-slate-900/70 text-slate-300 border-slate-800 hover:border-slate-600'
+                      }`}
+                    >
+                      <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: st.color }} />
+                      <span>{st.name}</span>
+                      {st.staffName && <span className="text-amber-300">· {st.staffName}</span>}
+                      <span className="text-slate-400">({(st.targets || []).length})</span>
+                    </button>
+                  );
+                })}
+              </div>
+              <span className="text-[10.5px] text-slate-400 font-semibold">
+                Meja bergaris warna ganda = Split / tanggung jawab bersama
+              </span>
+            </div>
           </div>
         )}
       </div>
 
       {/* Station Inspector & Assignment Control Panel */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        {/* Station Selector List */}
-        <div className="bg-white border border-[#E7E5DE] rounded-2xl p-4 shadow-sm space-y-2.5">
-          <div className="text-[11px] font-black uppercase tracking-wider text-[#52524B]">
-            Daftar Station ({stations.length})
-          </div>
-          <div className="space-y-1.5 max-h-72 overflow-y-auto">
-            {stations.map((st) => {
-              const isSel = st.id === selectedStationId;
-              return (
-                <button
-                  key={st.id}
-                  type="button"
-                  onClick={() => setSelectedStationId(st.id)}
-                  className={`w-full px-3 py-2 rounded-xl border text-left flex items-center justify-between gap-2 cursor-pointer transition ${
-                    isSel
-                      ? 'bg-[#FAF9F6] border-[#18181B] ring-1 ring-[#18181B]/20'
-                      : 'bg-white hover:bg-[#FAF9F6] border-[#E7E5DE]'
-                  }`}
-                >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <span className="w-3.5 h-3.5 rounded-full shrink-0 border border-black/20" style={{ background: st.color }} />
-                    <div className="min-w-0">
-                      <div className="text-xs font-black text-[#18181B] truncate">{st.name}</div>
-                      <div className="text-[10.5px] text-[#71716A] truncate">
-                        {(st.targets || []).length} area/meja{st.staffName ? ` · PIC: ${st.staffName}` : ''}
-                      </div>
-                    </div>
-                  </div>
-                  {!isReadOnly && stations.length > 1 && (
-                    <span
-                      role="button"
-                      tabIndex={0}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleDeleteStation(st.id);
-                      }}
-                      className="p-1 rounded hover:bg-rose-50 text-rose-600"
-                      title="Hapus Station"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Selected Station Details & Staff Assignment */}
-        {selectedStation && (
-          <div className="lg:col-span-2 bg-white border border-[#E7E5DE] rounded-2xl p-4 shadow-sm space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#F0EFE9] pb-2.5">
-              <div className="flex items-center gap-2">
-                <span className="w-4 h-4 rounded-full border border-black/20" style={{ background: selectedStation.color }} />
-                <span className="text-sm font-black text-[#18181B]">Pengaturan {selectedStation.name}</span>
-              </div>
+      {selectedStation && (
+        <div className="bg-white border border-[#E7E5DE] rounded-2xl p-4 sm:p-5 shadow-sm space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#F0EFE9] pb-3">
+            <div className="flex items-center gap-2.5">
+              <span className="w-3.5 h-3.5 rounded-full border border-black/20" style={{ background: selectedStation.color }} />
+              <span className="text-sm font-black text-[#18181B]">{selectedStation.name}</span>
+              <span className="text-xs font-bold text-[#71716A]">
+                · {(selectedStation.targets || []).length} meja/area
+              </span>
+            </div>
+            <div className="flex items-center gap-3">
               {meta.updatedAt && (
-                <span className="text-[10.5px] text-[#71716A]">
-                  Disimpan oleh {meta.updatedBy || 'Manager'} · {new Date(meta.updatedAt).toLocaleString('id-ID', { timeZone: 'Asia/Makassar' })} WITA
+                <span className="text-[11px] text-[#71716A]">
+                  Terakhir disimpan {meta.updatedBy || 'Manager'} · {new Date(meta.updatedAt).toLocaleString('id-ID', { timeZone: 'Asia/Makassar' })} WITA
                 </span>
               )}
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-              <div>
-                <label className="text-[10.5px] font-bold text-[#71716A] block mb-1">Nama Station</label>
-                <input
-                  type="text"
-                  disabled={isReadOnly}
-                  value={selectedStation.name}
-                  onChange={(e) => {
-                    const v = e.target.value;
-                    setStations((prev) => prev.map((s) => (s.id === selectedStation.id ? { ...s, name: v } : s)));
-                    setDirty(true);
-                  }}
-                  className="w-full px-2.5 py-1.5 rounded-lg border border-[#E7E5DE] bg-[#FAF9F6] font-bold text-[#18181B]"
-                />
-              </div>
-
-              <div>
-                <label className="text-[10.5px] font-bold text-[#71716A] block mb-1 flex items-center gap-1">
-                  <Users className="w-3 h-3" /> PIC / Staf Bertugas (Opsional)
-                </label>
-                <select
-                  disabled={isReadOnly}
-                  value={selectedStation.staffName || ''}
-                  onChange={(e) => {
-                    const v = e.target.value;
-                    setStations((prev) => prev.map((s) => (s.id === selectedStation.id ? { ...s, staffName: v } : s)));
-                    setDirty(true);
-                  }}
-                  className="w-full px-2.5 py-1.5 rounded-lg border border-[#E7E5DE] bg-[#FAF9F6] font-bold text-[#18181B]"
+              {!isReadOnly && stations.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() => handleDeleteStation(selectedStation.id)}
+                  className="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
                 >
-                  <option value="">— Belum ditentukan —</option>
-                  {lcStaff.map((st) => (
-                    <option key={st.id} value={st.name}>{st.name} ({st.division})</option>
-                  ))}
-                </select>
-              </div>
+                  <Trash2 className="w-3 h-3" />
+                  <span>Hapus Station</span>
+                </button>
+              )}
+            </div>
+          </div>
 
-              <div>
-                <label className="text-[10.5px] font-bold text-[#71716A] block mb-1">Warna Panah &amp; Titik</label>
-                <div className="flex flex-wrap gap-1.5 pt-0.5">
-                  {STATION_COLORS.map((col) => (
-                    <button
-                      key={col}
-                      type="button"
-                      disabled={isReadOnly}
-                      onClick={() => {
-                        setStations((prev) => prev.map((s) => (s.id === selectedStation.id ? { ...s, color: col } : s)));
-                        setDirty(true);
-                      }}
-                      className={`w-6 h-6 rounded-full cursor-pointer border-2 transition ${
-                        selectedStation.color === col ? 'border-[#18181B] scale-110' : 'border-transparent opacity-75 hover:opacity-100'
-                      }`}
-                      style={{ background: col }}
-                    />
-                  ))}
-                </div>
-              </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+            <div>
+              <label className="text-[11px] font-bold text-[#71716A] block mb-1.5">Nama Station</label>
+              <input
+                type="text"
+                disabled={isReadOnly}
+                value={selectedStation.name}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  setStations((prev) => prev.map((s) => (s.id === selectedStation.id ? { ...s, name: v } : s)));
+                  setDirty(true);
+                }}
+                className="w-full px-3 py-2 rounded-xl border border-[#E7E5DE] bg-[#FAF9F6] font-bold text-[#18181B]"
+              />
             </div>
 
             <div>
-              <div className="text-[10.5px] font-bold text-[#71716A] mb-1.5">
-                Meja &amp; Area Tanggung Jawab ({(selectedStation.targets || []).length} dipilih — klik pada denah atau tombol di bawah):
+              <label className="text-[11px] font-bold text-[#71716A] block mb-1.5 flex items-center gap-1">
+                <Users className="w-3.5 h-3.5" /> PIC / Staf Bertugas
+              </label>
+              <select
+                disabled={isReadOnly}
+                value={selectedStation.staffName || ''}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  setStations((prev) => prev.map((s) => (s.id === selectedStation.id ? { ...s, staffName: v } : s)));
+                  setDirty(true);
+                }}
+                className="w-full px-3 py-2 rounded-xl border border-[#E7E5DE] bg-[#FAF9F6] font-bold text-[#18181B]"
+              >
+                <option value="">— Belum ditentukan —</option>
+                {lcStaff.map((st) => (
+                  <option key={st.id} value={st.name}>{st.name} ({st.division})</option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="text-[11px] font-bold text-[#71716A] block mb-1.5">Warna Penanda</label>
+              <div className="flex flex-wrap gap-2 pt-1">
+                {STATION_COLORS.map((col) => (
+                  <button
+                    key={col}
+                    type="button"
+                    disabled={isReadOnly}
+                    onClick={() => {
+                      setStations((prev) => prev.map((s) => (s.id === selectedStation.id ? { ...s, color: col } : s)));
+                      setDirty(true);
+                    }}
+                    className={`w-6 h-6 rounded-full cursor-pointer border-2 transition ${
+                      selectedStation.color === col ? 'border-[#18181B] scale-110' : 'border-transparent opacity-75 hover:opacity-100'
+                    }`}
+                    style={{ background: col }}
+                  />
+                ))}
               </div>
-              <div className="flex flex-wrap gap-1.5">
+            </div>
+          </div>
+
+          <div className="pt-1">
+            <button
+              type="button"
+              onClick={() => setShowNodePicker((v) => !v)}
+              className="text-[11px] font-bold text-[#52524B] hover:text-[#18181B] underline underline-offset-4 cursor-pointer"
+            >
+              {showNodePicker ? 'Sembunyikan daftar meja/area' : `Atur meja/area via daftar (${(selectedStation.targets || []).length} dipilih)`}
+            </button>
+
+            {showNodePicker && (
+              <div className="flex flex-wrap gap-1.5 mt-3">
                 {FLOOR_NODES.map((node) => {
                   const active = (selectedStation.targets || []).includes(node.id);
                   const owners = ownerByNode.get(node.id) || [];
@@ -884,7 +863,7 @@ export default function FloorPlanTab({ adminAuth, staffList = [], isReadOnly = f
                       type="button"
                       disabled={isReadOnly}
                       onClick={() => toggleTargetOnSelected(node.id)}
-                      className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-lg text-[10.5px] font-bold border cursor-pointer transition ${
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold border cursor-pointer transition ${
                         active
                           ? 'text-white border-transparent shadow-xs'
                           : 'bg-[#FAF9F6] text-[#52524B] border-[#E7E5DE] hover:border-[#18181B]/40'
@@ -908,10 +887,10 @@ export default function FloorPlanTab({ adminAuth, staffList = [], isReadOnly = f
                   );
                 })}
               </div>
-            </div>
+            )}
           </div>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 }
