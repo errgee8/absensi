@@ -29,7 +29,7 @@ export default function StaffOnboardingTour({
   onFinish,
   isLuckyCatServer = false
 }) {
-  const [stepIdx, setStepIdx] = useState(0);
+  const [stepIdx, setStepIdx] = useState(-1);
   const [rect, setRect] = useState(null);
   const [viewport, setViewport] = useState({ w: 390, h: 800 });
 
@@ -107,7 +107,7 @@ export default function StaffOnboardingTour({
     return candidateSteps.filter((st) => Boolean(document.querySelector(st.selector)));
   }, [isOpen, candidateSteps]);
 
-  const currentStep = activeSteps[stepIdx] || null;
+  const currentStep = stepIdx >= 0 ? (activeSteps[stepIdx] || null) : null;
 
   const measureCurrent = useCallback(() => {
     if (!currentStep) {
@@ -131,7 +131,7 @@ export default function StaffOnboardingTour({
 
   useEffect(() => {
     if (!isOpen) {
-      setStepIdx(0);
+      setStepIdx(-1);
       setRect(null);
       return;
     }
@@ -159,13 +159,68 @@ export default function StaffOnboardingTour({
     };
   }, [isOpen, currentStep, measureCurrent]);
 
-  if (!isOpen || !currentStep) return null;
+  if (!isOpen) return null;
 
-  const isLast = stepIdx >= activeSteps.length - 1;
+  const isWelcome = stepIdx === -1;
   const finishTour = () => {
     if (staff?.id) markStaffSeenOnboarding(staff.id);
     if (onFinish) onFinish();
   };
+
+  if (isWelcome) {
+    return (
+      <div className="fixed inset-0 z-[9990] bg-[#090d16]/85 flex items-center justify-center p-4" onClick={(e) => e.stopPropagation()}>
+        <div className="bg-[#161b24] border border-amber-400/40 text-white rounded-3xl w-full max-w-sm p-5 shadow-2xl space-y-4">
+          <div className="flex items-center gap-2.5">
+            <div className="w-10 h-10 rounded-2xl bg-amber-400/20 text-amber-400 flex items-center justify-center shrink-0">
+              <Sparkles className="w-5 h-5" />
+            </div>
+            <div>
+              <h3 className="text-base font-black text-white leading-tight">
+                Selamat Datang di Staff Portal 👋
+              </h3>
+              <p className="text-[11px] font-bold text-amber-300">
+                JP Karaoke &amp; LuckyCat Billiard
+              </p>
+            </div>
+          </div>
+
+          <div className="space-y-2.5 text-xs text-slate-200 leading-relaxed">
+            <p>
+              Semua keperluan kerjamu kini diatur dari sini — mulai dari <strong>shift, izin, cuti, lembur, station, poin,</strong> sampai <strong>laporan integritas</strong>.
+            </p>
+            <div className="rounded-2xl bg-amber-500/10 border border-amber-400/30 p-3 text-amber-100">
+              <strong>Penting:</strong> Staff Portal sudah menjadi <strong>acuan utama perhitungan penggajian</strong>. Management tidak lagi memakai data fingerprint kecuali aplikasi sedang gangguan. Pastikan setiap absensi, pengajuan, dan data yang kamu kirim selalu <strong>benar &amp; akurat</strong> ya!
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between gap-2 pt-1">
+            <button
+              type="button"
+              onClick={finishTour}
+              className="text-[11px] font-bold text-slate-400 hover:text-white inline-flex items-center gap-1 cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+              <span>Lewati</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setStepIdx(0)}
+              className="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-black inline-flex items-center gap-1 cursor-pointer"
+            >
+              <span>Mulai Panduan</span>
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (!currentStep) return null;
+
+  const isLast = stepIdx >= activeSteps.length - 1;
 
   const handleNext = () => {
     if (isLast) {
