@@ -6,6 +6,7 @@ import PhotoDetailModal from './PhotoDetailModal';
 import LateReviewModal from './LateReviewModal';
 import PrintableTimesheet from './PrintableTimesheet';
 const StaffManagementTab = lazyWithRetry(() => import('./StaffManagementTab'));
+const UnifiedStaffHub = lazyWithRetry(() => import('./UnifiedStaffHub'));
 const ShiftSchedulesTab = lazyWithRetry(() => import('./ShiftSchedulesTab'));
 const ToiletInspectionTab = lazyWithRetry(() => import('./ToiletInspectionTab'));
 const LeaveManagementTab = lazyWithRetry(() => import('./LeaveManagementTab'));
@@ -1580,70 +1581,26 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
 
                   {/* Tab: STAFF hub (Direktori | Kelola Staf | Jejak & Audit) */}
                   {visitedTabs.has('STAFF') && (
-                    <div className={activeTab === 'STAFF' ? 'space-y-4 block' : 'hidden'}>
-                      <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 flex-nowrap sm:flex-wrap">
-                        <button
-                          type="button"
-                          onClick={() => setStaffHubTab('DIRECTORY')}
-                          className={`px-3.5 py-2 rounded-xl text-xs font-black transition cursor-pointer ${staffHubTab === 'DIRECTORY' ? 'bg-[#18181B] text-white shadow-md' : 'bg-white border border-[#E6E8EC] text-[#3D434D] hover:border-[#18181B]/50'}`}
-                        >
-                          Direktori Staf
-                        </button>
-                        {!isReadOnly && (
-                          <>
-                            <button type="button" onClick={() => { setStaffHubTab('MANAGE'); setStaffManageSubTab('LIST'); }} className={`px-3.5 py-2 rounded-xl text-xs font-black transition cursor-pointer whitespace-nowrap shrink-0 ${staffHubTab === 'MANAGE' && staffManageSubTab === 'LIST' ? 'bg-[#18181B] text-white shadow-md' : 'bg-white border border-[#E6E8EC] text-[#3D434D] hover:border-[#18181B]/50'}`}>Daftar &amp; PIN</button>
-                            <button type="button" onClick={() => { setStaffHubTab('MANAGE'); setStaffManageSubTab('CAPTAINS'); }} className={`px-3.5 py-2 rounded-xl text-xs font-black transition cursor-pointer whitespace-nowrap shrink-0 ${staffHubTab === 'MANAGE' && staffManageSubTab === 'CAPTAINS' ? 'bg-[#18181B] text-white shadow-md' : 'bg-white border border-[#E6E8EC] text-[#3D434D] hover:border-[#18181B]/50'}`}>Hak Captain</button>
-                            <button type="button" onClick={() => { setStaffHubTab('MANAGE'); setStaffManageSubTab('BIODATA'); }} className={`px-3.5 py-2 rounded-xl text-xs font-black transition cursor-pointer whitespace-nowrap shrink-0 ${staffHubTab === 'MANAGE' && staffManageSubTab === 'BIODATA' ? 'bg-[#18181B] text-white shadow-md' : 'bg-white border border-[#E6E8EC] text-[#3D434D] hover:border-[#18181B]/50'}`}>Data Diri</button>
-                          </>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => setStaffHubTab('JEJAK')}
-                          className={`px-3.5 py-2 rounded-xl text-xs font-black transition cursor-pointer ${staffHubTab === 'JEJAK' ? 'bg-[#18181B] text-white shadow-md' : 'bg-white border border-[#E6E8EC] text-[#3D434D] hover:border-[#18181B]/50'}`}
-                        >
-                          Jejak & Audit Staf
-                        </button>
-                      </div>
-                      {staffHubTab === 'DIRECTORY' && (
-                        <ManagerStaffDirectoryView
-                          shifts={shifts}
-                          venue={venue}
-                          isReadOnly={isReadOnly || isStrictViewOnly}
-                          onOpenStaffTrail={handleOpenStaffTrail}
-                          onNavigateTab={handleNavigateTab}
-                        />
-                      )}
-                      {!isReadOnly && staffHubTab === 'MANAGE' && (
-                        <StaffManagementTab
-                          adminAuth={adminAuth}
-                          globalVenue={venue}
-                          controlledSubTab={staffManageSubTab}
-                          onOpenStaffTrail={handleOpenStaffTrail}
-                          onStaffUpdated={() => {
-                            loadData();
-                            refreshSettings();
-                          }}
-                        />
-                      )}
-                      {staffHubTab === 'JEJAK' && (
-                        <StaffAuditTab
-                          schedules={schedules}
-                          adminAuth={adminAuth}
-                          isReadOnly={isReadOnly || isStrictViewOnly}
-                          initialStaff={auditInitialStaff}
-                          onInspectPhoto={(shift, type) => setInspectData({ shift, type: type || 'in' })}
-                          onReviewLateModal={(shift) => setLateReviewShift(shift)}
-                          onGiveOvertime={(staffPayload) => handleOpenGiveOvertimeModal(staffPayload)}
-                          onDataChanged={() => loadData()}
-                        />
-                      )}
+                    <div className={activeTab === 'STAFF' ? 'block' : 'hidden'}>
+                      <UnifiedStaffHub
+                        shifts={shifts}
+                        schedules={schedules}
+                        adminAuth={adminAuth}
+                        globalVenue={venue}
+                        isReadOnly={isReadOnly || isStrictViewOnly}
+                        initialStaff={auditInitialStaff}
+                        onInspectPhoto={(shift, type) => setInspectData({ shift, type: type || 'in' })}
+                        onReviewLateModal={(shift) => setLateReviewShift(shift)}
+                        onGiveOvertime={(staffPayload) => handleOpenGiveOvertimeModal(staffPayload)}
+                        onDataChanged={() => loadData()}
+                      />
                     </div>
                   )}
 
         {/* Tab: AUDIT hub (Log Shift | Review Keterlambatan) */}
         {visitedTabs.has('AUDIT') && (
         <div className={activeTab === 'AUDIT' ? 'space-y-4 block' : 'hidden'}>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 flex-nowrap sm:flex-wrap" style={{ WebkitOverflowScrolling: 'touch' }}>
             <button
               type="button"
               onClick={() => setAuditHubTab('LOG')}
