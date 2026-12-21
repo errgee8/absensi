@@ -316,7 +316,7 @@ export default function KioskLoginScreen({
       </div>
 
       {loading && (
-        <div className="fixed inset-0 z-50 bg-[#121212]/90 backdrop-blur-md flex flex-col items-center justify-center p-6 pointer-events-auto">
+        <div className="sp-loader-root fixed inset-0 z-50 bg-[#121212]/90 backdrop-blur-md flex flex-col items-center justify-center p-6 pointer-events-auto">
           <StaffPortalLoader label="Memverifikasi PIN..." />
         </div>
       )}
