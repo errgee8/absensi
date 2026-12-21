@@ -10269,6 +10269,33 @@ router.post('/roster/bulk', requireManagerOrCaptain, async (req, res) => {
       flexibleStaffIds
     });
     const result = overlayApprovedLeavesOnRosterWeek(rawResult, leaves, allStaff, flexibleStaffIds);
+    try {
+      const staffByIdForFloor = new Map();
+      for (const s of allStaff) {
+        [s.id, s.uuid, s.legacy_code].filter(Boolean).forEach((k) => staffByIdForFloor.set(String(k), s));
+      }
+      const actorName = updatedBy || (isManager ? 'Manager' : 'Captain');
+      for (const item of entries) {
+        if (!item?.date || !item?.staffId) continue;
+        const stObj = staffByIdForFloor.get(String(item.staffId));
+        if (!stObj) continue;
+        const isLcSrv = String(stObj.venue || '').toLowerCase().includes('luckycat') && String(stObj.division || '').toLowerCase().includes('server');
+        if (!isLcSrv) continue;
+        const isNonWork = Boolean(item.isOff || item.isAlpha || item.leaveType || ['OFF', 'ALPHA', 'CUTI', 'IZIN', 'SAKIT'].includes(String(item.label || '').toUpperCase()));
+        const keepFloor = isNonWork ? null : normalizeRosterFloorKey(item.floor);
+        const keepShift = isNonWork ? null : normalizeRosterShiftBucket(item.startTime, item.label);
+        await removeStaffFromOtherFloorPlans({
+          date: String(item.date).slice(0, 10),
+          staffId: String(stObj.id),
+          staffName: stObj.name,
+          keepFloor,
+          keepShift,
+          actor: actorName
+        });
+      }
+    } catch (fpErr) {
+      console.warn('Floor plan sync from roster bulk note:', fpErr.message);
+    }
     broadcastEvent('ROSTER_UPDATE', { weekStart: result.weekStart });
     await recordAuditLog({
       actor: updatedBy || (isManager ? 'Manager' : 'Captain'),
@@ -11985,6 +12012,136 @@ router.post('/admin/master-settings', async (req, res) => {
   }
 });
 
+function normalizeRosterFloorKey(val) {
+  const s = String(val || '').toLowerCase();
+  if (s.includes('1')) return 'lt1';
+  if (s.includes('3')) return 'lt3';
+  return null;
+}
+
+function normalizeRosterShiftBucket(startTime, label) {
+  const lbl = String(label || '').toLowerCase();
+  if (lbl.includes('morning') || lbl.includes('pagi') || lbl.includes('shift 1')) return 'pagi';
+  if (lbl.includes('night') || lbl.includes('malam') || lbl.includes('shift 2') || lbl.includes('shift 3')) return 'malam';
+  const m = String(startTime || '').trim().match(/^(\d{1,2}):/);
+  if (m) {
+    const h = parseInt(m[1], 10);
+    if (!Number.isNaN(h)) return h < 15 ? 'pagi' : 'malam';
+  }
+  return null;
+}
+
+async function removeStaffFromOtherFloorPlans({ date, staffId, staffName, keepFloor = null, keepShift = null, actor = 'System' }) {
+  const cleanDate = String(date || '').slice(0, 10);
+  if (!cleanDate) return;
+  const targetName = String(staffName || '').trim().toLowerCase();
+  const targetId = staffId ? String(staffId).trim() : '';
+  if (!targetId && !targetName) return;
+
+  const floors = ['lt1', 'lt3'];
+  const shifts = ['pagi', 'malam'];
+  const nowIso = new Date().toISOString();
+
+  for (const fl of floors) {
+    const store = await readFloorPlanStore(fl);
+    let changed = false;
+    const nextSchedules = { ...(store.schedules || {}) };
+    for (const sh of shifts) {
+      if (keepFloor === fl && keepShift === sh) continue;
+      const key = `${cleanDate}_${sh}`;
+      const sch = nextSchedules[key];
+      if (!sch || !Array.isArray(sch.stations)) continue;
+      let schChanged = false;
+      const nextStations = sch.stations.map((st) => {
+        const matchId = targetId && st.staffId && String(st.staffId).trim() === targetId;
+        const matchName = targetName && st.staffName && String(st.staffName).trim().toLowerCase() === targetName;
+        if (matchId || matchName) {
+          schChanged = true;
+          return { ...st, staffName: '', staffId: null };
+        }
+        return st;
+      });
+      if (schChanged) {
+        changed = true;
+        nextSchedules[key] = { ...sch, stations: nextStations, updatedAt: nowIso, updatedBy: actor };
+      }
+    }
+    if (changed) {
+      await writeFloorPlanStore(fl, { ...store, schedules: nextSchedules, updatedAt: nowIso, updatedBy: actor });
+      broadcastEvent('FLOOR_PLAN_UPDATE', { floor: fl, date: cleanDate, updatedAt: nowIso });
+    }
+  }
+}
+
+async function reconcileFloorPlanWithRoster(floorKey, store) {
+  if (!store || !store.schedules || typeof store.schedules !== 'object') return store;
+  const keys = Object.keys(store.schedules);
+  if (keys.length === 0) return store;
+
+  try {
+    const [allStaff, allWeeks] = await Promise.all([
+      loadAllActiveStaffBasic(),
+      getAllRosterWeeks()
+    ]);
+    const staffById = new Map();
+    const staffByName = new Map();
+    for (const s of allStaff || []) {
+      [s.id, s.uuid, s.legacy_code].filter(Boolean).forEach((k) => staffById.set(String(k), s));
+      if (s.name) staffByName.set(String(s.name).trim().toLowerCase(), s);
+    }
+
+    const blocksMap = await readStaffBlocks().catch(() => ({}));
+    const getRosterEntry = (stObj, dateStr) => {
+      if (!stObj) return null;
+      const ids = [stObj.id, stObj.uuid, stObj.legacy_code].filter(Boolean).map(String);
+      for (const wk of Object.values(allWeeks || {})) {
+        const entriesByStaff = wk?.entriesByStaff || {};
+        for (const id of ids) {
+          if (entriesByStaff[id]?.[dateStr]) return entriesByStaff[id][dateStr];
+        }
+      }
+      return null;
+    };
+
+    const nextSchedules = { ...store.schedules };
+    for (const key of keys) {
+      const m = key.match(/^(\d{4}-\d{2}-\d{2})_(pagi|malam)$/);
+      if (!m) continue;
+      const [, dateStr, shiftKey] = m;
+      const sch = nextSchedules[key];
+      if (!sch || !Array.isArray(sch.stations)) continue;
+      const nextStations = sch.stations.map((st) => {
+        if (!st?.staffName && !st?.staffId) return st;
+        const stObj = (st.staffId && staffById.get(String(st.staffId))) ||
+          (st.staffName && staffByName.get(String(st.staffName).trim().toLowerCase())) || null;
+        if (!stObj) return st;
+        if (getActiveBlockForStaff(stObj, blocksMap, dateStr)) {
+          return { ...st, staffName: '', staffId: null };
+        }
+        const rEntry = getRosterEntry(stObj, dateStr);
+        if (!rEntry) return st;
+        const isNonWork = Boolean(
+          rEntry.isOff ||
+          rEntry.isAlpha ||
+          rEntry.leaveType ||
+          ['OFF', 'ALPHA', 'CUTI', 'IZIN', 'SAKIT'].includes(String(rEntry.label || '').toUpperCase())
+        );
+        if (isNonWork) return { ...st, staffName: '', staffId: null };
+        const expFloor = normalizeRosterFloorKey(rEntry.floor);
+        const expShift = normalizeRosterShiftBucket(rEntry.startTime, rEntry.label);
+        if ((expFloor && expFloor !== floorKey) || (expShift && expShift !== shiftKey)) {
+          return { ...st, staffName: '', staffId: null };
+        }
+        return st;
+      });
+      nextSchedules[key] = { ...sch, stations: nextStations };
+    }
+    return { ...store, schedules: nextSchedules };
+  } catch {
+    return store;
+  }
+}
+
 async function readFloorPlanStore(floorKey) {
   const settingKey = floorKey === 'lt1' ? 'floor_plan_lt1' : 'floor_plan_lt3';
   let saved = null;
@@ -12035,7 +12192,8 @@ router.get('/floor-plan', requireManager, async (req, res) => {
   try {
     const floorParam = String(req.query?.floor || 'lt3').toLowerCase() === 'lt1' ? 'lt1' : 'lt3';
     const saved = await readFloorPlanStore(floorParam);
-    res.json({ floorPlan: saved });
+    const reconciled = await reconcileFloorPlanWithRoster(floorParam, saved);
+    res.json({ floorPlan: reconciled });
   } catch (err) {
     res.status(500).json({ error: 'Gagal memuat denah: ' + err.message });
   }
@@ -12366,6 +12524,14 @@ router.post('/floor-plan/sync-from-roster', requireManagerOrCaptain, async (req,
     };
 
     await writeFloorPlanStore(floorParam, payload);
+    await removeStaffFromOtherFloorPlans({
+      date,
+      staffId,
+      staffName,
+      keepFloor: floorParam,
+      keepShift: shift,
+      actor
+    }).catch(() => {});
     broadcastEvent('FLOOR_PLAN_UPDATE', { floor: floorParam, scheduleKey, status: nextStatus, updatedAt: nowIso });
     res.json({ success: true, schedule: nextSchedule });
   } catch (err) {
