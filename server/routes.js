@@ -12642,6 +12642,17 @@ function getActiveBlockForStaff(staff, blocksMap, dateYmd) {
 router.get('/admin/staff-blocks', requireManager, async (_req, res) => {
   try {
     const blocks = await readStaffBlocks();
+    const todayYmd = getOperationalDateYMD(new Date());
+    let pruned = false;
+    for (const [k, v] of Object.entries(blocks)) {
+      if (!v?.endDate || String(v.endDate).slice(0, 10) < todayYmd) {
+        delete blocks[k];
+        pruned = true;
+      }
+    }
+    if (pruned) {
+      await saveStaffBlocks(blocks).catch(() => {});
+    }
     res.json({ blocks });
   } catch (err) {
     res.status(500).json({ error: 'Gagal memuat daftar blokir staf: ' + err.message });

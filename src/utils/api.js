@@ -2028,7 +2028,7 @@ export async function setStaffBlock(payload) {
   });
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || 'Gagal memblokir staf');
-  emitDataMutated('STAFF', { action: 'block', staffId: payload?.staffId });
+  invalidateAndBroadcast('STAFF', { action: 'block', staffId: payload?.staffId });
   return data;
 }
 
@@ -2038,7 +2038,7 @@ export async function removeStaffBlock(staffId) {
   });
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || 'Gagal membuka blokir staf');
-  emitDataMutated('STAFF', { action: 'unblock', staffId });
+  invalidateAndBroadcast('STAFF', { action: 'unblock', staffId });
   return data;
 }
 
