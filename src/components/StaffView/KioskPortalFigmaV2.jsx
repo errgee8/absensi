@@ -381,19 +381,57 @@ export default function KioskPortalFigmaV2({
                     </div>
                   </div>
 
+                  <div className="relative z-10 grid grid-cols-2 gap-x-3 gap-y-2.5 bg-[#171717] border border-[#292929] rounded-[12px] p-3">
+                    <div className="min-w-0">
+                      <div className="text-[10px] font-medium uppercase tracking-[0.6px] text-[#8E8C84]">Divisi</div>
+                      <div className="text-[12.5px] font-semibold text-[#F6F5F2] truncate mt-0.5">
+                        {staff?.division || staff?.role || '—'}
+                      </div>
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-[10px] font-medium uppercase tracking-[0.6px] text-[#8E8C84]">Lantai</div>
+                      <div className="text-[12.5px] font-semibold text-[#F6F5F2] truncate mt-0.5">
+                        {activeFloorLabel || staff?.venue || '—'}
+                      </div>
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-[10px] font-medium uppercase tracking-[0.6px] text-[#8E8C84]">Shift & Jam Masuk</div>
+                      <div className="text-[12.5px] font-semibold text-[#F6F5F2] truncate mt-0.5">
+                        {shiftStartLabel === 'FLEXIBLE'
+                          ? 'Fleksibel (9 Jam)'
+                          : `${shiftLabelName || 'Masuk'} · ${shiftStartLabel}–${shiftEndLabel}`}
+                      </div>
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-[10px] font-medium uppercase tracking-[0.6px] text-[#8E8C84]">Station Hari Ini</div>
+                      <div className={`text-[12.5px] font-semibold truncate mt-0.5 ${myStation?.stationName ? 'text-[#D4AF37]' : 'text-[#A9A7A0]'}`}>
+                        {myStation?.stationName
+                          ? `${myStation.stationName}${myStation.note ? ` · ${myStation.note}` : ''}`
+                          : (isLuckyCatServer(staff?.venue, staff?.division) ? 'Belum diatur' : '—')}
+                      </div>
+                    </div>
+                    <div className="col-span-2 pt-2 border-t border-[#292929] flex items-center justify-between gap-2 min-w-0">
+                      <div className="min-w-0 flex items-center gap-2">
+                        <span className="text-[10px] font-medium uppercase tracking-[0.6px] text-[#8E8C84] shrink-0">Piket</span>
+                        <span className={`text-[12px] font-semibold truncate ${piketLabel ? 'text-[#D4AF37]' : 'text-[#A9A7A0]'}`}>
+                          {piketLabel || 'Tidak ada piket'}
+                        </span>
+                      </div>
+                      {myStation?.targets?.length > 0 && onOpenFloorPlan && (
+                        <button type="button" onClick={onOpenFloorPlan} className="text-[11px] text-[#D4AF37] font-semibold shrink-0 cursor-pointer">
+                          Denah
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {myStation?.targets?.length > 0 && (
+                    <div className="relative z-10 bg-[#171717] border border-[#292929] rounded-[10px] px-3 py-2 text-[11px] text-[#A9A7A0] truncate">
+                      Area Station: <strong className="text-[#F6F5F2]">{getNodeLabelsText(normalizeFloorKey(myStation.floor), myStation.targets)}</strong>
+                    </div>
+                  )}
+
                   <div className="relative z-10 flex flex-wrap items-center gap-[8px]">
-                    {myStation?.stationName && (
-                      <span className="bg-[#30291A] px-[9px] py-[7px] rounded-[8px] inline-flex items-center gap-[6px] text-[11px] font-semibold text-[#D4AF37]">
-                        <MapPin className="w-[14px] h-[14px]" />
-                        <span>{myStation.stationName}{myStation.note ? ` · ${myStation.note}` : ''}</span>
-                      </span>
-                    )}
-                    {piketLabel && (
-                      <span className="bg-[#30291A] px-[9px] py-[7px] rounded-[8px] inline-flex items-center gap-[6px] text-[11px] font-semibold text-[#D4AF37]">
-                        <Sparkles className="w-[14px] h-[14px]" />
-                        <span>{piketLabel}</span>
-                      </span>
-                    )}
                     <span className="bg-[#292929] px-[9px] py-[7px] rounded-[8px] inline-flex items-center gap-[6px] text-[11px] font-medium text-[#D7D3C9]">
                       <MapPin className="w-[14px] h-[14px]" />
                       <span>Lokasi GPS</span>
@@ -403,19 +441,6 @@ export default function KioskPortalFigmaV2({
                       <span>Foto Selfie</span>
                     </span>
                   </div>
-
-                  {myStation?.targets?.length > 0 && (
-                    <div className="relative z-10 bg-[#171717] border border-[#292929] rounded-[10px] px-3 py-2 flex items-center justify-between gap-2 text-[11px] text-[#A9A7A0]">
-                      <span className="truncate">
-                        Area Station: <strong className="text-[#F6F5F2]">{getNodeLabelsText(normalizeFloorKey(myStation.floor), myStation.targets)}</strong>
-                      </span>
-                      {onOpenFloorPlan && (
-                        <button type="button" onClick={onOpenFloorPlan} className="text-[#D4AF37] font-semibold shrink-0 cursor-pointer">
-                          Denah
-                        </button>
-                      )}
-                    </div>
-                  )}
 
                   <div className="relative z-10 space-y-[9px]">
                     {!activeShift ? (
