@@ -234,11 +234,34 @@ export default function KioskPortalFigmaV2({
       <div className="max-w-md lg:max-w-[980px] mx-auto px-4 sm:px-6 pt-0 pb-6">
         <header className="min-h-[64px] py-2.5 border-b border-[#292929] flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-[12px] border-[1.5px] border-[#D4AF37] bg-transparent flex items-center justify-center shrink-0">
-              <span className="text-[16px] sm:text-[17px] font-bold tracking-[-0.6px] text-[#D4AF37] leading-none">
-                SP
-              </span>
-            </div>
+            <svg
+              aria-label="SP Staff Portal"
+              viewBox="0 0 64 42"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+              className="w-11 h-8 sm:w-12 sm:h-9 shrink-0"
+            >
+              <path
+                d="M27.5 8.5H15C9.5 8.5 6 11.4 6 15.6C6 19.6 9.1 21.8 14.8 22.3L20.8 22.9C25.8 23.4 28.4 25.1 28.4 28.6C28.4 32.1 25.2 34.4 19.8 34.4H8.5"
+                stroke="#D4AF37"
+                strokeWidth="2.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              <path
+                d="M34.5 34.4V8.5H47.5C53.6 8.5 57.5 11.8 57.5 17C57.5 22.2 53.6 25.4 47.5 25.4H34.5"
+                stroke="#D4AF37"
+                strokeWidth="2.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              <path
+                d="M27.5 21.4C29.5 21.4 31.8 20.6 34.5 18.8"
+                stroke="#D4AF37"
+                strokeWidth="2.4"
+                strokeLinecap="round"
+              />
+            </svg>
             <div className="min-w-0 space-y-0.5">
               <div className="text-[15px] sm:text-[16px] font-bold leading-tight tracking-[-0.3px] text-[#F6F5F2] truncate">
                 Staff Portal
@@ -475,6 +498,7 @@ export default function KioskPortalFigmaV2({
                       <>
                         <button
                           type="button"
+                          data-tour="absen"
                           onClick={handleClockIn}
                           disabled={isAttendanceBlocked}
                           className={`w-full py-[16px] px-3 rounded-[12px] flex items-center justify-center gap-[9px] text-[15px] font-bold transition ${
@@ -538,8 +562,9 @@ export default function KioskPortalFigmaV2({
                   <div className="grid grid-cols-2 gap-[12px]">
                     <button
                       type="button"
+                      data-tour="leave"
                       onClick={onOpenStaffLeaveModal}
-                      className="bg-[#1E1E1E] hover:bg-[#242424] rounded-[16px] px-[14px] py-[13px] min-h-[109px] flex flex-col justify-between gap-[10px] text-left cursor-pointer"
+                      className="bg-[#1E1E1E] hover:bg-[#242424] rounded-[16px] px-[14px] py-[13px] min-h-[100px] flex flex-col justify-between gap-[8px] text-left cursor-pointer"
                     >
                       <div className="flex items-center justify-between w-full">
                         <span className="bg-[#2C2922] p-[7px] rounded-[9px] inline-flex">
@@ -557,8 +582,9 @@ export default function KioskPortalFigmaV2({
 
                     <button
                       type="button"
+                      data-tour="roster"
                       onClick={() => (onOpenRosterModal ? onOpenRosterModal(staff?.is_captain ? 'CAPTAIN' : 'MY') : setActiveTab('ROSTER'))}
-                      className="bg-[#1E1E1E] hover:bg-[#242424] rounded-[16px] px-[14px] py-[13px] min-h-[109px] flex flex-col justify-between gap-[10px] text-left cursor-pointer"
+                      className="bg-[#1E1E1E] hover:bg-[#242424] rounded-[16px] px-[14px] py-[13px] min-h-[100px] flex flex-col justify-between gap-[8px] text-left cursor-pointer"
                     >
                       <div className="flex items-center justify-between w-full">
                         <span className="bg-[#2C2922] p-[7px] rounded-[9px] inline-flex">
@@ -573,8 +599,9 @@ export default function KioskPortalFigmaV2({
 
                     <button
                       type="button"
+                      data-tour="points"
                       onClick={handlePointsClick}
-                      className="bg-[#1E1E1E] hover:bg-[#242424] rounded-[16px] px-[14px] py-[13px] min-h-[109px] flex flex-col justify-between gap-[10px] text-left cursor-pointer"
+                      className="bg-[#1E1E1E] hover:bg-[#242424] rounded-[16px] px-[14px] py-[13px] min-h-[100px] flex flex-col justify-between gap-[8px] text-left cursor-pointer"
                     >
                       <div className="flex items-center justify-between w-full">
                         <span className="bg-[#2C2922] p-[7px] rounded-[9px] inline-flex">
@@ -590,7 +617,7 @@ export default function KioskPortalFigmaV2({
                     <button
                       type="button"
                       onClick={onOpenLeaderboard}
-                      className="bg-[#1E1E1E] hover:bg-[#242424] rounded-[16px] px-[14px] py-[13px] min-h-[109px] flex flex-col justify-between gap-[10px] text-left cursor-pointer"
+                      className="bg-[#1E1E1E] hover:bg-[#242424] rounded-[16px] px-[14px] py-[13px] min-h-[100px] flex flex-col justify-between gap-[8px] text-left cursor-pointer"
                     >
                       <div className="flex items-center justify-between w-full">
                         <span className="bg-[#2C2922] p-[7px] rounded-[9px] inline-flex">
@@ -600,6 +627,43 @@ export default function KioskPortalFigmaV2({
                       <div>
                         <div className="text-[14px] font-semibold text-[#F6F5F2]">Leaderboard</div>
                         <div className="text-[11px] text-[#A9A7A0] mt-[2px]">Peringkat tim</div>
+                      </div>
+                    </button>
+
+                    <button
+                      type="button"
+                      data-tour="lapor-integritas"
+                      onClick={onOpenStaffReportModal}
+                      className="bg-[#1E1E1E] hover:bg-[#242424] border border-[#D4AF37]/25 rounded-[16px] px-[14px] py-[13px] min-h-[100px] flex flex-col justify-between gap-[8px] text-left cursor-pointer"
+                    >
+                      <div className="flex items-center justify-between w-full">
+                        <span className="bg-[#30291A] p-[7px] rounded-[9px] inline-flex">
+                          <ShieldAlert className="w-[18px] h-[18px] text-[#D4AF37]" />
+                        </span>
+                        <span className="px-1.5 py-0.5 rounded-[6px] bg-[#30291A] text-[#D4AF37] text-[9px] font-bold">+Poin</span>
+                      </div>
+                      <div>
+                        <div className="text-[14px] font-semibold text-[#F6F5F2]">Lapor Integritas</div>
+                        <div className="text-[11px] text-[#A9A7A0] mt-[2px]">Rahasia &amp; terlindungi</div>
+                      </div>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={onOpenAnnouncements}
+                      className="bg-[#1E1E1E] hover:bg-[#242424] rounded-[16px] px-[14px] py-[13px] min-h-[100px] flex flex-col justify-between gap-[8px] text-left cursor-pointer"
+                    >
+                      <div className="flex items-center justify-between w-full">
+                        <span className="bg-[#2C2922] p-[7px] rounded-[9px] inline-flex">
+                          <Megaphone className="w-[18px] h-[18px] text-[#D4AF37]" />
+                        </span>
+                        {unreadAnnouncementsCount > 0 && (
+                          <span className="px-1.5 py-0.5 rounded-full bg-[#D4AF37] text-[#121212] text-[9px] font-bold">{unreadAnnouncementsCount}</span>
+                        )}
+                      </div>
+                      <div>
+                        <div className="text-[14px] font-semibold text-[#F6F5F2]">Pengumuman</div>
+                        <div className="text-[11px] text-[#A9A7A0] mt-[2px] truncate">{unreadAnnouncementsCount > 0 ? `${unreadAnnouncementsCount} belum dibaca` : 'Info terbaru'}</div>
                       </div>
                     </button>
                   </div>
@@ -627,7 +691,7 @@ export default function KioskPortalFigmaV2({
                   </button>
                 )}
                 {onOpenFloorPlan && isLuckyCatServer(staff?.venue, staff?.division) && (
-                  <button type="button" onClick={onOpenFloorPlan} className="w-full px-4 py-3.5 flex items-center justify-between text-left hover:bg-[#242424] cursor-pointer">
+                  <button type="button" data-tour="floor-plan" onClick={onOpenFloorPlan} className="w-full px-4 py-3.5 flex items-center justify-between text-left hover:bg-[#242424] cursor-pointer">
                     <span className="flex items-center gap-3">
                       <span className="bg-[#2C2922] p-2 rounded-[9px]"><MapPin className="w-[18px] h-[18px] text-[#D4AF37]" /></span>
                       <span>
@@ -635,7 +699,6 @@ export default function KioskPortalFigmaV2({
                         <span className="block text-[11px] text-[#A9A7A0]">{myStation?.stationName || 'Lihat penugasan station'}</span>
                       </span>
                     </span>
-                    <span className="px-2 py-1 rounded-[8px] bg-[#30291A] text-[#D4AF37] text-[10px] font-bold">{activeFloorLabel || 'Denah'}</span>
                   </button>
                 )}
                 {onOpenRosterModal && (
@@ -685,17 +748,7 @@ export default function KioskPortalFigmaV2({
                 </button>
               </div>
               <div className="bg-[#1E1E1E] rounded-[16px] overflow-hidden divide-y divide-[#292929]">
-                <button type="button" onClick={onOpenStaffReportModal} className="w-full px-4 py-3.5 flex items-center justify-between text-left hover:bg-[#242424] cursor-pointer">
-                  <span className="flex items-center gap-3">
-                    <span className="bg-[#2C2922] p-2 rounded-[9px]"><ShieldAlert className="w-[18px] h-[18px] text-[#D4AF37]" /></span>
-                    <span>
-                      <span className="block text-[13px] font-semibold text-[#F6F5F2]">Lapor Integritas &amp; SOP</span>
-                      <span className="block text-[11px] text-[#A9A7A0]">Rahasia &amp; terlindungi</span>
-                    </span>
-                  </span>
-                  <span className="px-2 py-1 rounded-[8px] bg-[#30291A] text-[#D4AF37] text-[10px] font-bold">+Poin</span>
-                </button>
-                <button type="button" onClick={onSelectToilet} className="w-full px-4 py-3.5 flex items-center justify-between text-left hover:bg-[#242424] cursor-pointer">
+                <button type="button" data-tour="toilet-qr" onClick={onSelectToilet} className="w-full px-4 py-3.5 flex items-center justify-between text-left hover:bg-[#242424] cursor-pointer">
                   <span className="flex items-center gap-3">
                     <span className="bg-[#2C2922] p-2 rounded-[9px]"><QrCode className="w-[18px] h-[18px] text-[#D4AF37]" /></span>
                     <span>
@@ -704,21 +757,12 @@ export default function KioskPortalFigmaV2({
                     </span>
                   </span>
                 </button>
-                <button type="button" onClick={onOpenOvertimeModal} className="w-full px-4 py-3.5 flex items-center justify-between text-left hover:bg-[#242424] cursor-pointer">
+                <button type="button" data-tour="overtime" onClick={onOpenOvertimeModal} className="w-full px-4 py-3.5 flex items-center justify-between text-left hover:bg-[#242424] cursor-pointer">
                   <span className="flex items-center gap-3">
                     <span className="bg-[#2C2922] p-2 rounded-[9px]"><Clock className="w-[18px] h-[18px] text-[#D4AF37]" /></span>
                     <span>
                       <span className="block text-[13px] font-semibold text-[#F6F5F2]">{activeOvertime ? 'Lembur Sedang Berjalan' : 'Pengajuan Lembur'}</span>
                       <span className="block text-[11px] text-[#A9A7A0]">Mulai/selesai &amp; lembur susulan</span>
-                    </span>
-                  </span>
-                </button>
-                <button type="button" onClick={onOpenAnnouncements} className="w-full px-4 py-3.5 flex items-center justify-between text-left hover:bg-[#242424] cursor-pointer">
-                  <span className="flex items-center gap-3">
-                    <span className="bg-[#2C2922] p-2 rounded-[9px]"><Megaphone className="w-[18px] h-[18px] text-[#D4AF37]" /></span>
-                    <span>
-                      <span className="block text-[13px] font-semibold text-[#F6F5F2]">Pengumuman</span>
-                      <span className="block text-[11px] text-[#A9A7A0]">{latestAnnouncementTitle}</span>
                     </span>
                   </span>
                 </button>
@@ -777,7 +821,15 @@ export default function KioskPortalFigmaV2({
                     {liteMode ? 'ON' : 'OFF'}
                   </span>
                 </button>
-                <button type="button" onClick={() => setShowTour(true)} className="w-full px-4 py-3.5 flex items-center justify-between text-left hover:bg-[#242424] cursor-pointer">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveTab('HOME');
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                    setTimeout(() => setShowTour(true), 120);
+                  }}
+                  className="w-full px-4 py-3.5 flex items-center justify-between text-left hover:bg-[#242424] cursor-pointer"
+                >
                   <span className="flex items-center gap-3">
                     <span className="bg-[#2C2922] p-2 rounded-[9px]"><HelpCircle className="w-[18px] h-[18px] text-[#D4AF37]" /></span>
                     <span className="text-[13px] font-semibold text-[#F6F5F2]">Panduan Portal</span>
@@ -825,9 +877,12 @@ export default function KioskPortalFigmaV2({
         </div>
       </nav>
 
-      {showTour && (
-        <StaffOnboardingTour staffId={staff?.id} onFinish={() => setShowTour(false)} />
-      )}
+      <StaffOnboardingTour
+        staff={staff}
+        isOpen={showTour}
+        isLuckyCatServer={isLuckyCatServer(staff?.venue, staff?.division)}
+        onFinish={() => setShowTour(false)}
+      />
 
       <ProfilePhotoLightboxModal
         isOpen={photoLightboxOpen}

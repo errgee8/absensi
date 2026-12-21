@@ -195,12 +195,21 @@ export default function SelfieCamera({
         ) : cameraActive ? (
           // Live Video Overlay Guides
           <div className="relative w-full h-full z-10 pointer-events-none">
-            {/* Target Face Guide Box */}
             <div className="absolute inset-0 flex items-center justify-center">
-              <div className="w-48 h-56 border-2 border-dashed border-emerald-400/50 rounded-3xl flex flex-col items-center justify-end pb-3">
-                <span className="text-[10px] bg-slate-900/70 text-emerald-400 px-2 py-0.5 rounded font-medium">
-                  Center Face & Uniform
-                </span>
+              <div
+                className="absolute inset-0"
+                style={{
+                  backgroundColor: 'rgba(0,0,0,0.48)',
+                  backdropFilter: 'blur(5px)',
+                  WebkitBackdropFilter: 'blur(5px)',
+                  WebkitMaskImage: 'radial-gradient(ellipse 31% 39% at 50% 50%, transparent 98.5%, black 100%)',
+                  maskImage: 'radial-gradient(ellipse 31% 39% at 50% 50%, transparent 98.5%, black 100%)'
+                }}
+              />
+              <div className="relative w-[62%] h-[78%] rounded-[50%] border-[3px] border-white/85 shadow-[0_0_24px_rgba(0,0,0,0.45)]">
+                <div className="absolute inset-[5px] rounded-[50%] border-[1.5px] border-[#D4AF37]/75" />
+                <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 w-7 h-[3px] rounded-full bg-[#D4AF37]" />
+                <div className="absolute bottom-0 left-1/2 -translate-x-1/2 translate-y-1/2 w-7 h-[3px] rounded-full bg-[#D4AF37]" />
               </div>
             </div>
 
