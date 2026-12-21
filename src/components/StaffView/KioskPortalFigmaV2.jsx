@@ -242,12 +242,6 @@ export default function KioskPortalFigmaV2({
             </div>
           </div>
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            <span className="hidden sm:inline-block px-2 py-0.5 rounded bg-[#30291A] text-[#D4AF37] text-[9.5px] font-bold tracking-[0.8px]">
-              PREVIEW
-            </span>
-            <span className="hidden md:inline-block text-[10px] font-semibold tracking-[1.4px] uppercase text-[#A9A7A0]">
-              {staff?.venue || 'LUCKYCAT'}
-            </span>
             <button
               type="button"
               onClick={onLogout}
@@ -274,7 +268,7 @@ export default function KioskPortalFigmaV2({
             <>
               <div className="flex items-center justify-between gap-3">
                 <div className="min-w-0">
-                  <div className="text-[10px] font-semibold leading-[14px] tracking-[1.35px] uppercase text-[#A9A7A0]">
+                  <div className="text-[10px] font-semibold leading-[14px] tracking-[0.9px] text-[#A9A7A0]">
                     {todayDateLabel}
                   </div>
                   <h1 className="text-[34px] font-semibold leading-[40px] tracking-[-1.45px] text-[#F6F5F2] truncate mt-1">
@@ -333,28 +327,46 @@ export default function KioskPortalFigmaV2({
                 <section className="lg:col-span-7 bg-[#1E1E1E] rounded-[16px] p-4 sm:p-5 relative overflow-hidden space-y-[18px]">
                   <svg
                     aria-hidden="true"
-                    className="pointer-events-none select-none absolute right-0 top-0 h-[152px] w-[150px] opacity-95"
-                    viewBox="0 0 150 152"
+                    className="pointer-events-none select-none absolute right-0 top-0 h-[156px] w-[156px] opacity-95"
+                    viewBox="0 0 156 156"
                     fill="none"
                     xmlns="http://www.w3.org/2000/svg"
                   >
-                    <circle cx="110" cy="48" r="24" stroke="#D4AF37" strokeOpacity="0.22" strokeWidth="1" />
-                    <circle cx="110" cy="48" r="46" stroke="#D4AF37" strokeOpacity="0.16" strokeWidth="1" />
-                    <circle cx="110" cy="48" r="68" stroke="#D4AF37" strokeOpacity="0.11" strokeWidth="1" />
-                    <circle cx="110" cy="48" r="90" stroke="#D4AF37" strokeOpacity="0.06" strokeWidth="1" />
-                    <line x1="20" y1="48" x2="150" y2="48" stroke="#D4AF37" strokeOpacity="0.12" strokeDasharray="2 4" />
-                    <line x1="110" y1="0" x2="110" y2="140" stroke="#D4AF37" strokeOpacity="0.12" strokeDasharray="2 4" />
-                    <circle cx="72" cy="76" r="2.5" fill="#D4AF37" fillOpacity="0.6" />
-                    <circle cx="128" cy="24" r="2" fill="#D4AF37" fillOpacity="0.5" />
-                    <path d="M110 38c-4.4 0-8 3.5-8 7.8 0 5.5 8 12.2 8 12.2s8-6.7 8-12.2c0-4.3-3.6-7.8-8-7.8z" stroke="#D4AF37" strokeOpacity="0.65" strokeWidth="1.3" />
-                    <circle cx="110" cy="45.8" r="2.4" stroke="#D4AF37" strokeOpacity="0.65" strokeWidth="1.2" />
+                    <circle cx="104" cy="52" r="24" stroke="#D4AF37" strokeOpacity="0.28" strokeWidth="1" />
+                    <circle cx="104" cy="52" r="44" stroke="#D4AF37" strokeOpacity="0.18" strokeWidth="1" />
+                    <circle cx="104" cy="52" r="64" stroke="#D4AF37" strokeOpacity="0.11" strokeWidth="1" />
+                    <circle cx="104" cy="52" r="84" stroke="#D4AF37" strokeOpacity="0.06" strokeWidth="1" />
+                    <line x1="20" y1="52" x2="156" y2="52" stroke="#D4AF37" strokeOpacity="0.10" strokeDasharray="2 4" />
+                    <line x1="104" y1="0" x2="104" y2="140" stroke="#D4AF37" strokeOpacity="0.10" strokeDasharray="2 4" />
+                    <g className="sp-orbit-cw" style={{ transformOrigin: '104px 52px' }}>
+                      <circle cx="104" cy="8" r="2.6" fill="#D4AF37" fillOpacity="0.85" />
+                      <circle cx="148" cy="52" r="1.8" fill="#D4AF37" fillOpacity="0.45" />
+                    </g>
+                    <g className="sp-orbit-ccw" style={{ transformOrigin: '104px 52px' }}>
+                      <circle cx="40" cy="52" r="2.2" fill="#D4AF37" fillOpacity="0.7" />
+                      <circle cx="104" cy="116" r="1.6" fill="#D4AF37" fillOpacity="0.4" />
+                    </g>
+                    <circle cx="104" cy="52" r="17" fill="#1E1E1E" fillOpacity="0.85" stroke="#D4AF37" strokeOpacity="0.5" strokeWidth="1.2" />
+                    <text
+                      x="104"
+                      y="52"
+                      textAnchor="middle"
+                      dominantBaseline="central"
+                      fill="#D4AF37"
+                      fontFamily="Inter, Plus Jakarta Sans, sans-serif"
+                      fontSize="13.5"
+                      fontWeight="700"
+                      letterSpacing="-0.5"
+                    >
+                      SP
+                    </text>
                   </svg>
 
                   <div className="relative z-10 space-y-[9px]">
                     <div className="flex items-center gap-[7px]">
                       <Clock className="w-[15px] h-[15px] text-[#D4AF37]" />
-                      <span className="text-[10px] font-bold leading-[15px] tracking-[1.45px] uppercase text-[#D4AF37]">
-                        {activeShift ? 'SHIFT AKTIF' : 'TIME CLOCK'}
+                      <span className="text-[11px] font-semibold leading-[15px] tracking-[0.5px] text-[#D4AF37]">
+                        {activeShift ? 'Shift Aktif' : 'Time Clock'}
                       </span>
                     </div>
                     <div>
@@ -399,7 +411,7 @@ export default function KioskPortalFigmaV2({
                       </span>
                       {onOpenFloorPlan && (
                         <button type="button" onClick={onOpenFloorPlan} className="text-[#D4AF37] font-semibold shrink-0 cursor-pointer">
-                          Denah ↗
+                          Denah
                         </button>
                       )}
                     </div>
@@ -480,10 +492,8 @@ export default function KioskPortalFigmaV2({
                         <span className="bg-[#2C2922] p-[7px] rounded-[9px] inline-flex">
                           <FileText className="w-[18px] h-[18px] text-[#D4AF37]" />
                         </span>
-                        {leaveUpdateCount > 0 ? (
+                        {leaveUpdateCount > 0 && (
                           <span className="px-1.5 py-0.5 rounded-full bg-[#D4AF37] text-[#121212] text-[9px] font-bold">{leaveUpdateCount}</span>
-                        ) : (
-                          <span className="text-[#A9A7A0] text-sm">↗</span>
                         )}
                       </div>
                       <div>
@@ -501,7 +511,6 @@ export default function KioskPortalFigmaV2({
                         <span className="bg-[#2C2922] p-[7px] rounded-[9px] inline-flex">
                           <Calendar className="w-[18px] h-[18px] text-[#D4AF37]" />
                         </span>
-                        <span className="text-[#A9A7A0] text-sm">↗</span>
                       </div>
                       <div>
                         <div className="text-[14px] font-semibold text-[#F6F5F2]">Jadwal &amp; Roster</div>
@@ -518,7 +527,6 @@ export default function KioskPortalFigmaV2({
                         <span className="bg-[#2C2922] p-[7px] rounded-[9px] inline-flex">
                           <ShieldAlert className="w-[18px] h-[18px] text-[#D4AF37]" />
                         </span>
-                        <span className="text-[#A9A7A0] text-sm">↗</span>
                       </div>
                       <div>
                         <div className="text-[14px] font-semibold text-[#F6F5F2]">Poin Disiplin</div>
@@ -535,7 +543,6 @@ export default function KioskPortalFigmaV2({
                         <span className="bg-[#2C2922] p-[7px] rounded-[9px] inline-flex">
                           <Trophy className="w-[18px] h-[18px] text-[#D4AF37]" />
                         </span>
-                        <span className="text-[#A9A7A0] text-sm">↗</span>
                       </div>
                       <div>
                         <div className="text-[14px] font-semibold text-[#F6F5F2]">Leaderboard</div>
@@ -551,7 +558,7 @@ export default function KioskPortalFigmaV2({
           {activeTab === 'ROSTER' && (
             <div className="space-y-5">
               <div>
-                <div className="text-[10px] font-semibold tracking-[1.35px] uppercase text-[#A9A7A0]">JADWAL &amp; AREA</div>
+                <div className="text-[11px] font-semibold tracking-[0.5px] text-[#A9A7A0]">Jadwal &amp; Area</div>
                 <h2 className="text-[28px] font-semibold leading-[34px] tracking-[-0.8px] text-[#F6F5F2] mt-1">Roster &amp; Denah</h2>
               </div>
               <div className="bg-[#1E1E1E] rounded-[16px] overflow-hidden divide-y divide-[#292929]">
@@ -564,7 +571,6 @@ export default function KioskPortalFigmaV2({
                         <span className="block text-[11px] text-[#A9A7A0]">{shiftHeadline} · {shiftStartLabel}–{shiftEndLabel} WITA</span>
                       </span>
                     </span>
-                    <span className="text-[#A9A7A0]">↗</span>
                   </button>
                 )}
                 {onOpenFloorPlan && isLuckyCatServer(staff?.venue, staff?.division) && (
@@ -588,7 +594,6 @@ export default function KioskPortalFigmaV2({
                         <span className="block text-[11px] text-[#A9A7A0]">Lihat jadwal &amp; ajukan tukar shift</span>
                       </span>
                     </span>
-                    <span className="text-[#A9A7A0]">↗</span>
                   </button>
                 )}
                 {onOpenSopModal && (
@@ -596,11 +601,10 @@ export default function KioskPortalFigmaV2({
                     <span className="flex items-center gap-3">
                       <span className="bg-[#2C2922] p-2 rounded-[9px]"><BookOpen className="w-[18px] h-[18px] text-[#D4AF37]" /></span>
                       <span>
-                        <span className="block text-[13px] font-semibold text-[#F6F5F2]">SOP AND RULES</span>
+                        <span className="block text-[13px] font-semibold text-[#F6F5F2]">SOP &amp; Rules</span>
                         <span className="block text-[11px] text-[#A9A7A0]">SOP divisi &amp; peraturan umum</span>
                       </span>
                     </span>
-                    <span className="text-[#A9A7A0]">↗</span>
                   </button>
                 )}
               </div>
@@ -610,20 +614,20 @@ export default function KioskPortalFigmaV2({
           {activeTab === 'ACTIVITY' && (
             <div className="space-y-5">
               <div>
-                <div className="text-[10px] font-semibold tracking-[1.35px] uppercase text-[#A9A7A0]">OPERASIONAL &amp; REKOR</div>
+                <div className="text-[11px] font-semibold tracking-[0.5px] text-[#A9A7A0]">Operasional &amp; Rekor</div>
                 <h2 className="text-[28px] font-semibold leading-[34px] tracking-[-0.8px] text-[#F6F5F2] mt-1">Aktivitas</h2>
               </div>
               <div className="grid grid-cols-3 gap-[10px]">
                 <button type="button" onClick={handlePointsClick} className="bg-[#1E1E1E] rounded-[14px] p-3 text-left cursor-pointer">
-                  <div className="text-[10px] font-semibold uppercase tracking-[0.9px] text-[#A9A7A0]">Poin</div>
+                  <div className="text-[11px] font-semibold text-[#A9A7A0]">Poin</div>
                   <div className="text-[22px] font-semibold text-[#D4AF37] mt-1 tabular-nums">{pointTotal > 0 ? `+${pointTotal}` : pointTotal}</div>
                 </button>
                 <button type="button" onClick={() => onOpenAttendanceHistory?.('LATE')} className="bg-[#1E1E1E] rounded-[14px] p-3 text-left cursor-pointer">
-                  <div className="text-[10px] font-semibold uppercase tracking-[0.9px] text-[#A9A7A0]">Telat</div>
+                  <div className="text-[11px] font-semibold text-[#A9A7A0]">Telat</div>
                   <div className="text-[22px] font-semibold text-[#F6F5F2] mt-1 tabular-nums">{lateCount}x</div>
                 </button>
                 <button type="button" onClick={() => onOpenAttendanceHistory?.('ABSENT')} className="bg-[#1E1E1E] rounded-[14px] p-3 text-left cursor-pointer">
-                  <div className="text-[10px] font-semibold uppercase tracking-[0.9px] text-[#A9A7A0]">Hadir</div>
+                  <div className="text-[11px] font-semibold text-[#A9A7A0]">Hadir</div>
                   <div className="text-[22px] font-semibold text-[#F6F5F2] mt-1 tabular-nums">{workDays}</div>
                 </button>
               </div>
@@ -646,7 +650,6 @@ export default function KioskPortalFigmaV2({
                       <span className="block text-[11px] text-[#A9A7A0]">Laporan kebersihan toilet</span>
                     </span>
                   </span>
-                  <span className="text-[#A9A7A0]">↗</span>
                 </button>
                 <button type="button" onClick={onOpenOvertimeModal} className="w-full px-4 py-3.5 flex items-center justify-between text-left hover:bg-[#242424] cursor-pointer">
                   <span className="flex items-center gap-3">
@@ -656,7 +659,6 @@ export default function KioskPortalFigmaV2({
                       <span className="block text-[11px] text-[#A9A7A0]">Mulai/selesai &amp; lembur susulan</span>
                     </span>
                   </span>
-                  <span className="text-[#A9A7A0]">↗</span>
                 </button>
                 <button type="button" onClick={onOpenAnnouncements} className="w-full px-4 py-3.5 flex items-center justify-between text-left hover:bg-[#242424] cursor-pointer">
                   <span className="flex items-center gap-3">
@@ -666,7 +668,6 @@ export default function KioskPortalFigmaV2({
                       <span className="block text-[11px] text-[#A9A7A0]">{latestAnnouncementTitle}</span>
                     </span>
                   </span>
-                  <span className="text-[#A9A7A0]">↗</span>
                 </button>
                 {onOpenStaffQuizModal && String(staff?.venue || '').toLowerCase().includes('lucky') && (
                   <button type="button" onClick={onOpenStaffQuizModal} className="w-full px-4 py-3.5 flex items-center justify-between text-left hover:bg-[#242424] cursor-pointer">
@@ -683,7 +684,6 @@ export default function KioskPortalFigmaV2({
                       <span className="bg-[#2C2922] p-2 rounded-[9px]"><Star className="w-[18px] h-[18px] text-[#D4AF37]" /></span>
                       <span className="block text-[13px] font-semibold text-[#F6F5F2]">Apresiasi Tim</span>
                     </span>
-                    <span className="text-[#A9A7A0]">↗</span>
                   </button>
                 )}
                 {onOpenSuggestionModal && (
@@ -702,7 +702,7 @@ export default function KioskPortalFigmaV2({
           {activeTab === 'PROFILE' && (
             <div className="space-y-5">
               <div>
-                <div className="text-[10px] font-semibold tracking-[1.35px] uppercase text-[#A9A7A0]">AKUN &amp; PENGATURAN</div>
+                <div className="text-[11px] font-semibold tracking-[0.5px] text-[#A9A7A0]">Akun &amp; Pengaturan</div>
                 <h2 className="text-[28px] font-semibold leading-[34px] tracking-[-0.8px] text-[#F6F5F2] mt-1">Profil Saya</h2>
               </div>
               <div className="bg-[#1E1E1E] rounded-[16px] p-4 flex items-center gap-3.5">
@@ -729,7 +729,6 @@ export default function KioskPortalFigmaV2({
                     <span className="bg-[#2C2922] p-2 rounded-[9px]"><HelpCircle className="w-[18px] h-[18px] text-[#D4AF37]" /></span>
                     <span className="text-[13px] font-semibold text-[#F6F5F2]">Panduan Portal</span>
                   </span>
-                  <span className="text-[#A9A7A0]">↗</span>
                 </button>
                 <button type="button" onClick={onLogout} className="w-full px-4 py-3.5 flex items-center justify-between text-left hover:bg-rose-500/10 cursor-pointer">
                   <span className="flex items-center gap-3">

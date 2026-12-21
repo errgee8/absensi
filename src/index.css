@@ -384,6 +384,9 @@ body.figma-dark-portal .fixed.inset-0 :is(
   .bg-\[\#F4F3EE\],
   .bg-\[\#F3F2ED\],
   .bg-\[\#EAE8E1\],
+  .bg-\[\#E7E5DE\],
+  .bg-\[\#EFECE4\],
+  .bg-\[\#D6D3C9\],
   .bg-slate-50,
   .bg-slate-100,
   .bg-slate-900,
@@ -474,11 +477,19 @@ body.figma-dark-portal .fixed.inset-0 :is(
 body.figma-dark-portal .fixed.inset-0 :is(
   .text-\[\#18181B\],
   .text-\[\#3F3F3A\],
+  .text-\[\#3F3F46\],
+  .text-\[\#3D434D\],
   .text-slate-900,
   .text-slate-950,
   .text-slate-800,
   .text-slate-100,
   .text-slate-200,
+  .text-gray-900,
+  .text-gray-800,
+  .text-zinc-900,
+  .text-zinc-800,
+  .text-neutral-900,
+  .text-neutral-800,
   .text-white
 ) {
   color: #F6F5F2 !important;
@@ -491,9 +502,21 @@ body.figma-dark-portal .fixed.inset-0 :is(
   .text-slate-400,
   .text-slate-500,
   .text-slate-600,
-  .text-slate-700
+  .text-slate-700,
+  .text-gray-600,
+  .text-gray-700,
+  .text-zinc-600,
+  .text-zinc-700,
+  .text-neutral-600,
+  .text-neutral-700
 ) {
-  color: #A9A7A0 !important;
+  color: #CFCBC2 !important;
+}
+body.figma-dark-portal .fixed.inset-0 :is(li, ul, ol) {
+  color: #E8E4DC !important;
+}
+body.figma-dark-portal .fixed.inset-0 :is(li, ul, ol) strong {
+  color: #F6F5F2 !important;
 }
 body.figma-dark-portal .fixed.inset-0 :is(
   [class*="text-blue-"],
@@ -574,4 +597,19 @@ body.figma-dark-portal .fixed.inset-0 table td[style*="background"] :is([style*=
 }
 body.figma-dark-portal .fixed.inset-0 img[src*="staff-portal-logo.png"] {
   filter: brightness(0) invert(1) opacity(0.85) !important;
+}
+
+@keyframes spOrbitSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+.sp-orbit-cw {
+  animation: spOrbitSpin 16s linear infinite;
+}
+.sp-orbit-ccw {
+  animation: spOrbitSpin 24s linear infinite reverse;
+}
+body.jplc-lite-mode .sp-orbit-cw,
+body.jplc-lite-mode .sp-orbit-ccw {
+  animation: none !important;
 }
