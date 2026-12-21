@@ -25,7 +25,7 @@ import {
   Crown,
   X
 } from 'lucide-react';
-import { getMyRoster, isLuckyCatServer } from '../../utils/api';
+import { getMyRoster, isLuckyCatServer, getStaffAttendanceHistory, getStaffOvertimeLogs } from '../../utils/api';
 import { getNodeLabelsText, normalizeFloorKey } from '../../utils/floorPlanConfig';
 import { isLiteModeEnabled, setLiteModeEnabled, applyLiteModeClass } from '../../utils/liteMode';
 import {
@@ -86,6 +86,8 @@ export default function KioskPortalFigmaV2({
   const [liteMode, setLiteMode] = useState(() => isLiteModeEnabled());
   const [showTour, setShowTour] = useState(false);
   const [photoLightboxOpen, setPhotoLightboxOpen] = useState(false);
+  const [activityStats, setActivityStats] = useState(null);
+  const [overtimeCount, setOvertimeCount] = useState(0);
   const [toastMsg, setToastMsg] = useState(null);
 
   useEffect(() => {
@@ -101,13 +103,34 @@ export default function KioskPortalFigmaV2({
   useEffect(() => {
     if (!staff?.id) return;
     const todayYmd = getOperationalDateYMD();
+    const monthKey = todayYmd.slice(0, 7);
     getMyRoster(staff.id)
       .then((res) => {
         const entry = res?.entries?.[todayYmd] || res?.today || null;
         setTodayRosterEntry(entry ? { ...entry, splitConfig: res?.splitConfig || null } : null);
       })
       .catch(() => {});
-  }, [staff?.id]);
+    getStaffAttendanceHistory(staff.id, monthKey)
+      .then((res) => {
+        if (res?.stats) setActivityStats(res.stats);
+      })
+      .catch(() => {});
+    getStaffOvertimeLogs({
+      staffId: staff.id,
+      staffUuid: staff.uuid || '',
+      legacyCode: staff.legacy_code || ''
+    })
+      .then((res) => {
+        const list = Array.isArray(res?.logs) ? res.logs : (Array.isArray(res) ? res : []);
+        const monthly = list.filter((l) => {
+          const d = String(l.date_ymd || l.start_time || l.created_at || '').slice(0, 7);
+          const status = String(l.status || '').toUpperCase();
+          return d === monthKey && status !== 'REJECTED' && status !== 'DITOLAK';
+        });
+        setOvertimeCount(monthly.length);
+      })
+      .catch(() => {});
+  }, [staff?.id, staff?.uuid, staff?.legacy_code]);
 
   const showNotice = (msg) => {
     setToastMsg(msg);
@@ -174,8 +197,10 @@ export default function KioskPortalFigmaV2({
   }, [now]);
 
   const firstName = String(staff?.name || 'Staff').trim().split(/\s+/)[0] || 'Staff';
-  const lateCount = staff?.monthlyStats?.lateCount ?? 0;
-  const workDays = staff?.monthlyStats?.presentDays ?? staff?.monthlyStats?.workDays ?? 0;
+  const lateCount = activityStats?.totalLate ?? staff?.monthlyStats?.lateCount ?? 0;
+  const workDays = activityStats?.workDays ?? staff?.monthlyStats?.presentDays ?? staff?.monthlyStats?.workDays ?? 0;
+  const alphaCount = activityStats?.totalUnexcused ?? 0;
+  const leaveCount = activityStats?.totalLeave ?? 0;
   const latestAnnouncementTitle = announcements?.[0]?.title || 'Lihat info operasional terbaru';
 
   const handleClockIn = () => {
@@ -562,21 +587,18 @@ export default function KioskPortalFigmaV2({
                   <div className="grid grid-cols-2 gap-[12px]">
                     <button
                       type="button"
-                      data-tour="leave"
-                      onClick={onOpenStaffLeaveModal}
+                      data-tour="toilet-qr"
+                      onClick={onSelectToilet}
                       className="bg-[#1E1E1E] hover:bg-[#242424] rounded-[16px] px-[14px] py-[13px] min-h-[100px] flex flex-col justify-between gap-[8px] text-left cursor-pointer"
                     >
                       <div className="flex items-center justify-between w-full">
                         <span className="bg-[#2C2922] p-[7px] rounded-[9px] inline-flex">
-                          <FileText className="w-[18px] h-[18px] text-[#D4AF37]" />
+                          <QrCode className="w-[18px] h-[18px] text-[#D4AF37]" />
                         </span>
-                        {leaveUpdateCount > 0 && (
-                          <span className="px-1.5 py-0.5 rounded-full bg-[#D4AF37] text-[#121212] text-[9px] font-bold">{leaveUpdateCount}</span>
-                        )}
                       </div>
                       <div>
-                        <div className="text-[14px] font-semibold text-[#F6F5F2]">Pengajuan Izin</div>
-                        <div className="text-[11px] text-[#A9A7A0] mt-[2px]">Izin, sakit &amp; cuti</div>
+                        <div className="text-[14px] font-semibold text-[#F6F5F2]">Cek Restroom</div>
+                        <div className="text-[11px] text-[#A9A7A0] mt-[2px]">Scan QR kebersihan</div>
                       </div>
                     </button>
 
@@ -594,23 +616,6 @@ export default function KioskPortalFigmaV2({
                       <div>
                         <div className="text-[14px] font-semibold text-[#F6F5F2]">Jadwal &amp; Roster</div>
                         <div className="text-[11px] text-[#A9A7A0] mt-[2px]">Lihat shift mingguan</div>
-                      </div>
-                    </button>
-
-                    <button
-                      type="button"
-                      data-tour="points"
-                      onClick={handlePointsClick}
-                      className="bg-[#1E1E1E] hover:bg-[#242424] rounded-[16px] px-[14px] py-[13px] min-h-[100px] flex flex-col justify-between gap-[8px] text-left cursor-pointer"
-                    >
-                      <div className="flex items-center justify-between w-full">
-                        <span className="bg-[#2C2922] p-[7px] rounded-[9px] inline-flex">
-                          <ShieldAlert className="w-[18px] h-[18px] text-[#D4AF37]" />
-                        </span>
-                      </div>
-                      <div>
-                        <div className="text-[14px] font-semibold text-[#F6F5F2]">Poin Disiplin</div>
-                        <div className="text-[11px] text-[#A9A7A0] mt-[2px]">Total: {pointTotal > 0 ? `+${pointTotal}` : pointTotal} poin</div>
                       </div>
                     </button>
 
@@ -643,7 +648,7 @@ export default function KioskPortalFigmaV2({
                         <span className="px-1.5 py-0.5 rounded-[6px] bg-[#30291A] text-[#D4AF37] text-[9px] font-bold">+Poin</span>
                       </div>
                       <div>
-                        <div className="text-[14px] font-semibold text-[#F6F5F2]">Lapor Integritas</div>
+                        <div className="text-[14px] font-semibold text-[#F6F5F2]">Lapor!</div>
                         <div className="text-[11px] text-[#A9A7A0] mt-[2px]">Rahasia &amp; terlindungi</div>
                       </div>
                     </button>
@@ -651,20 +656,22 @@ export default function KioskPortalFigmaV2({
                     <button
                       type="button"
                       onClick={onOpenAnnouncements}
-                      className="bg-[#1E1E1E] hover:bg-[#242424] rounded-[16px] px-[14px] py-[13px] min-h-[100px] flex flex-col justify-between gap-[8px] text-left cursor-pointer"
+                      className="col-span-2 bg-[#1E1E1E] hover:bg-[#242424] rounded-[16px] px-[14px] py-[13px] flex items-center justify-between gap-3 text-left cursor-pointer"
                     >
-                      <div className="flex items-center justify-between w-full">
-                        <span className="bg-[#2C2922] p-[7px] rounded-[9px] inline-flex">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <span className="bg-[#2C2922] p-[8px] rounded-[9px] inline-flex shrink-0">
                           <Megaphone className="w-[18px] h-[18px] text-[#D4AF37]" />
                         </span>
-                        {unreadAnnouncementsCount > 0 && (
-                          <span className="px-1.5 py-0.5 rounded-full bg-[#D4AF37] text-[#121212] text-[9px] font-bold">{unreadAnnouncementsCount}</span>
-                        )}
+                        <div className="min-w-0">
+                          <div className="text-[14px] font-semibold text-[#F6F5F2]">Pengumuman</div>
+                          <div className="text-[11px] text-[#A9A7A0] truncate">{latestAnnouncementTitle}</div>
+                        </div>
                       </div>
-                      <div>
-                        <div className="text-[14px] font-semibold text-[#F6F5F2]">Pengumuman</div>
-                        <div className="text-[11px] text-[#A9A7A0] mt-[2px] truncate">{unreadAnnouncementsCount > 0 ? `${unreadAnnouncementsCount} belum dibaca` : 'Info terbaru'}</div>
-                      </div>
+                      {unreadAnnouncementsCount > 0 ? (
+                        <span className="px-2 py-0.5 rounded-full bg-[#D4AF37] text-[#121212] text-[10px] font-bold shrink-0">{unreadAnnouncementsCount} Baru</span>
+                      ) : (
+                        <span className="text-[#A9A7A0] text-sm shrink-0">→</span>
+                      )}
                     </button>
                   </div>
                 </div>
@@ -734,28 +741,43 @@ export default function KioskPortalFigmaV2({
                 <h2 className="text-[28px] font-semibold leading-[34px] tracking-[-0.8px] text-[#F6F5F2] mt-1">Aktivitas</h2>
               </div>
               <div className="grid grid-cols-3 gap-[10px]">
-                <button type="button" onClick={handlePointsClick} className="bg-[#1E1E1E] rounded-[14px] p-3 text-left cursor-pointer">
+                <button type="button" data-tour="points" onClick={handlePointsClick} className="bg-[#1E1E1E] hover:bg-[#242424] rounded-[14px] p-3 text-left cursor-pointer">
                   <div className="text-[11px] font-semibold text-[#A9A7A0]">Poin</div>
-                  <div className="text-[22px] font-semibold text-[#D4AF37] mt-1 tabular-nums">{pointTotal > 0 ? `+${pointTotal}` : pointTotal}</div>
+                  <div className="text-[20px] font-semibold text-[#D4AF37] mt-1 tabular-nums">{pointTotal > 0 ? `+${pointTotal}` : pointTotal}</div>
                 </button>
-                <button type="button" onClick={() => onOpenAttendanceHistory?.('LATE')} className="bg-[#1E1E1E] rounded-[14px] p-3 text-left cursor-pointer">
+                <button type="button" onClick={() => onOpenAttendanceHistory?.('LATE')} className="bg-[#1E1E1E] hover:bg-[#242424] rounded-[14px] p-3 text-left cursor-pointer">
                   <div className="text-[11px] font-semibold text-[#A9A7A0]">Telat</div>
-                  <div className="text-[22px] font-semibold text-[#F6F5F2] mt-1 tabular-nums">{lateCount}x</div>
+                  <div className="text-[20px] font-semibold text-[#F6F5F2] mt-1 tabular-nums">{lateCount}x</div>
                 </button>
-                <button type="button" onClick={() => onOpenAttendanceHistory?.('ABSENT')} className="bg-[#1E1E1E] rounded-[14px] p-3 text-left cursor-pointer">
+                <button type="button" onClick={() => onOpenAttendanceHistory?.('ABSENT')} className="bg-[#1E1E1E] hover:bg-[#242424] rounded-[14px] p-3 text-left cursor-pointer">
                   <div className="text-[11px] font-semibold text-[#A9A7A0]">Hadir</div>
-                  <div className="text-[22px] font-semibold text-[#F6F5F2] mt-1 tabular-nums">{workDays}</div>
+                  <div className="text-[20px] font-semibold text-[#F6F5F2] mt-1 tabular-nums">{workDays}</div>
+                </button>
+                <button type="button" onClick={onOpenOvertimeModal} className="bg-[#1E1E1E] hover:bg-[#242424] rounded-[14px] p-3 text-left cursor-pointer">
+                  <div className="text-[11px] font-semibold text-[#A9A7A0]">Lembur</div>
+                  <div className="text-[20px] font-semibold text-[#F6F5F2] mt-1 tabular-nums">{overtimeCount}x</div>
+                </button>
+                <button type="button" onClick={() => onOpenAttendanceHistory?.('ABSENT')} className="bg-[#1E1E1E] hover:bg-[#242424] rounded-[14px] p-3 text-left cursor-pointer">
+                  <div className="text-[11px] font-semibold text-[#A9A7A0]">Alpha</div>
+                  <div className={`text-[20px] font-semibold mt-1 tabular-nums ${alphaCount > 0 ? 'text-rose-400' : 'text-[#F6F5F2]'}`}>{alphaCount}</div>
+                </button>
+                <button type="button" onClick={onOpenStaffLeaveModal} className="bg-[#1E1E1E] hover:bg-[#242424] rounded-[14px] p-3 text-left cursor-pointer">
+                  <div className="text-[11px] font-semibold text-[#A9A7A0] truncate">Izin &amp; Sakit</div>
+                  <div className="text-[20px] font-semibold text-[#F6F5F2] mt-1 tabular-nums">{leaveCount}</div>
                 </button>
               </div>
               <div className="bg-[#1E1E1E] rounded-[16px] overflow-hidden divide-y divide-[#292929]">
-                <button type="button" data-tour="toilet-qr" onClick={onSelectToilet} className="w-full px-4 py-3.5 flex items-center justify-between text-left hover:bg-[#242424] cursor-pointer">
+                <button type="button" data-tour="leave" onClick={onOpenStaffLeaveModal} className="w-full px-4 py-3.5 flex items-center justify-between text-left hover:bg-[#242424] cursor-pointer">
                   <span className="flex items-center gap-3">
-                    <span className="bg-[#2C2922] p-2 rounded-[9px]"><QrCode className="w-[18px] h-[18px] text-[#D4AF37]" /></span>
+                    <span className="bg-[#2C2922] p-2 rounded-[9px]"><FileText className="w-[18px] h-[18px] text-[#D4AF37]" /></span>
                     <span>
-                      <span className="block text-[13px] font-semibold text-[#F6F5F2]">Cek Restroom (Scan QR)</span>
-                      <span className="block text-[11px] text-[#A9A7A0]">Laporan kebersihan toilet</span>
+                      <span className="block text-[13px] font-semibold text-[#F6F5F2]">Pengajuan Izin</span>
+                      <span className="block text-[11px] text-[#A9A7A0]">Izin, sakit &amp; cuti</span>
                     </span>
                   </span>
+                  {leaveUpdateCount > 0 && (
+                    <span className="px-2 py-0.5 rounded-full bg-[#D4AF37] text-[#121212] text-[10px] font-bold">{leaveUpdateCount}</span>
+                  )}
                 </button>
                 <button type="button" data-tour="overtime" onClick={onOpenOvertimeModal} className="w-full px-4 py-3.5 flex items-center justify-between text-left hover:bg-[#242424] cursor-pointer">
                   <span className="flex items-center gap-3">
