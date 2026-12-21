@@ -89,145 +89,156 @@ export default function KioskLoginScreen({
   };
 
   return (
-    <div className="relative max-w-5xl mx-auto px-2 sm:px-4 pt-2 sm:pt-6 pb-8">
-      {/* Subtle ambient background glow */}
+    <div className="relative max-w-5xl mx-auto px-4 pt-3 sm:pt-8 pb-10 text-[#F6F5F2]">
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-x-0 top-20 mx-auto w-[480px] h-[320px] rounded-full bg-blue-600/[0.07] blur-[120px] -z-10"
+        className="pointer-events-none fixed inset-x-0 top-16 mx-auto w-[420px] h-[280px] rounded-full bg-[#D4AF37]/[0.06] blur-[120px] -z-10"
       />
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-center min-h-[calc(100vh-11rem)]">
-        {/* LEFT COLUMN: Brand, Live Clock, Announcements, Leaderboard, Guide */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 lg:gap-10 items-center min-h-[calc(100vh-8rem)]">
         <div className="lg:col-span-6 flex flex-col items-center lg:items-start text-center lg:text-left space-y-4">
-          {/* Brand Lockup */}
           <div className="flex items-center gap-3.5">
-            <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-white border border-[#E7E5DE] flex items-center justify-center p-2 shadow-sm">
-              <img
-                src="/staff-portal-logo.png"
-                alt="Staff Portal by RyanGerrit"
-                className="w-full h-full object-contain select-none"
+            <svg
+              aria-label="SP Staff Portal"
+              viewBox="0 0 120 76"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+              className="w-14 h-9 sm:w-16 sm:h-11 shrink-0"
+            >
+              <rect x="61" y="21" width="10.5" height="18.5" rx="0.5" fill="none" stroke="#E8C96A" strokeWidth="2.2" />
+              <rect x="61" y="50" width="10.5" height="17.5" rx="0.5" fill="none" stroke="#E8C96A" strokeWidth="2.2" />
+              <path
+                d="M52 44.5C50 40 44.5 38.5 38.5 37.5C29.5 36 22 33 22 23.5C22 13.5 30 7.5 44 7.5H77C92 7.5 101 15 101 26.5C101 38 92 45 77 45H66C60.5 45 57.5 47 54 51.5C49 58 43 62 33.5 62C25 62 18.5 58.5 14 54"
+                stroke="#D4AF37"
+                strokeWidth="2.7"
+                strokeLinecap="round"
+                strokeLinejoin="round"
               />
-            </div>
-            <div>
-              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#18181B] leading-tight">
+              <path
+                d="M56 36.5C51.5 32.5 45.5 30.8 40 30C33.5 29 30 27 30 22.8C30 18.2 34 15.5 43.5 15.5H76.5C86 15.5 92.5 19.5 92.5 26.5C92.5 33.5 86 37 76.5 37H65C58 37 52.5 39.5 47.5 46C43 51.8 39 54 33.5 54C28 54 23 51.8 19.5 48.2"
+                stroke="#D4AF37"
+                strokeWidth="2.4"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              <path d="M14 54L19.5 48.2" stroke="#D4AF37" strokeWidth="2.4" strokeLinecap="round" />
+            </svg>
+            <div className="text-left space-y-0.5">
+              <h1 className="text-[20px] sm:text-[22px] font-bold tracking-[-0.4px] text-[#F6F5F2] leading-tight">
                 Staff Portal
               </h1>
-              <p className="text-xs sm:text-sm text-[#71716A] font-medium">
-                Lucky Cat &amp; JP Executive Karaoke
+              <p className="text-[11px] text-[#D4AF37] font-medium leading-tight">
+                Made by : Ryan Gerrit
+              </p>
+              <p className="text-[10.5px] text-[#A9A7A0] leading-tight">
+                For : Lucky Cat Billiard &amp; JPE Karaoke
               </p>
             </div>
           </div>
 
-          {/* Crisp Tabular Live WITA Clock */}
           <div className="py-1">
-            <div className="font-mono text-4xl sm:text-5xl font-bold tracking-tight text-[#18181B] tabular-nums flex items-baseline justify-center lg:justify-start gap-2">
+            <div className="font-mono text-4xl sm:text-5xl font-bold tracking-tight text-[#D4AF37] tabular-nums flex items-baseline justify-center lg:justify-start gap-2">
               <span>{timeStr}</span>
-              <span className="text-sm sm:text-base font-semibold tracking-widest text-[#71716A]">WITA</span>
+              <span className="text-sm sm:text-base font-semibold tracking-widest text-[#A9A7A0]">WITA</span>
             </div>
-            <p className="text-xs sm:text-sm text-[#71716A] font-medium mt-1">
+            <p className="text-xs sm:text-sm text-[#D7D3C9] font-medium mt-1">
               {dateStr}
             </p>
           </div>
 
-          {/* Warm Light Announcement Card */}
           {publicAnnouncements && publicAnnouncements.length > 0 && (
             <button
               type="button"
               onClick={() => onOpenAnnouncement && onOpenAnnouncement(publicAnnouncements[0])}
-              className="w-full max-w-md p-3.5 rounded-2xl bg-white hover:bg-[#FAF9F6] border border-[#E7E5DE] hover:border-amber-300 transition-all active:scale-[0.99] flex items-center justify-between gap-3 text-left group cursor-pointer shadow-xs"
+              className="w-full max-w-md p-3.5 rounded-[16px] bg-[#1E1E1E] hover:bg-[#242424] border border-[#292929] hover:border-[#D4AF37]/40 transition-all active:scale-[0.99] flex items-center justify-between gap-3 text-left cursor-pointer"
             >
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                <div className="w-9 h-9 rounded-[10px] bg-[#30291A] text-[#D4AF37] flex items-center justify-center shrink-0">
                   <Megaphone className="w-4 h-4 stroke-[2]" />
                 </div>
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5 flex-wrap">
                     <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider ${
                       publicAnnouncements[0].urgency === 'URGENT'
-                        ? 'bg-rose-600 text-white'
-                        : 'bg-amber-100 text-amber-800'
+                        ? 'bg-rose-500/20 text-rose-300 border border-rose-500/35'
+                        : 'bg-[#30291A] text-[#D4AF37]'
                     }`}>
                       {publicAnnouncements[0].urgency === 'URGENT' ? 'URGENT' : 'PENGUMUMAN'}
                     </span>
                     {publicAnnouncements.length > 1 && (
-                      <span className="text-[10px] text-[#71716A] font-semibold">
+                      <span className="text-[10px] text-[#8E8C84] font-semibold">
                         +{publicAnnouncements.length - 1} lainnya
                       </span>
                     )}
                   </div>
-                  <div className="text-xs sm:text-sm font-semibold text-[#18181B] truncate mt-0.5">
+                  <div className="text-xs sm:text-sm font-semibold text-[#F6F5F2] truncate mt-0.5">
                     {publicAnnouncements[0].title}
                   </div>
                 </div>
               </div>
-              <span className="px-3 py-1 rounded-full bg-[#FAF9F6] group-hover:bg-amber-100 border border-[#E7E5DE] text-[#18181B] text-[11px] font-semibold shrink-0 transition">
+              <span className="px-3 py-1 rounded-[8px] bg-[#2C2922] text-[#D4AF37] text-[11px] font-semibold shrink-0">
                 Baca →
               </span>
             </button>
           )}
 
-          {/* Warm Light Leaderboard Card */}
           {onOpenLeaderboard && (
             <button
               type="button"
               onClick={onOpenLeaderboard}
-              className="w-full max-w-md p-3.5 rounded-2xl bg-white hover:bg-[#FAF9F6] border border-[#E7E5DE] hover:border-emerald-300 transition-all active:scale-[0.99] flex items-center justify-between gap-3 text-left group cursor-pointer shadow-xs"
+              className="w-full max-w-md p-3.5 rounded-[16px] bg-[#1E1E1E] hover:bg-[#242424] border border-[#292929] hover:border-[#D4AF37]/40 transition-all active:scale-[0.99] flex items-center justify-between gap-3 text-left cursor-pointer"
             >
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+                <div className="w-9 h-9 rounded-[10px] bg-[#30291A] text-[#D4AF37] flex items-center justify-center shrink-0">
                   <Trophy className="w-4 h-4 stroke-[2]" />
                 </div>
                 <div className="min-w-0">
-                  <span className="text-xs sm:text-sm font-semibold text-[#18181B] block truncate">
+                  <span className="text-xs sm:text-sm font-semibold text-[#F6F5F2] block truncate">
                     Leaderboard Staf Terajin
                   </span>
-                  <span className="text-[11px] text-[#71716A] block">
+                  <span className="text-[11px] text-[#A9A7A0] block">
                     Papan peringkat &amp; bonus bulanan
                   </span>
                 </div>
               </div>
-              <span className="px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-semibold shrink-0">
+              <span className="px-2.5 py-1 rounded-[8px] bg-[#2C2922] text-[#D4AF37] text-[11px] font-semibold shrink-0">
                 Live Top 5 →
               </span>
             </button>
           )}
 
-          {/* Subtle Guide & PWA Install Link */}
           <button
             type="button"
             onClick={() => {
               setGuideTab('guide');
               setGuideModalOpen(true);
             }}
-            className="inline-flex items-center gap-2 text-xs font-medium text-[#71716A] hover:text-[#18181B] transition cursor-pointer pt-1"
+            className="inline-flex items-center gap-2 text-xs font-medium text-[#A9A7A0] hover:text-[#D4AF37] transition cursor-pointer pt-1"
           >
-            <BookOpen className="w-3.5 h-3.5 text-[#71716A]" />
+            <BookOpen className="w-3.5 h-3.5" />
             <span>Panduan Penggunaan &amp; Install PWA</span>
             <ChevronRight className="w-3.5 h-3.5 opacity-70" />
           </button>
         </div>
 
-        {/* RIGHT COLUMN: Elevated Warm Light PIN Card */}
         <div className="lg:col-span-6 flex justify-center lg:justify-end">
-          <div className="keep-rounded w-full max-w-[360px] sm:max-w-[390px] min-w-[290px] bg-white border border-[#E7E5DE] rounded-[2rem] p-6 sm:p-7 shadow-[0_12px_40px_-14px_rgba(20,20,19,0.12)] space-y-5 relative overflow-hidden">
-            {/* Direct Toilet Scan Notice */}
+          <div className="keep-rounded w-full max-w-[356px] sm:max-w-[384px] min-w-[280px] bg-[#1E1E1E] border border-[#292929] rounded-[24px] p-6 sm:p-7 shadow-2xl space-y-5 relative overflow-hidden">
             {directToiletLocation && (
-              <div className="p-3 bg-teal-50 border border-teal-200 rounded-2xl flex items-center space-x-3 text-xs animate-fade-in">
-                <div className="w-8 h-8 rounded-xl bg-teal-100 text-teal-700 flex items-center justify-center shrink-0">
+              <div className="p-3 bg-[#30291A] border border-[#D4AF37]/35 rounded-[14px] flex items-center space-x-3 text-xs animate-fade-in">
+                <div className="w-8 h-8 rounded-[10px] bg-[#D4AF37]/15 text-[#D4AF37] flex items-center justify-center shrink-0">
                   <QrCode className="w-4 h-4" />
                 </div>
                 <div className="min-w-0">
-                  <div className="text-teal-800 font-bold">Checklist {directToiletLocation.name}</div>
-                  <div className="text-teal-700/80 text-[11px] truncate">
+                  <div className="text-[#D4AF37] font-bold">Checklist {directToiletLocation.name}</div>
+                  <div className="text-[#D7D3C9] text-[11px] truncate">
                     Ketik PIN untuk mengisi checklist otomatis
                   </div>
                 </div>
               </div>
             )}
 
-            {/* PIN Prompt & Charcoal Circular Dots */}
             <div className="text-center space-y-3">
-              <label className="text-[11px] font-semibold text-[#71716A] uppercase tracking-[0.2em] block">
+              <label className="text-[11px] font-semibold text-[#A9A7A0] uppercase tracking-[0.18em] block">
                 Masukkan PIN Staf (4 Digit)
               </label>
 
@@ -239,8 +250,8 @@ export default function KioskLoginScreen({
                       key={idx}
                       className={`w-3.5 h-3.5 rounded-full transition-all duration-200 border ${
                         isFilled
-                          ? 'bg-[#18181B] border-[#18181B] scale-125 shadow-sm'
-                          : 'bg-[#FAF9F6] border-[#D6D3C9]'
+                          ? 'bg-[#D4AF37] border-[#D4AF37] scale-125 shadow-[0_0_12px_rgba(212,175,55,0.65)]'
+                          : 'bg-[#171717] border-[#3A3A3A]'
                       }`}
                     />
                   );
@@ -248,15 +259,13 @@ export default function KioskLoginScreen({
               </div>
             </div>
 
-            {/* Error Alert */}
             {error && (
-              <div className="bg-rose-50 border border-rose-200 rounded-2xl p-3 text-rose-700 text-xs flex items-center space-x-2 animate-shake">
-                <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
+              <div className="bg-rose-500/15 border border-rose-500/40 rounded-[12px] p-3 text-rose-200 text-xs flex items-center space-x-2 animate-shake">
+                <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
                 <span className="font-semibold">{error}</span>
               </div>
             )}
 
-            {/* Circular iOS Keypad 3x4 Grid */}
             <div className="grid grid-cols-3 gap-3.5 justify-items-center pt-1">
               {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((num) => (
                 <button
@@ -264,54 +273,50 @@ export default function KioskLoginScreen({
                   type="button"
                   disabled={loading}
                   onClick={() => handleNumClick(String(num))}
-                  className="w-16 h-16 sm:w-[4.5rem] sm:h-[4.5rem] rounded-full bg-[#FAF9F6] hover:bg-[#F1F0EB] border border-[#E7E5DE] hover:border-[#D6D3C9] text-2xl font-medium text-[#18181B] tabular-nums transition-all duration-150 flex items-center justify-center shadow-xs active:scale-90 active:bg-[#18181B] active:text-white focus:outline-none cursor-pointer select-none"
+                  className="w-16 h-16 sm:w-[4.4rem] sm:h-[4.4rem] rounded-full bg-[#171717] hover:bg-[#292929] border border-[#2F2F2F] hover:border-[#D4AF37]/50 text-2xl font-medium text-[#F6F5F2] tabular-nums transition-all duration-150 flex items-center justify-center active:scale-90 active:bg-[#D4AF37] active:text-[#121212] focus:outline-none cursor-pointer select-none"
                 >
                   {num}
                 </button>
               ))}
 
-              {/* Clear Button */}
               <button
                 type="button"
                 disabled={loading}
                 onClick={handleClear}
-                className="w-16 h-16 sm:w-[4.5rem] sm:h-[4.5rem] rounded-full bg-white hover:bg-[#FAF9F6] border border-[#E7E5DE] text-[#71716A] hover:text-[#18181B] active:scale-90 transition-all duration-150 flex items-center justify-center text-[11px] font-semibold tracking-wider cursor-pointer select-none"
+                className="w-16 h-16 sm:w-[4.4rem] sm:h-[4.4rem] rounded-full bg-[#171717] hover:bg-[#292929] border border-[#292929] text-[#A9A7A0] hover:text-[#F6F5F2] active:scale-90 transition-all duration-150 flex items-center justify-center text-[11px] font-semibold tracking-wider cursor-pointer select-none"
               >
                 Hapus
               </button>
 
-              {/* Number 0 */}
               <button
                 type="button"
                 disabled={loading}
                 onClick={() => handleNumClick('0')}
-                className="w-16 h-16 sm:w-[4.5rem] sm:h-[4.5rem] rounded-full bg-[#FAF9F6] hover:bg-[#F1F0EB] border border-[#E7E5DE] hover:border-[#D6D3C9] text-2xl font-medium text-[#18181B] tabular-nums transition-all duration-150 flex items-center justify-center shadow-xs active:scale-90 active:bg-[#18181B] active:text-white focus:outline-none cursor-pointer select-none"
+                className="w-16 h-16 sm:w-[4.4rem] sm:h-[4.4rem] rounded-full bg-[#171717] hover:bg-[#292929] border border-[#2F2F2F] hover:border-[#D4AF37]/50 text-2xl font-medium text-[#F6F5F2] tabular-nums transition-all duration-150 flex items-center justify-center active:scale-90 active:bg-[#D4AF37] active:text-[#121212] focus:outline-none cursor-pointer select-none"
               >
                 0
               </button>
 
-              {/* Backspace Button */}
               <button
                 type="button"
                 disabled={loading}
                 onClick={handleBackspace}
-                className="w-16 h-16 sm:w-[4.5rem] sm:h-[4.5rem] rounded-full bg-white hover:bg-[#FAF9F6] border border-[#E7E5DE] text-[#71716A] hover:text-[#18181B] active:scale-90 transition-all duration-150 flex items-center justify-center cursor-pointer select-none"
+                className="w-16 h-16 sm:w-[4.4rem] sm:h-[4.4rem] rounded-full bg-[#171717] hover:bg-[#292929] border border-[#292929] text-[#A9A7A0] hover:text-[#F6F5F2] active:scale-90 transition-all duration-150 flex items-center justify-center cursor-pointer select-none"
                 title="Hapus Satu Angka"
               >
                 <Delete className="w-5 h-5 stroke-[1.8]" />
               </button>
             </div>
 
-            <p className="text-center text-[11px] text-[#71716A] font-medium pt-1">
+            <p className="text-center text-[11px] text-[#8E8C84] font-medium pt-0.5">
               Otomatis masuk setelah 4 digit
             </p>
           </div>
         </div>
       </div>
 
-      {/* Auto-verifying Loading Overlay */}
       {loading && (
-        <div className="fixed inset-0 z-50 bg-[#F5F4F0]/90 backdrop-blur-md flex flex-col items-center justify-center p-6 pointer-events-auto">
+        <div className="fixed inset-0 z-50 bg-[#121212]/90 backdrop-blur-md flex flex-col items-center justify-center p-6 pointer-events-auto">
           <StaffPortalLoader label="Memverifikasi PIN..." />
         </div>
       )}

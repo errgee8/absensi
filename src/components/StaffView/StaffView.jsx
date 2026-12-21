@@ -245,7 +245,7 @@ export default function StaffView({
   }, []);
 
   useEffect(() => {
-    const useFigmaDark = step === 'PORTAL' && portalMode === 'ABSENSI' && isTestThemeStaff(loggedInStaff);
+    const useFigmaDark = step === 'LOGIN' || (step === 'PORTAL' && portalMode === 'ABSENSI' && isTestThemeStaff(loggedInStaff));
     document.body.classList.toggle('figma-dark-portal', useFigmaDark);
     const appRoot = document.querySelector('#root > div');
     if (appRoot) {
