@@ -631,19 +631,25 @@ export default function KioskPortalFigmaV2({
                       <line x1="20" y1="52" x2="156" y2="52" stroke="#D4AF37" strokeOpacity="0.10" strokeDasharray="2 4" />
                       <line x1="104" y1="0" x2="104" y2="140" stroke="#D4AF37" strokeOpacity="0.10" strokeDasharray="2 4" />
                       <circle cx="104" cy="52" r="17" fill="#1E1E1E" fillOpacity="0.90" stroke="#D4AF37" strokeOpacity="0.55" strokeWidth="1.2" />
-                      <text
-                        x="104"
-                        y="52"
-                        textAnchor="middle"
-                        dominantBaseline="central"
-                        fill="#D4AF37"
-                        fontFamily="Inter, Plus Jakarta Sans, sans-serif"
-                        fontSize="13.5"
-                        fontWeight="700"
-                        letterSpacing="-0.5"
-                      >
-                        SP
-                      </text>
+                      <g transform="translate(90.5, 42.5) scale(0.23)">
+                        <rect x="61" y="21" width="10.5" height="18.5" rx="0.5" fill="none" stroke="#E8C96A" strokeWidth="3.2" />
+                        <rect x="61" y="50" width="10.5" height="17.5" rx="0.5" fill="none" stroke="#E8C96A" strokeWidth="3.2" />
+                        <path
+                          d="M52 44.5C50 40 44.5 38.5 38.5 37.5C29.5 36 22 33 22 23.5C22 13.5 30 7.5 44 7.5H77C92 7.5 101 15 101 26.5C101 38 92 45 77 45H66C60.5 45 57.5 47 54 51.5C49 58 43 62 33.5 62C25 62 18.5 58.5 14 54"
+                          stroke="#D4AF37"
+                          strokeWidth="4"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
+                        <path
+                          d="M56 36.5C51.5 32.5 45.5 30.8 40 30C33.5 29 30 27 30 22.8C30 18.2 34 15.5 43.5 15.5H76.5C86 15.5 92.5 19.5 92.5 26.5C92.5 33.5 86 37 76.5 37H65C58 37 52.5 39.5 47.5 46C43 51.8 39 54 33.5 54C28 54 23 51.8 19.5 48.2"
+                          stroke="#D4AF37"
+                          strokeWidth="3.6"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
+                        <path d="M14 54L19.5 48.2" stroke="#D4AF37" strokeWidth="3.6" strokeLinecap="round" />
+                      </g>
                     </svg>
                     <div
                       className="sp-orbit-cw absolute pointer-events-none"
