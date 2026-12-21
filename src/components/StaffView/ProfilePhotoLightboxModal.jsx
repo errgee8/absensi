@@ -334,8 +334,20 @@ export default function ProfilePhotoLightboxModal({
               />
               {cameraActive && (
                 <div className="absolute inset-0 pointer-events-none flex items-center justify-center">
-                  <div className="relative w-[66%] h-[78%] rounded-[50%] border border-white/55 shadow-[0_0_0_9999px_rgba(0,0,0,0.40)]">
-                    <div className="absolute inset-[4px] rounded-[50%] border border-[#D4AF37]/35" />
+                  <div
+                    className="absolute inset-0"
+                    style={{
+                      backgroundColor: 'rgba(0,0,0,0.48)',
+                      backdropFilter: 'blur(5px)',
+                      WebkitBackdropFilter: 'blur(5px)',
+                      WebkitMaskImage: 'radial-gradient(ellipse 33% 39% at 50% 50%, transparent 98.5%, black 100%)',
+                      maskImage: 'radial-gradient(ellipse 33% 39% at 50% 50%, transparent 98.5%, black 100%)'
+                    }}
+                  />
+                  <div className="relative w-[66%] h-[78%] rounded-[50%] border-[3px] border-white/85 shadow-[0_0_24px_rgba(0,0,0,0.45)]">
+                    <div className="absolute inset-[4px] rounded-[50%] border-[1.5px] border-[#D4AF37]/75" />
+                    <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 w-7 h-[3px] rounded-full bg-[#D4AF37]" />
+                    <div className="absolute bottom-0 left-1/2 -translate-x-1/2 translate-y-1/2 w-7 h-[3px] rounded-full bg-[#D4AF37]" />
                   </div>
                 </div>
               )}

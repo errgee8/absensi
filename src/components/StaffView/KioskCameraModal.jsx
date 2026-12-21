@@ -852,12 +852,22 @@ export default function KioskCameraModal({
                       } ${cameraActive ? 'opacity-100 block' : 'opacity-0 absolute inset-0'}`}
                     />
 
-                    {cameraActive && !capturedPreview && !submitting && facingMode === 'user' && (
+                    {cameraActive && !capturedPreview && !submitting && (
                       <div className="absolute inset-0 pointer-events-none flex items-center justify-center z-10">
-                        <div className="relative w-[62%] h-[78%] rounded-[50%] border border-white/55 shadow-[0_0_0_9999px_rgba(0,0,0,0.42)]">
-                          <div className="absolute inset-[5px] rounded-[50%] border border-[#D4AF37]/35" />
-                          <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 w-5 h-[2px] rounded-full bg-[#D4AF37]/80" />
-                          <div className="absolute bottom-0 left-1/2 -translate-x-1/2 translate-y-1/2 w-5 h-[2px] rounded-full bg-[#D4AF37]/80" />
+                        <div
+                          className="absolute inset-0"
+                          style={{
+                            backgroundColor: 'rgba(0,0,0,0.48)',
+                            backdropFilter: 'blur(5px)',
+                            WebkitBackdropFilter: 'blur(5px)',
+                            WebkitMaskImage: 'radial-gradient(ellipse 31% 39% at 50% 50%, transparent 98.5%, black 100%)',
+                            maskImage: 'radial-gradient(ellipse 31% 39% at 50% 50%, transparent 98.5%, black 100%)'
+                          }}
+                        />
+                        <div className="relative w-[62%] h-[78%] rounded-[50%] border-[3px] border-white/85 shadow-[0_0_24px_rgba(0,0,0,0.45)]">
+                          <div className="absolute inset-[5px] rounded-[50%] border-[1.5px] border-[#D4AF37]/75" />
+                          <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 w-7 h-[3px] rounded-full bg-[#D4AF37]" />
+                          <div className="absolute bottom-0 left-1/2 -translate-x-1/2 translate-y-1/2 w-7 h-[3px] rounded-full bg-[#D4AF37]" />
                         </div>
                       </div>
                     )}
