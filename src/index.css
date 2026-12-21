@@ -655,3 +655,264 @@ body.jplc-lite-mode .sp-orbit-cw,
 body.jplc-lite-mode .sp-orbit-ccw {
   animation: none !important;
 }
+
+.dark-gold-scope {
+  background-color: #121212 !important;
+  color: #F6F5F2 !important;
+}
+.dark-gold-scope main :is(
+  .bg-white,
+  [class*="bg-white/"],
+  .bg-\[\#FAF9F6\],
+  .bg-\[\#F5F4F0\],
+  .bg-\[\#F4F3EE\],
+  .bg-\[\#F3F2ED\],
+  .bg-\[\#EAE8E1\],
+  .bg-\[\#E7E5DE\],
+  .bg-\[\#EFECE4\],
+  .bg-\[\#D6D3C9\],
+  .bg-slate-50,
+  .bg-slate-100,
+  .bg-slate-200,
+  .bg-gray-50,
+  .bg-gray-100,
+  .bg-zinc-50,
+  .bg-zinc-100,
+  .bg-neutral-50,
+  .bg-neutral-100,
+  [class*="bg-slate-9"],
+  [class*="bg-slate-8"],
+  .bg-\[\#0f172a\],
+  .bg-\[\#12161f\],
+  .bg-\[\#161b24\],
+  .bg-\[\#191d26\],
+  .bg-\[\#1c2230\],
+  .bg-\[\#141a29\],
+  .bg-\[\#141821\]
+):not(.sp-loader-root):not(.sp-tour-root):not(.sp-tour-ring) {
+  background-color: #1E1E1E !important;
+  background-image: none !important;
+  border-color: #292929 !important;
+}
+.dark-gold-scope main [class*="bg-gradient-to-"]:not(.sp-loader-root):not(.sp-tour-root) {
+  background-image: none !important;
+  background-color: #171717 !important;
+  border-color: #292929 !important;
+}
+.dark-gold-scope main :is(
+  [class*="bg-amber-50"],
+  [class*="bg-amber-100"],
+  [class*="bg-amber-500/"]
+) {
+  background-color: #30291A !important;
+  color: #D4AF37 !important;
+  border-color: rgba(212, 175, 55, 0.35) !important;
+}
+.dark-gold-scope main :is(
+  [class*="bg-emerald-50"],
+  [class*="bg-emerald-100"],
+  [class*="bg-emerald-500/"],
+  [class*="bg-teal-50"],
+  [class*="bg-teal-100"],
+  [class*="bg-teal-500/"]
+) {
+  background-color: #1F2922 !important;
+  color: #86EFAC !important;
+  border-color: #2E4234 !important;
+}
+.dark-gold-scope main :is(
+  [class*="bg-rose-50"],
+  [class*="bg-rose-100"],
+  [class*="bg-rose-500/"],
+  [class*="bg-red-50"],
+  [class*="bg-red-100"],
+  .bg-rose-950,
+  .bg-rose-900,
+  .bg-rose-600
+) {
+  background-color: #2E1D1D !important;
+  color: #FCA5A5 !important;
+  border-color: #4D2B2B !important;
+}
+.dark-gold-scope main :is(
+  [class*="bg-sky-50"],
+  [class*="bg-sky-100"],
+  [class*="bg-blue-50"],
+  [class*="bg-blue-100"],
+  [class*="bg-blue-500/"],
+  [class*="bg-blue-600/"],
+  [class*="bg-violet-50"],
+  [class*="bg-violet-100"],
+  [class*="bg-indigo-50"],
+  [class*="bg-indigo-100"],
+  [class*="bg-indigo-500/"],
+  [class*="bg-purple-50"],
+  [class*="bg-purple-100"]
+) {
+  background-color: #252525 !important;
+  color: #F6F5F2 !important;
+  border-color: #363636 !important;
+}
+.dark-gold-scope main :is(
+  .text-\[\#18181B\],
+  .text-\[\#3F3F3A\],
+  .text-\[\#3F3F46\],
+  .text-\[\#3D434D\],
+  .text-slate-900,
+  .text-slate-950,
+  .text-slate-800,
+  .text-slate-100,
+  .text-slate-200,
+  .text-gray-900,
+  .text-gray-800,
+  .text-zinc-900,
+  .text-zinc-800,
+  .text-neutral-900,
+  .text-neutral-800,
+  .text-white
+) {
+  color: #F6F5F2 !important;
+}
+.dark-gold-scope main :is(
+  .text-\[\#52524B\],
+  .text-\[\#71716A\],
+  .text-\[\#6B6B64\],
+  .text-slate-300,
+  .text-slate-400,
+  .text-slate-500,
+  .text-slate-600,
+  .text-slate-700,
+  .text-gray-600,
+  .text-gray-700,
+  .text-zinc-600,
+  .text-zinc-700,
+  .text-neutral-600,
+  .text-neutral-700
+) {
+  color: #CFCBC2 !important;
+}
+.dark-gold-scope main :is(
+  [class*="text-blue-"],
+  [class*="text-sky-"],
+  [class*="text-indigo-"],
+  [class*="text-cyan-"],
+  [class*="text-amber-"],
+  [class*="text-yellow-"]
+) {
+  color: #D4AF37 !important;
+}
+.dark-gold-scope main :is(
+  [class*="text-emerald-"],
+  [class*="text-teal-"]
+) {
+  color: #86EFAC !important;
+}
+.dark-gold-scope main :is(
+  [class*="text-rose-"],
+  [class*="text-red-"]
+) {
+  color: #FCA5A5 !important;
+}
+.dark-gold-scope main :is(
+  [class*="text-purple-"],
+  [class*="text-violet-"],
+  [class*="text-fuchsia-"]
+) {
+  color: #E9D5FF !important;
+}
+.dark-gold-scope main [class*="text-orange-"] {
+  color: #FDBA74 !important;
+}
+.dark-gold-scope main [class*="text-pink-"] {
+  color: #F9A8D4 !important;
+}
+.dark-gold-scope main :is(
+  .border-\[\#E7E5DE\],
+  .border-\[\#EFECE4\],
+  .border-\[\#DFDDD4\],
+  .border-\[\#F0EFE9\],
+  .border-slate-200,
+  .border-slate-300,
+  .border-slate-700,
+  .border-slate-800,
+  [class*="border-blue-"],
+  [class*="border-sky-"],
+  [class*="border-indigo-"],
+  [class*="border-rose-"],
+  [class*="border-amber-"],
+  [class*="border-emerald-"],
+  [class*="border-purple-"],
+  .divide-\[\#EFECE4\],
+  .divide-\[\#F0EFE9\]
+) {
+  border-color: #292929 !important;
+}
+.dark-gold-scope main :is(input:not([type="checkbox"]):not([type="radio"]):not([type="color"]), select, textarea) {
+  background-color: #171717 !important;
+  color: #F6F5F2 !important;
+  border-color: #333333 !important;
+}
+.dark-gold-scope main :is(
+  .bg-\[\#18181B\],
+  .bg-emerald-600,
+  .bg-blue-600,
+  .bg-amber-500,
+  .bg-amber-400,
+  .bg-indigo-600,
+  .bg-violet-600,
+  .bg-\[\#D4AF37\]
+) {
+  background-color: #D4AF37 !important;
+  color: #121212 !important;
+  border-color: #D4AF37 !important;
+}
+.dark-gold-scope main :is(
+  .bg-\[\#18181B\],
+  .bg-emerald-600,
+  .bg-blue-600,
+  .bg-amber-500,
+  .bg-amber-400,
+  .bg-indigo-600,
+  .bg-violet-600,
+  .bg-\[\#D4AF37\]
+) :is(span, svg, strong, div) {
+  color: #121212 !important;
+}
+.dark-gold-scope main :is(
+  .bg-\[\#18181B\],
+  .bg-emerald-600,
+  .bg-blue-600,
+  .bg-amber-500,
+  .bg-amber-400,
+  .bg-indigo-600,
+  .bg-violet-600,
+  .bg-\[\#D4AF37\]
+) :is([class*="bg-rose-"], [class*="bg-red-"], .bg-slate-900, .bg-slate-950, .bg-\[\#121212\], .rounded-full[class*="bg-"]) {
+  color: #F6F5F2 !important;
+}
+.dark-gold-scope main table thead,
+.dark-gold-scope main table th {
+  background-color: #171717 !important;
+  color: #A9A7A0 !important;
+  border-color: #292929 !important;
+}
+.dark-gold-scope main table td[style*="background"],
+.dark-gold-scope main table td[style*="background"] :is(div, span, strong) {
+  color: #0F172A !important;
+}
+.dark-gold-scope main table td[style*="background"] :is([style*="background"] > *, span[style*="background"]) {
+  color: inherit !important;
+}
+.dark-gold-scope main img[src*="staff-portal-logo.png"] {
+  filter: brightness(0) invert(1) opacity(0.88) !important;
+}
+
+@media print {
+  .dark-gold-scope,
+  .dark-gold-scope main,
+  .dark-gold-scope main * {
+    background-color: #FFFFFF !important;
+    color: #000000 !important;
+    border-color: #CBD5E1 !important;
+  }
+}
