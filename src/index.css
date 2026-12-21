@@ -550,6 +550,22 @@ body.figma-dark-portal .fixed.inset-0 :is(
   color: #E9D5FF !important;
 }
 body.figma-dark-portal .fixed.inset-0 :is(
+  [class*="text-orange-"]
+) {
+  color: #FDBA74 !important;
+}
+body.figma-dark-portal .fixed.inset-0 :is(
+  [class*="text-teal-"],
+  [class*="text-emerald-"]
+) {
+  color: #86EFAC !important;
+}
+body.figma-dark-portal .fixed.inset-0 :is(
+  [class*="text-pink-"]
+) {
+  color: #F9A8D4 !important;
+}
+body.figma-dark-portal .fixed.inset-0 :is(
   .border-\[\#E7E5DE\],
   .border-\[\#EFECE4\],
   .border-\[\#DFDDD4\],

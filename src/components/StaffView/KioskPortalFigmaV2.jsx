@@ -97,8 +97,12 @@ export default function KioskPortalFigmaV2({
   const [showTour, setShowTour] = useState(false);
   const [photoLightboxOpen, setPhotoLightboxOpen] = useState(false);
   const [activityStats, setActivityStats] = useState(null);
+  const [statsLoading, setStatsLoading] = useState(true);
   const [overtimeCount, setOvertimeCount] = useState(0);
+  const [overtimeLoading, setOvertimeLoading] = useState(true);
   const [biodata, setBiodata] = useState(null);
+  const [biodataLoaded, setBiodataLoaded] = useState(false);
+  const [signalState, setSignalState] = useState('OK');
   const [biodataEditOpen, setBiodataEditOpen] = useState(false);
   const [biodataForm, setBiodataForm] = useState({
     no_ktp: '',
@@ -129,9 +133,38 @@ export default function KioskPortalFigmaV2({
   }, [liteMode]);
 
   useEffect(() => {
+    const checkSignal = () => {
+      if (typeof navigator === 'undefined') return setSignalState('OK');
+      if (!navigator.onLine) return setSignalState('OFFLINE');
+      const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+      if (conn) {
+        const eff = String(conn.effectiveType || '').toLowerCase();
+        const rtt = Number(conn.rtt || 0);
+        const dl = Number(conn.downlink || 10);
+        if (eff === 'slow-2g' || eff === '2g' || eff === '3g' || rtt > 450 || (dl > 0 && dl < 1.2)) {
+          return setSignalState('WEAK');
+        }
+      }
+      return setSignalState('OK');
+    };
+    checkSignal();
+    window.addEventListener('online', checkSignal);
+    window.addEventListener('offline', checkSignal);
+    const conn = typeof navigator !== 'undefined' ? (navigator.connection || navigator.mozConnection || navigator.webkitConnection) : null;
+    if (conn && conn.addEventListener) conn.addEventListener('change', checkSignal);
+    return () => {
+      window.removeEventListener('online', checkSignal);
+      window.removeEventListener('offline', checkSignal);
+      if (conn && conn.removeEventListener) conn.removeEventListener('change', checkSignal);
+    };
+  }, []);
+
+  useEffect(() => {
     if (!staff?.id) return;
     const todayYmd = getOperationalDateYMD();
     const monthKey = todayYmd.slice(0, 7);
+    setStatsLoading(true);
+    setOvertimeLoading(true);
     getMyRoster(staff.id)
       .then((res) => {
         const entry = res?.entries?.[todayYmd] || res?.today || null;
@@ -142,7 +175,8 @@ export default function KioskPortalFigmaV2({
       .then((res) => {
         if (res?.stats) setActivityStats(res.stats);
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setStatsLoading(false));
     getStaffOvertimeLogs({
       staffId: staff.id,
       staffUuid: staff.uuid || '',
@@ -157,7 +191,8 @@ export default function KioskPortalFigmaV2({
         });
         setOvertimeCount(monthly.length);
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setOvertimeLoading(false));
     getStaffBiodata(staff.id)
       .then((res) => {
         const b = res?.biodata || res?.data || (res && typeof res === 'object' && res.nama_lengkap ? res : null);
@@ -173,11 +208,14 @@ export default function KioskPortalFigmaV2({
             nomor_rekening: b.nomor_rekening || '',
             nama_bank: b.nama_bank || '',
             tanggal_bergabung: b.tanggal_bergabung || '',
-            outlet: b.outlet || staff.venue || 'LuckyCat'
+            outlet: b.outlet || staff.venue || 'LuckyCat',
+            foto_ktp_url: b.foto_ktp_url || b.foto_ktp_raw_url || '',
+            foto_ktp_base64: ''
           });
         }
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setBiodataLoaded(true));
   }, [staff?.id, staff?.uuid, staff?.legacy_code]);
 
   const handleOpenBiodataEdit = () => {
@@ -328,7 +366,28 @@ export default function KioskPortalFigmaV2({
   const workDays = activityStats?.workDays ?? staff?.monthlyStats?.presentDays ?? staff?.monthlyStats?.workDays ?? 0;
   const alphaCount = activityStats?.totalUnexcused ?? 0;
   const leaveCount = activityStats?.totalLeave ?? 0;
-  const latestAnnouncementTitle = announcements?.[0]?.title || 'Lihat info operasional terbaru';
+  const latestAnnouncement = announcements?.[0] || null;
+  const latestAnnouncementDate = useMemo(() => {
+    const raw = latestAnnouncement?.created_at || latestAnnouncement?.date || '';
+    if (!raw) return '';
+    try {
+      return new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short' }).format(new Date(raw));
+    } catch {
+      return '';
+    }
+  }, [latestAnnouncement]);
+  const latestAnnouncementTitle = latestAnnouncement?.title
+    ? `${latestAnnouncement.title}${latestAnnouncementDate ? ` · ${latestAnnouncementDate}` : ''}`
+    : 'Belum ada pengumuman terbaru';
+
+  const missingBiodataItems = useMemo(() => {
+    const missing = [];
+    if (!biodata?.no_whatsapp) missing.push('No. WA');
+    if (!biodata?.no_ktp) missing.push('No. KTP');
+    if (!biodata?.foto_ktp_url && !biodata?.foto_ktp_raw_url) missing.push('Foto KTP');
+    if (!biodata?.nomor_rekening) missing.push('Rekening');
+    return missing;
+  }, [biodata]);
 
   const handleClockIn = () => {
     if (isAttendanceBlocked) {
@@ -426,6 +485,18 @@ export default function KioskPortalFigmaV2({
             </div>
           </div>
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            {signalState === 'OFFLINE' && (
+              <span className="px-2 py-1 rounded-[8px] bg-rose-500/15 border border-rose-500/40 text-rose-300 text-[10px] font-bold inline-flex items-center gap-1.5 shrink-0">
+                <span className="w-1.5 h-1.5 rounded-full bg-rose-400 animate-pulse" />
+                <span>Tidak ada signal</span>
+              </span>
+            )}
+            {signalState === 'WEAK' && (
+              <span className="px-2 py-1 rounded-[8px] bg-amber-500/15 border border-amber-500/40 text-amber-300 text-[10px] font-bold inline-flex items-center gap-1.5 shrink-0">
+                <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
+                <span>Signal Lemah</span>
+              </span>
+            )}
             <button
               type="button"
               onClick={onLogout}
@@ -473,6 +544,22 @@ export default function KioskPortalFigmaV2({
                 <div className="p-3.5 rounded-[14px] bg-rose-500/15 border border-rose-500/35 text-xs text-rose-200 leading-relaxed">
                   ⛔ {activeBlock.message}
                 </div>
+              )}
+
+              {biodataLoaded && missingBiodataItems.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveTab('PROFILE');
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                  className="w-full bg-[#30291A] border border-[#D4AF37]/35 rounded-[12px] px-3.5 py-2.5 flex items-center justify-between gap-2 text-left cursor-pointer"
+                >
+                  <span className="text-[11.5px] text-[#E6D18E] leading-snug min-w-0 truncate">
+                    Lengkapi Data Diri: <strong className="text-[#D4AF37]">{missingBiodataItems.join(', ')}</strong>
+                  </span>
+                  <span className="text-[11px] font-bold text-[#D4AF37] shrink-0">Isi →</span>
+                </button>
               )}
 
               {pendingPointsCount > 0 && (
@@ -849,23 +936,23 @@ export default function KioskPortalFigmaV2({
                 </button>
                 <button type="button" onClick={() => onOpenAttendanceHistory?.('LATE')} className="bg-[#1E1E1E] hover:bg-[#242424] rounded-[14px] p-3 text-left cursor-pointer">
                   <div className="text-[11px] font-semibold text-[#A9A7A0]">Telat</div>
-                  <div className="text-[20px] font-semibold text-[#F6F5F2] mt-1 tabular-nums">{lateCount}x</div>
+                  <div className="text-[20px] font-semibold text-[#F6F5F2] mt-1 tabular-nums">{statsLoading ? '—' : `${lateCount}x`}</div>
                 </button>
                 <button type="button" onClick={() => onOpenAttendanceHistory?.('ABSENT')} className="bg-[#1E1E1E] hover:bg-[#242424] rounded-[14px] p-3 text-left cursor-pointer">
                   <div className="text-[11px] font-semibold text-[#A9A7A0]">Hadir</div>
-                  <div className="text-[20px] font-semibold text-[#F6F5F2] mt-1 tabular-nums">{workDays}</div>
+                  <div className="text-[20px] font-semibold text-[#F6F5F2] mt-1 tabular-nums">{statsLoading ? '—' : workDays}</div>
                 </button>
                 <button type="button" onClick={onOpenOvertimeModal} className="bg-[#1E1E1E] hover:bg-[#242424] rounded-[14px] p-3 text-left cursor-pointer">
                   <div className="text-[11px] font-semibold text-[#A9A7A0]">Lembur</div>
-                  <div className="text-[20px] font-semibold text-[#F6F5F2] mt-1 tabular-nums">{overtimeCount}x</div>
+                  <div className="text-[20px] font-semibold text-[#F6F5F2] mt-1 tabular-nums">{overtimeLoading ? '—' : `${overtimeCount}x`}</div>
                 </button>
                 <button type="button" onClick={() => onOpenAttendanceHistory?.('ABSENT')} className="bg-[#1E1E1E] hover:bg-[#242424] rounded-[14px] p-3 text-left cursor-pointer">
                   <div className="text-[11px] font-semibold text-[#A9A7A0]">Alpha</div>
-                  <div className={`text-[20px] font-semibold mt-1 tabular-nums ${alphaCount > 0 ? 'text-rose-400' : 'text-[#F6F5F2]'}`}>{alphaCount}</div>
+                  <div className={`text-[20px] font-semibold mt-1 tabular-nums ${!statsLoading && alphaCount > 0 ? 'text-rose-400' : 'text-[#F6F5F2]'}`}>{statsLoading ? '—' : alphaCount}</div>
                 </button>
                 <button type="button" onClick={onOpenStaffLeaveModal} className="bg-[#1E1E1E] hover:bg-[#242424] rounded-[14px] p-3 text-left cursor-pointer">
                   <div className="text-[11px] font-semibold text-[#A9A7A0] truncate">Izin &amp; Sakit</div>
-                  <div className="text-[20px] font-semibold text-[#F6F5F2] mt-1 tabular-nums">{leaveCount}</div>
+                  <div className="text-[20px] font-semibold text-[#F6F5F2] mt-1 tabular-nums">{statsLoading ? '—' : leaveCount}</div>
                 </button>
               </div>
               <div className="bg-[#1E1E1E] rounded-[16px] overflow-hidden divide-y divide-[#292929]">
@@ -981,7 +1068,16 @@ export default function KioskPortalFigmaV2({
                   </div>
                   <div className="py-2 flex items-center justify-between gap-3">
                     <span className="text-[#8E8C84] shrink-0">No. WhatsApp</span>
-                    <span className="text-[#F6F5F2] font-mono text-right truncate">{biodata?.no_whatsapp || '—'}</span>
+                    {biodata?.no_whatsapp ? (
+                      <span className="inline-flex items-center gap-1.5 text-[#F6F5F2] font-mono text-right truncate">
+                        <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                        <span className="truncate">{biodata.no_whatsapp}</span>
+                      </span>
+                    ) : (
+                      <span className="px-2 py-0.5 rounded-full bg-[#30291A] text-[#D4AF37] border border-[#D4AF37]/30 text-[10px] font-semibold shrink-0">
+                        Wajib diisi
+                      </span>
+                    )}
                   </div>
                   <div className="py-2 flex items-center justify-between gap-3">
                     <span className="text-[#8E8C84] shrink-0">No. Telp Darurat</span>
