@@ -1560,19 +1560,34 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
                                 } else if (auditSt === 'BEDA_SHIFT') {
                                   cellBoxShadow = 'inset 0 0 0 2px #ea580c';
                                 }
-                                title = missingFloor
-                                  ? `${base} ⚠️`
-                                  : isLt1
-                                    ? `${base} (Lt. 1)`
-                                    : isLt3
-                                      ? `${base} (Lt. 3)`
-                                      : base;
-                                const isCustomCell = Boolean(cell.isCustom || String(cell.scheduleId || '').startsWith('custom_'));
-                                sub = missingFloor
-                                  ? 'Pilih Lt.1/3'
-                                  : (isCustomCell
-                                      ? `Custom by Manager${cell.startTime ? ` · ${cell.startTime}-${cell.endTime}` : ''}`
-                                      : (cell.note || (auditSt === 'BEDA_SHIFT' ? 'Beda Shift' : '')));
+                                const isCustomCell = Boolean(
+                                  cell.isCustom ||
+                                  String(cell.scheduleId || '').startsWith('custom_') ||
+                                  String(cell.note || '').toLowerCase().includes('custom by manager')
+                                );
+                                if (isCustomCell) {
+                                  bg = '#fef3c7';
+                                  cellBoxShadow = 'inset 0 0 0 2px #d97706';
+                                  title = missingFloor
+                                    ? 'Custom ⚠️'
+                                    : isLt1
+                                      ? 'Custom (Lt. 1)'
+                                      : isLt3
+                                        ? 'Custom (Lt. 3)'
+                                        : 'Custom';
+                                  sub = missingFloor
+                                    ? 'Pilih Lt.1/3'
+                                    : `${cell.startTime || ''}${cell.endTime ? `–${cell.endTime}` : ''}\nCustom by Manager`;
+                                } else {
+                                  title = missingFloor
+                                    ? `${base} ⚠️`
+                                    : isLt1
+                                      ? `${base} (Lt. 1)`
+                                      : isLt3
+                                        ? `${base} (Lt. 3)`
+                                        : base;
+                                  sub = missingFloor ? 'Pilih Lt.1/3' : (cell.note || (auditSt === 'BEDA_SHIFT' ? 'Beda Shift' : ''));
+                                }
                               }
                             }
 
@@ -1593,13 +1608,13 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
                                   setEditingCell({ staff: st, dateObj: d });
                                 }}
                                 style={{ background: bg, boxShadow: cellBoxShadow }}
-                                className={`border-r border-slate-300 py-2 px-1.5 text-center transition select-none ${
+                                className={`border-r border-slate-300 py-2 px-2 text-center transition select-none min-w-[116px] ${
                                   isLocked ? 'cursor-not-allowed opacity-90' : 'cursor-pointer hover:ring-2 hover:ring-inset hover:ring-slate-900/40'
                                 }`}
                               >
-                                <div className="font-black text-[11px]" style={{ color: textColor }}>{title}</div>
+                                <div className="font-black text-[11px] whitespace-nowrap" style={{ color: textColor }}>{title}</div>
                                 {sub && (
-                                  <div className="text-[9px] font-bold mt-0.5 truncate max-w-[95px] mx-auto" style={{ color: subColor }}>{sub}</div>
+                                  <div className="text-[9.5px] font-bold mt-0.5 leading-tight whitespace-pre-line" style={{ color: subColor }}>{sub}</div>
                                 )}
                               </td>
                             );
