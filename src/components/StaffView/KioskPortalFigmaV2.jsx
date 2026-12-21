@@ -720,7 +720,7 @@ export default function KioskPortalFigmaV2({
                         </span>
                       </div>
                       <div>
-                        <div className="text-[14px] font-semibold text-[#F6F5F2]">Jadwal &amp; Roster</div>
+                        <div className="text-[14px] font-semibold text-[#F6F5F2]">Roster &amp; Tukar Shift</div>
                         <div className="text-[11px] text-[#A9A7A0] mt-[2px]">Lihat shift mingguan</div>
                       </div>
                     </button>
