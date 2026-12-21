@@ -628,7 +628,7 @@ export default function LeaderboardModal({ isOpen, onClose, onVisitStaff = null 
         .anim-zombie { animation: zombie-wobble 4s ease-in-out infinite; }
       `}</style>
 
-      <div className="warm-light-scope bg-[#F5F4F0] border border-[#E7E5DE] rounded-3xl max-w-5xl w-full overflow-hidden shadow-2xl flex flex-col max-h-[94vh] text-[#18181B] relative">
+      <div className="bg-[#1E1E1E] border border-[#292929] rounded-3xl max-w-5xl w-full overflow-hidden shadow-2xl flex flex-col max-h-[94vh] text-[#F6F5F2] relative">
         
         {/* Modal Top Header - Warm Light */}
         <div className="p-4 sm:p-5 border-b border-[#E7E5DE] bg-white relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
