@@ -2252,6 +2252,23 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
                     <div className="text-xs text-slate-400">
                       Alasan: <span className="text-slate-200 font-semibold">{sw.reason}</span>
                     </div>
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10.5px] font-mono text-slate-400 pt-0.5">
+                      {sw.createdAt && (
+                        <span>
+                          🕒 Diajukan: <strong className="text-slate-200">{new Date(sw.createdAt).toLocaleString('id-ID', { timeZone: 'Asia/Makassar' })} WITA</strong>
+                        </span>
+                      )}
+                      {sw.peerRespondedAt && (
+                        <span>
+                          {sw.status === 'REJECTED_PEER' ? '❌ Ditolak' : '✅ ACC'} {sw.targetStaffName || 'Teman'}: <strong className={sw.status === 'REJECTED_PEER' ? 'text-rose-300' : 'text-emerald-300'}>{new Date(sw.peerRespondedAt).toLocaleString('id-ID', { timeZone: 'Asia/Makassar' })} WITA</strong>
+                        </span>
+                      )}
+                      {sw.reviewedAt && sw.reviewedAt !== sw.peerRespondedAt && (
+                        <span>
+                          {sw.status === 'REJECTED' ? '❌ Ditolak' : '✅ ACC'} {sw.reviewedBy || 'Management'}: <strong className={sw.status === 'REJECTED' ? 'text-rose-300' : 'text-emerald-300'}>{new Date(sw.reviewedAt).toLocaleString('id-ID', { timeZone: 'Asia/Makassar' })} WITA</strong>
+                        </span>
+                      )}
+                    </div>
                   </div>
                   {(isWaitingManager || isWaitingPeer) && (
                     <div className="flex items-center gap-2 shrink-0">
