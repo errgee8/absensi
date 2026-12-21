@@ -5189,6 +5189,13 @@ router.post('/shifts/:id/clear-late', async (req, res) => {
     broadcastEvent('SHIFT_UPDATE');
     broadcastEvent('LEADERBOARD_UPDATE');
 
+    await recordAuditLog({
+      actor: auth?.reviewerName || 'Manager',
+      role: auth?.role || 'MANAGER',
+      action: 'LATE_REVIEW',
+      target: String(req.params.id || ''),
+      detail: 'Hapus status keterlambatan shift'
+    }).catch(() => {});
     return res.json({ success: true, message: 'Status keterlambatan shift berhasil dihapus.' });
   } catch (err) {
     console.error('Error clearing shift lateness:', err);
@@ -6809,7 +6816,7 @@ router.post('/points', async (req, res) => {
         point: pointRecord,
         pointType: cleanPointType
       });
-      recordAuditLog({
+      await recordAuditLog({
         actor: pointRecord.given_by || 'Manager',
         role: auth.role || 'MANAGER',
         action: 'POINT_CREATE',
@@ -8573,7 +8580,14 @@ router.post('/lounge/chat/leave', async (req, res) => {
     const mutedList = getActiveMutedStaffIds();
     broadcastEvent('CHAT_PRESENCE_UPDATE', { onlineUsers: onlineList, mutedStaffIds: mutedList });
   }
-  return res.json({ success: true });
+  return await recordAuditLog({
+      actor: 'Manager',
+      role: 'MANAGER',
+      action: 'STAFF_UPDATE',
+      target: String(req.params.id || ''),
+      detail: `Ubah penempatan: ${req.body?.venue || '-'} · ${req.body?.division || '-'} · ${req.body?.role || '-'}`
+    }).catch(() => {});
+    res.json({ success: true });
 });
 
 // 15e. Get My Reports (Staff Tracker & Notification)
@@ -9708,6 +9722,13 @@ router.post('/manager/overtime/:id/review', requireManager, async (req, res) => 
     if (isSupabaseConfigured) {
       try { await resolveAttendancePhotoUrls([updatedItem], ['start_photo_url', 'end_photo_url']); } catch {}
     }
+    await recordAuditLog({
+      actor: auth?.reviewerName || 'Manager',
+      role: auth?.role || 'MANAGER',
+      action: 'OVERTIME_REVIEW',
+      target: updatedItem?.staff_name || req.params.id,
+      detail: `Status lembur: ${updatedItem?.status || req.body?.status || '-'}`
+    }).catch(() => {});
     return res.json({ success: true, overtime: updatedItem });
   } catch (err) {
     console.error('Error reviewing overtime:', err);
@@ -9909,7 +9930,7 @@ router.patch('/points/:id', async (req, res) => {
     }
 
     if (!updated) return res.status(404).json({ error: 'Catatan poin tidak ditemukan.' });
-    recordAuditLog({
+    await recordAuditLog({
       actor: auth.reviewerName || 'Manager',
       role: auth.role || 'MANAGER',
       action: 'POINT_EDIT',
@@ -9988,6 +10009,13 @@ router.patch('/leave-requests/:id', async (req, res) => {
     }
     broadcastEvent('LEAVE_UPDATE', { action: 'OVERRIDE', leaveId: id, status: nextStatus });
     broadcastEvent('ROSTER_UPDATE', { action: 'LEAVE_OVERRIDE', staffId: updated.staff_id });
+    await recordAuditLog({
+      actor: auth?.reviewerName || 'Manager',
+      role: auth?.role || 'MANAGER',
+      action: 'LEAVE_EDIT',
+      target: updated?.staff_name || req.params.id,
+      detail: `Edit izin/cuti: ${updated?.leave_type || ''} (${updated?.status || ''})`
+    }).catch(() => {});
     return res.json({ success: true, leaveRequest: updated });
   } catch (err) {
     return res.status(500).json({ error: 'Gagal mengubah pengajuan izin/cuti: ' + err.message });
@@ -10211,6 +10239,13 @@ router.post('/roster/bulk', requireManagerOrCaptain, async (req, res) => {
     });
     const result = overlayApprovedLeavesOnRosterWeek(rawResult, leaves, allStaff, flexibleStaffIds);
     broadcastEvent('ROSTER_UPDATE', { weekStart: result.weekStart });
+    await recordAuditLog({
+      actor: updatedBy || (isManager ? 'Manager' : 'Captain'),
+      role: isManager ? 'MANAGER' : 'CAPTAIN',
+      action: 'ROSTER_EDIT',
+      target: `${entries.length} sel roster (${weekStart || ''})`,
+      detail: entries.slice(0, 3).map((e) => `${e.date}: ${e.label || (e.isOff ? 'OFF' : '-')}${e.isCustom ? ' [Custom]' : ''}`).join(', ')
+    }).catch(() => {});
     res.json({ success: true, ...result });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -10239,6 +10274,13 @@ router.post('/roster/submit', requireManagerOrCaptain, async (req, res) => {
     approvalsMap[fullKey] = record;
     await saveRosterWeekApprovals(approvalsMap);
     broadcastEvent('ROSTER_UPDATE', { weekStart });
+    await recordAuditLog({
+      actor: record?.approvedBy || 'Manager',
+      role: 'MANAGER',
+      action: 'ROSTER_APPROVE',
+      target: divKey,
+      detail: `ACC & publish roster minggu ${record?.weekStart || ''}`
+    }).catch(() => {});
     res.json({ success: true, divKey, approval: record });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -11977,7 +12019,7 @@ router.put('/floor-plan', requireManager, async (req, res) => {
     }
 
     await writeFloorPlanStore(floorParam, payload);
-    recordAuditLog({
+    await recordAuditLog({
       actor: reviewer,
       role: auth.role || 'MANAGER',
       action: scheduleKey ? 'FLOOR_PLAN_OVERRIDE' : 'FLOOR_PLAN_DEFAULT',
@@ -12139,7 +12181,7 @@ router.post('/floor-plan/approve', requireManager, async (req, res) => {
     };
 
     await writeFloorPlanStore(floorParam, payload);
-    recordAuditLog({
+    await recordAuditLog({
       actor: reviewer,
       role: auth.role || 'MANAGER',
       action: 'FLOOR_PLAN_APPROVE',

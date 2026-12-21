@@ -10,7 +10,13 @@ const ACTION_BADGES = {
   FLOOR_PLAN_OVERRIDE: { label: 'Override Denah', cls: 'bg-sky-100 text-sky-900 border-sky-300' },
   FLOOR_PLAN_DEFAULT: { label: 'Preset/Default Denah', cls: 'bg-slate-100 text-slate-800 border-slate-300' },
   LEAVE_APPROVE: { label: 'ACC Izin/Cuti', cls: 'bg-emerald-100 text-emerald-900 border-emerald-300' },
-  LEAVE_REJECT: { label: 'Tolak Izin/Cuti', cls: 'bg-rose-100 text-rose-900 border-rose-300' }
+  LEAVE_REJECT: { label: 'Tolak Izin/Cuti', cls: 'bg-rose-100 text-rose-900 border-rose-300' },
+  LEAVE_EDIT: { label: 'Edit Izin/Cuti', cls: 'bg-sky-100 text-sky-900 border-sky-300' },
+  ROSTER_EDIT: { label: 'Edit Roster', cls: 'bg-violet-100 text-violet-900 border-violet-300' },
+  ROSTER_APPROVE: { label: 'ACC Roster', cls: 'bg-emerald-100 text-emerald-900 border-emerald-300' },
+  STAFF_UPDATE: { label: 'Update Staf', cls: 'bg-slate-100 text-slate-800 border-slate-300' },
+  OVERTIME_REVIEW: { label: 'Review Lembur', cls: 'bg-amber-100 text-amber-900 border-amber-300' },
+  LATE_REVIEW: { label: 'Review Telat', cls: 'bg-sky-100 text-sky-900 border-sky-300' }
 };
 
 export default function ManagerAuditLogsTab({ isActive = true }) {
@@ -92,6 +98,12 @@ export default function ManagerAuditLogsTab({ isActive = true }) {
             <option value="POINT_DELETE">Hapus Poin</option>
             <option value="LEAVE_APPROVE">ACC Izin/Cuti</option>
             <option value="LEAVE_REJECT">Tolak Izin/Cuti</option>
+            <option value="LEAVE_EDIT">Edit Izin/Cuti</option>
+            <option value="ROSTER_EDIT">Edit Roster</option>
+            <option value="ROSTER_APPROVE">ACC Roster</option>
+            <option value="OVERTIME_REVIEW">Review Lembur</option>
+            <option value="LATE_REVIEW">Review Telat</option>
+            <option value="STAFF_UPDATE">Update Staf</option>
             <option value="FLOOR_PLAN_APPROVE">ACC Denah</option>
             <option value="FLOOR_PLAN_OVERRIDE">Override Denah</option>
             <option value="FLOOR_PLAN_DEFAULT">Preset/Default Denah</option>
