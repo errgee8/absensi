@@ -1,0 +1,753 @@
+import React, { useState, useEffect, useMemo } from 'react';
+import {
+  Clock,
+  MapPin,
+  Camera,
+  LogIn,
+  LogOut,
+  Coffee,
+  Lock,
+  FileText,
+  Calendar,
+  ShieldAlert,
+  Trophy,
+  BookOpen,
+  QrCode,
+  Megaphone,
+  Star,
+  Lightbulb,
+  AlertTriangle,
+  Sparkles,
+  Home,
+  User,
+  Zap,
+  HelpCircle,
+  Crown,
+  X
+} from 'lucide-react';
+import { getMyRoster, isLuckyCatServer } from '../../utils/api';
+import { getNodeLabelsText, normalizeFloorKey } from '../../utils/floorPlanConfig';
+import { isLiteModeEnabled, setLiteModeEnabled, applyLiteModeClass } from '../../utils/liteMode';
+import {
+  getAppNow,
+  getOperationalDateYMD,
+  formatWitaTimeOnly,
+  formatTimerSeconds,
+  computeCheckoutLockState
+} from '../../utils/time';
+import StaffOnboardingTour from './StaffOnboardingTour';
+
+export function isTestThemeStaff(staff) {
+  if (!staff) return false;
+  const name = String(staff.name || '').trim().toLowerCase();
+  const pin = String(staff.pin || '').trim();
+  let sessPin = '';
+  try {
+    sessPin = typeof sessionStorage !== 'undefined' ? String(sessionStorage.getItem('staff_pin') || '').trim() : '';
+  } catch {}
+  return name === 'testt' || name === 'test' || pin === '9399' || sessPin === '9399';
+}
+
+export default function KioskPortalFigmaV2({
+  staff,
+  activeShift,
+  hasApprovedEarlyLeaveToday = false,
+  onSelectToilet,
+  onOpenLeaderboard,
+  onOpenStaffLeaveModal,
+  onOpenRosterModal,
+  onOpenFloorPlan,
+  onOpenShiftDetails,
+  onOpenSopModal,
+  myStation = null,
+  onTriggerCamera,
+  onLogout,
+  leaveUpdateCount = 0,
+  announcements = [],
+  unreadAnnouncementsCount = 0,
+  onOpenAnnouncements,
+  pointTotal = 0,
+  pendingPointsCount = 0,
+  onOpenPointHistory,
+  onOpenPendingPoints,
+  onOpenAttendanceHistory,
+  onOpenStaffReportModal,
+  onOpenStaffQuizModal,
+  activeOvertime = null,
+  onOpenOvertimeModal,
+  onOpenKudosModal,
+  onOpenSuggestionModal
+}) {
+  const [activeTab, setActiveTab] = useState('HOME');
+  const [now, setNow] = useState(() => getAppNow());
+  const [todayRosterEntry, setTodayRosterEntry] = useState(null);
+  const [liteMode, setLiteMode] = useState(() => isLiteModeEnabled());
+  const [showTour, setShowTour] = useState(false);
+  const [toastMsg, setToastMsg] = useState(null);
+
+  useEffect(() => {
+    const t = setInterval(() => setNow(getAppNow()), 1000);
+    return () => clearInterval(t);
+  }, []);
+
+  useEffect(() => {
+    applyLiteModeClass(liteMode);
+    return () => applyLiteModeClass(false);
+  }, [liteMode]);
+
+  useEffect(() => {
+    if (!staff?.id) return;
+    const todayYmd = getOperationalDateYMD();
+    getMyRoster(staff.id)
+      .then((res) => {
+        const entry = res?.entries?.[todayYmd] || res?.today || null;
+        setTodayRosterEntry(entry ? { ...entry, splitConfig: res?.splitConfig || null } : null);
+      })
+      .catch(() => {});
+  }, [staff?.id]);
+
+  const showNotice = (msg) => {
+    setToastMsg(msg);
+    setTimeout(() => setToastMsg((prev) => (prev === msg ? null : prev)), 4500);
+  };
+
+  const detectedShift = staff?.detectedShift || null;
+  const shiftStartLabel = todayRosterEntry?.startTime || detectedShift?.start_time || staff?.shift_start || '10:00';
+  const shiftEndLabel = todayRosterEntry?.endTime || detectedShift?.end_time || staff?.shift_end || '19:00';
+  const activeFloorLabel =
+    todayRosterEntry?.floor ||
+    detectedShift?.floor ||
+    (myStation?.floor ? (normalizeFloorKey(myStation.floor) === 'lt1' ? 'Lt. 1' : 'Lt. 3') : '');
+
+  const shiftHeadline = [staff?.division || staff?.role || 'Staff', activeFloorLabel].filter(Boolean).join(' · ');
+  const shiftLabelName = todayRosterEntry?.isSplit
+    ? 'SPLIT (2x)'
+    : todayRosterEntry?.isCustom
+    ? todayRosterEntry?.label || 'Custom'
+    : todayRosterEntry?.label || detectedShift?.name || '';
+  const piketLabel =
+    todayRosterEntry?.note && !String(todayRosterEntry.note).toLowerCase().includes('custom by manager')
+      ? String(todayRosterEntry.note).trim()
+      : '';
+
+  const activeBlock = staff?.activeBlock || null;
+  const isAttendanceBlocked = Boolean(activeBlock?.message);
+  const isOnBreak = activeShift?.break_status === 'ON_BREAK';
+  const hasTakenBreak = (activeShift?.break_count >= 1) || activeShift?.break_status === 'COMPLETED';
+  const isOnDuty = Boolean(activeShift && !isOnBreak);
+  const shiftAllowsBreak = Boolean(staff?.allows_break) || String(staff?.venue || '').toLowerCase().includes('lucky');
+  const canClickBreak = Boolean(activeShift) && (isOnBreak || (!hasTakenBreak && shiftAllowsBreak));
+
+  const checkoutLock = useMemo(
+    () => computeCheckoutLockState(activeShift, staff, now, hasApprovedEarlyLeaveToday),
+    [activeShift, staff, now, hasApprovedEarlyLeaveToday]
+  );
+
+  const breakElapsedSec = useMemo(() => {
+    if (!isOnBreak || !activeShift?.break_start_time) return 0;
+    return Math.max(0, Math.floor((now.getTime() - new Date(activeShift.break_start_time).getTime()) / 1000));
+  }, [isOnBreak, activeShift?.break_start_time, now]);
+
+  const todayDateLabel = useMemo(() => {
+    try {
+      return new Intl.DateTimeFormat('id-ID', {
+        timeZone: 'Asia/Makassar',
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long'
+      })
+        .format(now)
+        .toUpperCase();
+    } catch {
+      return '';
+    }
+  }, [now]);
+
+  const firstName = String(staff?.name || 'Staff').trim().split(/\s+/)[0] || 'Staff';
+  const lateCount = staff?.monthlyStats?.lateCount ?? 0;
+  const workDays = staff?.monthlyStats?.presentDays ?? staff?.monthlyStats?.workDays ?? 0;
+  const latestAnnouncementTitle = announcements?.[0]?.title || 'Lihat info operasional terbaru';
+
+  const handleClockIn = () => {
+    if (isAttendanceBlocked) {
+      showNotice(activeBlock.message);
+      return;
+    }
+    if (activeShift) {
+      showNotice('Kamu sudah absen masuk untuk shift ini.');
+      return;
+    }
+    onTriggerCamera('checkin', detectedShift || {
+      name: shiftLabelName || 'Shift',
+      start_time: shiftStartLabel,
+      end_time: shiftEndLabel,
+      floor: activeFloorLabel
+    });
+  };
+
+  const handleBreak = () => {
+    if (!activeShift) return showNotice('Absen masuk dulu sebelum mengambil istirahat.');
+    if (isOnBreak) return onTriggerCamera('break_end');
+    if (hasTakenBreak) return showNotice('Istirahat 1x per shift sudah selesai.');
+    if (!shiftAllowsBreak) return showNotice('Shift ini tidak memiliki kuota istirahat.');
+    onTriggerCamera('break_start');
+  };
+
+  const handleClockOut = () => {
+    if (isAttendanceBlocked) return showNotice(activeBlock.message);
+    if (!activeShift) return showNotice('Kamu belum absen masuk.');
+    if (checkoutLock.locked) return showNotice(checkoutLock.reason);
+    onTriggerCamera('checkout');
+  };
+
+  const handlePointsClick = () => {
+    if (pendingPointsCount > 0 && onOpenPendingPoints) onOpenPendingPoints();
+    else if (onOpenPointHistory) onOpenPointHistory();
+  };
+
+  const toggleLite = () => {
+    const next = !liteMode;
+    setLiteMode(next);
+    setLiteModeEnabled(next);
+    showNotice(next ? 'Mode Lite aktif.' : 'Mode Normal aktif.');
+  };
+
+  const navItems = [
+    { key: 'HOME', label: 'Home', Icon: Home, badge: pendingPointsCount > 0 },
+    { key: 'ROSTER', label: 'Roster', Icon: Calendar, badge: false },
+    { key: 'ACTIVITY', label: 'Aktivitas', Icon: Clock, badge: unreadAnnouncementsCount > 0 || Boolean(activeOvertime) },
+    { key: 'PROFILE', label: 'Profil', Icon: User, badge: false }
+  ];
+
+  return (
+    <div className="min-h-screen bg-[#121212] text-[#F6F5F2] pb-28">
+      <div className="max-w-md lg:max-w-[980px] mx-auto px-6 pt-0 pb-6">
+        <header className="min-h-[64px] border-b border-[#292929] flex items-center justify-between gap-3">
+          <div className="flex items-center gap-[10px]">
+            <div className="bg-[#30291A] p-[7px] rounded-[10px] flex items-center justify-center">
+              <Clock className="w-[20px] h-[20px] text-[#D4AF37]" />
+            </div>
+            <div>
+              <div className="text-[16px] font-semibold leading-[20px] tracking-[-0.35px] text-[#F6F5F2]">
+                Staff Portal
+              </div>
+              <div className="text-[10px] font-mono text-[#A9A7A0]">{formatWitaTimeOnly(now)}</div>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="px-2 py-0.5 rounded bg-[#30291A] text-[#D4AF37] text-[9.5px] font-bold tracking-[1px]">
+              PREVIEW
+            </span>
+            <span className="text-[10px] font-semibold tracking-[1.4px] uppercase text-[#A9A7A0]">
+              {staff?.venue || 'LUCKYCAT'}
+            </span>
+          </div>
+        </header>
+
+        {toastMsg && (
+          <div className="mt-4 bg-[#1E1E1E] border border-[#D4AF37]/40 rounded-[12px] px-4 py-3 text-xs text-[#F6F5F2] flex items-center justify-between gap-2">
+            <span>{toastMsg}</span>
+            <button type="button" onClick={() => setToastMsg(null)} className="text-[#A9A7A0] cursor-pointer">
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        )}
+
+        <main className="pt-[22px] space-y-6">
+          {activeTab === 'HOME' && (
+            <>
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="text-[10px] font-semibold leading-[14px] tracking-[1.35px] uppercase text-[#A9A7A0]">
+                    {todayDateLabel}
+                  </div>
+                  <h1 className="text-[34px] font-semibold leading-[40px] tracking-[-1.45px] text-[#F6F5F2] truncate mt-1">
+                    Hi, {firstName}.
+                  </h1>
+                </div>
+                <span className="bg-[#282828] px-3 py-2 rounded-[20px] inline-flex items-center gap-[7px] text-[12px] font-medium text-[#D9D5CA] shrink-0">
+                  <span
+                    className={`w-[6px] h-[6px] rounded-[3px] ${
+                      isOnBreak ? 'bg-[#D4AF37] animate-pulse' : isOnDuty ? 'bg-emerald-400 animate-pulse' : 'bg-[#B6B2A6]'
+                    }`}
+                  />
+                  <span>{isOnBreak ? 'Istirahat' : isOnDuty ? 'On shift' : 'Off shift'}</span>
+                </span>
+              </div>
+
+              {isAttendanceBlocked && (
+                <div className="p-3.5 rounded-[14px] bg-rose-500/15 border border-rose-500/35 text-xs text-rose-200 leading-relaxed">
+                  ⛔ {activeBlock.message}
+                </div>
+              )}
+
+              {pendingPointsCount > 0 && (
+                <button
+                  type="button"
+                  onClick={onOpenPendingPoints}
+                  className="w-full bg-rose-500/15 border border-rose-500/35 rounded-[14px] px-4 py-3 flex items-center justify-between text-left cursor-pointer"
+                >
+                  <span className="inline-flex items-center gap-2 text-xs font-semibold text-rose-100">
+                    <AlertTriangle className="w-4 h-4 text-rose-300" />
+                    <span>{pendingPointsCount} Poin Baru Perlu Dikonfirmasi</span>
+                  </span>
+                  <span className="text-xs font-semibold text-rose-200">Cek →</span>
+                </button>
+              )}
+
+              {unreadAnnouncementsCount > 0 && (
+                <button
+                  type="button"
+                  onClick={onOpenAnnouncements}
+                  className="w-full bg-[#30291A] border border-[#D4AF37]/30 rounded-[14px] px-4 py-3 flex items-center justify-between gap-2 text-left cursor-pointer"
+                >
+                  <div className="min-w-0">
+                    <div className="text-[10px] font-bold tracking-[1.1px] uppercase text-[#D4AF37]">
+                      {unreadAnnouncementsCount} Pengumuman Baru
+                    </div>
+                    <div className="text-xs text-[#F6F5F2] truncate mt-0.5">{latestAnnouncementTitle}</div>
+                  </div>
+                  <span className="px-2.5 py-1 rounded-[8px] bg-[#D4AF37] text-[#121212] text-[11px] font-bold shrink-0">
+                    Baca
+                  </span>
+                </button>
+              )}
+
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                <section className="lg:col-span-7 bg-[#1E1E1E] rounded-[16px] p-5 relative overflow-hidden space-y-[18px]">
+                  <img
+                    src="/figma-radar.svg"
+                    alt=""
+                    aria-hidden="true"
+                    className="pointer-events-none select-none absolute right-0 top-0 h-[152px] w-[150px]"
+                  />
+
+                  <div className="relative z-10 space-y-[9px]">
+                    <div className="flex items-center gap-[7px]">
+                      <Clock className="w-[15px] h-[15px] text-[#D4AF37]" />
+                      <span className="text-[10px] font-bold leading-[15px] tracking-[1.45px] uppercase text-[#D4AF37]">
+                        {activeShift ? 'SHIFT AKTIF' : 'TIME CLOCK'}
+                      </span>
+                    </div>
+                    <div>
+                      <div className="text-[28px] font-semibold leading-[34px] tracking-[-0.8px] text-[#F6F5F2]">
+                        {shiftHeadline}
+                      </div>
+                      <div className="text-[13px] leading-[20px] text-[#A9A7A0] mt-[3px]">
+                        {shiftStartLabel === 'FLEXIBLE'
+                          ? 'Fleksibel • Target 9 Jam Kerja'
+                          : `Hari ini${shiftLabelName ? ` · ${shiftLabelName}` : ''}, ${shiftStartLabel}–${shiftEndLabel} WITA`}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="relative z-10 flex flex-wrap items-center gap-[8px]">
+                    {myStation?.stationName && (
+                      <span className="bg-[#30291A] px-[9px] py-[7px] rounded-[8px] inline-flex items-center gap-[6px] text-[11px] font-semibold text-[#D4AF37]">
+                        <MapPin className="w-[14px] h-[14px]" />
+                        <span>{myStation.stationName}{myStation.note ? ` · ${myStation.note}` : ''}</span>
+                      </span>
+                    )}
+                    {piketLabel && (
+                      <span className="bg-[#30291A] px-[9px] py-[7px] rounded-[8px] inline-flex items-center gap-[6px] text-[11px] font-semibold text-[#D4AF37]">
+                        <Sparkles className="w-[14px] h-[14px]" />
+                        <span>{piketLabel}</span>
+                      </span>
+                    )}
+                    <span className="bg-[#292929] px-[9px] py-[7px] rounded-[8px] inline-flex items-center gap-[6px] text-[11px] font-medium text-[#D7D3C9]">
+                      <MapPin className="w-[14px] h-[14px]" />
+                      <span>Lokasi GPS</span>
+                    </span>
+                    <span className="bg-[#292929] px-[9px] py-[7px] rounded-[8px] inline-flex items-center gap-[6px] text-[11px] font-medium text-[#D7D3C9]">
+                      <Camera className="w-[14px] h-[14px]" />
+                      <span>Foto Selfie</span>
+                    </span>
+                  </div>
+
+                  {myStation?.targets?.length > 0 && (
+                    <div className="relative z-10 bg-[#171717] border border-[#292929] rounded-[10px] px-3 py-2 flex items-center justify-between gap-2 text-[11px] text-[#A9A7A0]">
+                      <span className="truncate">
+                        Area Station: <strong className="text-[#F6F5F2]">{getNodeLabelsText(normalizeFloorKey(myStation.floor), myStation.targets)}</strong>
+                      </span>
+                      {onOpenFloorPlan && (
+                        <button type="button" onClick={onOpenFloorPlan} className="text-[#D4AF37] font-semibold shrink-0 cursor-pointer">
+                          Denah ↗
+                        </button>
+                      )}
+                    </div>
+                  )}
+
+                  <div className="relative z-10 space-y-[9px]">
+                    {!activeShift ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={handleClockIn}
+                          disabled={isAttendanceBlocked}
+                          className={`w-full py-[16px] px-3 rounded-[12px] flex items-center justify-center gap-[9px] text-[15px] font-bold transition ${
+                            isAttendanceBlocked
+                              ? 'bg-[#292929] text-[#A9A7A0] cursor-not-allowed'
+                              : 'bg-[#D4AF37] hover:bg-[#DFBD4F] text-[#121212] cursor-pointer active:scale-[0.98]'
+                          }`}
+                        >
+                          <LogIn className="w-[19px] h-[19px]" />
+                          <span>{isAttendanceBlocked ? 'Absen Masuk Diblokir' : 'Absen Masuk'}</span>
+                        </button>
+                        <p className="text-[11px] leading-[16px] text-[#A9A7A0] text-center">
+                          Lokasi GPS dan foto selfie wajib untuk absen masuk.
+                        </p>
+                      </>
+                    ) : (
+                      <div className="space-y-2">
+                        <button
+                          type="button"
+                          onClick={handleBreak}
+                          disabled={!canClickBreak}
+                          className={`w-full px-4 py-3 rounded-[12px] flex items-center justify-between text-[13px] font-semibold transition ${
+                            !canClickBreak
+                              ? 'bg-[#292929] text-[#A9A7A0] cursor-not-allowed'
+                              : isOnBreak
+                              ? 'bg-[#D4AF37] text-[#121212] cursor-pointer'
+                              : 'bg-[#292929] hover:bg-[#333333] text-[#F6F5F2] cursor-pointer'
+                          }`}
+                        >
+                          <span className="inline-flex items-center gap-2">
+                            <Coffee className="w-4 h-4" />
+                            <span>{isOnBreak ? 'Selesai Istirahat' : hasTakenBreak ? 'Istirahat Selesai' : 'Ambil Istirahat'}</span>
+                          </span>
+                          <span className="font-mono text-xs">{isOnBreak ? formatTimerSeconds(breakElapsedSec) : '→'}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleClockOut}
+                          disabled={isAttendanceBlocked || checkoutLock.locked}
+                          className={`w-full py-[15px] px-4 rounded-[12px] flex items-center justify-between text-[14px] font-bold transition ${
+                            isAttendanceBlocked || checkoutLock.locked
+                              ? 'bg-[#292929] text-[#A9A7A0] cursor-not-allowed'
+                              : 'bg-[#D4AF37] hover:bg-[#DFBD4F] text-[#121212] cursor-pointer'
+                          }`}
+                        >
+                          <span className="inline-flex items-center gap-2">
+                            {isAttendanceBlocked || checkoutLock.locked ? <Lock className="w-4 h-4" /> : <LogOut className="w-4 h-4" />}
+                            <span>{isAttendanceBlocked ? 'Absen Pulang Diblokir' : 'Absen Pulang'}</span>
+                          </span>
+                          <span className="text-xs">{checkoutLock.locked ? (checkoutLock.unlockTimeStr ? `Buka ${checkoutLock.unlockTimeStr}` : 'Terkunci') : 'Foto →'}</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </section>
+
+                <div className="lg:col-span-5 space-y-[14px]">
+                  <h2 className="text-[20px] font-semibold leading-[26px] tracking-[-0.48px] text-[#F6F5F2]">
+                    Aksi Cepat
+                  </h2>
+                  <div className="grid grid-cols-2 gap-[12px]">
+                    <button
+                      type="button"
+                      onClick={onOpenStaffLeaveModal}
+                      className="bg-[#1E1E1E] hover:bg-[#242424] rounded-[16px] px-[14px] py-[13px] min-h-[109px] flex flex-col justify-between gap-[10px] text-left cursor-pointer"
+                    >
+                      <div className="flex items-center justify-between w-full">
+                        <span className="bg-[#2C2922] p-[7px] rounded-[9px] inline-flex">
+                          <FileText className="w-[18px] h-[18px] text-[#D4AF37]" />
+                        </span>
+                        {leaveUpdateCount > 0 ? (
+                          <span className="px-1.5 py-0.5 rounded-full bg-[#D4AF37] text-[#121212] text-[9px] font-bold">{leaveUpdateCount}</span>
+                        ) : (
+                          <span className="text-[#A9A7A0] text-sm">↗</span>
+                        )}
+                      </div>
+                      <div>
+                        <div className="text-[14px] font-semibold text-[#F6F5F2]">Pengajuan Izin</div>
+                        <div className="text-[11px] text-[#A9A7A0] mt-[2px]">Izin, sakit &amp; cuti</div>
+                      </div>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => (onOpenRosterModal ? onOpenRosterModal(staff?.is_captain ? 'CAPTAIN' : 'MY') : setActiveTab('ROSTER'))}
+                      className="bg-[#1E1E1E] hover:bg-[#242424] rounded-[16px] px-[14px] py-[13px] min-h-[109px] flex flex-col justify-between gap-[10px] text-left cursor-pointer"
+                    >
+                      <div className="flex items-center justify-between w-full">
+                        <span className="bg-[#2C2922] p-[7px] rounded-[9px] inline-flex">
+                          <Calendar className="w-[18px] h-[18px] text-[#D4AF37]" />
+                        </span>
+                        <span className="text-[#A9A7A0] text-sm">↗</span>
+                      </div>
+                      <div>
+                        <div className="text-[14px] font-semibold text-[#F6F5F2]">Jadwal &amp; Roster</div>
+                        <div className="text-[11px] text-[#A9A7A0] mt-[2px]">Lihat shift mingguan</div>
+                      </div>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={handlePointsClick}
+                      className="bg-[#1E1E1E] hover:bg-[#242424] rounded-[16px] px-[14px] py-[13px] min-h-[109px] flex flex-col justify-between gap-[10px] text-left cursor-pointer"
+                    >
+                      <div className="flex items-center justify-between w-full">
+                        <span className="bg-[#2C2922] p-[7px] rounded-[9px] inline-flex">
+                          <ShieldAlert className="w-[18px] h-[18px] text-[#D4AF37]" />
+                        </span>
+                        <span className="text-[#A9A7A0] text-sm">↗</span>
+                      </div>
+                      <div>
+                        <div className="text-[14px] font-semibold text-[#F6F5F2]">Poin Disiplin</div>
+                        <div className="text-[11px] text-[#A9A7A0] mt-[2px]">Total: {pointTotal > 0 ? `+${pointTotal}` : pointTotal} poin</div>
+                      </div>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={onOpenLeaderboard}
+                      className="bg-[#1E1E1E] hover:bg-[#242424] rounded-[16px] px-[14px] py-[13px] min-h-[109px] flex flex-col justify-between gap-[10px] text-left cursor-pointer"
+                    >
+                      <div className="flex items-center justify-between w-full">
+                        <span className="bg-[#2C2922] p-[7px] rounded-[9px] inline-flex">
+                          <Trophy className="w-[18px] h-[18px] text-[#D4AF37]" />
+                        </span>
+                        <span className="text-[#A9A7A0] text-sm">↗</span>
+                      </div>
+                      <div>
+                        <div className="text-[14px] font-semibold text-[#F6F5F2]">Leaderboard</div>
+                        <div className="text-[11px] text-[#A9A7A0] mt-[2px]">Peringkat tim</div>
+                      </div>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </>
+          )}
+
+          {activeTab === 'ROSTER' && (
+            <div className="space-y-5">
+              <div>
+                <div className="text-[10px] font-semibold tracking-[1.35px] uppercase text-[#A9A7A0]">JADWAL &amp; AREA</div>
+                <h2 className="text-[28px] font-semibold leading-[34px] tracking-[-0.8px] text-[#F6F5F2] mt-1">Roster &amp; Denah</h2>
+              </div>
+              <div className="bg-[#1E1E1E] rounded-[16px] overflow-hidden divide-y divide-[#292929]">
+                {onOpenShiftDetails && (
+                  <button type="button" onClick={onOpenShiftDetails} className="w-full px-4 py-3.5 flex items-center justify-between text-left hover:bg-[#242424] cursor-pointer">
+                    <span className="flex items-center gap-3">
+                      <span className="bg-[#2C2922] p-2 rounded-[9px]"><Clock className="w-[18px] h-[18px] text-[#D4AF37]" /></span>
+                      <span>
+                        <span className="block text-[13px] font-semibold text-[#F6F5F2]">Shift Details</span>
+                        <span className="block text-[11px] text-[#A9A7A0]">{shiftHeadline} · {shiftStartLabel}–{shiftEndLabel} WITA</span>
+                      </span>
+                    </span>
+                    <span className="text-[#A9A7A0]">↗</span>
+                  </button>
+                )}
+                {onOpenFloorPlan && isLuckyCatServer(staff?.venue, staff?.division) && (
+                  <button type="button" onClick={onOpenFloorPlan} className="w-full px-4 py-3.5 flex items-center justify-between text-left hover:bg-[#242424] cursor-pointer">
+                    <span className="flex items-center gap-3">
+                      <span className="bg-[#2C2922] p-2 rounded-[9px]"><MapPin className="w-[18px] h-[18px] text-[#D4AF37]" /></span>
+                      <span>
+                        <span className="block text-[13px] font-semibold text-[#F6F5F2]">Denah &amp; Station Saya</span>
+                        <span className="block text-[11px] text-[#A9A7A0]">{myStation?.stationName || 'Lihat penugasan station'}</span>
+                      </span>
+                    </span>
+                    <span className="px-2 py-1 rounded-[8px] bg-[#30291A] text-[#D4AF37] text-[10px] font-bold">{activeFloorLabel || 'Denah'}</span>
+                  </button>
+                )}
+                {onOpenRosterModal && (
+                  <button type="button" onClick={() => onOpenRosterModal(staff?.is_captain ? 'CAPTAIN' : 'MY')} className="w-full px-4 py-3.5 flex items-center justify-between text-left hover:bg-[#242424] cursor-pointer">
+                    <span className="flex items-center gap-3">
+                      <span className="bg-[#2C2922] p-2 rounded-[9px]"><Calendar className="w-[18px] h-[18px] text-[#D4AF37]" /></span>
+                      <span>
+                        <span className="block text-[13px] font-semibold text-[#F6F5F2]">Roster Mingguan &amp; Tukar Shift</span>
+                        <span className="block text-[11px] text-[#A9A7A0]">Lihat jadwal &amp; ajukan tukar shift</span>
+                      </span>
+                    </span>
+                    <span className="text-[#A9A7A0]">↗</span>
+                  </button>
+                )}
+                {onOpenSopModal && (
+                  <button type="button" onClick={onOpenSopModal} className="w-full px-4 py-3.5 flex items-center justify-between text-left hover:bg-[#242424] cursor-pointer">
+                    <span className="flex items-center gap-3">
+                      <span className="bg-[#2C2922] p-2 rounded-[9px]"><BookOpen className="w-[18px] h-[18px] text-[#D4AF37]" /></span>
+                      <span>
+                        <span className="block text-[13px] font-semibold text-[#F6F5F2]">SOP AND RULES</span>
+                        <span className="block text-[11px] text-[#A9A7A0]">SOP divisi &amp; peraturan umum</span>
+                      </span>
+                    </span>
+                    <span className="text-[#A9A7A0]">↗</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'ACTIVITY' && (
+            <div className="space-y-5">
+              <div>
+                <div className="text-[10px] font-semibold tracking-[1.35px] uppercase text-[#A9A7A0]">OPERASIONAL &amp; REKOR</div>
+                <h2 className="text-[28px] font-semibold leading-[34px] tracking-[-0.8px] text-[#F6F5F2] mt-1">Aktivitas</h2>
+              </div>
+              <div className="grid grid-cols-3 gap-[10px]">
+                <button type="button" onClick={handlePointsClick} className="bg-[#1E1E1E] rounded-[14px] p-3 text-left cursor-pointer">
+                  <div className="text-[10px] font-semibold uppercase tracking-[0.9px] text-[#A9A7A0]">Poin</div>
+                  <div className="text-[22px] font-semibold text-[#D4AF37] mt-1 tabular-nums">{pointTotal > 0 ? `+${pointTotal}` : pointTotal}</div>
+                </button>
+                <button type="button" onClick={() => onOpenAttendanceHistory?.('LATE')} className="bg-[#1E1E1E] rounded-[14px] p-3 text-left cursor-pointer">
+                  <div className="text-[10px] font-semibold uppercase tracking-[0.9px] text-[#A9A7A0]">Telat</div>
+                  <div className="text-[22px] font-semibold text-[#F6F5F2] mt-1 tabular-nums">{lateCount}x</div>
+                </button>
+                <button type="button" onClick={() => onOpenAttendanceHistory?.('ABSENT')} className="bg-[#1E1E1E] rounded-[14px] p-3 text-left cursor-pointer">
+                  <div className="text-[10px] font-semibold uppercase tracking-[0.9px] text-[#A9A7A0]">Hadir</div>
+                  <div className="text-[22px] font-semibold text-[#F6F5F2] mt-1 tabular-nums">{workDays}</div>
+                </button>
+              </div>
+              <div className="bg-[#1E1E1E] rounded-[16px] overflow-hidden divide-y divide-[#292929]">
+                <button type="button" onClick={onOpenStaffReportModal} className="w-full px-4 py-3.5 flex items-center justify-between text-left hover:bg-[#242424] cursor-pointer">
+                  <span className="flex items-center gap-3">
+                    <span className="bg-[#2C2922] p-2 rounded-[9px]"><ShieldAlert className="w-[18px] h-[18px] text-[#D4AF37]" /></span>
+                    <span>
+                      <span className="block text-[13px] font-semibold text-[#F6F5F2]">Lapor Integritas &amp; SOP</span>
+                      <span className="block text-[11px] text-[#A9A7A0]">Rahasia &amp; terlindungi</span>
+                    </span>
+                  </span>
+                  <span className="px-2 py-1 rounded-[8px] bg-[#30291A] text-[#D4AF37] text-[10px] font-bold">+Poin</span>
+                </button>
+                <button type="button" onClick={onSelectToilet} className="w-full px-4 py-3.5 flex items-center justify-between text-left hover:bg-[#242424] cursor-pointer">
+                  <span className="flex items-center gap-3">
+                    <span className="bg-[#2C2922] p-2 rounded-[9px]"><QrCode className="w-[18px] h-[18px] text-[#D4AF37]" /></span>
+                    <span>
+                      <span className="block text-[13px] font-semibold text-[#F6F5F2]">Cek Restroom (Scan QR)</span>
+                      <span className="block text-[11px] text-[#A9A7A0]">Laporan kebersihan toilet</span>
+                    </span>
+                  </span>
+                  <span className="text-[#A9A7A0]">↗</span>
+                </button>
+                <button type="button" onClick={onOpenOvertimeModal} className="w-full px-4 py-3.5 flex items-center justify-between text-left hover:bg-[#242424] cursor-pointer">
+                  <span className="flex items-center gap-3">
+                    <span className="bg-[#2C2922] p-2 rounded-[9px]"><Clock className="w-[18px] h-[18px] text-[#D4AF37]" /></span>
+                    <span>
+                      <span className="block text-[13px] font-semibold text-[#F6F5F2]">{activeOvertime ? 'Lembur Sedang Berjalan' : 'Pengajuan Lembur'}</span>
+                      <span className="block text-[11px] text-[#A9A7A0]">Mulai/selesai &amp; lembur susulan</span>
+                    </span>
+                  </span>
+                  <span className="text-[#A9A7A0]">↗</span>
+                </button>
+                <button type="button" onClick={onOpenAnnouncements} className="w-full px-4 py-3.5 flex items-center justify-between text-left hover:bg-[#242424] cursor-pointer">
+                  <span className="flex items-center gap-3">
+                    <span className="bg-[#2C2922] p-2 rounded-[9px]"><Megaphone className="w-[18px] h-[18px] text-[#D4AF37]" /></span>
+                    <span>
+                      <span className="block text-[13px] font-semibold text-[#F6F5F2]">Pengumuman</span>
+                      <span className="block text-[11px] text-[#A9A7A0]">{latestAnnouncementTitle}</span>
+                    </span>
+                  </span>
+                  <span className="text-[#A9A7A0]">↗</span>
+                </button>
+                {onOpenStaffQuizModal && String(staff?.venue || '').toLowerCase().includes('lucky') && (
+                  <button type="button" onClick={onOpenStaffQuizModal} className="w-full px-4 py-3.5 flex items-center justify-between text-left hover:bg-[#242424] cursor-pointer">
+                    <span className="flex items-center gap-3">
+                      <span className="bg-[#2C2922] p-2 rounded-[9px]"><BookOpen className="w-[18px] h-[18px] text-[#D4AF37]" /></span>
+                      <span className="block text-[13px] font-semibold text-[#F6F5F2]">Kuis Mingguan</span>
+                    </span>
+                    <span className="px-2 py-1 rounded-[8px] bg-[#30291A] text-[#D4AF37] text-[10px] font-bold">Wajib</span>
+                  </button>
+                )}
+                {onOpenKudosModal && (
+                  <button type="button" onClick={onOpenKudosModal} className="w-full px-4 py-3.5 flex items-center justify-between text-left hover:bg-[#242424] cursor-pointer">
+                    <span className="flex items-center gap-3">
+                      <span className="bg-[#2C2922] p-2 rounded-[9px]"><Star className="w-[18px] h-[18px] text-[#D4AF37]" /></span>
+                      <span className="block text-[13px] font-semibold text-[#F6F5F2]">Apresiasi Tim</span>
+                    </span>
+                    <span className="text-[#A9A7A0]">↗</span>
+                  </button>
+                )}
+                {onOpenSuggestionModal && (
+                  <button type="button" onClick={onOpenSuggestionModal} className="w-full px-4 py-3.5 flex items-center justify-between text-left hover:bg-[#242424] cursor-pointer">
+                    <span className="flex items-center gap-3">
+                      <span className="bg-[#2C2922] p-2 rounded-[9px]"><Lightbulb className="w-[18px] h-[18px] text-[#D4AF37]" /></span>
+                      <span className="block text-[13px] font-semibold text-[#F6F5F2]">Saran, Masukan &amp; Ide</span>
+                    </span>
+                    <span className="px-2 py-1 rounded-[8px] bg-[#30291A] text-[#D4AF37] text-[10px] font-bold">+Poin</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'PROFILE' && (
+            <div className="space-y-5">
+              <div>
+                <div className="text-[10px] font-semibold tracking-[1.35px] uppercase text-[#A9A7A0]">AKUN &amp; PENGATURAN</div>
+                <h2 className="text-[28px] font-semibold leading-[34px] tracking-[-0.8px] text-[#F6F5F2] mt-1">Profil Saya</h2>
+              </div>
+              <div className="bg-[#1E1E1E] rounded-[16px] p-4 flex items-center gap-3.5">
+                <div className="w-12 h-12 rounded-full bg-[#30291A] text-[#D4AF37] font-bold text-base flex items-center justify-center shrink-0">
+                  {String(staff?.name || '?').slice(0, 2).toUpperCase()}
+                </div>
+                <div className="min-w-0">
+                  <div className="text-[16px] font-semibold text-[#F6F5F2] truncate">{staff?.name}</div>
+                  <div className="text-[12px] text-[#A9A7A0] truncate">{staff?.venue} · {staff?.division || staff?.role}</div>
+                </div>
+              </div>
+              <div className="bg-[#1E1E1E] rounded-[16px] overflow-hidden divide-y divide-[#292929]">
+                <button type="button" onClick={toggleLite} className="w-full px-4 py-3.5 flex items-center justify-between text-left hover:bg-[#242424] cursor-pointer">
+                  <span className="flex items-center gap-3">
+                    <span className="bg-[#2C2922] p-2 rounded-[9px]"><Zap className="w-[18px] h-[18px] text-[#D4AF37]" /></span>
+                    <span className="text-[13px] font-semibold text-[#F6F5F2]">Mode Lite</span>
+                  </span>
+                  <span className={`px-2 py-1 rounded-[8px] text-[10px] font-bold ${liteMode ? 'bg-[#D4AF37] text-[#121212]' : 'bg-[#292929] text-[#A9A7A0]'}`}>
+                    {liteMode ? 'ON' : 'OFF'}
+                  </span>
+                </button>
+                <button type="button" onClick={() => setShowTour(true)} className="w-full px-4 py-3.5 flex items-center justify-between text-left hover:bg-[#242424] cursor-pointer">
+                  <span className="flex items-center gap-3">
+                    <span className="bg-[#2C2922] p-2 rounded-[9px]"><HelpCircle className="w-[18px] h-[18px] text-[#D4AF37]" /></span>
+                    <span className="text-[13px] font-semibold text-[#F6F5F2]">Panduan Portal</span>
+                  </span>
+                  <span className="text-[#A9A7A0]">↗</span>
+                </button>
+                <button type="button" onClick={onLogout} className="w-full px-4 py-3.5 flex items-center justify-between text-left hover:bg-rose-500/10 cursor-pointer">
+                  <span className="flex items-center gap-3">
+                    <span className="bg-[#2E1D1D] p-2 rounded-[9px]"><LogOut className="w-[18px] h-[18px] text-rose-400" /></span>
+                    <span className="text-[13px] font-semibold text-rose-300">Keluar</span>
+                  </span>
+                  <span className="text-[#A9A7A0]">→</span>
+                </button>
+              </div>
+            </div>
+          )}
+        </main>
+      </div>
+
+      <nav className="fixed bottom-0 inset-x-0 z-40 bg-[#171717] border-t border-[#292929] min-h-[84px] px-3 pt-2 pb-[max(12px,env(safe-area-inset-bottom))]">
+        <div className="max-w-md lg:max-w-[980px] mx-auto flex items-center">
+          {navItems.map((item) => {
+            const active = activeTab === item.key;
+            return (
+              <button
+                key={item.key}
+                type="button"
+                onClick={() => {
+                  setActiveTab(item.key);
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                className="flex-1 min-h-[62px] flex flex-col items-center justify-center gap-1 cursor-pointer"
+              >
+                <span className={`relative px-[13px] py-[6px] rounded-[12px] flex items-center justify-center ${active ? 'bg-[#312A1B]' : ''}`}>
+                  {React.createElement(item.Icon, {
+                    className: `w-[20px] h-[20px] ${active ? 'text-[#D4AF37]' : 'text-[#A9A7A0]'}`
+                  })}
+                  {item.badge && <span className="absolute top-1 right-2 w-2 h-2 rounded-full bg-[#D4AF37]" />}
+                </span>
+                <span className={`text-[11px] leading-[14px] ${active ? 'font-semibold text-[#D4AF37]' : 'font-medium text-[#A9A7A0]'}`}>
+                  {item.label}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+
+      {showTour && (
+        <StaffOnboardingTour staffId={staff?.id} onFinish={() => setShowTour(false)} />
+      )}
+    </div>
+  );
+}

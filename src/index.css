@@ -355,3 +355,13 @@ body.jplc-lite-mode .animate-fade-in {
 body.jplc-lite-mode [class*="bg-black/"][class*="backdrop-blur"] {
   background-color: rgba(0, 0, 0, 0.88) !important;
 }
+
+body.figma-dark-portal {
+  background-color: #121212 !important;
+  color: #F6F5F2 !important;
+}
+body.figma-dark-portal #root > div > header,
+body.figma-dark-portal #root > div > div.no-print,
+body.figma-dark-portal #root > div > footer {
+  display: none !important;
+}

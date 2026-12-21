@@ -2,6 +2,7 @@ import React, { useState, useEffect, Suspense } from 'react';
 import { lazyWithRetry } from '../../utils/lazyWithRetry';
 import KioskLoginScreen from './KioskLoginScreen';
 import KioskPortalScreen from './KioskPortalScreen';
+import KioskPortalFigmaV2, { isTestThemeStaff } from './KioskPortalFigmaV2';
 import KioskActionScreen from './KioskActionScreen';
 import KioskCameraModal from './KioskCameraModal';
 import StaffPortalLoader from '../Common/StaffPortalLoader';
@@ -244,6 +245,14 @@ export default function StaffView({
   }, []);
 
   useEffect(() => {
+    const useFigmaDark = step === 'PORTAL' && portalMode === 'ABSENSI' && isTestThemeStaff(loggedInStaff);
+    document.body.classList.toggle('figma-dark-portal', useFigmaDark);
+    return () => {
+      document.body.classList.remove('figma-dark-portal');
+    };
+  }, [step, portalMode, loggedInStaff]);
+
+  useEffect(() => {
     if (loggedInStaff) {
       loadStaffNotifications(loggedInStaff);
     }
@@ -458,6 +467,7 @@ export default function StaffView({
       {step === 'PORTAL' && loggedInStaff && (
         <div className="w-full">
           {/* Isolated Top Segmented Switcher */}
+          {!isTestThemeStaff(loggedInStaff) && (
           <div className="sticky top-16 z-30 py-2.5 px-3 flex justify-center bg-[#F5F4F0]/90 backdrop-blur-md border-b border-[#E7E5DE]">
             <div className="inline-flex items-center p-1 rounded-full bg-[#EAE8E1] border border-[#DFDDD4]">
               <button
@@ -496,6 +506,7 @@ export default function StaffView({
               </button>
             </div>
           </div>
+          )}
 
           {portalMode === 'MOMENTS' ? (
             <Suspense fallback={<StaffPortalLoader label="Memuat Portalgram..." />}>
@@ -508,6 +519,52 @@ export default function StaffView({
                 onVisitProfile={(id) => setVisitedProfileId(id)}
               />
             </Suspense>
+          ) : isTestThemeStaff(loggedInStaff) ? (
+            <KioskPortalFigmaV2
+              staff={loggedInStaff}
+              activeShift={activeShift}
+              hasApprovedEarlyLeaveToday={hasApprovedEarlyLeaveToday}
+              onSelectToilet={() => setToiletScannerOpen(true)}
+              onOpenLeaderboard={onOpenLeaderboard}
+              onOpenStaffLeaveModal={() => {
+                setLeaveModalInitialCategory(null);
+                setLeaveModalOpen(true);
+              }}
+              onOpenRosterModal={(initTab = 'MY') => {
+                setRosterModalInitialTab(initTab);
+                setRosterModalOpen(true);
+              }}
+              onOpenFloorPlan={() => setFloorPlanModalOpen(true)}
+              onOpenShiftDetails={() => setShiftDetailsOpen(true)}
+              onOpenSopModal={() => setSopModalOpen(true)}
+              myStation={myStation}
+              onTriggerCamera={handleTriggerCamera}
+              onLogout={handleResetToLogin}
+              leaveUpdateCount={leaveUpdateCount}
+              announcements={announcements}
+              unreadAnnouncementsCount={unreadAnnouncementsCount}
+              onOpenAnnouncements={() => {
+                setAnnouncementInitialView('LIST');
+                setAnnouncementModalOpen(true);
+              }}
+              pointTotal={staffPointTotal}
+              pendingPointsCount={pendingPoints.length}
+              onOpenPointHistory={() => setPointHistoryModalOpen(true)}
+              onOpenPendingPoints={() => setPointNoticeModalOpen(true)}
+              onOpenAttendanceHistory={(tab) => {
+                setAttendanceHistoryInitialTab(tab || 'LATE');
+                setAttendanceHistoryModalOpen(true);
+              }}
+              onOpenStaffReportModal={() => setStaffReportModalOpen(true)}
+              onOpenStaffQuizModal={() => setStaffQuizModalOpen(true)}
+              activeOvertime={activeOvertime}
+              onOpenOvertimeModal={() => setOvertimeModalOpen(true)}
+              onOpenKudosModal={() => {
+                setKudosTargetStaff(null);
+                setKudosModalOpen(true);
+              }}
+              onOpenSuggestionModal={() => setSuggestionModalOpen(true)}
+            />
           ) : (
             <KioskPortalScreen
           staff={loggedInStaff}
