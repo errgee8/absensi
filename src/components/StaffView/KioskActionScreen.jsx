@@ -12,6 +12,8 @@ export default function KioskActionScreen({
   onOpenEarlyDeparture
 }) {
   const isCheckedIn = Boolean(activeShift);
+  const activeBlock = staff?.activeBlock || null;
+  const isAttendanceBlocked = Boolean(activeBlock?.message);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [breakSeconds, setBreakSeconds] = useState(0);
 
@@ -265,19 +267,21 @@ export default function KioskActionScreen({
                   )}
                   <button
                     type="button"
-                    disabled={checkoutLock.locked}
-                    onClick={() => !checkoutLock.locked && onTriggerCamera('checkout')}
+                    disabled={checkoutLock.locked || isAttendanceBlocked}
+                    onClick={() => !checkoutLock.locked && !isAttendanceBlocked && onTriggerCamera('checkout')}
                     className={`w-full py-5 px-6 font-black text-lg rounded-2xl transition flex items-center justify-center space-x-3 ${
-                      checkoutLock.locked
+                      checkoutLock.locked || isAttendanceBlocked
                         ? 'bg-slate-800/80 text-slate-400 border border-slate-700 cursor-not-allowed'
                         : 'bg-rose-600 hover:bg-rose-500 text-white shadow-xl shadow-rose-600/35 active:scale-[0.98] cursor-pointer'
                     }`}
                   >
-                    {checkoutLock.locked ? (
+                    {checkoutLock.locked || isAttendanceBlocked ? (
                       <>
                         <Lock className="w-6 h-6 stroke-[2.5]" />
                         <span className="tracking-wide text-sm sm:text-base">
-                          CHECK-OUT TERKUNCI ({checkoutLock.unlockTimeStr ? `BUKA ${checkoutLock.unlockTimeStr}` : 'SAAT JAM PULANG'})
+                          {isAttendanceBlocked
+                            ? 'CHECK-OUT DIBLOKIR MANAGEMENT'
+                            : `CHECK-OUT TERKUNCI (${checkoutLock.unlockTimeStr ? `BUKA ${checkoutLock.unlockTimeStr}` : 'SAAT JAM PULANG'})`}
                         </span>
                       </>
                     ) : (
@@ -339,18 +343,29 @@ export default function KioskActionScreen({
           ) : (
             /* STATE 3: HAVEN'T CHECKED IN -> ONLY 1 BUTTON: CHECK IN */
             <div className="space-y-3">
+              {isAttendanceBlocked && (
+                <div className="p-3.5 bg-rose-500/15 border border-rose-500/40 rounded-xl text-xs text-rose-200 font-semibold leading-relaxed">
+                  ⛔ {activeBlock.message}
+                </div>
+              )}
               <button
+                disabled={isAttendanceBlocked}
                 onClick={() => {
+                  if (isAttendanceBlocked) return;
                   if (isManagement) {
                     onTriggerCamera('checkin', selectedShift);
                   } else {
                     setConfirmModalOpen(true);
                   }
                 }}
-                className="w-full py-5 px-6 bg-emerald-600 hover:bg-emerald-500 text-white font-black text-lg rounded-2xl shadow-xl shadow-emerald-600/35 active:scale-[0.98] transition flex items-center justify-center space-x-3 cursor-pointer"
+                className={`w-full py-5 px-6 font-black text-lg rounded-2xl transition flex items-center justify-center space-x-3 ${
+                  isAttendanceBlocked
+                    ? 'bg-slate-800 text-slate-400 border border-slate-700 cursor-not-allowed'
+                    : 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-xl shadow-emerald-600/35 active:scale-[0.98] cursor-pointer'
+                }`}
               >
-                <Camera className="w-6 h-6 stroke-[2.5]" />
-                <span className="tracking-wide">AMBIL FOTO & CHECK-IN</span>
+                {isAttendanceBlocked ? <Lock className="w-6 h-6 stroke-[2.5]" /> : <Camera className="w-6 h-6 stroke-[2.5]" />}
+                <span className="tracking-wide">{isAttendanceBlocked ? 'CHECK-IN DIBLOKIR MANAGEMENT' : 'AMBIL FOTO & CHECK-IN'}</span>
               </button>
 
               <div className="p-3.5 bg-emerald-500/10 border border-emerald-500/30 rounded-xl text-xs text-emerald-200 font-medium flex items-start space-x-2.5">

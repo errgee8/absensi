@@ -2013,6 +2013,35 @@ export async function getManagerAuditLogs(limit = 200) {
   return data.logs || [];
 }
 
+export async function getAdminStaffBlocks() {
+  const res = await fetchWithTimeout(`${API_BASE}/admin/staff-blocks`);
+  const data = await res.json();
+  if (!res.ok) return {};
+  return data.blocks || {};
+}
+
+export async function setStaffBlock(payload) {
+  const res = await fetchWithTimeout(`${API_BASE}/admin/staff-blocks`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Gagal memblokir staf');
+  emitDataMutated('STAFF', { action: 'block', staffId: payload?.staffId });
+  return data;
+}
+
+export async function removeStaffBlock(staffId) {
+  const res = await fetchWithTimeout(`${API_BASE}/admin/staff-blocks/${encodeURIComponent(staffId)}`, {
+    method: 'DELETE'
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Gagal membuka blokir staf');
+  emitDataMutated('STAFF', { action: 'unblock', staffId });
+  return data;
+}
+
 export async function getManagerAlertsSummary() {
   const res = await fetchWithTimeout(`${API_BASE}/manager/alerts/summary`);
   const data = await res.json();

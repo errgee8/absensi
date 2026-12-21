@@ -63,7 +63,8 @@ export const APP_SETTINGS_KEYS = {
   TEAM_MOMENTS_POSTS: 'team_moments_posts',
   TEAM_MOMENTS_STORIES: 'team_moments_stories',
   BREAK_AUTH_SETTINGS: 'break_auth_settings',
-  BREAK_AUTH_NONCES: 'break_auth_nonces'
+  BREAK_AUTH_NONCES: 'break_auth_nonces',
+  STAFF_BLOCKS: 'staff_blocks'
 };
 
 export function getCanonicalSettingKey(key) {

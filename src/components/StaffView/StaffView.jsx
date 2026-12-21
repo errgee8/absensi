@@ -96,6 +96,7 @@ export default function StaffView({
   const [overtimeModalOpen, setOvertimeModalOpen] = useState(false);
   const [activeOvertime, setActiveOvertime] = useState(null);
   const [suggestionModalOpen, setSuggestionModalOpen] = useState(false);
+  const [blockWarningModal, setBlockWarningModal] = useState(null);
 
   // Live Presence Heartbeat for active logged-in staff (direct WebSocket via Supabase Presence)
   useEffect(() => {
@@ -318,6 +319,11 @@ export default function StaffView({
 
       setLoggedInStaff(data.staff);
       setActiveShift(data.activeShift);
+      if (data.staff?.activeBlock?.message) {
+        setBlockWarningModal(data.staff.activeBlock);
+      } else {
+        setBlockWarningModal(null);
+      }
       try {
         sessionStorage.setItem('staff_pin', pinToVerify);
       } catch {}
@@ -738,6 +744,28 @@ export default function StaffView({
           initialView={selectedPublicAnnouncement ? 'DETAIL' : 'LIST'}
           isPublicView={true}
         />
+      )}
+
+      {/* Staff Attendance Block Warning Modal */}
+      {blockWarningModal && (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-fade-in">
+          <div className="bg-white border-2 border-rose-300 rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4 text-center">
+            <div className="w-14 h-14 rounded-2xl bg-rose-100 text-rose-600 mx-auto flex items-center justify-center text-2xl font-black">
+              ⛔
+            </div>
+            <h3 className="text-lg font-black text-rose-900">Akses Absen Diblokir</h3>
+            <p className="text-xs sm:text-sm text-[#3F3F3A] font-semibold leading-relaxed bg-rose-50 border border-rose-200 rounded-2xl p-4 text-left">
+              {blockWarningModal.message}
+            </p>
+            <button
+              type="button"
+              onClick={() => setBlockWarningModal(null)}
+              className="w-full py-3 rounded-xl bg-[#18181B] hover:bg-[#27272A] text-white text-xs sm:text-sm font-black cursor-pointer transition"
+            >
+              Mengerti, Lanjutkan ke Portal
+            </button>
+          </div>
+        </div>
       )}
 
       {/* Violation Point Detail & Acknowledge Modal (Opened when staff clicks notification badge) */}

@@ -1956,6 +1956,12 @@ router.post('/staff/verify-pin', async (req, res) => {
   const isStaffCaptain = captainsList.includes(String(staff.id)) ||
     (staff.uuid && captainsList.includes(String(staff.uuid))) ||
     (staff.legacy_code && captainsList.includes(String(staff.legacy_code)));
+  const staffBlocksMap = await readStaffBlocks().catch(() => ({}));
+  const activeBlockObj = getActiveBlockForStaff(staff, staffBlocksMap, currentOpDate);
+  const activeBlock = activeBlockObj ? {
+    ...activeBlockObj,
+    message: formatBlockWarningMessage(activeBlockObj)
+  } : null;
 
   const staffPayload = {
     id: staff.id,
@@ -1987,6 +1993,7 @@ router.post('/staff/verify-pin', async (req, res) => {
     streak: isVip ? 888 : staffStreak,
     longestStreak: isVip ? 888 : staffStreak,
     bio: staffBio,
+    activeBlock,
     monthlyStats,
     directMessages: staffDirectMessages
   };
@@ -3004,6 +3011,17 @@ router.post('/checkin', async (req, res) => {
   if (!staff) return res.status(404).json({ error: 'Karyawan tidak ditemukan.' });
   if (!staff.is_active) return res.status(403).json({ error: 'Akun dinonaktifkan. Hubungi Manajer / HR.' });
   if (pin && staff.pin && staff.pin !== pin.trim()) return res.status(401).json({ error: 'PIN Rahasia salah.' });
+  {
+    const blocksMap = await readStaffBlocks().catch(() => ({}));
+    const activeBlock = getActiveBlockForStaff(staff, blocksMap, getOperationalDateYMD(new Date()));
+    if (activeBlock) {
+      return res.status(403).json({
+        error: formatBlockWarningMessage(activeBlock),
+        blocked: true,
+        block: activeBlock
+      });
+    }
+  }
 
   // Auto-close any forgotten previous-day shifts that passed 07:00 WITA cutoff
   if (isSupabaseConfigured) {
@@ -4062,6 +4080,17 @@ router.post('/checkout', async (req, res) => {
   }
   if (!staff) {
     staff = db.prepare('SELECT * FROM staff WHERE id = ?').get(staffId);
+  }
+  if (staff) {
+    const blocksMap = await readStaffBlocks().catch(() => ({}));
+    const activeBlock = getActiveBlockForStaff(staff, blocksMap, getOperationalDateYMD(new Date()));
+    if (activeBlock) {
+      return res.status(403).json({
+        error: formatBlockWarningMessage(activeBlock),
+        blocked: true,
+        block: activeBlock
+      });
+    }
   }
 
   let shift = null;
@@ -12552,6 +12581,146 @@ router.get('/manager/alerts/summary', requireManager, async (req, res) => {
     res.json({ overdueBreaks, pendingFloorPlanCount, checkedAt: new Date(nowMs).toISOString() });
   } catch (err) {
     res.status(500).json({ error: 'Gagal memuat ringkasan peringatan: ' + err.message });
+  }
+});
+
+async function readStaffBlocks() {
+  let raw = null;
+  if (isSupabaseConfigured) {
+    try { raw = await cloudDb.getSetting(APP_SETTINGS_KEYS.STAFF_BLOCKS); } catch {}
+  }
+  if (!raw) {
+    try { raw = getSetting(APP_SETTINGS_KEYS.STAFF_BLOCKS); } catch {}
+  }
+  if (!raw) return {};
+  try {
+    const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+async function saveStaffBlocks(blocksMap) {
+  const clean = blocksMap && typeof blocksMap === 'object' && !Array.isArray(blocksMap) ? blocksMap : {};
+  try { setSetting(APP_SETTINGS_KEYS.STAFF_BLOCKS, clean); } catch {}
+  if (isSupabaseConfigured) {
+    try {
+      await cloudDb.saveSetting(APP_SETTINGS_KEYS.STAFF_BLOCKS, clean, 'Daftar blokir absen masuk/keluar sementara staf');
+    } catch {}
+  }
+}
+
+function formatBlockDateId(ymd) {
+  const m = String(ymd || '').trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return String(ymd || '-');
+  return `${m[3]}/${m[2]}/${m[1]}`;
+}
+
+function formatBlockWarningMessage(block) {
+  const startLabel = formatBlockDateId(block?.startDate);
+  const endLabel = formatBlockDateId(block?.endDate);
+  return `halo! akun km sedang diblokir oleh pihak management, mulai dari tanggal ${startLabel} hingga tanggal ${endLabel}, kamu tetap bisa menggunakan fungsi lain di dalam aplikasi kecuali absen masuk dan keluar. Silahkan hubungi management jika ada pertanyaan lebih lanjut, terimakasih!`;
+}
+
+function getActiveBlockForStaff(staff, blocksMap, dateYmd) {
+  if (!staff || !blocksMap || typeof blocksMap !== 'object') return null;
+  const targetDate = String(dateYmd || getOperationalDateYMD(new Date())).slice(0, 10);
+  const keys = [staff.id, staff.uuid, staff.legacy_code].filter(Boolean).map(String);
+  for (const k of keys) {
+    const b = blocksMap[k];
+    if (!b || !b.startDate || !b.endDate) continue;
+    const s = String(b.startDate).slice(0, 10);
+    const e = String(b.endDate).slice(0, 10);
+    if (s <= targetDate && targetDate <= e) {
+      return { ...b, startDate: s, endDate: e };
+    }
+  }
+  return null;
+}
+
+router.get('/admin/staff-blocks', requireManager, async (_req, res) => {
+  try {
+    const blocks = await readStaffBlocks();
+    res.json({ blocks });
+  } catch (err) {
+    res.status(500).json({ error: 'Gagal memuat daftar blokir staf: ' + err.message });
+  }
+});
+
+router.post('/admin/staff-blocks', requireManager, async (req, res) => {
+  try {
+    const { staffId, staffUuid, staffName, startDate, endDate, reason } = req.body || {};
+    const primaryId = String(staffId || '').trim();
+    const sDate = String(startDate || '').trim().slice(0, 10);
+    const eDate = String(endDate || '').trim().slice(0, 10);
+    if (!primaryId) return res.status(400).json({ error: 'staffId wajib diisi.' });
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(sDate) || !/^\d{4}-\d{2}-\d{2}$/.test(eDate)) {
+      return res.status(400).json({ error: 'Format tanggal wajib YYYY-MM-DD.' });
+    }
+    if (eDate < sDate) {
+      return res.status(400).json({ error: 'Tanggal selesai tidak boleh lebih awal dari tanggal mulai.' });
+    }
+
+    const blocks = await readStaffBlocks();
+    const actor = req.headers['x-manager-name'] || 'Manager';
+    const entry = {
+      staffId: primaryId,
+      staffUuid: staffUuid ? String(staffUuid).trim() : null,
+      staffName: String(staffName || primaryId).trim(),
+      startDate: sDate,
+      endDate: eDate,
+      reason: String(reason || '').trim(),
+      blockedBy: String(actor),
+      blockedAt: new Date().toISOString()
+    };
+
+    blocks[primaryId] = entry;
+    if (entry.staffUuid && entry.staffUuid !== primaryId) {
+      blocks[entry.staffUuid] = entry;
+    }
+
+    await saveStaffBlocks(blocks);
+    await recordAuditLog({
+      actor: String(actor),
+      role: 'MANAGER',
+      action: 'STAFF_BLOCK',
+      target: entry.staffName,
+      detail: `Blokir absen masuk & keluar ${formatBlockDateId(sDate)} s/d ${formatBlockDateId(eDate)}${entry.reason ? ` (${entry.reason})` : ''}`
+    }).catch(() => {});
+
+    try { broadcastEvent('STAFF_BLOCK_UPDATE', { staffId: primaryId }); } catch {}
+    res.json({ success: true, block: entry, message: formatBlockWarningMessage(entry) });
+  } catch (err) {
+    res.status(500).json({ error: 'Gagal memblokir staf: ' + err.message });
+  }
+});
+
+router.delete('/admin/staff-blocks/:staffId', requireManager, async (req, res) => {
+  try {
+    const targetId = String(req.params.staffId || '').trim();
+    if (!targetId) return res.status(400).json({ error: 'staffId wajib diisi.' });
+    const blocks = await readStaffBlocks();
+    const existing = blocks[targetId] || Object.values(blocks).find((b) => b && (b.staffId === targetId || b.staffUuid === targetId));
+    const keysToRemove = new Set([targetId]);
+    if (existing?.staffId) keysToRemove.add(String(existing.staffId));
+    if (existing?.staffUuid) keysToRemove.add(String(existing.staffUuid));
+    keysToRemove.forEach((k) => delete blocks[k]);
+
+    await saveStaffBlocks(blocks);
+    const actor = req.headers['x-manager-name'] || 'Manager';
+    await recordAuditLog({
+      actor: String(actor),
+      role: 'MANAGER',
+      action: 'STAFF_UNBLOCK',
+      target: existing?.staffName || targetId,
+      detail: 'Membuka blokir absen masuk & keluar staf.'
+    }).catch(() => {});
+
+    try { broadcastEvent('STAFF_BLOCK_UPDATE', { staffId: targetId }); } catch {}
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: 'Gagal membuka blokir staf: ' + err.message });
   }
 });
 

@@ -527,7 +527,14 @@ export default function KioskPortalScreen({
     }
   };
 
+  const activeBlock = staff?.activeBlock || null;
+  const isAttendanceBlocked = Boolean(activeBlock?.message);
+
   const handleClickCheckIn = () => {
+    if (isAttendanceBlocked) {
+      setToastMessage(activeBlock.message);
+      return;
+    }
     if (activeShift) {
       setToastMessage('Kamu sudah absen masuk untuk shift ini.');
       return;
@@ -634,6 +641,10 @@ export default function KioskPortalScreen({
   };
 
   const handleClickCheckOut = () => {
+    if (isAttendanceBlocked) {
+      setToastMessage(activeBlock.message);
+      return;
+    }
     if (!activeShift) {
       setToastMessage('Kamu belum absen masuk.');
       return;
@@ -1065,14 +1076,19 @@ export default function KioskPortalScreen({
           </div>
 
           <div className="space-y-2">
+            {isAttendanceBlocked && (
+              <div className="p-3 rounded-xl bg-rose-50 border border-rose-300 text-[11px] font-semibold text-rose-900 leading-relaxed">
+                ⛔ {activeBlock.message}
+              </div>
+            )}
             {/* Absen Masuk */}
             <button
               type="button"
               data-tour="absen"
               onClick={handleClickCheckIn}
-              disabled={Boolean(activeShift)}
+              disabled={Boolean(activeShift) || isAttendanceBlocked}
               className={`w-full px-4 py-3.5 rounded-xl flex items-center justify-between text-xs font-semibold transition ${
-                activeShift
+                activeShift || isAttendanceBlocked
                   ? 'bg-[#FAF9F6] text-[#6B6B64] border border-[#E7E5DE] cursor-not-allowed'
                   : 'force-white-text bg-gradient-to-b from-[#1F2937] to-[#111827] hover:from-[#273446] hover:to-[#161F2E] !text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_6px_18px_-4px_rgba(17,24,39,0.35)] active:scale-[0.98] cursor-pointer'
               }`}
@@ -1080,10 +1096,14 @@ export default function KioskPortalScreen({
               <span className="flex items-center gap-2.5">
                 <LogIn className="w-4 h-4 shrink-0" />
                 <span className="text-sm">
-                  {activeShift ? 'Sudah Absen Masuk' : 'Absen Masuk Sekarang'}
+                  {isAttendanceBlocked
+                    ? 'Absen Masuk Diblokir'
+                    : activeShift
+                    ? 'Sudah Absen Masuk'
+                    : 'Absen Masuk Sekarang'}
                 </span>
               </span>
-              {!activeShift && (
+              {!activeShift && !isAttendanceBlocked && (
                 <span className="px-2.5 py-1 rounded-lg bg-white/15 !text-white text-[11px] font-medium shrink-0">
                   Foto Selfie →
                 </span>
@@ -1126,15 +1146,16 @@ export default function KioskPortalScreen({
             <button
               type="button"
               onClick={handleClickCheckOut}
+              disabled={isAttendanceBlocked}
               style={
-                !activeShift
+                !activeShift || isAttendanceBlocked
                   ? { backgroundColor: '#FAF9F6', borderColor: '#EFECE4', color: '#A1A1AA' }
                   : checkoutLock.locked
                   ? { backgroundColor: '#FAF9F6', borderColor: '#DFDDD4', color: '#52524B' }
                   : { backgroundColor: '#E11D48', borderColor: '#E11D48', color: '#FFFFFF' }
               }
               className={`w-full px-4 py-2.5 rounded-xl flex items-center justify-between text-xs font-semibold transition border ${
-                !activeShift
+                !activeShift || isAttendanceBlocked
                   ? 'cursor-not-allowed'
                   : checkoutLock.locked
                   ? 'cursor-not-allowed'
@@ -1142,12 +1163,14 @@ export default function KioskPortalScreen({
               }`}
             >
               <span className="flex items-center gap-2.5 min-w-0">
-                {checkoutLock.locked || !activeShift ? (
+                {checkoutLock.locked || !activeShift || isAttendanceBlocked ? (
                   <Lock className="w-4 h-4 shrink-0 text-[#71716A]" />
                 ) : (
                   <LogOut className="w-4 h-4 shrink-0" />
                 )}
-                <span className="text-xs sm:text-sm truncate">Absen Pulang (Check-Out)</span>
+                <span className="text-xs sm:text-sm truncate">
+                  {isAttendanceBlocked ? 'Absen Pulang Diblokir' : 'Absen Pulang (Check-Out)'}
+                </span>
               </span>
               <span className="text-xs shrink-0 font-semibold">
                 {!activeShift

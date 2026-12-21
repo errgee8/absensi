@@ -16,6 +16,8 @@ const ACTION_BADGES = {
   ROSTER_EDIT: { label: 'Edit Roster', cls: 'bg-violet-100 text-violet-900 border-violet-300' },
   ROSTER_APPROVE: { label: 'ACC Roster', cls: 'bg-emerald-100 text-emerald-900 border-emerald-300' },
   STAFF_UPDATE: { label: 'Update Staf', cls: 'bg-slate-100 text-slate-800 border-slate-300' },
+  STAFF_BLOCK: { label: 'Blokir Absen', cls: 'bg-rose-100 text-rose-900 border-rose-300' },
+  STAFF_UNBLOCK: { label: 'Buka Blokir', cls: 'bg-emerald-100 text-emerald-900 border-emerald-300' },
   OVERTIME_REVIEW: { label: 'Review Lembur', cls: 'bg-amber-100 text-amber-900 border-amber-300' },
   LATE_REVIEW: { label: 'Review Telat', cls: 'bg-sky-100 text-sky-900 border-sky-300' }
 };
@@ -105,6 +107,8 @@ export default function ManagerAuditLogsTab({ isActive = true }) {
             <option value="OVERTIME_REVIEW">Review Lembur</option>
             <option value="LATE_REVIEW">Review Telat</option>
             <option value="STAFF_UPDATE">Update Staf</option>
+            <option value="STAFF_BLOCK">Blokir Absen</option>
+            <option value="STAFF_UNBLOCK">Buka Blokir</option>
             <option value="FLOOR_PLAN_APPROVE">ACC Denah</option>
             <option value="FLOOR_PLAN_OVERRIDE">Override Denah</option>
             <option value="FLOOR_PLAN_DEFAULT">Preset/Default Denah</option>

@@ -16,7 +16,8 @@ import {
   Power,
   RefreshCw,
   Save,
-  Pencil
+  Pencil,
+  Ban
 } from 'lucide-react';
 import {
   getAdminStaffList,
@@ -28,8 +29,12 @@ import {
   resetStaffPin,
   toggleStaffStatus,
   deleteStaff,
-  updateStaffAssignmentApi
+  updateStaffAssignmentApi,
+  getAdminStaffBlocks,
+  setStaffBlock,
+  removeStaffBlock
 } from '../../utils/api';
+import { getOperationalDateYMD } from '../../utils/time';
 import { getSignedPointValue } from '../../utils/pointsHelper';
 import { isShiftUnexcusedLate } from '../../utils/staffMetrics';
 import { subscribeDataMutated } from '../../utils/dataSync';
@@ -59,6 +64,7 @@ export default function UnifiedStaffHub({
   const [captainIds, setCaptainIds] = useState([]);
   const [biodataMap, setBiodataMap] = useState({});
   const [pointsList, setPointsList] = useState([]);
+  const [blocksMap, setBlocksMap] = useState({});
   const [loading, setLoading] = useState(true);
 
   const [search, setSearch] = useState('');
@@ -74,6 +80,10 @@ export default function UnifiedStaffHub({
   const [editDivision, setEditDivision] = useState('');
   const [editRole, setEditRole] = useState('Staff');
   const [newPinInput, setNewPinInput] = useState('');
+  const todayOpYmd = useMemo(() => getOperationalDateYMD(), []);
+  const [blockStart, setBlockStart] = useState(() => getOperationalDateYMD());
+  const [blockEnd, setBlockEnd] = useState(() => getOperationalDateYMD());
+  const [blockReason, setBlockReason] = useState('');
 
   const [showAddModal, setShowAddModal] = useState(false);
   const [addForm, setAddForm] = useState({ name: '', venue: 'LuckyCat', division: 'Server', role: 'Staff', pin: '' });
@@ -85,11 +95,12 @@ export default function UnifiedStaffHub({
   const loadAll = useCallback(async () => {
     setLoading(true);
     try {
-      const [sList, caps, bio, pts] = await Promise.all([
+      const [sList, caps, bio, pts, blk] = await Promise.all([
         getAdminStaffList().catch(() => []),
         getRosterCaptains().catch(() => []),
         getManagerStaffBiodata().catch(() => ({})),
-        getPoints({ cycleKey: 'CURRENT' }).catch(() => ({ points: [] }))
+        getPoints({ cycleKey: 'CURRENT' }).catch(() => ({ points: [] })),
+        getAdminStaffBlocks().catch(() => ({}))
       ]);
       const cleanStaff = (Array.isArray(sList) ? sList : []).filter(
         (s) => String(s.name || '').trim().toLowerCase() !== 'testt' && String(s.pin || '').trim() !== '9399'
@@ -98,6 +109,7 @@ export default function UnifiedStaffHub({
       setCaptainIds(Array.isArray(caps) ? caps.map(String) : []);
       setBiodataMap(bio && typeof bio === 'object' ? (bio.byStaffId || bio) : {});
       setPointsList(Array.isArray(pts?.points) ? pts.points : []);
+      setBlocksMap(blk && typeof blk === 'object' ? blk : {});
     } finally {
       setLoading(false);
     }
@@ -151,11 +163,22 @@ export default function UnifiedStaffHub({
           String(sh.staff_name || '').trim().toLowerCase() === String(st.name || '').trim().toLowerCase()
       );
 
+      const blockEntry = blocksMap[idStr] || (uuidStr ? blocksMap[uuidStr] : null) || null;
+      const isBlockedToday = Boolean(
+        blockEntry?.startDate &&
+        blockEntry?.endDate &&
+        blockEntry.startDate <= todayOpYmd &&
+        todayOpYmd <= blockEntry.endDate
+      );
+
       let statusLabel = 'Belum masuk';
       let statusTone = 'bg-slate-100 text-slate-600';
       if (!st.is_active) {
         statusLabel = 'Nonaktif';
         statusTone = 'bg-rose-50 text-rose-700';
+      } else if (isBlockedToday) {
+        statusLabel = 'Diblokir';
+        statusTone = 'bg-rose-100 text-rose-800 border border-rose-300';
       } else if (todayShift) {
         const co = todayShift.checkout_time || todayShift.check_out_time;
         if (co) {
@@ -179,11 +202,13 @@ export default function UnifiedStaffHub({
         bio,
         bioOk,
         totalPoints: Math.round(totalPoints * 100) / 100,
+        blockEntry,
+        isBlockedToday,
         statusLabel,
         statusTone
       };
     });
-  }, [staffList, captainSet, biodataMap, pointsList, shifts]);
+  }, [staffList, captainSet, biodataMap, pointsList, shifts, blocksMap, todayOpYmd]);
 
   const counts = useMemo(() => {
     const active = enrichedStaff.filter((s) => s.is_active !== 0);
@@ -227,6 +252,57 @@ export default function UnifiedStaffHub({
     setEditDivision(st.division || 'Server');
     setEditRole(st.role || 'Staff');
     setNewPinInput('');
+    setBlockStart(st.blockEntry?.startDate || todayOpYmd);
+    setBlockEnd(st.blockEntry?.endDate || todayOpYmd);
+    setBlockReason(st.blockEntry?.reason || '');
+  };
+
+  const handleSaveBlock = async () => {
+    if (!drawerStaff || isReadOnly) return;
+    if (!blockStart || !blockEnd || blockEnd < blockStart) {
+      showToast('Tanggal selesai tidak boleh lebih awal dari tanggal mulai.', 'error');
+      return;
+    }
+    setBusyId('block');
+    try {
+      await setStaffBlock({
+        staffId: drawerStaff.id,
+        staffUuid: drawerStaff.uuid || null,
+        staffName: drawerStaff.name,
+        startDate: blockStart,
+        endDate: blockEnd,
+        reason: blockReason.trim()
+      });
+      showToast(`Absen masuk & keluar ${drawerStaff.name} diblokir ${blockStart} s/d ${blockEnd}.`, 'success');
+      await loadAll();
+      setDrawerStaff((prev) => prev ? {
+        ...prev,
+        blockEntry: { startDate: blockStart, endDate: blockEnd, reason: blockReason.trim() },
+        isBlockedToday: blockStart <= todayOpYmd && todayOpYmd <= blockEnd
+      } : prev);
+      if (onDataChanged) onDataChanged();
+    } catch (err) {
+      showToast(err.message || 'Gagal memblokir staf', 'error');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleRemoveBlock = async () => {
+    if (!drawerStaff || isReadOnly) return;
+    setBusyId('unblock');
+    try {
+      await removeStaffBlock(drawerStaff.id);
+      showToast(`Blokir absen ${drawerStaff.name} berhasil dibuka.`, 'success');
+      await loadAll();
+      setBlockReason('');
+      setDrawerStaff((prev) => prev ? { ...prev, blockEntry: null, isBlockedToday: false } : prev);
+      if (onDataChanged) onDataChanged();
+    } catch (err) {
+      showToast(err.message || 'Gagal membuka blokir staf', 'error');
+    } finally {
+      setBusyId(null);
+    }
   };
 
   const handleToggleCaptain = async (st, e) => {
@@ -695,6 +771,77 @@ export default function UnifiedStaffHub({
                         Simpan PIN
                       </button>
                     </div>
+                  </div>
+
+                  <div className="bg-white border border-rose-200 rounded-2xl p-4 sm:p-5 space-y-3 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h4 className="text-sm font-black text-rose-900 flex items-center gap-1.5">
+                        <Ban className="w-4 h-4 text-rose-600" /> Blokir Absen Masuk &amp; Keluar
+                      </h4>
+                      {drawerStaff.isBlockedToday && drawerStaff.blockEntry && (
+                        <span className="px-2 py-0.5 rounded-full bg-rose-100 border border-rose-300 text-rose-800 text-[10.5px] font-black">
+                          Aktif: {drawerStaff.blockEntry.startDate} s/d {drawerStaff.blockEntry.endDate}
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-[#52524B] leading-relaxed">
+                      Staf tetap bisa login &amp; memakai fitur lain (izin, SOP, roster, laporan), tetapi <strong>tidak bisa absen masuk maupun keluar</strong> pada rentang tanggal ini.
+                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="text-[10.5px] font-bold text-[#71716A] block mb-1">Dari Tanggal</label>
+                        <input
+                          type="date"
+                          value={blockStart}
+                          onChange={(e) => {
+                            const v = e.target.value;
+                            setBlockStart(v);
+                            if (blockEnd < v) setBlockEnd(v);
+                          }}
+                          className="w-full px-3 py-2 rounded-xl border border-[#E7E5DE] bg-[#FAF9F6] font-bold text-[#18181B]"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[10.5px] font-bold text-[#71716A] block mb-1">Sampai Tanggal</label>
+                        <input
+                          type="date"
+                          value={blockEnd}
+                          min={blockStart}
+                          onChange={(e) => setBlockEnd(e.target.value)}
+                          className="w-full px-3 py-2 rounded-xl border border-[#E7E5DE] bg-[#FAF9F6] font-bold text-[#18181B]"
+                        />
+                      </div>
+                    </div>
+                    <input
+                      type="text"
+                      placeholder="Alasan blokir (opsional, mis. tidak dijadwalkan masuk hari ini)"
+                      value={blockReason}
+                      onChange={(e) => setBlockReason(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-[#E7E5DE] bg-[#FAF9F6] font-bold text-[#18181B]"
+                    />
+                    {!isReadOnly && (
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          disabled={busyId === 'block'}
+                          onClick={handleSaveBlock}
+                          className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-black inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                        >
+                          <Ban className="w-3.5 h-3.5" />
+                          {drawerStaff.blockEntry ? 'Perbarui Blokir' : 'Blokir Absen'}
+                        </button>
+                        {drawerStaff.blockEntry && (
+                          <button
+                            type="button"
+                            disabled={busyId === 'unblock'}
+                            onClick={handleRemoveBlock}
+                            className="px-4 py-2 rounded-xl bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 text-emerald-800 font-black cursor-pointer disabled:opacity-50"
+                          >
+                            Buka Blokir
+                          </button>
+                        )}
+                      </div>
+                    )}
                   </div>
 
                   {!isReadOnly && (
