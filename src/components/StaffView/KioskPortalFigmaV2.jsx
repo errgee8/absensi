@@ -23,9 +23,19 @@ import {
   Zap,
   HelpCircle,
   Crown,
-  X
+  X,
+  Pencil,
+  Check,
+  Loader2
 } from 'lucide-react';
-import { getMyRoster, isLuckyCatServer, getStaffAttendanceHistory, getStaffOvertimeLogs } from '../../utils/api';
+import {
+  getMyRoster,
+  isLuckyCatServer,
+  getStaffAttendanceHistory,
+  getStaffOvertimeLogs,
+  getStaffBiodata,
+  saveStaffBiodata
+} from '../../utils/api';
 import { getNodeLabelsText, normalizeFloorKey } from '../../utils/floorPlanConfig';
 import { isLiteModeEnabled, setLiteModeEnabled, applyLiteModeClass } from '../../utils/liteMode';
 import {
@@ -88,6 +98,21 @@ export default function KioskPortalFigmaV2({
   const [photoLightboxOpen, setPhotoLightboxOpen] = useState(false);
   const [activityStats, setActivityStats] = useState(null);
   const [overtimeCount, setOvertimeCount] = useState(0);
+  const [biodata, setBiodata] = useState(null);
+  const [biodataEditOpen, setBiodataEditOpen] = useState(false);
+  const [biodataForm, setBiodataForm] = useState({
+    no_ktp: '',
+    nama_lengkap: '',
+    alamat_sekarang: '',
+    telp_darurat: '',
+    nama_rekening: '',
+    nomor_rekening: '',
+    nama_bank: '',
+    tanggal_bergabung: '',
+    outlet: staff?.venue || 'LuckyCat'
+  });
+  const [savingBiodata, setSavingBiodata] = useState(false);
+  const [biodataError, setBiodataError] = useState('');
   const [toastMsg, setToastMsg] = useState(null);
 
   useEffect(() => {
@@ -130,7 +155,63 @@ export default function KioskPortalFigmaV2({
         setOvertimeCount(monthly.length);
       })
       .catch(() => {});
+    getStaffBiodata(staff.id)
+      .then((res) => {
+        const b = res?.biodata || res?.data || (res && typeof res === 'object' && res.nama_lengkap ? res : null);
+        if (b) {
+          setBiodata(b);
+          setBiodataForm({
+            no_ktp: b.no_ktp || '',
+            nama_lengkap: b.nama_lengkap || staff.name || '',
+            alamat_sekarang: b.alamat_sekarang || '',
+            telp_darurat: b.telp_darurat || '',
+            nama_rekening: b.nama_rekening || '',
+            nomor_rekening: b.nomor_rekening || '',
+            nama_bank: b.nama_bank || '',
+            tanggal_bergabung: b.tanggal_bergabung || '',
+            outlet: b.outlet || staff.venue || 'LuckyCat'
+          });
+        }
+      })
+      .catch(() => {});
   }, [staff?.id, staff?.uuid, staff?.legacy_code]);
+
+  const handleOpenBiodataEdit = () => {
+    setBiodataError('');
+    setBiodataForm({
+      no_ktp: biodata?.no_ktp || '',
+      nama_lengkap: biodata?.nama_lengkap || staff?.name || '',
+      alamat_sekarang: biodata?.alamat_sekarang || '',
+      telp_darurat: biodata?.telp_darurat || '',
+      nama_rekening: biodata?.nama_rekening || '',
+      nomor_rekening: biodata?.nomor_rekening || '',
+      nama_bank: biodata?.nama_bank || '',
+      tanggal_bergabung: biodata?.tanggal_bergabung || '',
+      outlet: biodata?.outlet || staff?.venue || 'LuckyCat'
+    });
+    setBiodataEditOpen(true);
+  };
+
+  const handleSaveBiodata = async (e) => {
+    e.preventDefault();
+    if (!staff?.id) return;
+    setSavingBiodata(true);
+    setBiodataError('');
+    try {
+      const payload = {
+        ...biodataForm,
+        foto_ktp_url: biodata?.foto_ktp_url || ''
+      };
+      const res = await saveStaffBiodata(staff.id, payload);
+      setBiodata(res?.biodata || { ...biodata, ...payload });
+      setBiodataEditOpen(false);
+      showNotice('Data profil berhasil diperbarui.');
+    } catch (err) {
+      setBiodataError(err?.message || 'Gagal menyimpan data profil.');
+    } finally {
+      setSavingBiodata(false);
+    }
+  };
 
   const showNotice = (msg) => {
     setToastMsg(msg);
@@ -678,6 +759,26 @@ export default function KioskPortalFigmaV2({
                       </div>
                     </button>
 
+                    {onOpenFloorPlan && isLuckyCatServer(staff?.venue, staff?.division) && (
+                      <button
+                        type="button"
+                        data-tour="floor-plan"
+                        onClick={onOpenFloorPlan}
+                        className="col-span-2 bg-[#1E1E1E] hover:bg-[#242424] rounded-[16px] px-[14px] py-[13px] flex items-center justify-between gap-3 text-left cursor-pointer"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <span className="bg-[#2C2922] p-[8px] rounded-[9px] inline-flex shrink-0">
+                            <MapPin className="w-[18px] h-[18px] text-[#D4AF37]" />
+                          </span>
+                          <div className="min-w-0">
+                            <div className="text-[14px] font-semibold text-[#F6F5F2]">Denah &amp; Station Saya</div>
+                            <div className="text-[11px] text-[#A9A7A0] truncate">{myStation?.stationName || 'Lihat penugasan station'}</div>
+                          </div>
+                        </div>
+                        <span className="text-[#A9A7A0] text-sm shrink-0">→</span>
+                      </button>
+                    )}
+
                     <button
                       type="button"
                       onClick={onOpenAnnouncements}
@@ -707,50 +808,17 @@ export default function KioskPortalFigmaV2({
           {activeTab === 'ROSTER' && (
             <div className="space-y-5">
               <div>
-                <div className="text-[11px] font-semibold tracking-[0.5px] text-[#A9A7A0]">Jadwal &amp; Area</div>
-                <h2 className="text-[28px] font-semibold leading-[34px] tracking-[-0.8px] text-[#F6F5F2] mt-1">Roster &amp; Denah</h2>
+                <div className="text-[11px] font-semibold tracking-[0.5px] text-[#A9A7A0]">Jadwal</div>
+                <h2 className="text-[28px] font-semibold leading-[34px] tracking-[-0.8px] text-[#F6F5F2] mt-1">Shift Saya</h2>
               </div>
               <div className="bg-[#1E1E1E] rounded-[16px] overflow-hidden divide-y divide-[#292929]">
                 {onOpenShiftDetails && (
-                  <button type="button" onClick={onOpenShiftDetails} className="w-full px-4 py-3.5 flex items-center justify-between text-left hover:bg-[#242424] cursor-pointer">
+                  <button type="button" data-tour="shift-details" onClick={onOpenShiftDetails} className="w-full px-4 py-3.5 flex items-center justify-between text-left hover:bg-[#242424] cursor-pointer">
                     <span className="flex items-center gap-3">
                       <span className="bg-[#2C2922] p-2 rounded-[9px]"><Clock className="w-[18px] h-[18px] text-[#D4AF37]" /></span>
                       <span>
                         <span className="block text-[13px] font-semibold text-[#F6F5F2]">Shift Details</span>
                         <span className="block text-[11px] text-[#A9A7A0]">{shiftHeadline} · {shiftStartLabel}–{shiftEndLabel} WITA</span>
-                      </span>
-                    </span>
-                  </button>
-                )}
-                {onOpenFloorPlan && isLuckyCatServer(staff?.venue, staff?.division) && (
-                  <button type="button" data-tour="floor-plan" onClick={onOpenFloorPlan} className="w-full px-4 py-3.5 flex items-center justify-between text-left hover:bg-[#242424] cursor-pointer">
-                    <span className="flex items-center gap-3">
-                      <span className="bg-[#2C2922] p-2 rounded-[9px]"><MapPin className="w-[18px] h-[18px] text-[#D4AF37]" /></span>
-                      <span>
-                        <span className="block text-[13px] font-semibold text-[#F6F5F2]">Denah &amp; Station Saya</span>
-                        <span className="block text-[11px] text-[#A9A7A0]">{myStation?.stationName || 'Lihat penugasan station'}</span>
-                      </span>
-                    </span>
-                  </button>
-                )}
-                {onOpenRosterModal && (
-                  <button type="button" onClick={() => onOpenRosterModal(staff?.is_captain ? 'CAPTAIN' : 'MY')} className="w-full px-4 py-3.5 flex items-center justify-between text-left hover:bg-[#242424] cursor-pointer">
-                    <span className="flex items-center gap-3">
-                      <span className="bg-[#2C2922] p-2 rounded-[9px]"><Calendar className="w-[18px] h-[18px] text-[#D4AF37]" /></span>
-                      <span>
-                        <span className="block text-[13px] font-semibold text-[#F6F5F2]">Roster Mingguan &amp; Tukar Shift</span>
-                        <span className="block text-[11px] text-[#A9A7A0]">Lihat jadwal &amp; ajukan tukar shift</span>
-                      </span>
-                    </span>
-                  </button>
-                )}
-                {onOpenSopModal && (
-                  <button type="button" onClick={onOpenSopModal} className="w-full px-4 py-3.5 flex items-center justify-between text-left hover:bg-[#242424] cursor-pointer">
-                    <span className="flex items-center gap-3">
-                      <span className="bg-[#2C2922] p-2 rounded-[9px]"><BookOpen className="w-[18px] h-[18px] text-[#D4AF37]" /></span>
-                      <span>
-                        <span className="block text-[13px] font-semibold text-[#F6F5F2]">SOP &amp; Rules</span>
-                        <span className="block text-[11px] text-[#A9A7A0]">SOP divisi &amp; peraturan umum</span>
                       </span>
                     </span>
                   </button>
@@ -849,16 +917,98 @@ export default function KioskPortalFigmaV2({
                 <div className="text-[11px] font-semibold tracking-[0.5px] text-[#A9A7A0]">Akun &amp; Pengaturan</div>
                 <h2 className="text-[28px] font-semibold leading-[34px] tracking-[-0.8px] text-[#F6F5F2] mt-1">Profil Saya</h2>
               </div>
-              <div className="bg-[#1E1E1E] rounded-[16px] p-4 flex items-center gap-3.5">
-                <div className="w-12 h-12 rounded-full bg-[#30291A] text-[#D4AF37] font-bold text-base flex items-center justify-center shrink-0">
-                  {String(staff?.name || '?').slice(0, 2).toUpperCase()}
+              <div className="bg-[#1E1E1E] rounded-[16px] p-4 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <button
+                    type="button"
+                    onClick={() => setPhotoLightboxOpen(true)}
+                    title="Lihat / ganti foto profil"
+                    className="relative w-14 h-14 rounded-full border-2 border-[#D4AF37]/65 bg-[#171717] overflow-hidden flex items-center justify-center shrink-0 cursor-pointer active:scale-95 transition"
+                  >
+                    {staff?.profile_photo_url ? (
+                      <img src={staff.profile_photo_url} alt={staff?.name || 'Foto Profil'} className="w-full h-full object-cover" />
+                    ) : (
+                      <span className="text-[16px] font-bold text-[#D4AF37]">
+                        {String(staff?.name || 'SP').trim().split(/\s+/).slice(0, 2).map((p) => p[0] || '').join('').toUpperCase()}
+                      </span>
+                    )}
+                    <span className="absolute bottom-0 right-0 w-4 h-4 rounded-full bg-[#D4AF37] text-[#121212] border border-[#1E1E1E] flex items-center justify-center">
+                      <Camera className="w-2.5 h-2.5" />
+                    </span>
+                  </button>
+                  <div className="min-w-0">
+                    <div className="text-[16px] font-semibold text-[#F6F5F2] truncate">{staff?.name}</div>
+                    <div className="text-[12px] text-[#A9A7A0] truncate">{staff?.venue} · {staff?.division || staff?.role}</div>
+                  </div>
                 </div>
-                <div className="min-w-0">
-                  <div className="text-[16px] font-semibold text-[#F6F5F2] truncate">{staff?.name}</div>
-                  <div className="text-[12px] text-[#A9A7A0] truncate">{staff?.venue} · {staff?.division || staff?.role}</div>
+                <button
+                  type="button"
+                  data-tour="biodata"
+                  onClick={handleOpenBiodataEdit}
+                  className="px-3 py-1.5 rounded-[10px] bg-[#30291A] hover:bg-[#3d3421] border border-[#D4AF37]/40 text-[#D4AF37] text-[11px] font-bold inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
+                >
+                  <Pencil className="w-3.5 h-3.5" />
+                  <span>Edit</span>
+                </button>
+              </div>
+
+              <div className="bg-[#1E1E1E] rounded-[16px] p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-semibold uppercase tracking-[0.6px] text-[#D4AF37]">Detail Data Diri</span>
+                  {biodata?.no_ktp && biodata?.nomor_rekening ? (
+                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">Lengkap</span>
+                  ) : (
+                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#30291A] text-[#D4AF37] border border-[#D4AF37]/30">Belum Lengkap</span>
+                  )}
+                </div>
+                <div className="divide-y divide-[#292929] text-[12.5px]">
+                  <div className="py-2 flex items-center justify-between gap-3">
+                    <span className="text-[#8E8C84] shrink-0">Nama Lengkap</span>
+                    <span className="text-[#F6F5F2] font-medium text-right truncate">{biodata?.nama_lengkap || staff?.name || '—'}</span>
+                  </div>
+                  <div className="py-2 flex items-center justify-between gap-3">
+                    <span className="text-[#8E8C84] shrink-0">No. KTP / NIK</span>
+                    <span className="text-[#F6F5F2] font-mono text-right truncate">{biodata?.no_ktp || '—'}</span>
+                  </div>
+                  <div className="py-2 flex items-center justify-between gap-3">
+                    <span className="text-[#8E8C84] shrink-0">No. Telp / Darurat</span>
+                    <span className="text-[#F6F5F2] font-mono text-right truncate">{biodata?.telp_darurat || '—'}</span>
+                  </div>
+                  <div className="py-2 flex items-start justify-between gap-3">
+                    <span className="text-[#8E8C84] shrink-0">Alamat</span>
+                    <span className="text-[#F6F5F2] font-medium text-right">{biodata?.alamat_sekarang || '—'}</span>
+                  </div>
+                  <div className="py-2 flex items-center justify-between gap-3">
+                    <span className="text-[#8E8C84] shrink-0">Bank &amp; No. Rekening</span>
+                    <span className="text-[#F6F5F2] font-mono text-right truncate">
+                      {biodata?.nama_bank || biodata?.nomor_rekening
+                        ? `${biodata?.nama_bank || ''}${biodata?.nama_bank && biodata?.nomor_rekening ? ' · ' : ''}${biodata?.nomor_rekening || ''}`
+                        : '—'}
+                    </span>
+                  </div>
+                  <div className="py-2 flex items-center justify-between gap-3">
+                    <span className="text-[#8E8C84] shrink-0">Atas Nama</span>
+                    <span className="text-[#F6F5F2] font-medium text-right truncate">{biodata?.nama_rekening || '—'}</span>
+                  </div>
+                  <div className="py-2 flex items-center justify-between gap-3">
+                    <span className="text-[#8E8C84] shrink-0">Tanggal Bergabung</span>
+                    <span className="text-[#F6F5F2] font-medium text-right truncate">{biodata?.tanggal_bergabung || '—'}</span>
+                  </div>
                 </div>
               </div>
+
               <div className="bg-[#1E1E1E] rounded-[16px] overflow-hidden divide-y divide-[#292929]">
+                {onOpenSopModal && (
+                  <button type="button" data-tour="sop" onClick={onOpenSopModal} className="w-full px-4 py-3.5 flex items-center justify-between text-left hover:bg-[#242424] cursor-pointer">
+                    <span className="flex items-center gap-3">
+                      <span className="bg-[#2C2922] p-2 rounded-[9px]"><BookOpen className="w-[18px] h-[18px] text-[#D4AF37]" /></span>
+                      <span>
+                        <span className="block text-[13px] font-semibold text-[#F6F5F2]">SOP &amp; Rules</span>
+                        <span className="block text-[11px] text-[#A9A7A0]">SOP divisi &amp; peraturan umum</span>
+                      </span>
+                    </span>
+                  </button>
+                )}
                 <button type="button" onClick={toggleLite} className="w-full px-4 py-3.5 flex items-center justify-between text-left hover:bg-[#242424] cursor-pointer">
                   <span className="flex items-center gap-3">
                     <span className="bg-[#2C2922] p-2 rounded-[9px]"><Zap className="w-[18px] h-[18px] text-[#D4AF37]" /></span>
@@ -940,6 +1090,133 @@ export default function KioskPortalFigmaV2({
           showNotice('Foto profil berhasil diperbarui.');
         }}
       />
+
+      {biodataEditOpen && (
+        <div className="fixed inset-0 z-[75] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4" onClick={() => setBiodataEditOpen(false)}>
+          <form
+            onSubmit={handleSaveBiodata}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md max-h-[88vh] bg-[#1E1E1E] border border-[#292929] rounded-[20px] flex flex-col overflow-hidden shadow-2xl text-[#F6F5F2]"
+          >
+            <div className="px-5 py-4 border-b border-[#292929] flex items-center justify-between">
+              <div>
+                <h3 className="text-[15px] font-semibold text-[#F6F5F2]">Edit Detail Profil</h3>
+                <p className="text-[11px] text-[#A9A7A0]">Perbarui data diri &amp; rekening kamu</p>
+              </div>
+              <button type="button" onClick={() => setBiodataEditOpen(false)} className="p-1.5 rounded-lg bg-[#292929] text-[#A9A7A0] hover:text-[#F6F5F2] cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-5 overflow-y-auto space-y-3 text-[12px]">
+              <div>
+                <label className="block text-[11px] text-[#A9A7A0] mb-1">Nama Lengkap</label>
+                <input
+                  type="text"
+                  required
+                  value={biodataForm.nama_lengkap}
+                  onChange={(e) => setBiodataForm((p) => ({ ...p, nama_lengkap: e.target.value }))}
+                  className="w-full px-3 py-2 rounded-[10px] bg-[#171717] border border-[#333333] text-[#F6F5F2]"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] text-[#A9A7A0] mb-1">No. KTP / NIK</label>
+                <input
+                  type="text"
+                  required
+                  value={biodataForm.no_ktp}
+                  onChange={(e) => setBiodataForm((p) => ({ ...p, no_ktp: e.target.value }))}
+                  className="w-full px-3 py-2 rounded-[10px] bg-[#171717] border border-[#333333] text-[#F6F5F2] font-mono"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] text-[#A9A7A0] mb-1">No. Telp / Darurat (WA)</label>
+                <input
+                  type="tel"
+                  required
+                  value={biodataForm.telp_darurat}
+                  onChange={(e) => setBiodataForm((p) => ({ ...p, telp_darurat: e.target.value }))}
+                  className="w-full px-3 py-2 rounded-[10px] bg-[#171717] border border-[#333333] text-[#F6F5F2] font-mono"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] text-[#A9A7A0] mb-1">Alamat Domisili</label>
+                <textarea
+                  rows={2}
+                  required
+                  value={biodataForm.alamat_sekarang}
+                  onChange={(e) => setBiodataForm((p) => ({ ...p, alamat_sekarang: e.target.value }))}
+                  className="w-full px-3 py-2 rounded-[10px] bg-[#171717] border border-[#333333] text-[#F6F5F2]"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block text-[11px] text-[#A9A7A0] mb-1">Nama Bank</label>
+                  <input
+                    type="text"
+                    required
+                    value={biodataForm.nama_bank}
+                    onChange={(e) => setBiodataForm((p) => ({ ...p, nama_bank: e.target.value }))}
+                    className="w-full px-3 py-2 rounded-[10px] bg-[#171717] border border-[#333333] text-[#F6F5F2]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] text-[#A9A7A0] mb-1">No. Rekening</label>
+                  <input
+                    type="text"
+                    required
+                    value={biodataForm.nomor_rekening}
+                    onChange={(e) => setBiodataForm((p) => ({ ...p, nomor_rekening: e.target.value }))}
+                    className="w-full px-3 py-2 rounded-[10px] bg-[#171717] border border-[#333333] text-[#F6F5F2] font-mono"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block text-[11px] text-[#A9A7A0] mb-1">Atas Nama Rekening</label>
+                <input
+                  type="text"
+                  required
+                  value={biodataForm.nama_rekening}
+                  onChange={(e) => setBiodataForm((p) => ({ ...p, nama_rekening: e.target.value }))}
+                  className="w-full px-3 py-2 rounded-[10px] bg-[#171717] border border-[#333333] text-[#F6F5F2]"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block text-[11px] text-[#A9A7A0] mb-1">Tanggal Bergabung</label>
+                  <input
+                    type="date"
+                    required
+                    value={biodataForm.tanggal_bergabung}
+                    onChange={(e) => setBiodataForm((p) => ({ ...p, tanggal_bergabung: e.target.value }))}
+                    className="w-full px-3 py-2 rounded-[10px] bg-[#171717] border border-[#333333] text-[#F6F5F2]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] text-[#A9A7A0] mb-1">Outlet</label>
+                  <select
+                    value={biodataForm.outlet}
+                    onChange={(e) => setBiodataForm((p) => ({ ...p, outlet: e.target.value }))}
+                    className="w-full px-3 py-2 rounded-[10px] bg-[#171717] border border-[#333333] text-[#F6F5F2]"
+                  >
+                    <option value="LuckyCat">LuckyCat</option>
+                    <option value="JP Karaoke">JP Karaoke</option>
+                  </select>
+                </div>
+              </div>
+              {biodataError && <p className="text-xs text-rose-400 font-medium text-center">{biodataError}</p>}
+            </div>
+            <div className="px-5 py-3.5 border-t border-[#292929] flex gap-2">
+              <button type="button" onClick={() => setBiodataEditOpen(false)} className="flex-1 py-2.5 rounded-[12px] bg-[#292929] text-[#D7D3C9] text-[13px] font-semibold cursor-pointer">
+                Batal
+              </button>
+              <button type="submit" disabled={savingBiodata} className="flex-1 py-2.5 rounded-[12px] bg-[#D4AF37] hover:bg-[#DFBD4F] disabled:opacity-50 text-[#121212] text-[13px] font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer">
+                {savingBiodata ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
+                <span>{savingBiodata ? 'Menyimpan...' : 'Simpan'}</span>
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }
