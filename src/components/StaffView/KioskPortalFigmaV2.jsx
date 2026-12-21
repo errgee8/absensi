@@ -331,11 +331,31 @@ export default function KioskPortalFigmaV2({
 
   const activeBlock = staff?.activeBlock || null;
   const isAttendanceBlocked = Boolean(activeBlock?.message);
-  const isOnBreak = activeShift?.break_status === 'ON_BREAK';
-  const hasTakenBreak = (activeShift?.break_count >= 1) || activeShift?.break_status === 'COMPLETED';
-  const isOnDuty = Boolean(activeShift && !isOnBreak);
-  const shiftAllowsBreak = Boolean(staff?.allows_break) || String(staff?.venue || '').toLowerCase().includes('lucky');
-  const canClickBreak = Boolean(activeShift) && (isOnBreak || (!hasTakenBreak && shiftAllowsBreak));
+  const roleStr = `${staff?.role || ''} ${staff?.division || ''} ${staff?.department || ''}`.toLowerCase();
+  const isManagementRole =
+    roleStr.includes('management') ||
+    roleStr.includes('manager') ||
+    roleStr.includes('owner') ||
+    roleStr.includes('director') ||
+    roleStr.includes('hod');
+  const isMgmtShift =
+    staff?.division === 'Management' ||
+    (shiftStartLabel === '00:00' && shiftEndLabel === '23:59');
+
+  const breakStatus = activeShift?.break_status || 'NONE';
+  const isOnBreak = Boolean(
+    activeShift && (breakStatus === 'ON_BREAK' || (activeShift.break_start_at && !activeShift.break_end_at))
+  );
+  const hasTakenBreak = Boolean(
+    activeShift && ((activeShift.break_count >= 1) || breakStatus === 'COMPLETED')
+  );
+  const isOnDuty = Boolean(
+    activeShift && !activeShift.checkout_time && !activeShift.actual_checkout_at && !isOnBreak
+  );
+
+  const normVenue = String(staff?.venue || '').replace(/\s+/g, '').toLowerCase();
+  const shiftAllowsBreak = !isMgmtShift && (staff?.allows_break !== 0 || normVenue === 'luckycat' || activeShift?.allows_break !== 0);
+  const canClickBreak = Boolean(activeShift) && (isOnBreak || (!hasTakenBreak && shiftAllowsBreak && !isMgmtShift));
 
   const checkoutLock = useMemo(
     () =>
@@ -343,16 +363,18 @@ export default function KioskPortalFigmaV2({
         activeShift,
         staff,
         now,
+        isManagement: isManagementRole || isMgmtShift,
         hasApprovedEarlyLeave: hasApprovedEarlyLeaveToday,
         todayRosterEntry
       }),
-    [activeShift, staff, now, hasApprovedEarlyLeaveToday, todayRosterEntry]
+    [activeShift, staff, now, isManagementRole, isMgmtShift, hasApprovedEarlyLeaveToday, todayRosterEntry]
   );
 
+  const breakStartedRaw = activeShift?.break_start_time || activeShift?.break_start_at;
   const breakElapsedSec = useMemo(() => {
-    if (!isOnBreak || !activeShift?.break_start_time) return 0;
-    return Math.max(0, Math.floor((now.getTime() - new Date(activeShift.break_start_time).getTime()) / 1000));
-  }, [isOnBreak, activeShift?.break_start_time, now]);
+    if (!isOnBreak || !breakStartedRaw) return 0;
+    return Math.max(0, Math.floor((now.getTime() - new Date(breakStartedRaw).getTime()) / 1000));
+  }, [isOnBreak, breakStartedRaw, now]);
 
   const todayDateLabel = useMemo(() => {
     try {
@@ -444,6 +466,69 @@ export default function KioskPortalFigmaV2({
     }
     if (activeShift) {
       showNotice('Kamu sudah absen masuk untuk shift ini.');
+      return;
+    }
+    if (isMgmtShift) {
+      onTriggerCamera('checkin', detectedShift || {
+        name: 'Shift Management',
+        start_time: staff?.shift_start || '00:00',
+        end_time: staff?.shift_end || '23:59'
+      });
+      return;
+    }
+    const availableSchedules = Array.isArray(staff?.availableSchedules) ? staff.availableSchedules : [];
+    const isScheduledWork = Boolean(
+      todayRosterEntry &&
+      !todayRosterEntry.isOff &&
+      !todayRosterEntry.leaveType &&
+      !['CUTI', 'IZIN', 'SAKIT', 'ALPHA'].includes(String(todayRosterEntry.label || '').toUpperCase()) &&
+      todayRosterEntry.startTime
+    );
+    if (isScheduledWork) {
+      const isSplitEntry =
+        todayRosterEntry.isSplit ||
+        todayRosterEntry.scheduleId === 'cs_split' ||
+        String(todayRosterEntry.label || '').toUpperCase().startsWith('SPLIT');
+      if (isSplitEntry) {
+        const scfg = todayRosterEntry.splitConfig || {};
+        const s1s = todayRosterEntry.splitSessions?.[0]?.start || scfg.s1Start || '10:00';
+        const s1e = todayRosterEntry.splitSessions?.[0]?.end || scfg.s1End || '15:00';
+        const s2s = todayRosterEntry.splitSessions?.[1]?.start || scfg.s2Start || '22:00';
+        const s2e = todayRosterEntry.splitSessions?.[1]?.end || scfg.s2End || '03:00';
+        const witaHour = parseInt(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Makassar', hour: '2-digit', hour12: false }).format(now), 10);
+        const witaMin = parseInt(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Makassar', minute: '2-digit' }).format(now), 10);
+        const nowTotal = witaHour * 60 + witaMin;
+        const [s1eH, s1eM] = String(s1e).split(':').map(Number);
+        const s1EndTotal = (s1eH || 15) * 60 + (s1eM || 0);
+        const isSess2 = nowTotal >= s1EndTotal + 60 || nowTotal < 240;
+        onTriggerCamera('checkin', {
+          id: 'cs_split',
+          name: isSess2 ? 'SPLIT Sesi 2' : 'SPLIT Sesi 1',
+          start_time: isSess2 ? s2s : s1s,
+          end_time: isSess2 ? s2e : s1e,
+          shift_number: isSess2 ? 2 : 1,
+          floor: todayRosterEntry.floor || '',
+          rosterNote: todayRosterEntry.note || ''
+        });
+        return;
+      }
+      const matched = availableSchedules.find(
+        (s) =>
+          (todayRosterEntry.scheduleId && String(s.id) === String(todayRosterEntry.scheduleId)) ||
+          (todayRosterEntry.startTime && s.start_time === todayRosterEntry.startTime)
+      );
+      const rosterShift = matched
+        ? { ...matched, floor: todayRosterEntry.floor || matched.floor || '', rosterNote: todayRosterEntry.note || '' }
+        : {
+            id: todayRosterEntry.scheduleId || null,
+            name: todayRosterEntry.label || 'Shift Terjadwal',
+            start_time: todayRosterEntry.startTime,
+            end_time: todayRosterEntry.endTime || '',
+            shift_number: todayRosterEntry.shiftNumber || null,
+            floor: todayRosterEntry.floor || '',
+            rosterNote: todayRosterEntry.note || ''
+          };
+      onTriggerCamera('checkin', rosterShift);
       return;
     }
     onTriggerCamera('checkin', detectedShift || {
