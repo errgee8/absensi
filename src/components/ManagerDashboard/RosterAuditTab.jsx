@@ -380,6 +380,9 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
             ? { isSplit: true, splitSessions: resolvedOpt.splitSessions || [{ start: splitConfig.s1Start, end: splitConfig.s1End }, { start: splitConfig.s2Start, end: splitConfig.s2End }] }
             : {}),
           note: prevNote,
+          ...(resolvedOpt.isCustom || String(resolvedOpt.id || '').startsWith('custom_')
+            ? { isCustom: true, customBy: 'Manager' }
+            : {}),
           ...(wasAlphaInAudit ? { convertAlphaToPresent: true } : {})
         };
 
@@ -1564,7 +1567,12 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
                                     : isLt3
                                       ? `${base} (Lt. 3)`
                                       : base;
-                                sub = missingFloor ? 'Pilih Lt.1/3' : (cell.note || (auditSt === 'BEDA_SHIFT' ? 'Beda Shift' : ''));
+                                const isCustomCell = Boolean(cell.isCustom || String(cell.scheduleId || '').startsWith('custom_'));
+                                sub = missingFloor
+                                  ? 'Pilih Lt.1/3'
+                                  : (isCustomCell
+                                      ? `Custom by Manager${cell.startTime ? ` · ${cell.startTime}-${cell.endTime}` : ''}`
+                                      : (cell.note || (auditSt === 'BEDA_SHIFT' ? 'Beda Shift' : '')));
                               }
                             }
 
@@ -1856,22 +1864,55 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
                         </div>
                         <button
                           type="button"
-                          onClick={() => {
+                          onClick={async () => {
                             if (!customShiftName.trim() || !customShiftStart || !customShiftEnd) {
                               showToast('Nama shift, jam masuk, dan jam pulang wajib diisi.', 'error');
                               return;
                             }
                             const nameClean = customShiftName.trim();
-                            handleSetCell(targetSt, d.date, {
-                              id: `custom_${customShiftStart}_${customShiftEnd}`,
-                              name: nameClean,
-                              start_time: customShiftStart,
-                              end_time: customShiftEnd,
-                              shift_number: 2,
-                              floor: ''
-                            });
+                            const keepFloor = cell?.floor || '';
+                            const customEntry = {
+                              staffId: String(targetSt.id),
+                              date: d.date,
+                              isOff: false,
+                              isCustom: true,
+                              customBy: 'Manager',
+                              scheduleId: `custom_${customShiftStart}_${customShiftEnd}`,
+                              shiftNumber: parseInt(String(customShiftStart).slice(0, 2), 10) < 14 ? 1 : 2,
+                              label: nameClean,
+                              floor: keepFloor,
+                              startTime: customShiftStart,
+                              endTime: customShiftEnd,
+                              note: cell?.note && !String(cell.note).includes('Custom by Manager') ? cell.note : 'Custom by Manager'
+                            };
+                            setEntriesByStaff((prev) => ({
+                              ...prev,
+                              [String(targetSt.id)]: {
+                                ...(prev[String(targetSt.id)] || {}),
+                                [d.date]: customEntry
+                              }
+                            }));
+                            setDirtyEntries((prev) => ({
+                              ...prev,
+                              [`${String(targetSt.id)}:${d.date}`]: customEntry
+                            }));
+                            try {
+                              await saveRosterBulk({
+                                weekStart,
+                                entries: [customEntry],
+                                updatedBy: 'Manager',
+                                isManager: true
+                              });
+                              setDirtyEntries((prev) => {
+                                const next = { ...prev };
+                                delete next[`${String(targetSt.id)}:${d.date}`];
+                                return next;
+                              });
+                              showToast(`Shift "${nameClean}" (${customShiftStart}-${customShiftEnd}) · Custom by Manager tersimpan!`, 'success');
+                            } catch (err) {
+                              showToast(`Shift diterapkan di tampilan, tapi gagal auto-simpan: ${err.message}`, 'error');
+                            }
                             setEditingCell(null);
-                            showToast(`Shift "${nameClean}" (${customShiftStart}-${customShiftEnd}) diterapkan! Klik "Simpan Roster" untuk menyimpan permanen.`, 'success');
                           }}
                           className="w-full py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-[11px] font-black cursor-pointer transition"
                         >
