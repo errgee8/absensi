@@ -414,25 +414,62 @@ body.figma-dark-portal .fixed.inset-0 :is(
   background-color: #171717 !important;
   border-color: #292929 !important;
 }
-body.figma-dark-portal .fixed.inset-0 :is(.bg-amber-50, .bg-amber-100, .bg-amber-50\/60, .bg-amber-50\/70, .bg-amber-500\/10, .bg-amber-500\/15, .bg-amber-500\/20) {
+body.figma-dark-portal .fixed.inset-0 :is(
+  [class*="bg-amber-50"],
+  [class*="bg-amber-100"],
+  [class*="bg-amber-500/"]
+) {
   background-color: #30291A !important;
   color: #D4AF37 !important;
   border-color: rgba(212, 175, 55, 0.35) !important;
 }
-body.figma-dark-portal .fixed.inset-0 :is(.bg-emerald-50, .bg-emerald-100, .bg-emerald-500\/10, .bg-emerald-500\/15, .bg-emerald-500\/20) {
-  background-color: #252525 !important;
+body.figma-dark-portal .fixed.inset-0 :is(
+  [class*="bg-emerald-50"],
+  [class*="bg-emerald-100"],
+  [class*="bg-emerald-500/"]
+) {
+  background-color: #1F2922 !important;
   color: #86EFAC !important;
-  border-color: #333333 !important;
+  border-color: #2E4234 !important;
 }
-body.figma-dark-portal .fixed.inset-0 :is(.bg-rose-50, .bg-rose-100, .bg-rose-500\/10, .bg-rose-500\/15, .bg-rose-500\/20, .bg-rose-950, .bg-rose-900) {
-  background-color: #2A1D1D !important;
+body.figma-dark-portal .fixed.inset-0 :is(
+  [class*="bg-rose-50"],
+  [class*="bg-rose-100"],
+  [class*="bg-rose-500/"],
+  .bg-rose-950,
+  .bg-rose-900,
+  .bg-rose-600
+) {
+  background-color: #2E1D1D !important;
   color: #FCA5A5 !important;
-  border-color: #4A2828 !important;
+  border-color: #4D2B2B !important;
 }
-body.figma-dark-portal .fixed.inset-0 :is(.bg-sky-50, .bg-sky-100, .bg-blue-50, .bg-blue-100, .bg-blue-500\/10, .bg-blue-500\/15, .bg-blue-500\/20, .bg-violet-50, .bg-violet-100, .bg-indigo-50, .bg-indigo-100) {
+body.figma-dark-portal .fixed.inset-0 :is(
+  [class*="bg-rose-50"],
+  [class*="bg-rose-100"],
+  [class*="bg-rose-500/"],
+  .bg-rose-600
+) :is(span, svg, strong, div) {
+  color: #FCA5A5 !important;
+}
+body.figma-dark-portal .fixed.inset-0 :is(
+  [class*="bg-sky-50"],
+  [class*="bg-sky-100"],
+  [class*="bg-blue-50"],
+  [class*="bg-blue-100"],
+  [class*="bg-blue-500/"],
+  [class*="bg-blue-600/"],
+  [class*="bg-violet-50"],
+  [class*="bg-violet-100"],
+  [class*="bg-indigo-50"],
+  [class*="bg-indigo-100"],
+  [class*="bg-indigo-500/"],
+  [class*="bg-purple-50"],
+  [class*="bg-purple-100"]
+) {
   background-color: #282828 !important;
   color: #F6F5F2 !important;
-  border-color: #333333 !important;
+  border-color: #363636 !important;
 }
 body.figma-dark-portal .fixed.inset-0 :is(
   .text-\[\#18181B\],
@@ -459,33 +496,24 @@ body.figma-dark-portal .fixed.inset-0 :is(
   color: #A9A7A0 !important;
 }
 body.figma-dark-portal .fixed.inset-0 :is(
-  .text-blue-200,
-  .text-blue-300,
-  .text-blue-400,
-  .text-blue-500,
-  .text-blue-600,
-  .text-blue-700,
-  .text-blue-800,
-  .text-blue-900,
-  .text-sky-300,
-  .text-sky-400,
-  .text-sky-700,
-  .text-sky-800,
-  .text-indigo-300,
-  .text-indigo-400,
-  .text-indigo-700
+  [class*="text-blue-"],
+  [class*="text-sky-"],
+  [class*="text-indigo-"],
+  [class*="text-cyan-"]
 ) {
   color: #D4AF37 !important;
 }
 body.figma-dark-portal .fixed.inset-0 :is(
-  .text-amber-300,
-  .text-amber-400,
-  .text-amber-700,
-  .text-amber-800,
-  .text-amber-900,
-  .text-amber-950
+  [class*="text-amber-"],
+  [class*="text-yellow-"]
 ) {
   color: #D4AF37 !important;
+}
+body.figma-dark-portal .fixed.inset-0 :is(
+  [class*="text-rose-"],
+  [class*="text-red-"]
+) {
+  color: #FCA5A5 !important;
 }
 body.figma-dark-portal .fixed.inset-0 :is(
   .border-\[\#E7E5DE\],
@@ -496,14 +524,17 @@ body.figma-dark-portal .fixed.inset-0 :is(
   .border-slate-300,
   .border-slate-700,
   .border-slate-800,
-  .border-blue-500\/30,
-  .border-blue-500\/40,
-  .border-blue-200,
-  .border-blue-300,
+  [class*="border-blue-"],
+  [class*="border-sky-"],
+  [class*="border-indigo-"],
+  [class*="border-rose-"],
+  [class*="border-amber-"],
+  [class*="border-emerald-"],
+  [class*="border-purple-"],
   .divide-\[\#EFECE4\],
   .divide-\[\#F0EFE9\]
 ) {
-  border-color: #292929 !important;
+  border-color: #2E2E2E !important;
 }
 body.figma-dark-portal .fixed.inset-0 :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
   background-color: #171717 !important;
@@ -514,7 +545,6 @@ body.figma-dark-portal .fixed.inset-0 :is(
   .bg-\[\#18181B\],
   .bg-emerald-600,
   .bg-blue-600,
-  .bg-rose-600,
   .bg-amber-500,
   .bg-amber-400,
   .bg-indigo-600,
@@ -528,7 +558,6 @@ body.figma-dark-portal .fixed.inset-0 :is(
   .bg-\[\#18181B\],
   .bg-emerald-600,
   .bg-blue-600,
-  .bg-rose-600,
   .bg-amber-500,
   .bg-amber-400,
   .bg-indigo-600,

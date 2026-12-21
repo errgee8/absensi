@@ -575,7 +575,17 @@ export default function StaffLeaveModal({ isOpen, onClose, staff, onRefreshShift
                                 className="inline-block w-8 h-8 rounded-lg overflow-hidden border border-slate-300 hover:opacity-80"
                                 title="Lihat Selfie Pemohon"
                               >
-                                <img src={r.photo_url} alt="Selfie" className="w-full h-full object-cover" />
+                                <img
+                                  src={r.photo_url}
+                                  alt="Selfie"
+                                  className="w-full h-full object-cover"
+                                  onError={(e) => {
+                                    e.currentTarget.style.display = 'none';
+                                    if (e.currentTarget.parentElement) {
+                                      e.currentTarget.parentElement.innerHTML = '<span class="flex items-center justify-center w-full h-full text-[8px] opacity-60">N/A</span>';
+                                    }
+                                  }}
+                                />
                               </a>
                             </div>
                           )}
@@ -589,7 +599,17 @@ export default function StaffLeaveModal({ isOpen, onClose, staff, onRefreshShift
                                 className="inline-block w-8 h-8 rounded-lg overflow-hidden border border-purple-300 hover:opacity-80"
                                 title="Lihat Dokumen Pendukung"
                               >
-                                <img src={r.document_url} alt="Dokumen" className="w-full h-full object-cover" />
+                                <img
+                                  src={r.document_url}
+                                  alt="Dokumen"
+                                  className="w-full h-full object-cover"
+                                  onError={(e) => {
+                                    e.currentTarget.style.display = 'none';
+                                    if (e.currentTarget.parentElement) {
+                                      e.currentTarget.parentElement.innerHTML = '<span class="flex items-center justify-center w-full h-full text-[8px] opacity-60">N/A</span>';
+                                    }
+                                  }}
+                                />
                               </a>
                             </div>
                           )}
