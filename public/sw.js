@@ -1,4 +1,4 @@
-const CACHE_NAME = 'jp-checkin-v36';
+const CACHE_NAME = 'jp-checkin-v37';
 const STATIC_ASSETS = [
   '/',
   '/index.html',

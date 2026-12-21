@@ -1007,6 +1007,20 @@ export default function KioskPortalFigmaV2({
                     <span className="text-[#8E8C84] shrink-0">Tanggal Bergabung</span>
                     <span className="text-[#F6F5F2] font-medium text-right truncate">{biodata?.tanggal_bergabung || '—'}</span>
                   </div>
+                  <div className="py-2 flex items-center justify-between gap-3">
+                    <span className="text-[#8E8C84] shrink-0">Foto KTP</span>
+                    {biodata?.foto_ktp_url || biodata?.foto_ktp_raw_url ? (
+                      <span className="inline-flex items-center gap-1 text-emerald-400 font-semibold">
+                        <Check className="w-4 h-4" />
+                        <span>Sudah</span>
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 text-rose-400 font-semibold">
+                        <X className="w-4 h-4" />
+                        <span>Belum</span>
+                      </span>
+                    )}
+                  </div>
                 </div>
               </div>
 
