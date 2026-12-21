@@ -139,8 +139,15 @@ export default function KioskPortalFigmaV2({
   const canClickBreak = Boolean(activeShift) && (isOnBreak || (!hasTakenBreak && shiftAllowsBreak));
 
   const checkoutLock = useMemo(
-    () => computeCheckoutLockState(activeShift, staff, now, hasApprovedEarlyLeaveToday),
-    [activeShift, staff, now, hasApprovedEarlyLeaveToday]
+    () =>
+      computeCheckoutLockState({
+        activeShift,
+        staff,
+        now,
+        hasApprovedEarlyLeave: hasApprovedEarlyLeaveToday,
+        todayRosterEntry
+      }),
+    [activeShift, staff, now, hasApprovedEarlyLeaveToday, todayRosterEntry]
   );
 
   const breakElapsedSec = useMemo(() => {
