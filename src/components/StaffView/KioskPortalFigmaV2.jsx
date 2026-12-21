@@ -234,14 +234,15 @@ export default function KioskPortalFigmaV2({
       <div className="max-w-md lg:max-w-[980px] mx-auto px-4 sm:px-6 pt-0 pb-6">
         <header className="min-h-[60px] sm:min-h-[64px] border-b border-[#292929] flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="bg-[#30291A] p-[7px] rounded-[10px] flex items-center justify-center shrink-0">
-              <Clock className="w-[18px] h-[18px] sm:w-[20px] sm:h-[20px] text-[#D4AF37]" />
+            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-[10px] bg-[#F5F4F0] p-1 flex items-center justify-center shrink-0 overflow-hidden shadow-sm">
+              <img
+                src="/staff-portal-logo.png?v=sp2"
+                alt="Staff Portal"
+                className="w-full h-full object-contain"
+              />
             </div>
-            <div className="min-w-0">
-              <div className="text-[15px] sm:text-[16px] font-semibold leading-[20px] tracking-[-0.35px] text-[#F6F5F2] truncate">
-                Staff Portal
-              </div>
-              <div className="text-[10px] font-mono text-[#A9A7A0] truncate">{formatWitaTimeOnly(now)}</div>
+            <div className="text-[16px] sm:text-[17px] font-semibold leading-[20px] tracking-[-0.35px] text-[#F6F5F2] truncate">
+              Staff Portal
             </div>
           </div>
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
@@ -328,62 +329,61 @@ export default function KioskPortalFigmaV2({
 
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
                 <section className="lg:col-span-7 bg-[#1E1E1E] rounded-[16px] p-4 sm:p-5 relative overflow-hidden space-y-[18px]">
-                  <svg
-                    aria-hidden="true"
-                    className="pointer-events-none select-none absolute right-0 top-0 h-[156px] w-[156px] opacity-95"
-                    viewBox="0 0 156 156"
-                    fill="none"
-                    xmlns="http://www.w3.org/2000/svg"
-                  >
-                    <circle cx="104" cy="52" r="24" stroke="#D4AF37" strokeOpacity="0.28" strokeWidth="1" />
-                    <circle cx="104" cy="52" r="44" stroke="#D4AF37" strokeOpacity="0.18" strokeWidth="1" />
-                    <circle cx="104" cy="52" r="64" stroke="#D4AF37" strokeOpacity="0.11" strokeWidth="1" />
-                    <circle cx="104" cy="52" r="84" stroke="#D4AF37" strokeOpacity="0.06" strokeWidth="1" />
-                    <line x1="20" y1="52" x2="156" y2="52" stroke="#D4AF37" strokeOpacity="0.10" strokeDasharray="2 4" />
-                    <line x1="104" y1="0" x2="104" y2="140" stroke="#D4AF37" strokeOpacity="0.10" strokeDasharray="2 4" />
-                    <g>
-                      {!liteMode && (
-                        <animateTransform
-                          attributeName="transform"
-                          type="rotate"
-                          from="0 104 52"
-                          to="360 104 52"
-                          dur="8s"
-                          repeatCount="indefinite"
-                        />
-                      )}
-                      <circle cx="104" cy="8" r="2.8" fill="#D4AF37" fillOpacity="0.95" />
-                      <circle cx="148" cy="52" r="2" fill="#D4AF37" fillOpacity="0.55" />
-                    </g>
-                    <g>
-                      {!liteMode && (
-                        <animateTransform
-                          attributeName="transform"
-                          type="rotate"
-                          from="360 104 52"
-                          to="0 104 52"
-                          dur="12s"
-                          repeatCount="indefinite"
-                        />
-                      )}
-                      <circle cx="40" cy="52" r="2.4" fill="#D4AF37" fillOpacity="0.85" />
-                      <circle cx="104" cy="116" r="1.8" fill="#D4AF37" fillOpacity="0.5" />
-                    </g>
-                    <circle cx="104" cy="52" r="17" fill="#1E1E1E" fillOpacity="0.85" stroke="#D4AF37" strokeOpacity="0.5" strokeWidth="1.2" />
-                    <text
-                      x="104"
-                      y="52"
-                      textAnchor="middle"
-                      dominantBaseline="central"
-                      fill="#D4AF37"
-                      fontFamily="Inter, Plus Jakarta Sans, sans-serif"
-                      fontSize="13.5"
-                      fontWeight="700"
-                      letterSpacing="-0.5"
+                  <div aria-hidden="true" className="pointer-events-none select-none absolute right-0 top-0 h-[156px] w-[156px]">
+                    <svg
+                      className="w-full h-full opacity-95"
+                      viewBox="0 0 156 156"
+                      fill="none"
+                      xmlns="http://www.w3.org/2000/svg"
                     >
-                      SP
-                    </text>
-                  </svg>
+                      <circle cx="104" cy="52" r="24" stroke="#D4AF37" strokeOpacity="0.28" strokeWidth="1" />
+                      <circle cx="104" cy="52" r="44" stroke="#D4AF37" strokeOpacity="0.20" strokeWidth="1" />
+                      <circle cx="104" cy="52" r="64" stroke="#D4AF37" strokeOpacity="0.12" strokeWidth="1" />
+                      <circle cx="104" cy="52" r="84" stroke="#D4AF37" strokeOpacity="0.06" strokeWidth="1" />
+                      <line x1="20" y1="52" x2="156" y2="52" stroke="#D4AF37" strokeOpacity="0.10" strokeDasharray="2 4" />
+                      <line x1="104" y1="0" x2="104" y2="140" stroke="#D4AF37" strokeOpacity="0.10" strokeDasharray="2 4" />
+                      <circle cx="104" cy="52" r="17" fill="#1E1E1E" fillOpacity="0.90" stroke="#D4AF37" strokeOpacity="0.55" strokeWidth="1.2" />
+                      <text
+                        x="104"
+                        y="52"
+                        textAnchor="middle"
+                        dominantBaseline="central"
+                        fill="#D4AF37"
+                        fontFamily="Inter, Plus Jakarta Sans, sans-serif"
+                        fontSize="13.5"
+                        fontWeight="700"
+                        letterSpacing="-0.5"
+                      >
+                        SP
+                      </text>
+                    </svg>
+                    <div
+                      className="sp-orbit-cw absolute pointer-events-none"
+                      style={{ left: '60px', top: '8px', width: '88px', height: '88px' }}
+                    >
+                      <span
+                        className="absolute rounded-full bg-[#D4AF37] shadow-[0_0_8px_rgba(212,175,55,0.8)]"
+                        style={{ width: '6px', height: '6px', top: '-3px', left: '50%', transform: 'translateX(-50%)' }}
+                      />
+                      <span
+                        className="absolute rounded-full bg-[#D4AF37]/65"
+                        style={{ width: '4px', height: '4px', top: '50%', right: '-2px', transform: 'translateY(-50%)' }}
+                      />
+                    </div>
+                    <div
+                      className="sp-orbit-ccw absolute pointer-events-none"
+                      style={{ left: '40px', top: '-12px', width: '128px', height: '128px' }}
+                    >
+                      <span
+                        className="absolute rounded-full bg-[#D4AF37]/90 shadow-[0_0_6px_rgba(212,175,55,0.65)]"
+                        style={{ width: '5px', height: '5px', top: '50%', left: '-2.5px', transform: 'translateY(-50%)' }}
+                      />
+                      <span
+                        className="absolute rounded-full bg-[#D4AF37]/55"
+                        style={{ width: '4px', height: '4px', bottom: '-2px', left: '50%', transform: 'translateX(-50%)' }}
+                      />
+                    </div>
+                  </div>
 
                   <div className="relative z-10 flex items-center gap-3.5 pr-16">
                     <button

@@ -604,10 +604,14 @@ body.figma-dark-portal .fixed.inset-0 img[src*="staff-portal-logo.png"] {
   to { transform: rotate(360deg); }
 }
 .sp-orbit-cw {
-  animation: spOrbitSpin 16s linear infinite;
+  transform-origin: center center;
+  will-change: transform;
+  animation: spOrbitSpin 9s linear infinite;
 }
 .sp-orbit-ccw {
-  animation: spOrbitSpin 24s linear infinite reverse;
+  transform-origin: center center;
+  will-change: transform;
+  animation: spOrbitSpin 14s linear infinite reverse;
 }
 body.jplc-lite-mode .sp-orbit-cw,
 body.jplc-lite-mode .sp-orbit-ccw {
