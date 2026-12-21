@@ -12021,12 +12021,12 @@ function normalizeRosterFloorKey(val) {
 
 function normalizeRosterShiftBucket(startTime, label) {
   const lbl = String(label || '').toLowerCase();
-  if (lbl.includes('morning') || lbl.includes('pagi') || lbl.includes('shift 1')) return 'pagi';
-  if (lbl.includes('night') || lbl.includes('malam') || lbl.includes('shift 2') || lbl.includes('shift 3')) return 'malam';
+  if (lbl.includes('morning') || lbl.includes('pagi') || lbl.includes('shift 1')) return 'morning';
+  if (lbl.includes('night') || lbl.includes('malam') || lbl.includes('shift 2') || lbl.includes('shift 3')) return 'night';
   const m = String(startTime || '').trim().match(/^(\d{1,2}):/);
   if (m) {
     const h = parseInt(m[1], 10);
-    if (!Number.isNaN(h)) return h < 15 ? 'pagi' : 'malam';
+    if (!Number.isNaN(h)) return h < 15 ? 'morning' : 'night';
   }
   return null;
 }
@@ -12039,7 +12039,8 @@ async function removeStaffFromOtherFloorPlans({ date, staffId, staffName, keepFl
   if (!targetId && !targetName) return;
 
   const floors = ['lt1', 'lt3'];
-  const shifts = ['pagi', 'malam'];
+  const shifts = ['morning', 'night', 'pagi', 'malam'];
+  const keepShiftNorm = keepShift === 'pagi' ? 'morning' : keepShift === 'malam' ? 'night' : keepShift;
   const nowIso = new Date().toISOString();
 
   for (const fl of floors) {
@@ -12047,7 +12048,8 @@ async function removeStaffFromOtherFloorPlans({ date, staffId, staffName, keepFl
     let changed = false;
     const nextSchedules = { ...(store.schedules || {}) };
     for (const sh of shifts) {
-      if (keepFloor === fl && keepShift === sh) continue;
+      const shNorm = sh === 'pagi' ? 'morning' : sh === 'malam' ? 'night' : sh;
+      if (keepFloor === fl && keepShiftNorm === shNorm) continue;
       const key = `${cleanDate}_${sh}`;
       const sch = nextSchedules[key];
       if (!sch || !Array.isArray(sch.stations)) continue;
@@ -12105,9 +12107,10 @@ async function reconcileFloorPlanWithRoster(floorKey, store) {
 
     const nextSchedules = { ...store.schedules };
     for (const key of keys) {
-      const m = key.match(/^(\d{4}-\d{2}-\d{2})_(pagi|malam)$/);
+      const m = key.match(/^(\d{4}-\d{2}-\d{2})_(morning|night|pagi|malam)$/);
       if (!m) continue;
-      const [, dateStr, shiftKey] = m;
+      const [, dateStr, rawShiftKey] = m;
+      const shiftKey = rawShiftKey === 'pagi' ? 'morning' : rawShiftKey === 'malam' ? 'night' : rawShiftKey;
       const sch = nextSchedules[key];
       if (!sch || !Array.isArray(sch.stations)) continue;
       const nextStations = sch.stations.map((st) => {
@@ -12284,7 +12287,8 @@ router.get('/floor-plan/public', async (req, res) => {
     const date = req.query?.date ? String(req.query.date) : null;
     const shift = req.query?.shift ? (String(req.query.shift).toLowerCase() === 'night' ? 'night' : 'morning') : null;
     const includeDraft = String(req.query?.includeDraft || '') === '1';
-    const store = await readFloorPlanStore(floorParam);
+    const rawStore = await readFloorPlanStore(floorParam);
+    const store = await reconcileFloorPlanWithRoster(floorParam, rawStore);
 
     let schedule = null;
     if (date && shift) {
@@ -12544,7 +12548,11 @@ router.get('/floor-plan/assignments', async (req, res) => {
     const startDate = req.query?.startDate ? String(req.query.startDate) : null;
     const endDate = req.query?.endDate ? String(req.query.endDate) : null;
     const includePending = String(req.query?.includePending || '') === '1';
-    const [lt1, lt3] = await Promise.all([readFloorPlanStore('lt1'), readFloorPlanStore('lt3')]);
+    const [rawLt1, rawLt3] = await Promise.all([readFloorPlanStore('lt1'), readFloorPlanStore('lt3')]);
+    const [lt1, lt3] = await Promise.all([
+      reconcileFloorPlanWithRoster('lt1', rawLt1),
+      reconcileFloorPlanWithRoster('lt3', rawLt3)
+    ]);
     const assignments = [];
     const collect = (floorKey, store) => {
       Object.entries(store.schedules || {}).forEach(([key, sch]) => {
@@ -12584,7 +12592,11 @@ router.get('/floor-plan/my-station', async (req, res) => {
     const staffId = req.query?.staffId ? String(req.query.staffId) : '';
     const staffName = req.query?.staffName ? String(req.query.staffName).trim().toLowerCase() : '';
     const date = req.query?.date ? String(req.query.date) : new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
-    const [lt1, lt3] = await Promise.all([readFloorPlanStore('lt1'), readFloorPlanStore('lt3')]);
+    const [rawLt1, rawLt3] = await Promise.all([readFloorPlanStore('lt1'), readFloorPlanStore('lt3')]);
+    const [lt1, lt3] = await Promise.all([
+      reconcileFloorPlanWithRoster('lt1', rawLt1),
+      reconcileFloorPlanWithRoster('lt3', rawLt3)
+    ]);
     const matches = [];
     const scan = (floorKey, store) => {
       Object.entries(store.schedules || {}).forEach(([key, sch]) => {
