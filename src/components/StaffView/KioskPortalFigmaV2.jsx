@@ -232,17 +232,23 @@ export default function KioskPortalFigmaV2({
   return (
     <div className="min-h-screen bg-[#121212] text-[#F6F5F2] pb-28">
       <div className="max-w-md lg:max-w-[980px] mx-auto px-4 sm:px-6 pt-0 pb-6">
-        <header className="min-h-[60px] sm:min-h-[64px] border-b border-[#292929] flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-[10px] bg-[#F5F4F0] p-1 flex items-center justify-center shrink-0 overflow-hidden shadow-sm">
-              <img
-                src="/staff-portal-logo.png?v=sp2"
-                alt="Staff Portal"
-                className="w-full h-full object-contain"
-              />
+        <header className="min-h-[64px] py-2.5 border-b border-[#292929] flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-[12px] border-[1.5px] border-[#D4AF37] bg-transparent flex items-center justify-center shrink-0">
+              <span className="text-[16px] sm:text-[17px] font-bold tracking-[-0.6px] text-[#D4AF37] leading-none">
+                SP
+              </span>
             </div>
-            <div className="text-[16px] sm:text-[17px] font-semibold leading-[20px] tracking-[-0.35px] text-[#F6F5F2] truncate">
-              Staff Portal
+            <div className="min-w-0 space-y-0.5">
+              <div className="text-[15px] sm:text-[16px] font-bold leading-tight tracking-[-0.3px] text-[#F6F5F2] truncate">
+                Staff Portal
+              </div>
+              <div className="text-[10px] leading-tight font-medium text-[#D4AF37] truncate">
+                Made by : Ryan Gerrit
+              </div>
+              <div className="text-[9.5px] sm:text-[10px] leading-tight text-[#A9A7A0] truncate">
+                For : Lucky Cat Billiard &amp; JPE Karaoke
+              </div>
             </div>
           </div>
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
