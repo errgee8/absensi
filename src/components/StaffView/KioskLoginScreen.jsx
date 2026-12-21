@@ -129,26 +129,28 @@ export default function KioskLoginScreen({
         body.jplc-lite-mode .ag-login-dust { animation: none !important; }
       `}</style>
 
-      <div aria-hidden="true" className="pointer-events-none fixed inset-0 overflow-hidden -z-10">
+      <div aria-hidden="true" className="pointer-events-none fixed inset-0 overflow-hidden z-0">
         <div
-          className="absolute top-[10%] left-[8%] w-[440px] h-[440px] rounded-full blur-[125px] ag-login-orb-a"
-          style={{ background: 'radial-gradient(circle, rgba(212,175,55,0.22) 0%, rgba(212,175,55,0) 70%)' }}
+          className="absolute top-[6%] left-[4%] w-[520px] h-[520px] rounded-full blur-[120px] ag-login-orb-a"
+          style={{ background: 'radial-gradient(circle, rgba(212,175,55,0.34) 0%, rgba(212,175,55,0.08) 42%, rgba(18,18,18,0) 72%)' }}
         />
         <div
-          className="absolute bottom-[8%] right-[6%] w-[420px] h-[420px] rounded-full blur-[120px] ag-login-orb-b"
-          style={{ background: 'radial-gradient(circle, rgba(232,201,106,0.16) 0%, rgba(56,56,64,0.12) 48%, rgba(18,18,18,0) 76%)' }}
+          className="absolute bottom-[4%] right-[2%] w-[480px] h-[480px] rounded-full blur-[115px] ag-login-orb-b"
+          style={{ background: 'radial-gradient(circle, rgba(232,201,106,0.24) 0%, rgba(90,90,104,0.16) 45%, rgba(18,18,18,0) 74%)' }}
         />
         {[
-          { left: '12%', top: '82%', size: 2, dur: '7s', delay: '0s' },
-          { left: '26%', top: '74%', size: 2.5, dur: '8.8s', delay: '1.2s' },
-          { left: '44%', top: '88%', size: 1.5, dur: '7.5s', delay: '0.5s' },
-          { left: '62%', top: '78%', size: 2, dur: '8.2s', delay: '2s' },
-          { left: '78%', top: '86%', size: 2.5, dur: '9s', delay: '0.8s' },
-          { left: '90%', top: '72%', size: 1.5, dur: '7.8s', delay: '1.6s' }
+          { left: '10%', top: '82%', size: 3, dur: '6.5s', delay: '0s' },
+          { left: '24%', top: '74%', size: 3.5, dur: '8.2s', delay: '1.1s' },
+          { left: '42%', top: '88%', size: 2.5, dur: '7.1s', delay: '0.4s' },
+          { left: '58%', top: '78%', size: 3, dur: '7.8s', delay: '1.9s' },
+          { left: '74%', top: '86%', size: 3.5, dur: '8.5s', delay: '0.7s' },
+          { left: '88%', top: '72%', size: 2.5, dur: '7.4s', delay: '1.5s' },
+          { left: '16%', top: '52%', size: 2, dur: '9s', delay: '2.2s' },
+          { left: '82%', top: '46%', size: 2.5, dur: '8.4s', delay: '0.2s' }
         ].map((p, i) => (
           <span
             key={i}
-            className="ag-login-dust absolute rounded-full bg-[#E8C96A]"
+            className="ag-login-dust absolute rounded-full bg-[#E8C96A] shadow-[0_0_8px_rgba(232,201,106,0.85)]"
             style={{
               left: p.left,
               top: p.top,
@@ -160,7 +162,7 @@ export default function KioskLoginScreen({
         ))}
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 lg:gap-10 items-center min-h-[calc(100vh-8rem)]">
+      <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-7 lg:gap-10 items-center min-h-[calc(100vh-8rem)]">
         <div className="lg:col-span-6 flex flex-col items-center lg:items-start text-center lg:text-left space-y-4 ag-login-in">
           <div className="flex items-center gap-3.5">
             <svg
