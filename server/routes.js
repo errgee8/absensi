@@ -10193,7 +10193,7 @@ async function loadAllLeaveRequestsSafe() {
 router.get('/roster', async (req, res) => {
   try {
     const weekStart = req.query.weekStart || getDefaultRosterStartYMD(getWitaDateYMD());
-    const [rawWeekData, schedules, captains, swaps, leaves, allStaff, flexibleStaffIds, approvalsMap] = await Promise.all([
+    const [rawWeekData, schedules, captains, swaps, leaves, allStaff, flexibleStaffIds, approvalsMap, staffBlocksMap] = await Promise.all([
       getRosterWeek(weekStart),
       loadLiveSchedulesWithFloors(),
       getRosterCaptains(),
@@ -10201,9 +10201,11 @@ router.get('/roster', async (req, res) => {
       loadAllLeaveRequestsSafe(),
       loadAllActiveStaffBasic(),
       getEligibleFlexible9hStaff(),
-      getRosterWeekApprovals()
+      getRosterWeekApprovals(),
+      readStaffBlocks().catch(() => ({}))
     ]);
-    const weekData = overlayApprovedLeavesOnRosterWeek(rawWeekData, leaves, allStaff, flexibleStaffIds);
+    const weekWithLeaves = overlayApprovedLeavesOnRosterWeek(rawWeekData, leaves, allStaff, flexibleStaffIds);
+    const weekData = overlayStaffBlocksOnRosterWeek(weekWithLeaves, staffBlocksMap, allStaff);
     const weekApprovals = {};
     const prefix = `${weekData.weekStart}::`;
     for (const [k, v] of Object.entries(approvalsMap || {})) {
@@ -10683,10 +10685,11 @@ router.get('/roster/audit', async (req, res) => {
     const venueFilter = req.query.venue || 'ALL';
     const divisionFilter = req.query.division || 'ALL';
 
-    const [allStaff, schedules, allWeeks] = await Promise.all([
+    const [allStaff, schedules, allWeeks, staffBlocksMap] = await Promise.all([
       loadAllActiveStaffBasic(),
       loadLiveSchedulesWithFloors(),
-      getAllRosterWeeks()
+      getAllRosterWeeks(),
+      readStaffBlocks().catch(() => ({}))
     ]);
 
     const staffList = allStaff.filter((s) => {
@@ -10734,6 +10737,42 @@ router.get('/roster/audit', async (req, res) => {
       allWeeks,
       schedules
     });
+
+    if (audit && Array.isArray(audit.rows) && staffBlocksMap && Object.keys(staffBlocksMap).length > 0) {
+      let extraAlpa = 0;
+      const staffById = new Map();
+      staffList.forEach((s) => {
+        [s.id, s.uuid, s.legacy_code].filter(Boolean).forEach((k) => staffById.set(String(k), s));
+      });
+      for (const row of audit.rows) {
+        const stObj = staffById.get(String(row.staffId)) || { id: row.staffId };
+        const dm = row.dailyMatrix || {};
+        for (const d of audit.dates || []) {
+          const blk = getActiveBlockForStaff(stObj, staffBlocksMap, d);
+          if (!blk) continue;
+          const prev = dm[d] || {};
+          if (prev.status === 'LEAVE' || prev.status === 'IZIN' || prev.status === 'SAKIT' || prev.status === 'CUTI') continue;
+          if (prev.status !== 'ALPA') {
+            row.alpaDays = (row.alpaDays || 0) + 1;
+            extraAlpa += 1;
+          }
+          dm[d] = {
+            ...prev,
+            status: 'ALPA',
+            label: 'ALPHA',
+            isBlocked: true,
+            blockStartDate: blk.startDate,
+            blockEndDate: blk.endDate,
+            blockReason: blk.reason || '',
+            note: blk.reason ? `Diblokir: ${blk.reason}` : 'Diblokir Management'
+          };
+        }
+        row.dailyMatrix = dm;
+      }
+      if (audit.summary) {
+        audit.summary.alpa = (audit.summary.alpa || 0) + extraAlpa;
+      }
+    }
 
     res.json(audit);
   } catch (err) {
@@ -12621,6 +12660,52 @@ function formatBlockWarningMessage(block) {
   const startLabel = formatBlockDateId(block?.startDate);
   const endLabel = formatBlockDateId(block?.endDate);
   return `halo! akun km sedang diblokir oleh pihak management, mulai dari tanggal ${startLabel} hingga tanggal ${endLabel}, kamu tetap bisa menggunakan fungsi lain di dalam aplikasi kecuali absen masuk dan keluar. Silahkan hubungi management jika ada pertanyaan lebih lanjut, terimakasih!`;
+}
+
+function overlayStaffBlocksOnRosterWeek(weekData, blocksMap, allStaff) {
+  if (!weekData || !blocksMap || typeof blocksMap !== 'object' || Object.keys(blocksMap).length === 0) {
+    return weekData;
+  }
+  const dates = Array.isArray(weekData.dates) ? weekData.dates : [];
+  if (dates.length === 0) return weekData;
+  const nextEntries = { ...(weekData.entriesByStaff || {}) };
+
+  for (const st of allStaff || []) {
+    const sid = String(st.id);
+    for (const dObj of dates) {
+      const dateStr = typeof dObj === 'string' ? dObj : dObj?.date;
+      if (!dateStr) continue;
+      const blk = getActiveBlockForStaff(st, blocksMap, dateStr);
+      if (!blk) continue;
+      const curStaffMap = { ...(nextEntries[sid] || {}) };
+      const existing = curStaffMap[dateStr] || null;
+      if (existing?.leaveType || ['CUTI', 'IZIN', 'SAKIT'].includes(String(existing?.label || '').toUpperCase())) {
+        continue;
+      }
+      curStaffMap[dateStr] = {
+        ...(existing || {
+          staffId: sid,
+          date: dateStr,
+          floor: '',
+          scheduleId: null,
+          startTime: null,
+          endTime: null,
+          shiftNumber: null
+        }),
+        isOff: false,
+        isAlpha: true,
+        isBlocked: true,
+        blockStartDate: blk.startDate,
+        blockEndDate: blk.endDate,
+        blockReason: blk.reason || '',
+        label: 'ALPHA',
+        note: existing?.note || ''
+      };
+      nextEntries[sid] = curStaffMap;
+    }
+  }
+
+  return { ...weekData, entriesByStaff: nextEntries };
 }
 
 function getActiveBlockForStaff(staff, blocksMap, dateYmd) {

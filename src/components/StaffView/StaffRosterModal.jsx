@@ -828,6 +828,17 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                 if (leaveLbl) return { bg: '#bae6fd', boxShadow: 'inset 0 0 0 2px #0284c7', title: leaveLbl, sub: 'ACC Manager' };
                 if (cell.lockedByFlexible || cell.startTime === 'FLEXIBLE') return { bg: '#ddd6fe', boxShadow: 'inset 0 0 0 2px #6d28d9', title: 'Fleksibel 9J 🔒', sub: 'Terkunci' };
                 if (cell.isOff) return { bg: '#86efac', title: 'Off', sub: '' };
+                if (cell.isBlocked) {
+                  return {
+                    bg: '#dc2626',
+                    boxShadow: 'inset 0 0 0 2.5px #450a0a',
+                    title: 'ALPHA · DIBLOKIR',
+                    sub: cell.blockReason ? `⛔ ${cell.blockReason}` : '⛔ Diblokir Management'
+                  };
+                }
+                if (cell.isAlpha || String(cell.label || '').toUpperCase() === 'ALPHA') {
+                  return { bg: '#dc2626', boxShadow: 'inset 0 0 0 2px #7f1d1d', title: 'ALPHA', sub: 'Tidak Masuk' };
+                }
                 const isSplitCell = Boolean(cell.isSplit || cell.scheduleId === 'cs_split' || String(cell.label || '').toUpperCase().startsWith('SPLIT'));
                 if (isSplitCell) {
                   const s1s = cell.splitSessions?.[0]?.start || splitConfig.s1Start;
@@ -1444,6 +1455,14 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                             } else if (cell?.isOff) {
                               bg = '#86efac';
                               title = 'Off';
+                            } else if (cell?.isBlocked) {
+                              bg = '#dc2626';
+                              title = 'ALPHA · DIBLOKIR';
+                              sub = cell.blockReason ? `⛔ ${cell.blockReason}` : '⛔ Diblokir Management';
+                            } else if (cell?.isAlpha || String(cell?.label || '').toUpperCase() === 'ALPHA') {
+                              bg = '#dc2626';
+                              title = 'ALPHA';
+                              sub = 'Tidak Masuk';
                             } else if (cell) {
                               const isSplitCell = Boolean(cell.isSplit || cell.scheduleId === 'cs_split' || String(cell.label || '').toUpperCase().startsWith('SPLIT'));
                               if (isSplitCell) {

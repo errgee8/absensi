@@ -1528,13 +1528,17 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
                             } else if (cell) {
                               const isSplitCell = Boolean(cell.isSplit || cell.scheduleId === 'cs_split' || String(cell.label || '').toUpperCase().startsWith('SPLIT'));
                               const base = isSplitCell ? 'SPLIT' : (isMorning ? 'Morning' : isNight ? 'Night' : (cell.label || 'Middle'));
-                              if (auditSt === 'ALPA' || isManualAlpha) {
+                              if (auditSt === 'ALPA' || isManualAlpha || cell?.isBlocked) {
                                 bg = '#dc2626';
                                 textColor = '#ffffff';
-                                subColor = 'rgba(255, 255, 255, 0.92)';
-                                cellBoxShadow = 'inset 0 0 0 2px #7f1d1d';
-                                title = isSplitCell ? 'ALPHA · SPLIT' : 'ALPHA';
-                                sub = isManualAlpha ? 'Manual · Tidak Masuk' : `${base}${effFloor ? ` (${effFloor})` : ''} · Tidak Masuk`;
+                                subColor = 'rgba(255, 255, 255, 0.94)';
+                                cellBoxShadow = cell?.isBlocked ? 'inset 0 0 0 2.5px #450a0a' : 'inset 0 0 0 2px #7f1d1d';
+                                title = cell?.isBlocked ? 'ALPHA · DIBLOKIR' : (isSplitCell ? 'ALPHA · SPLIT' : 'ALPHA');
+                                sub = cell?.isBlocked
+                                  ? (cell.blockReason ? `⛔ ${cell.blockReason}` : '⛔ Diblokir Management')
+                                  : isManualAlpha
+                                    ? 'Manual · Tidak Masuk'
+                                    : `${base}${effFloor ? ` (${effFloor})` : ''} · Tidak Masuk`;
                               } else if (isSplitCell) {
                                 bg = '#99f6e4';
                                 textColor = '#0f172a';
