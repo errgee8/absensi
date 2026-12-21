@@ -34,7 +34,8 @@ import {
   getStaffAttendanceHistory,
   getStaffOvertimeLogs,
   getStaffBiodata,
-  saveStaffBiodata
+  saveStaffBiodata,
+  getBreakAuthCode
 } from '../../utils/api';
 import { getNodeLabelsText, normalizeFloorKey } from '../../utils/floorPlanConfig';
 import { isLiteModeEnabled, setLiteModeEnabled, applyLiteModeClass } from '../../utils/liteMode';
@@ -47,6 +48,50 @@ import {
 } from '../../utils/time';
 import StaffOnboardingTour from './StaffOnboardingTour';
 import ProfilePhotoLightboxModal from './ProfilePhotoLightboxModal';
+
+function BreakAuthGeneratorCard({ staffId }) {
+  const [info, setInfo] = useState(null);
+
+  const loadCode = () => {
+    if (!staffId) return;
+    if (typeof document !== 'undefined' && document.hidden) return;
+    getBreakAuthCode({ staffId })
+      .then((res) => {
+        setInfo(res?.authorized ? res : null);
+      })
+      .catch(() => {});
+  };
+
+  useEffect(() => {
+    if (!staffId) return;
+    loadCode();
+    const timer = setInterval(loadCode, 20000);
+    return () => clearInterval(timer);
+  }, [staffId]);
+
+  if (!info?.authorized || !info?.code) return null;
+
+  return (
+    <button
+      type="button"
+      onClick={loadCode}
+      className="w-full bg-[#1E1E1E] hover:bg-[#242424] border border-[#D4AF37]/40 rounded-[16px] p-4 flex items-center justify-between gap-3 text-left cursor-pointer transition active:scale-[0.99]"
+      title="Ketuk untuk cek kode terbaru"
+    >
+      <div className="min-w-0">
+        <div className="text-[11px] font-bold uppercase tracking-[0.7px] text-[#D4AF37]">
+          Kode Break (1x Pakai)
+        </div>
+        <div className="text-[11px] text-[#A9A7A0] mt-0.5 leading-snug">
+          Hangus setelah dipakai &amp; otomatis ganti baru · ketuk untuk refresh
+        </div>
+      </div>
+      <div className="px-3.5 py-2 rounded-[12px] bg-[#30291A] border border-[#D4AF37]/50 font-mono text-[20px] font-black tracking-[0.22em] text-[#D4AF37] shrink-0">
+        {info.code}
+      </div>
+    </button>
+  );
+}
 
 export function isTestThemeStaff(staff) {
   if (!staff) return false;
@@ -945,6 +990,7 @@ export default function KioskPortalFigmaV2({
                 </section>
 
                 <div className="lg:col-span-5 space-y-[14px]">
+                  <BreakAuthGeneratorCard staffId={staff?.id} />
                   <h2 className="text-[20px] font-semibold leading-[26px] tracking-[-0.48px] text-[#F6F5F2]">
                     Aksi Cepat
                   </h2>
