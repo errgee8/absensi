@@ -30,9 +30,7 @@ import {
   Star,
   Lightbulb,
   MapPin,
-  HelpCircle,
-  Home,
-  User
+  HelpCircle
 } from 'lucide-react';
 import StaffOnboardingTour, { hasStaffSeenOnboarding } from './StaffOnboardingTour';
 import { isLiteModeEnabled, setLiteModeEnabled, applyLiteModeClass } from '../../utils/liteMode';
@@ -184,7 +182,6 @@ export default function KioskPortalScreen({
   const [permModalOpen, setPermModalOpen] = useState(false);
   const [showTour, setShowTour] = useState(false);
   const [liteMode, setLiteMode] = useState(() => isLiteModeEnabled());
-  const [activeNavTab, setActiveNavTab] = useState('HOME');
 
   useEffect(() => {
     applyLiteModeClass(liteMode);
@@ -672,1025 +669,929 @@ export default function KioskPortalScreen({
   const latestAnnouncementTitle =
     announcements?.[0]?.title || 'Lihat info operasional & jadwal terbaru';
 
-  const todayDateLabel = (() => {
-    try {
-      return new Intl.DateTimeFormat('id-ID', {
-        timeZone: 'Asia/Makassar',
-        weekday: 'long',
-        day: 'numeric',
-        month: 'long'
-      }).format(now).toUpperCase();
-    } catch {
-      return '';
-    }
-  })();
-
-  const activeFloorLabel = todayRosterEntry?.floor || detectedShift?.floor || (myStation?.floor ? (normalizeFloorKey(myStation.floor) === 'lt1' ? 'Lt. 1' : 'Lt. 3') : '');
-  const shiftHeadline = [staff?.division || staff?.role || 'Staff', activeFloorLabel].filter(Boolean).join(' · ');
-  const shiftLabelName = todayRosterEntry?.isSplit
-    ? 'SPLIT (2x)'
-    : todayRosterEntry?.isCustom
-    ? (todayRosterEntry?.label || 'Custom')
-    : (todayRosterEntry?.label || detectedShift?.name || '');
-  const piketLabel = todayRosterEntry?.note && !String(todayRosterEntry.note).toLowerCase().includes('custom by manager')
-    ? String(todayRosterEntry.note).trim()
-    : '';
-  const firstName = String(staff?.name || 'Staff').trim().split(/\s+/)[0] || 'Staff';
-
   return (
-    <div className="min-h-screen bg-[#121212] text-[#F6F5F2] pb-28 relative overflow-x-hidden">
-      <div className="max-w-md lg:max-w-[980px] mx-auto px-5 pt-5 pb-6 space-y-5 relative z-10">
+    <div className="min-h-screen bg-gradient-to-b from-[#F5F4F0] via-[#F4F2EC] to-[#EAE7DF] text-[#18181B] pb-10 px-3 pt-3 sm:px-6 transition-all duration-500 relative overflow-hidden">
+
+      <div className="max-w-md lg:max-w-5xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-5 items-start relative z-10">
+        {/* Toast feedback banner */}
         {toastMessage && (
-          <div className="bg-[#1E1E1E] border border-[#D4AF37]/40 text-[#F6F5F2] text-xs font-medium px-4 py-3 rounded-[14px] shadow-xl flex items-center justify-between gap-2">
+          <div className="lg:col-span-12 bg-[#141a29]/95 backdrop-blur-xl border border-amber-500/40 text-amber-100 text-xs font-medium px-4 py-3 rounded-2xl shadow-lg flex items-center justify-between gap-2 animate-fade-in">
             <span className="leading-snug">{toastMessage}</span>
             <button
               type="button"
               onClick={() => setToastMessage(null)}
-              className="text-[#A9A7A0] hover:text-[#F6F5F2] shrink-0 p-1 cursor-pointer"
+              className="text-slate-400 hover:text-white shrink-0 p-1 cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
           </div>
         )}
 
-        <div className="flex items-center justify-between pb-4 border-b border-[#292929] gap-3">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="bg-[#30291A] p-[7px] rounded-[10px] shrink-0 flex items-center justify-center">
-              <Clock className="w-[18px] h-[18px] text-[#D4AF37]" />
-            </div>
-            <div className="min-w-0">
-              <div className="text-[16px] font-semibold leading-[20px] tracking-[-0.35px] text-[#F6F5F2] truncate">
-                Staff Portal
-              </div>
-              <div className="text-[10px] font-mono text-[#A9A7A0] leading-tight">
-                {formatWitaTimeOnly(now)}
-              </div>
-            </div>
-          </div>
-          <div className="flex items-center gap-2 shrink-0">
-            {isVip ? (
-              <span className="px-2.5 py-1 rounded-full bg-[#30291A] text-[#D4AF37] text-[10px] font-bold tracking-[1.2px] inline-flex items-center gap-1">
-                <Crown className="w-3 h-3" />
-                <span>VIP OWNER</span>
+        {/* LEFT COLUMN (Desktop): Profile, Stats & Announcements */}
+        <div className="lg:col-span-5 lg:sticky lg:top-20 space-y-3">
+
+        {/* =========================================================
+            1. UNIFIED PROFILE & IDENTITY CARD (Mobile Optimized)
+           ========================================================= */}
+        <section className="bg-white border border-[#E7E5DE] rounded-2xl p-4 shadow-[0_1px_2px_rgba(20,20,19,0.04),0_8px_24px_-12px_rgba(20,20,19,0.08)] space-y-3 transition-colors duration-300">
+          {/* Top Bar: Venue & Clock on Left | Duty Status & Logout on Right */}
+          <div className="flex items-center justify-between gap-2 border-b border-[#EFECE4] pb-2.5">
+            <div className="flex items-center gap-2 min-w-0">
+              {isVip ? (
+                <span className="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 font-bold text-[10px] tracking-wide shrink-0 border border-amber-300 flex items-center gap-1">
+                  <Crown className="w-3 h-3 text-amber-700" />
+                  <span>VIP OWNER</span>
+                </span>
+              ) : (
+                <span className="px-2.5 py-0.5 rounded-full bg-[#F3F2ED] text-[#3F3F3A] border border-[#E2E0D8] font-semibold text-[10px] tracking-wide shrink-0">
+                  {staff?.venue || 'LuckyCat'}
+                </span>
+              )}
+              <span className="text-[11px] text-[#71716A] font-mono flex items-center gap-1 shrink-0">
+                <Clock className="w-3 h-3 text-[#71716A]" />
+                <span>{formatWitaTimeOnly(now)}</span>
               </span>
-            ) : (
-              <span className="text-[10px] font-semibold tracking-[1.4px] uppercase text-[#A9A7A0]">
-                {staff?.venue || 'LUCKYCAT'}
+            </div>
+
+            <div className="flex items-center gap-1.5 shrink-0">
+              <span
+                className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold border ${
+                  isOnBreak
+                    ? 'bg-amber-50 text-amber-800 border-amber-200'
+                    : isOnDuty
+                    ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                    : 'bg-[#F3F2ED] text-[#52524B] border-[#E5E3DC]'
+                }`}
+              >
+                <span
+                  className={`w-1.5 h-1.5 rounded-full ${
+                    isOnBreak
+                      ? 'bg-amber-500 animate-pulse'
+                      : isOnDuty
+                      ? 'bg-emerald-500 animate-pulse'
+                      : 'bg-[#A1A1AA]'
+                  }`}
+                />
+                <span>{isOnBreak ? 'Istirahat' : isOnDuty ? 'On Duty' : 'Off Duty'}</span>
               </span>
-            )}
-          </div>
-        </div>
-
-        {activeNavTab === 'HOME' && (
-          <div className="space-y-5">
-            <div className="flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <div className="text-[10px] font-semibold leading-[14px] tracking-[1.35px] uppercase text-[#A9A7A0]">
-                  {todayDateLabel}
-                </div>
-                <h1 className={`text-[32px] sm:text-[34px] font-semibold leading-[38px] tracking-[-1.4px] truncate mt-1 ${streakTier.nameGold ? 'text-[#D4AF37]' : 'text-[#F6F5F2]'}`}>
-                  Hi, {firstName}.
-                </h1>
-              </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <span className="bg-[#282828] px-3 py-2 rounded-[20px] inline-flex items-center gap-[7px] text-[12px] font-medium leading-[16px] text-[#D9D5CA] whitespace-nowrap">
-                  <span
-                    className={`w-[6px] h-[6px] rounded-[3px] ${
-                      isOnBreak
-                        ? 'bg-[#D4AF37] animate-pulse'
-                        : isOnDuty
-                        ? 'bg-emerald-400 animate-pulse'
-                        : 'bg-[#B6B2A6]'
-                    }`}
-                  />
-                  <span>{isOnBreak ? 'Istirahat' : isOnDuty ? 'On shift' : 'Off shift'}</span>
-                </span>
-              </div>
-            </div>
-
-            {(isAttendanceBlocked || pendingPointsCount > 0 || unreadAnnouncementsCount > 0 || !biodataComplete || incomingSwapCount > 0 || (onOpenRosterModal && staff?.is_captain)) && (
-              <div className="space-y-2">
-                {isAttendanceBlocked && (
-                  <div className="p-3.5 rounded-[14px] bg-rose-500/15 border border-rose-500/35 text-[11.5px] font-medium text-rose-200 leading-relaxed">
-                    ⛔ {activeBlock.message}
-                  </div>
-                )}
-
-                {pendingPointsCount > 0 && (
-                  <button
-                    type="button"
-                    onClick={onOpenPendingPoints}
-                    className="w-full bg-rose-500/15 hover:bg-rose-500/20 border border-rose-500/35 rounded-[14px] px-3.5 py-2.5 flex items-center justify-between gap-2 text-left transition cursor-pointer"
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <AlertTriangle className="w-4 h-4 text-rose-300 shrink-0" />
-                      <div className="min-w-0">
-                        <div className="text-[12px] font-semibold text-rose-100 truncate">
-                          {pendingPointsCount} Poin Baru Perlu Dikonfirmasi
-                        </div>
-                        <div className="text-[10.5px] text-rose-200/80 truncate">Ketuk untuk membaca detail</div>
-                      </div>
-                    </div>
-                    <span className="text-[11px] font-semibold text-rose-200 shrink-0">Cek →</span>
-                  </button>
-                )}
-
-                {unreadAnnouncementsCount > 0 && (
-                  <button
-                    type="button"
-                    onClick={onOpenAnnouncements}
-                    className="w-full bg-[#30291A] hover:bg-[#3A3120] border border-[#D4AF37]/30 rounded-[14px] px-3.5 py-2.5 flex items-center justify-between gap-2 text-left transition cursor-pointer"
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <Megaphone className="w-4 h-4 text-[#D4AF37] shrink-0" />
-                      <div className="min-w-0">
-                        <div className="text-[11px] font-bold text-[#D4AF37]">
-                          {unreadAnnouncementsCount} Pengumuman Baru
-                        </div>
-                        <div className="text-[11.5px] text-[#F6F5F2] truncate">{latestAnnouncementTitle}</div>
-                      </div>
-                    </div>
-                    <span className="px-2.5 py-1 rounded-[8px] bg-[#D4AF37] text-[#121212] text-[10.5px] font-bold shrink-0">
-                      Baca
-                    </span>
-                  </button>
-                )}
-
-                {!biodataComplete && (
-                  <button
-                    type="button"
-                    data-tour="biodata"
-                    onClick={() => setBiodataModalOpen(true)}
-                    className="w-full bg-[#1E1E1E] hover:bg-[#252525] border border-[#D4AF37]/35 rounded-[14px] px-3.5 py-2.5 flex items-center justify-between gap-2 text-left transition cursor-pointer"
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <FileText className="w-4 h-4 text-[#D4AF37] shrink-0" />
-                      <div className="min-w-0">
-                        <div className="text-[12px] font-semibold text-[#F6F5F2]">Isi Data Diri (Wajib)</div>
-                        <div className="text-[10.5px] text-[#A9A7A0] truncate">KTP, alamat, kontak darurat &amp; rekening</div>
-                      </div>
-                    </div>
-                    <span className="text-[11px] font-semibold text-[#D4AF37] shrink-0">Isi →</span>
-                  </button>
-                )}
-
-                {incomingSwapCount > 0 && onOpenRosterModal && (
-                  <button
-                    type="button"
-                    onClick={() => onOpenRosterModal('MY')}
-                    className="w-full bg-rose-500/15 hover:bg-rose-500/20 border border-rose-500/35 rounded-[14px] px-3.5 py-2.5 flex items-center justify-between gap-2 text-left transition cursor-pointer"
-                  >
-                    <span className="text-[12px] font-semibold text-rose-100">
-                      {incomingSwapCount} Ajuan Tukar Shift Menunggu ACC Kamu
-                    </span>
-                    <span className="text-[11px] font-semibold text-rose-200 shrink-0">Buka →</span>
-                  </button>
-                )}
-
-                {onOpenRosterModal && staff?.is_captain && (
-                  <button
-                    type="button"
-                    onClick={() => onOpenRosterModal('CAPTAIN')}
-                    className="w-full bg-[#1E1E1E] hover:bg-[#252525] border border-[#292929] rounded-[14px] px-3.5 py-2.5 flex items-center justify-between gap-2 text-left transition cursor-pointer"
-                  >
-                    <span className="text-[11px] font-medium text-[#D4AF37]">
-                      ⭐ Reminder Captain: cek Roster &amp; Station minggu depan.
-                    </span>
-                    <span className="text-[11px] font-semibold text-[#F6F5F2] shrink-0">Cek →</span>
-                  </button>
-                )}
-              </div>
-            )}
-
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-              <div className="lg:col-span-7 space-y-3.5">
-                <section className="bg-[#1E1E1E] rounded-[16px] p-5 relative overflow-hidden space-y-[18px]">
-                  <img
-                    src="/figma-radar.svg"
-                    alt=""
-                    aria-hidden="true"
-                    className="pointer-events-none select-none absolute right-0 top-0 h-[152px] w-[150px] opacity-95"
-                  />
-
-                  <div className="relative z-10 space-y-2">
-                    <div className="flex items-center gap-[7px]">
-                      <Clock className="w-[15px] h-[15px] text-[#D4AF37]" />
-                      <span className="text-[10px] font-bold leading-[15px] tracking-[1.45px] uppercase text-[#D4AF37]">
-                        {activeShift ? 'SHIFT AKTIF' : 'TIME CLOCK'}
-                      </span>
-                    </div>
-                    <div>
-                      <div className="text-[28px] font-semibold leading-[34px] tracking-[-0.8px] text-[#F6F5F2]">
-                        {shiftHeadline}
-                      </div>
-                      <div className="text-[13px] font-normal leading-[20px] text-[#A9A7A0] mt-0.5">
-                        {shiftStartLabel === 'FLEXIBLE'
-                          ? 'Fleksibel • Target 9 Jam Kerja'
-                          : `Hari ini${shiftLabelName ? ` · ${shiftLabelName}` : ''}, ${shiftStartLabel}–${shiftEndLabel} WITA`}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="relative z-10 flex flex-wrap items-center gap-2">
-                    {myStation?.stationName && (
-                      <span className="bg-[#30291A] px-[9px] py-[7px] rounded-[8px] inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#D4AF37]">
-                        <MapPin className="w-[14px] h-[14px]" />
-                        <span>{myStation.stationName}{myStation.note ? ` · ${myStation.note}` : ''}</span>
-                      </span>
-                    )}
-                    {piketLabel && (
-                      <span className="bg-[#30291A] px-[9px] py-[7px] rounded-[8px] inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#D4AF37]">
-                        <Sparkles className="w-[14px] h-[14px]" />
-                        <span>{piketLabel}</span>
-                      </span>
-                    )}
-                    <span className="bg-[#292929] px-[9px] py-[7px] rounded-[8px] inline-flex items-center gap-1.5 text-[11px] font-medium text-[#D7D3C9]">
-                      <MapPin className="w-[14px] h-[14px] text-[#D7D3C9]" />
-                      <span>Lokasi GPS</span>
-                    </span>
-                    <span className="bg-[#292929] px-[9px] py-[7px] rounded-[8px] inline-flex items-center gap-1.5 text-[11px] font-medium text-[#D7D3C9]">
-                      <Camera className="w-[14px] h-[14px] text-[#D7D3C9]" />
-                      <span>Foto Selfie</span>
-                    </span>
-                  </div>
-
-                  {myStation?.targets?.length > 0 && (
-                    <div className="relative z-10 text-[11px] text-[#A9A7A0] bg-[#171717] border border-[#292929] rounded-[10px] px-3 py-2 flex items-center justify-between gap-2">
-                      <span className="truncate">
-                        Area Station: <strong className="text-[#F6F5F2]">{getNodeLabelsText(normalizeFloorKey(myStation.floor), myStation.targets)}</strong>
-                      </span>
-                      {onOpenFloorPlan && (
-                        <button
-                          type="button"
-                          onClick={onOpenFloorPlan}
-                          className="text-[#D4AF37] font-semibold shrink-0 cursor-pointer"
-                        >
-                          Denah ↗
-                        </button>
-                      )}
-                    </div>
-                  )}
-
-                  <div className="relative z-10 space-y-2.5">
-                    {!activeShift ? (
-                      <>
-                        <button
-                          type="button"
-                          data-tour="absen"
-                          onClick={handleClickCheckIn}
-                          disabled={isAttendanceBlocked}
-                          className={`w-full py-[16px] px-3 rounded-[12px] flex items-center justify-center gap-[9px] text-[15px] font-bold leading-[20px] transition ${
-                            isAttendanceBlocked
-                              ? 'bg-[#292929] text-[#A9A7A0] cursor-not-allowed'
-                              : 'bg-[#D4AF37] hover:bg-[#DFBD4F] text-[#121212] cursor-pointer active:scale-[0.98]'
-                          }`}
-                        >
-                          <LogIn className="w-[19px] h-[19px]" />
-                          <span>{isAttendanceBlocked ? 'Absen Masuk Diblokir' : 'Absen Masuk'}</span>
-                        </button>
-                        <p className="text-[11px] leading-[16px] text-[#A9A7A0] text-center">
-                          Lokasi GPS dan foto selfie wajib untuk absen masuk.
-                        </p>
-                      </>
-                    ) : (
-                      <div className="space-y-2">
-                        <button
-                          type="button"
-                          onClick={handleClickBreak}
-                          disabled={!canClickBreak}
-                          className={`w-full px-4 py-3 rounded-[12px] flex items-center justify-between text-[13px] font-semibold transition ${
-                            !canClickBreak
-                              ? 'bg-[#292929] text-[#A9A7A0] cursor-not-allowed'
-                              : isOnBreak
-                              ? 'bg-[#D4AF37] text-[#121212] cursor-pointer animate-pulse'
-                              : 'bg-[#292929] hover:bg-[#333333] text-[#F6F5F2] cursor-pointer'
-                          }`}
-                        >
-                          <span className="flex items-center gap-2">
-                            <Coffee className="w-4 h-4" />
-                            <span>
-                              {isOnBreak
-                                ? 'Selesai Istirahat'
-                                : hasTakenBreak
-                                ? 'Istirahat Selesai (1x/shift)'
-                                : 'Ambil Istirahat'}
-                            </span>
-                          </span>
-                          <span className="font-mono text-xs">
-                            {isOnBreak ? `${formatTimerSeconds(breakElapsedSec)} →` : canClickBreak ? 'Foto →' : '—'}
-                          </span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={handleClickCheckOut}
-                          disabled={isAttendanceBlocked}
-                          className={`w-full py-[15px] px-4 rounded-[12px] flex items-center justify-between text-[14px] font-bold transition ${
-                            isAttendanceBlocked
-                              ? 'bg-[#292929] text-[#A9A7A0] cursor-not-allowed'
-                              : checkoutLock.locked
-                              ? 'bg-[#292929] text-[#A9A7A0] cursor-not-allowed'
-                              : 'bg-[#D4AF37] hover:bg-[#DFBD4F] text-[#121212] cursor-pointer active:scale-[0.98]'
-                          }`}
-                        >
-                          <span className="flex items-center gap-2">
-                            {checkoutLock.locked || isAttendanceBlocked ? <Lock className="w-4 h-4" /> : <LogOut className="w-4 h-4" />}
-                            <span>{isAttendanceBlocked ? 'Absen Pulang Diblokir' : 'Absen Pulang'}</span>
-                          </span>
-                          <span className="text-xs font-semibold">
-                            {checkoutLock.locked
-                              ? checkoutLock.unlockTimeStr
-                                ? `Buka ${checkoutLock.unlockTimeStr}`
-                                : 'Terkunci'
-                              : 'Foto Selfie →'}
-                          </span>
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                </section>
-
-                <BreakAuthGeneratorCard staffId={staff?.id} />
-              </div>
-
-              <div className="lg:col-span-5 space-y-4">
-                <div>
-                  <h2 className="text-[20px] font-semibold leading-[26px] tracking-[-0.48px] text-[#F6F5F2] mb-[14px]">
-                    Aksi Cepat
-                  </h2>
-                  <div className="grid grid-cols-2 gap-[12px]">
-                    <button
-                      type="button"
-                      data-tour="leave"
-                      onClick={onOpenStaffLeaveModal}
-                      className="bg-[#1E1E1E] hover:bg-[#242424] rounded-[16px] px-[14px] py-[13px] min-h-[109px] flex flex-col justify-between gap-[10px] text-left transition cursor-pointer"
-                    >
-                      <div className="flex items-center justify-between w-full">
-                        <span className="bg-[#2C2922] p-[7px] rounded-[9px] inline-flex">
-                          <FileText className="w-[18px] h-[18px] text-[#D4AF37]" />
-                        </span>
-                        {leaveUpdateCount > 0 ? (
-                          <span className="px-1.5 py-0.5 rounded-full bg-[#D4AF37] text-[#121212] text-[9px] font-bold">
-                            {leaveUpdateCount}
-                          </span>
-                        ) : (
-                          <span className="text-[#A9A7A0] text-sm">↗</span>
-                        )}
-                      </div>
-                      <div>
-                        <div className="text-[14px] font-semibold leading-[19px] tracking-[-0.15px] text-[#F6F5F2]">
-                          Pengajuan Izin
-                        </div>
-                        <div className="text-[11px] leading-[16px] text-[#A9A7A0] mt-[2px]">
-                          Izin, sakit &amp; cuti
-                        </div>
-                      </div>
-                    </button>
-
-                    <button
-                      type="button"
-                      data-tour="roster"
-                      onClick={() => onOpenRosterModal ? onOpenRosterModal(incomingSwapCount > 0 ? 'MY' : (staff?.is_captain ? 'CAPTAIN' : 'MY')) : setActiveNavTab('ROSTER')}
-                      className="bg-[#1E1E1E] hover:bg-[#242424] rounded-[16px] px-[14px] py-[13px] min-h-[109px] flex flex-col justify-between gap-[10px] text-left transition cursor-pointer"
-                    >
-                      <div className="flex items-center justify-between w-full">
-                        <span className="bg-[#2C2922] p-[7px] rounded-[9px] inline-flex">
-                          <Calendar className="w-[18px] h-[18px] text-[#D4AF37]" />
-                        </span>
-                        {incomingSwapCount > 0 ? (
-                          <span className="px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[9px] font-bold">
-                            {incomingSwapCount}
-                          </span>
-                        ) : (
-                          <span className="text-[#A9A7A0] text-sm">↗</span>
-                        )}
-                      </div>
-                      <div>
-                        <div className="text-[14px] font-semibold leading-[19px] tracking-[-0.15px] text-[#F6F5F2]">
-                          {staff?.is_captain ? 'Roster Divisi' : 'Jadwal Roster'}
-                        </div>
-                        <div className="text-[11px] leading-[16px] text-[#A9A7A0] mt-[2px]">
-                          Lihat shift mingguan
-                        </div>
-                      </div>
-                    </button>
-
-                    <button
-                      type="button"
-                      data-tour="points"
-                      onClick={handleClickPointsCard}
-                      className="bg-[#1E1E1E] hover:bg-[#242424] rounded-[16px] px-[14px] py-[13px] min-h-[109px] flex flex-col justify-between gap-[10px] text-left transition cursor-pointer"
-                    >
-                      <div className="flex items-center justify-between w-full">
-                        <span className="bg-[#2C2922] p-[7px] rounded-[9px] inline-flex">
-                          <ShieldAlert className="w-[18px] h-[18px] text-[#D4AF37]" />
-                        </span>
-                        <span className="text-[#A9A7A0] text-sm">↗</span>
-                      </div>
-                      <div>
-                        <div className="text-[14px] font-semibold leading-[19px] tracking-[-0.15px] text-[#F6F5F2]">
-                          Poin Disiplin
-                        </div>
-                        <div className={`text-[11px] leading-[16px] mt-[2px] font-semibold ${pointTotal > 0 ? 'text-emerald-400' : pointTotal < 0 ? 'text-rose-400' : 'text-[#A9A7A0]'}`}>
-                          Total: {pointTotal > 0 ? `+${pointTotal}` : pointTotal} poin
-                        </div>
-                      </div>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={onOpenLeaderboard}
-                      className="bg-[#1E1E1E] hover:bg-[#242424] rounded-[16px] px-[14px] py-[13px] min-h-[109px] flex flex-col justify-between gap-[10px] text-left transition cursor-pointer"
-                    >
-                      <div className="flex items-center justify-between w-full">
-                        <span className="bg-[#2C2922] p-[7px] rounded-[9px] inline-flex">
-                          <Trophy className="w-[18px] h-[18px] text-[#D4AF37]" />
-                        </span>
-                        <span className="text-[#A9A7A0] text-sm">↗</span>
-                      </div>
-                      <div>
-                        <div className="text-[14px] font-semibold leading-[19px] tracking-[-0.15px] text-[#F6F5F2]">
-                          Leaderboard
-                        </div>
-                        <div className="text-[11px] leading-[16px] text-[#A9A7A0] mt-[2px]">
-                          Peringkat tim
-                        </div>
-                      </div>
-                    </button>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-3 gap-2.5">
-                  <button
-                    type="button"
-                    onClick={handleClickPointsCard}
-                    className="bg-[#1E1E1E] hover:bg-[#242424] rounded-[14px] p-3 text-left transition cursor-pointer"
-                  >
-                    <div className="text-[10px] font-semibold uppercase tracking-[0.8px] text-[#A9A7A0]">Poin</div>
-                    <div className={`text-[20px] font-semibold tabular-nums mt-1 ${pointTotal > 0 ? 'text-emerald-400' : pointTotal < 0 ? 'text-rose-400' : 'text-[#D4AF37]'}`}>
-                      {pointTotal > 0 ? `+${pointTotal}` : pointTotal}
-                    </div>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onOpenAttendanceHistory?.('LATE')}
-                    className="bg-[#1E1E1E] hover:bg-[#242424] rounded-[14px] p-3 text-left transition cursor-pointer"
-                  >
-                    <div className="text-[10px] font-semibold uppercase tracking-[0.8px] text-[#A9A7A0]">Telat</div>
-                    <div className="text-[20px] font-semibold tabular-nums text-[#F6F5F2] mt-1">{lateCount}x</div>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onOpenAttendanceHistory?.('ABSENT')}
-                    className="bg-[#1E1E1E] hover:bg-[#242424] rounded-[14px] p-3 text-left transition cursor-pointer"
-                  >
-                    <div className="text-[10px] font-semibold uppercase tracking-[0.8px] text-[#A9A7A0]">Hadir</div>
-                    <div className="text-[20px] font-semibold tabular-nums text-[#F6F5F2] mt-1">{workDays}</div>
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {activeNavTab === 'ROSTER' && (
-          <div className="space-y-5">
-            <div>
-              <div className="text-[10px] font-semibold tracking-[1.35px] uppercase text-[#A9A7A0]">
-                JADWAL &amp; AREA
-              </div>
-              <h2 className="text-[28px] font-semibold leading-[34px] tracking-[-0.8px] text-[#F6F5F2] mt-1">
-                Roster &amp; Denah
-              </h2>
-            </div>
-
-            <div className="bg-[#1E1E1E] rounded-[16px] overflow-hidden divide-y divide-[#292929]">
-              {onOpenShiftDetails && (
-                <button
-                  type="button"
-                  data-tour="shift-details"
-                  onClick={onOpenShiftDetails}
-                  className="w-full px-4 py-3.5 flex items-center justify-between gap-3 hover:bg-[#242424] transition text-left cursor-pointer"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <span className="bg-[#2C2922] p-2 rounded-[10px] shrink-0">
-                      <Clock className="w-[18px] h-[18px] text-[#D4AF37]" />
-                    </span>
-                    <div className="min-w-0">
-                      <div className="text-[13.5px] font-semibold text-[#F6F5F2]">Shift Details</div>
-                      <div className="text-[11px] text-[#A9A7A0] truncate">
-                        {shiftHeadline} · {shiftStartLabel === 'FLEXIBLE' ? 'Fleksibel 9 Jam' : `${shiftStartLabel}–${shiftEndLabel} WITA`}
-                      </div>
-                    </div>
-                  </div>
-                  <span className="text-[#A9A7A0] text-sm shrink-0">↗</span>
-                </button>
-              )}
-
-              {onOpenFloorPlan && isLuckyCatServer(staff?.venue, staff?.division) && (
-                <button
-                  type="button"
-                  data-tour="floor-plan"
-                  onClick={onOpenFloorPlan}
-                  className="w-full px-4 py-3.5 flex items-center justify-between gap-3 hover:bg-[#242424] transition text-left cursor-pointer"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <span className="bg-[#2C2922] p-2 rounded-[10px] shrink-0">
-                      <MapPin className="w-[18px] h-[18px] text-[#D4AF37]" />
-                    </span>
-                    <div className="min-w-0">
-                      <div className="text-[13.5px] font-semibold text-[#F6F5F2] flex items-center gap-2 flex-wrap">
-                        <span>{staff?.is_captain ? 'Atur Station & Denah' : 'Denah & Station Saya'}</span>
-                        {myStation?.stationName && (
-                          <span className="px-2 py-0.5 rounded-[6px] bg-[#30291A] text-[#D4AF37] text-[10px] font-bold">
-                            {myStation.stationName}{myStation.note ? ` · ${myStation.note}` : ''}
-                          </span>
-                        )}
-                      </div>
-                      <div className="text-[11px] text-[#A9A7A0] truncate">
-                        {myStation?.targets?.length > 0
-                          ? `Area: ${getNodeLabelsText(normalizeFloorKey(myStation.floor), myStation.targets)}`
-                          : 'Lihat penugasan meja & area kerja'}
-                      </div>
-                    </div>
-                  </div>
-                  <span className="text-[#A9A7A0] text-sm shrink-0">↗</span>
-                </button>
-              )}
-
-              {onOpenRosterModal && (staff?.is_captain || (!String(staff?.division || '').toLowerCase().includes('management') && !String(staff?.role || '').toLowerCase().includes('view only'))) && (
-                <button
-                  type="button"
-                  onClick={() => onOpenRosterModal(incomingSwapCount > 0 ? 'MY' : (staff?.is_captain ? 'CAPTAIN' : 'MY'))}
-                  className="w-full px-4 py-3.5 flex items-center justify-between gap-3 hover:bg-[#242424] transition text-left cursor-pointer"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <span className="bg-[#2C2922] p-2 rounded-[10px] shrink-0">
-                      <Calendar className="w-[18px] h-[18px] text-[#D4AF37]" />
-                    </span>
-                    <div className="min-w-0">
-                      <div className="text-[13.5px] font-semibold text-[#F6F5F2] flex items-center gap-2 flex-wrap">
-                        <span>{staff?.is_captain ? 'Roster Divisi & Tukar Shift' : 'Jadwal Saya & Tukar Shift'}</span>
-                        {staff?.is_captain && (
-                          <span className="px-1.5 py-0.5 rounded bg-[#30291A] text-[#D4AF37] text-[9.5px] font-bold">Captain</span>
-                        )}
-                        {incomingSwapCount > 0 && (
-                          <span className="px-2 py-0.5 rounded-full bg-rose-500 text-white text-[9.5px] font-bold">
-                            {incomingSwapCount} ACC
-                          </span>
-                        )}
-                      </div>
-                      <div className="text-[11px] text-[#A9A7A0] truncate">Jadwal mingguan &amp; pengajuan tukar shift</div>
-                    </div>
-                  </div>
-                  <span className="text-[#A9A7A0] text-sm shrink-0">↗</span>
-                </button>
-              )}
-
-              {onOpenSopModal && (
-                <button
-                  type="button"
-                  data-tour="sop"
-                  onClick={onOpenSopModal}
-                  className="w-full px-4 py-3.5 flex items-center justify-between gap-3 hover:bg-[#242424] transition text-left cursor-pointer"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <span className="bg-[#2C2922] p-2 rounded-[10px] shrink-0">
-                      <BookOpen className="w-[18px] h-[18px] text-[#D4AF37]" />
-                    </span>
-                    <div className="min-w-0">
-                      <div className="text-[13.5px] font-semibold text-[#F6F5F2]">SOP AND RULES</div>
-                      <div className="text-[11px] text-[#A9A7A0] truncate">SOP divisi, tata tertib, grooming &amp; sanksi</div>
-                    </div>
-                  </div>
-                  <span className="text-[#A9A7A0] text-sm shrink-0">↗</span>
-                </button>
-              )}
-            </div>
-          </div>
-        )}
-
-        {activeNavTab === 'ACTIVITY' && (
-          <div className="space-y-5">
-            <div>
-              <div className="text-[10px] font-semibold tracking-[1.35px] uppercase text-[#A9A7A0]">
-                OPERASIONAL &amp; REKOR
-              </div>
-              <h2 className="text-[28px] font-semibold leading-[34px] tracking-[-0.8px] text-[#F6F5F2] mt-1">
-                Aktivitas
-              </h2>
-            </div>
-
-            <div className="grid grid-cols-3 gap-2.5">
-              <button type="button" onClick={handleClickPointsCard} className="bg-[#1E1E1E] hover:bg-[#242424] rounded-[14px] p-3 text-left cursor-pointer">
-                <div className="text-[10px] font-semibold uppercase tracking-[0.8px] text-[#A9A7A0]">Total Poin</div>
-                <div className={`text-[22px] font-semibold tabular-nums mt-1 ${pointTotal > 0 ? 'text-emerald-400' : pointTotal < 0 ? 'text-rose-400' : 'text-[#D4AF37]'}`}>
-                  {pointTotal > 0 ? `+${pointTotal}` : pointTotal}
-                </div>
-              </button>
-              <button type="button" onClick={() => onOpenAttendanceHistory?.('LATE')} className="bg-[#1E1E1E] hover:bg-[#242424] rounded-[14px] p-3 text-left cursor-pointer">
-                <div className="text-[10px] font-semibold uppercase tracking-[0.8px] text-[#A9A7A0]">Telat</div>
-                <div className="text-[22px] font-semibold tabular-nums text-[#F6F5F2] mt-1">{lateCount}x</div>
-              </button>
-              <button type="button" onClick={() => onOpenAttendanceHistory?.('ABSENT')} className="bg-[#1E1E1E] hover:bg-[#242424] rounded-[14px] p-3 text-left cursor-pointer">
-                <div className="text-[10px] font-semibold uppercase tracking-[0.8px] text-[#A9A7A0]">Hari Kerja</div>
-                <div className="text-[22px] font-semibold tabular-nums text-[#F6F5F2] mt-1">{workDays}</div>
-              </button>
-            </div>
-
-            <div className="bg-[#1E1E1E] rounded-[16px] overflow-hidden divide-y divide-[#292929]">
-              <button
-                type="button"
-                data-tour="lapor-integritas"
-                onClick={onOpenStaffReportModal}
-                className="w-full px-4 py-3.5 flex items-center justify-between gap-3 hover:bg-[#242424] transition text-left cursor-pointer"
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  <span className="bg-[#30291A] p-2 rounded-[10px] shrink-0">
-                    <ShieldAlert className="w-[18px] h-[18px] text-[#D4AF37]" />
-                  </span>
-                  <div className="min-w-0">
-                    <div className="text-[13.5px] font-semibold text-[#F6F5F2]">Lapor Integritas &amp; SOP</div>
-                    <div className="text-[11px] text-[#A9A7A0] truncate">Rahasia &amp; terlindungi · Titip absen/pelanggaran</div>
-                  </div>
-                </div>
-                <span className="px-2 py-1 rounded-[8px] bg-[#30291A] text-[#D4AF37] text-[10px] font-bold shrink-0">+Poin</span>
-              </button>
-
-              <button
-                type="button"
-                data-tour="toilet-qr"
-                onClick={onSelectToilet}
-                className="w-full px-4 py-3.5 flex items-center justify-between gap-3 hover:bg-[#242424] transition text-left cursor-pointer"
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  <span className="bg-[#2C2922] p-2 rounded-[10px] shrink-0">
-                    <QrCode className="w-[18px] h-[18px] text-[#D4AF37]" />
-                  </span>
-                  <div className="min-w-0">
-                    <div className="text-[13.5px] font-semibold text-[#F6F5F2]">Cek Restroom (Scan QR)</div>
-                    <div className="text-[11px] text-[#A9A7A0] truncate">Laporan kebersihan toilet</div>
-                  </div>
-                </div>
-                <span className="text-[#A9A7A0] text-sm shrink-0">↗</span>
-              </button>
-
-              <button
-                type="button"
-                data-tour="overtime"
-                onClick={onOpenOvertimeModal}
-                className="w-full px-4 py-3.5 flex items-center justify-between gap-3 hover:bg-[#242424] transition text-left cursor-pointer"
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  <span className="bg-[#2C2922] p-2 rounded-[10px] shrink-0">
-                    <Clock className="w-[18px] h-[18px] text-[#D4AF37]" />
-                  </span>
-                  <div className="min-w-0">
-                    <div className="text-[13.5px] font-semibold text-[#F6F5F2] flex items-center gap-2">
-                      <span>{activeOvertime ? 'Lembur Sedang Berjalan' : 'Pengajuan Lembur'}</span>
-                      {activeOvertime && (
-                        <span className="px-1.5 py-0.5 rounded bg-[#D4AF37] text-[#121212] text-[9px] font-bold">LIVE</span>
-                      )}
-                    </div>
-                    <div className="text-[11px] text-[#A9A7A0] truncate">
-                      {activeOvertime ? `Mulai ${activeOvertime.start_time_hm} WITA` : 'Mulai/selesai & lembur susulan'}
-                    </div>
-                  </div>
-                </div>
-                <span className="text-[#A9A7A0] text-sm shrink-0">↗</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={onOpenAnnouncements}
-                className="w-full px-4 py-3.5 flex items-center justify-between gap-3 hover:bg-[#242424] transition text-left cursor-pointer"
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  <span className="bg-[#2C2922] p-2 rounded-[10px] shrink-0">
-                    <Megaphone className="w-[18px] h-[18px] text-[#D4AF37]" />
-                  </span>
-                  <div className="min-w-0">
-                    <div className="text-[13.5px] font-semibold text-[#F6F5F2] flex items-center gap-2">
-                      <span>Pengumuman</span>
-                      {unreadAnnouncementsCount > 0 && (
-                        <span className="px-1.5 py-0.5 rounded-full bg-[#D4AF37] text-[#121212] text-[9.5px] font-bold">
-                          {unreadAnnouncementsCount} Baru
-                        </span>
-                      )}
-                    </div>
-                    <div className="text-[11px] text-[#A9A7A0] truncate">{latestAnnouncementTitle}</div>
-                  </div>
-                </div>
-                <span className="text-[#A9A7A0] text-sm shrink-0">↗</span>
-              </button>
-
-              {String(staff?.venue || '').toLowerCase().includes('lucky') && (
-                <button
-                  type="button"
-                  onClick={onOpenStaffQuizModal}
-                  className="w-full px-4 py-3.5 flex items-center justify-between gap-3 hover:bg-[#242424] transition text-left cursor-pointer"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <span className="bg-[#2C2922] p-2 rounded-[10px] shrink-0">
-                      <BookOpen className="w-[18px] h-[18px] text-[#D4AF37]" />
-                    </span>
-                    <div className="min-w-0">
-                      <div className="text-[13.5px] font-semibold text-[#F6F5F2]">Kuis Mingguan</div>
-                      <div className="text-[11px] text-[#A9A7A0] truncate">Wajib 1x seminggu</div>
-                    </div>
-                  </div>
-                  <span className="px-2 py-1 rounded-[8px] bg-[#30291A] text-[#D4AF37] text-[10px] font-bold shrink-0">Wajib</span>
-                </button>
-              )}
-
-              {onOpenKudosModal && (
-                <button
-                  type="button"
-                  onClick={onOpenKudosModal}
-                  className="w-full px-4 py-3.5 flex items-center justify-between gap-3 hover:bg-[#242424] transition text-left cursor-pointer"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <span className="bg-[#2C2922] p-2 rounded-[10px] shrink-0">
-                      <Star className="w-[18px] h-[18px] text-[#D4AF37]" />
-                    </span>
-                    <div className="min-w-0">
-                      <div className="text-[13.5px] font-semibold text-[#F6F5F2]">Apresiasi Tim</div>
-                      <div className="text-[11px] text-[#A9A7A0] truncate">Kirim bintang ke rekan kerja</div>
-                    </div>
-                  </div>
-                  <span className="text-[#A9A7A0] text-sm shrink-0">↗</span>
-                </button>
-              )}
-
-              {onOpenSuggestionModal && (
-                <button
-                  type="button"
-                  onClick={onOpenSuggestionModal}
-                  className="w-full px-4 py-3.5 flex items-center justify-between gap-3 hover:bg-[#242424] transition text-left cursor-pointer"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <span className="bg-[#2C2922] p-2 rounded-[10px] shrink-0">
-                      <Lightbulb className="w-[18px] h-[18px] text-[#D4AF37]" />
-                    </span>
-                    <div className="min-w-0">
-                      <div className="text-[13.5px] font-semibold text-[#F6F5F2]">Saran, Masukan &amp; Ide</div>
-                      <div className="text-[11px] text-[#A9A7A0] truncate">Berhadiah poin plus jika dijalankan</div>
-                    </div>
-                  </div>
-                  <span className="px-2 py-1 rounded-[8px] bg-[#30291A] text-[#D4AF37] text-[10px] font-bold shrink-0">+Poin</span>
-                </button>
-              )}
-            </div>
-          </div>
-        )}
-
-        {activeNavTab === 'PROFILE' && (
-          <div className="space-y-5">
-            <div>
-              <div className="text-[10px] font-semibold tracking-[1.35px] uppercase text-[#A9A7A0]">
-                AKUN &amp; PENGATURAN
-              </div>
-              <h2 className="text-[28px] font-semibold leading-[34px] tracking-[-0.8px] text-[#F6F5F2] mt-1">
-                Profil Saya
-              </h2>
-            </div>
-
-            <div className="bg-[#1E1E1E] rounded-[16px] p-4 flex items-center gap-4">
-              <StreakAvatar
-                photo={staff?.profile_photo_url}
-                name={staff?.name}
-                streak={currentStreak}
-                isVip={isVip}
-                size="md"
-                themeRing={staffTheme?.avatarRing}
-                onClick={handleOpenPhotoModal}
-              >
-                <span className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-[#D4AF37] text-[#121212] flex items-center justify-center border-2 border-[#1E1E1E] shadow z-30 pointer-events-none">
-                  <Pencil className="w-2.5 h-2.5" />
-                </span>
-              </StreakAvatar>
-              <div className="min-w-0 flex-1">
-                <div className="text-[17px] font-semibold text-[#F6F5F2] truncate">{staff?.name || 'Staff'}</div>
-                <div className="text-[12px] text-[#A9A7A0] truncate">{staff?.venue} · {staff?.division || staff?.role}</div>
-                <div className="flex items-center gap-2 mt-1.5 flex-wrap">
-                  <span className="px-2 py-0.5 rounded-full bg-[#292929] text-[#D7D3C9] text-[10px] font-semibold">
-                    {currentStreak} Hari Streak
-                  </span>
-                  {staffBio ? (
-                    <button type="button" onClick={() => setBioModalOpen(true)} className="text-[11px] text-[#A9A7A0] italic truncate cursor-pointer hover:text-[#D4AF37]">
-                      "{staffBio}"
-                    </button>
-                  ) : (
-                    <button type="button" onClick={() => setBioModalOpen(true)} className="text-[10.5px] text-[#D4AF37] font-medium cursor-pointer">
-                      + Tulis bio
-                    </button>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            <div className="bg-[#1E1E1E] rounded-[16px] overflow-hidden divide-y divide-[#292929]">
-              <button
-                type="button"
-                onClick={() => setBiodataModalOpen(true)}
-                className="w-full px-4 py-3.5 flex items-center justify-between gap-3 hover:bg-[#242424] transition text-left cursor-pointer"
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  <span className="bg-[#2C2922] p-2 rounded-[10px] shrink-0">
-                    <FileText className="w-[18px] h-[18px] text-[#D4AF37]" />
-                  </span>
-                  <div className="min-w-0">
-                    <div className="text-[13.5px] font-semibold text-[#F6F5F2]">Data Diri &amp; Rekening</div>
-                    <div className="text-[11px] text-[#A9A7A0] truncate">KTP, alamat, kontak darurat &amp; bank</div>
-                  </div>
-                </div>
-                <span className={`px-2 py-1 rounded-[8px] text-[10px] font-bold shrink-0 ${biodataComplete ? 'bg-[#2C2922] text-emerald-400' : 'bg-[#30291A] text-[#D4AF37]'}`}>
-                  {biodataComplete ? 'Lengkap' : 'Wajib Diisi'}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={handleOpenPhotoModal}
-                className="w-full px-4 py-3.5 flex items-center justify-between gap-3 hover:bg-[#242424] transition text-left cursor-pointer"
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  <span className="bg-[#2C2922] p-2 rounded-[10px] shrink-0">
-                    <Camera className="w-[18px] h-[18px] text-[#D4AF37]" />
-                  </span>
-                  <div className="min-w-0">
-                    <div className="text-[13.5px] font-semibold text-[#F6F5F2]">Foto Profil</div>
-                    <div className="text-[11px] text-[#A9A7A0] truncate">Ganti avatar tampilan portal</div>
-                  </div>
-                </div>
-                <span className="text-[#A9A7A0] text-sm shrink-0">↗</span>
-              </button>
-
-              <div className="relative px-4 py-3.5" ref={moodContainerRef}>
-                <button
-                  type="button"
-                  onClick={() => setMoodDropdownOpen((prev) => !prev)}
-                  disabled={savingMood}
-                  className="w-full flex items-center justify-between gap-3 text-left cursor-pointer"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <span className="bg-[#2C2922] w-[34px] h-[34px] rounded-[10px] flex items-center justify-center text-base shrink-0">
-                      {currentMood || '😶'}
-                    </span>
-                    <div className="min-w-0">
-                      <div className="text-[13.5px] font-semibold text-[#F6F5F2]">Mood Hari Ini</div>
-                      <div className="text-[11px] text-[#A9A7A0]">Ketuk untuk memilih emoji mood</div>
-                    </div>
-                  </div>
-                  <span className="text-[#D4AF37] text-xs font-semibold shrink-0">Ubah</span>
-                </button>
-                {moodDropdownOpen && (
-                  <div className="mt-3 bg-[#171717] border border-[#292929] rounded-[14px] p-2 grid grid-cols-4 gap-1.5">
-                    {MOOD_EMOJIS.map((emoji) => (
-                      <button
-                        key={emoji}
-                        type="button"
-                        onClick={() => handleSelectMood(emoji)}
-                        className={`h-10 rounded-[10px] text-lg flex items-center justify-center transition cursor-pointer ${
-                          currentMood === emoji ? 'bg-[#30291A] border border-[#D4AF37]' : 'bg-[#1E1E1E] hover:bg-[#292929]'
-                        }`}
-                      >
-                        {emoji}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
 
               <button
                 type="button"
                 onClick={handleToggleLiteMode}
-                className="w-full px-4 py-3.5 flex items-center justify-between gap-3 hover:bg-[#242424] transition text-left cursor-pointer"
+                className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold transition cursor-pointer border ${
+                  liteMode
+                    ? 'bg-emerald-600 text-white border-emerald-700'
+                    : 'bg-[#FAF9F6] hover:bg-emerald-50 hover:text-emerald-800 hover:border-emerald-200 text-[#52524B] border-[#E5E3DC]'
+                }`}
+                title="Mode Lite: matikan animasi & efek berat agar lebih ringan di HP"
               >
-                <div className="flex items-center gap-3 min-w-0">
-                  <span className="bg-[#2C2922] p-2 rounded-[10px] shrink-0">
-                    <Zap className="w-[18px] h-[18px] text-[#D4AF37]" />
-                  </span>
-                  <div className="min-w-0">
-                    <div className="text-[13.5px] font-semibold text-[#F6F5F2]">Mode Lite</div>
-                    <div className="text-[11px] text-[#A9A7A0] truncate">Lebih ringan &amp; hemat baterai di HP</div>
-                  </div>
-                </div>
-                <span className={`px-2 py-1 rounded-[8px] text-[10px] font-bold shrink-0 ${liteMode ? 'bg-[#D4AF37] text-[#121212]' : 'bg-[#292929] text-[#A9A7A0]'}`}>
-                  {liteMode ? 'ON' : 'OFF'}
-                </span>
+                <Zap className="w-3 h-3" />
+                <span>{liteMode ? 'Lite ON' : 'Lite'}</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setShowTour(true)}
-                className="w-full px-4 py-3.5 flex items-center justify-between gap-3 hover:bg-[#242424] transition text-left cursor-pointer"
+                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold transition cursor-pointer border bg-[#FAF9F6] hover:bg-amber-50 hover:text-amber-800 hover:border-amber-200 text-[#52524B] border-[#E5E3DC]"
+                title="Lihat panduan singkat Portal"
               >
-                <div className="flex items-center gap-3 min-w-0">
-                  <span className="bg-[#2C2922] p-2 rounded-[10px] shrink-0">
-                    <HelpCircle className="w-[18px] h-[18px] text-[#D4AF37]" />
-                  </span>
-                  <div className="min-w-0">
-                    <div className="text-[13.5px] font-semibold text-[#F6F5F2]">Panduan Portal</div>
-                    <div className="text-[11px] text-[#A9A7A0] truncate">Putar ulang tur singkat fitur utama</div>
-                  </div>
-                </div>
-                <span className="text-[#A9A7A0] text-sm shrink-0">↗</span>
+                <HelpCircle className="w-3 h-3" />
+                <span>Panduan</span>
               </button>
-
-              <button
-                type="button"
-                onClick={() => setPermModalOpen(true)}
-                className="w-full px-4 py-3.5 flex items-center justify-between gap-3 hover:bg-[#242424] transition text-left cursor-pointer"
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  <span className="bg-[#2C2922] p-2 rounded-[10px] shrink-0">
-                    <Smartphone className="w-[18px] h-[18px] text-[#D4AF37]" />
-                  </span>
-                  <div className="min-w-0">
-                    <div className="text-[13.5px] font-semibold text-[#F6F5F2]">Cek Izin Perangkat HP</div>
-                    <div className="text-[11px] text-[#A9A7A0] truncate">Kamera atau GPS bermasalah?</div>
-                  </div>
-                </div>
-                <span className="text-[#A9A7A0] text-sm shrink-0">↗</span>
-              </button>
-
-              {isManagementRole && onOpenMonitoring && (
-                <button
-                  type="button"
-                  onClick={onOpenMonitoring}
-                  className="w-full px-4 py-3.5 flex items-center justify-between gap-3 hover:bg-[#242424] transition text-left cursor-pointer"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <span className="bg-[#2C2922] p-2 rounded-[10px] shrink-0">
-                      <Eye className="w-[18px] h-[18px] text-[#D4AF37]" />
-                    </span>
-                    <div className="min-w-0">
-                      <div className="text-[13.5px] font-semibold text-[#F6F5F2]">Live Dashboard Manajer</div>
-                      <div className="text-[11px] text-[#A9A7A0] truncate">Pantau laporan operasional</div>
-                    </div>
-                  </div>
-                  <span className="text-[#D4AF37] text-xs font-semibold shrink-0">Buka →</span>
-                </button>
-              )}
 
               <button
                 type="button"
                 onClick={onLogout}
-                className="w-full px-4 py-3.5 flex items-center justify-between gap-3 hover:bg-rose-500/10 transition text-left cursor-pointer"
+                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold transition cursor-pointer border bg-[#FAF9F6] hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 text-[#52524B] border-[#E5E3DC]"
+                title="Keluar dari akun staff"
               >
-                <div className="flex items-center gap-3 min-w-0">
-                  <span className="bg-[#2E1D1D] p-2 rounded-[10px] shrink-0">
-                    <LogOut className="w-[18px] h-[18px] text-rose-400" />
-                  </span>
-                  <div className="min-w-0">
-                    <div className="text-[13.5px] font-semibold text-rose-300">Keluar</div>
-                    <div className="text-[11px] text-[#A9A7A0] truncate">Logout dari akun Staff Portal</div>
-                  </div>
-                </div>
-                <span className="text-[#A9A7A0] text-sm shrink-0">→</span>
+                <LogOut className="w-3 h-3" />
+                <span>Keluar</span>
               </button>
             </div>
           </div>
-        )}
-      </div>
 
-      <nav className="fixed bottom-0 inset-x-0 z-40 bg-[#171717] border-t border-[#292929] min-h-[76px] px-3 pt-2 pb-[max(12px,env(safe-area-inset-bottom))]">
-        <div className="max-w-md lg:max-w-[980px] mx-auto flex items-center">
-          {[
-            { key: 'HOME', label: 'Home', Icon: Home, badge: pendingPointsCount > 0 },
-            { key: 'ROSTER', label: 'Roster', Icon: Calendar, badge: incomingSwapCount > 0 },
-            { key: 'ACTIVITY', label: 'Aktivitas', Icon: Clock, badge: unreadAnnouncementsCount > 0 || Boolean(activeOvertime) },
-            { key: 'PROFILE', label: 'Profil', Icon: User, badge: !biodataComplete }
-          ].map((navItem) => {
-            const { key, label, badge } = navItem;
-            const active = activeNavTab === key;
-            return (
-              <button
-                key={key}
-                type="button"
-                onClick={() => {
-                  setActiveNavTab(key);
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
-                }}
-                className="flex-1 min-h-[56px] flex flex-col items-center justify-center gap-1 cursor-pointer relative"
-              >
-                <span className={`relative px-[13px] py-[6px] rounded-[12px] flex items-center justify-center transition ${active ? 'bg-[#312A1B]' : 'bg-transparent'}`}>
-                  {React.createElement(navItem.Icon, {
-                    className: `w-[20px] h-[20px] ${active ? 'text-[#D4AF37]' : 'text-[#A9A7A0]'}`
-                  })}
-                  {badge && (
-                    <span className="absolute top-1 right-2 w-2 h-2 rounded-full bg-[#D4AF37]" />
-                  )}
+          {/* Profile Details: Avatar + Name + Role + Actions */}
+          <div className="flex items-center gap-4 sm:gap-5">
+            {/* Real Profile Photo Avatar with Streak-Unlocked Fantasy Frame or Exclusive VIP Frame */}
+            <StreakAvatar
+              photo={staff?.profile_photo_url}
+              name={staff?.name}
+              streak={currentStreak}
+              isVip={isVip}
+              size="md"
+              themeRing={staffTheme?.avatarRing}
+              onClick={handleOpenPhotoModal}
+            >
+              <span className={`absolute -bottom-1 -right-1 w-5 h-5 rounded-full ${isVip ? 'bg-amber-400 text-slate-950 font-black' : 'bg-[#18181B] text-white'} flex items-center justify-center border-2 border-white shadow z-30 pointer-events-none`}>
+                <Pencil className="w-2.5 h-2.5" />
+              </span>
+            </StreakAvatar>
+
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h1 className={`text-base sm:text-lg font-bold truncate leading-tight ${streakTier.nameGold ? streakTier.nameClass : 'text-[#18181B]'}`}>
+                  {staff?.name || 'Staff'}
+                </h1>
+                {/* VIP Logo Badge */}
+                {isVip && (
+                  <span
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-amber-100 text-amber-900 border border-amber-300 tracking-wider"
+                    title="Executive VIP Owner"
+                  >
+                    <Crown className="w-3 h-3 text-amber-700" />
+                    <span>VIP</span>
+                  </span>
+                )}
+                {/* Streak Badge */}
+                <span
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border bg-[#FAF9F6] border-[#E7E5DE] text-[#52524B]"
+                  title={isVip ? 'Infinite VIP Streak: 888 Hari' : `Streak On-Time: ${currentStreak} hari berturut-turut (${streakTier.name})`}
+                >
+                  <span>{currentStreak} Hari Streak</span>
                 </span>
-                <span className={`text-[11px] leading-[14px] ${active ? 'font-semibold text-[#D4AF37]' : 'font-medium text-[#A9A7A0]'}`}>
-                  {label}
+              </div>
+              <div className="text-xs text-[#71716A] font-medium flex items-center gap-1.5 mt-0.5 truncate">
+                {isVip ? (
+                  <>
+                    <span className="text-amber-700 font-semibold">Executive Management</span>
+                    <span className="text-[#D6D3C9]">•</span>
+                    <span className="text-[#71716A] font-mono text-[11px]">Akses Penuh Seluruh Venue</span>
+                  </>
+                ) : (
+                  <>
+                    <span>{staff?.role || 'Staff'}</span>
+                    <span className="text-[#D6D3C9]">•</span>
+                    <span className="text-[#52524B] font-mono text-[11px]">
+                      {shiftStartLabel === 'FLEXIBLE' ? 'Fleksibel (9 Jam Kerja)' : `${shiftStartLabel} - ${shiftEndLabel}`}
+                    </span>
+                  </>
+                )}
+              </div>
+
+              {/* Staff Bio Display */}
+              {staffBio ? (
+                <div
+                  onClick={() => setBioModalOpen(true)}
+                  className="mt-1 text-[11px] text-[#52524B] italic line-clamp-2 cursor-pointer hover:text-[#18181B] transition flex items-start gap-1 group"
+                  title="Ketuk untuk mengedit bio profil"
+                >
+                  <Quote className="w-2.5 h-2.5 text-[#71716A] shrink-0 mt-0.5" />
+                  <span className="leading-tight">"{staffBio}"</span>
+                  <Pencil className="w-2.5 h-2.5 text-[#71716A] group-hover:text-[#18181B] opacity-0 group-hover:opacity-100 transition shrink-0 ml-1" />
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setBioModalOpen(true)}
+                  className="mt-0.5 text-[10.5px] text-[#71716A] hover:text-[#18181B] transition flex items-center gap-1 font-medium cursor-pointer"
+                >
+                  <Quote className="w-2.5 h-2.5 text-[#71716A]" />
+                  <span>+ Tulis bio singkat profil kamu</span>
+                </button>
+              )}
+
+            </div>
+          </div>
+
+          {/* Primary Profile & HR Actions (Warm Light Pastel Cards) */}
+          <div className="grid grid-cols-3 gap-2">
+            <button
+              type="button"
+              data-tour="biodata"
+              onClick={() => setBiodataModalOpen(true)}
+              className={`py-2 px-2.5 rounded-xl border text-left transition cursor-pointer active:scale-95 flex items-center gap-2 ${
+                biodataComplete
+                  ? 'bg-[#FAF9F6] border-[#E7E5DE] text-[#18181B] hover:bg-white'
+                  : 'bg-amber-50 border-amber-200 text-amber-900 hover:bg-amber-100/70'
+              }`}
+            >
+              <div className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 ${biodataComplete ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}`}>
+                <FileText className="w-3.5 h-3.5" />
+              </div>
+              <div className="min-w-0">
+                <div className="text-[11px] font-semibold leading-tight truncate">
+                  {biodataComplete ? 'Data Diri' : 'Isi Data Diri'}
+                </div>
+                <div className="text-[9.5px] text-[#71716A] truncate">
+                  {biodataComplete ? 'KTP & Rek' : 'Wajib Diisi'}
+                </div>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleOpenPhotoModal}
+              className="py-2 px-2.5 rounded-xl border border-[#E7E5DE] bg-[#FAF9F6] hover:bg-white text-[#18181B] text-left transition cursor-pointer active:scale-95 flex items-center gap-2"
+            >
+              <div className="w-6 h-6 rounded-lg bg-sky-100 text-sky-700 flex items-center justify-center shrink-0">
+                <Camera className="w-3.5 h-3.5" />
+              </div>
+              <div className="min-w-0">
+                <div className="text-[11px] font-semibold leading-tight truncate">Foto Profil</div>
+                <div className="text-[9.5px] text-[#71716A] truncate">Ganti Foto</div>
+              </div>
+            </button>
+          </div>
+
+          {/* Compact Mood Selector (Tema & Mampir removed for clean UI) */}
+          <div className="relative" ref={moodContainerRef}>
+            <button
+              type="button"
+              onClick={() => setMoodDropdownOpen((prev) => !prev)}
+              disabled={savingMood}
+              className="w-full py-1.5 px-3 rounded-xl border border-[#E7E5DE] bg-[#FAF9F6] hover:bg-white text-[#18181B] flex items-center justify-between transition cursor-pointer active:scale-95"
+            >
+              <span className="flex items-center gap-2">
+                <span className="text-sm leading-none">{currentMood || '😶'}</span>
+                <span className="text-[11px] font-semibold text-[#3F3F3A]">Mood Hari Ini</span>
+              </span>
+              <span className="text-[10.5px] text-[#71716A]">Ubah</span>
+            </button>
+
+            {moodDropdownOpen && (
+              <div className="absolute left-0 top-full mt-1.5 z-40 bg-white border border-[#E7E5DE] rounded-2xl p-2 shadow-xl grid grid-cols-4 gap-1.5 w-44">
+                {MOOD_EMOJIS.map((emoji) => (
+                  <button
+                    key={emoji}
+                    type="button"
+                    onClick={() => handleSelectMood(emoji)}
+                    className={`h-9 rounded-xl text-lg flex items-center justify-center transition cursor-pointer ${
+                      currentMood === emoji
+                        ? 'bg-[#F5F4F0] border border-[#18181B]/30 scale-105'
+                        : 'bg-[#FAF9F6] hover:bg-[#F5F4F0] border border-transparent'
+                    }`}
+                  >
+                    {emoji}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* 3 Metric Pills */}
+          <div className="grid grid-cols-3 gap-2 pt-1 border-t border-[#EFECE4]">
+            <button
+              type="button"
+              data-tour="points"
+              onClick={handleClickPointsCard}
+              className="bg-[#FAF9F6] hover:bg-[#F3F2ED] border border-[#EFECE4] rounded-xl p-2.5 text-left transition cursor-pointer active:scale-95"
+            >
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-[#71716A] truncate">
+                Total Poin
+              </div>
+              <div className={`text-lg font-bold tabular-nums mt-0.5 leading-none ${
+                pointTotal > 0 ? 'text-emerald-700' : pointTotal < 0 ? 'text-rose-700' : 'text-[#18181B]'
+              }`}>
+                {pointTotal > 0 ? `+${pointTotal}` : pointTotal}
+              </div>
+              <div className="text-[10px] text-[#71716A] mt-1 truncate">
+                Lihat riwayat →
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onOpenAttendanceHistory?.('LATE')}
+              className="bg-[#FAF9F6] hover:bg-[#F3F2ED] border border-[#EFECE4] rounded-xl p-2.5 text-left transition cursor-pointer active:scale-95 group"
+              title="Ketuk untuk melihat riwayat keterlambatan"
+            >
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-[#71716A] truncate">
+                Telat Bln Ini
+              </div>
+              <div className="text-lg font-bold tabular-nums text-[#18181B] mt-0.5 leading-none">
+                {lateCount}x
+              </div>
+              <div className="text-[10px] text-amber-700 mt-1 truncate font-medium">
+                Cek telat →
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onOpenAttendanceHistory?.('ABSENT')}
+              className="bg-[#FAF9F6] hover:bg-[#F3F2ED] border border-[#EFECE4] rounded-xl p-2.5 text-left transition cursor-pointer active:scale-95 group"
+              title="Ketuk untuk melihat riwayat hari kerja & izin/alpa"
+            >
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-[#71716A] truncate">
+                Hari Kerja
+              </div>
+              <div className="text-lg font-bold tabular-nums text-[#18181B] mt-0.5 leading-none">
+                {workDays}
+              </div>
+              <div className="text-[10px] text-sky-700 mt-1 truncate font-medium">
+                Cek hari →
+              </div>
+            </button>
+          </div>
+
+          {/* Highlighted New Point Notification Strip */}
+          {pendingPointsCount > 0 && (
+            <button
+              type="button"
+              onClick={onOpenPendingPoints}
+              className="w-full mt-2 bg-rose-50 hover:bg-rose-100/70 border border-rose-200 rounded-2xl px-3 py-2 flex items-center justify-between gap-2 text-left transition cursor-pointer"
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="w-6 h-6 rounded-lg bg-rose-600 text-white flex items-center justify-center shrink-0">
+                  <AlertTriangle className="w-3.5 h-3.5" />
                 </span>
-              </button>
-            );
-          })}
+                <div className="min-w-0">
+                  <div className="text-[11.5px] font-bold text-rose-900 truncate">
+                    {pendingPointsCount} Poin Baru Perlu Dikonfirmasi
+                  </div>
+                  <div className="text-[10px] text-rose-700 truncate">
+                    Ketuk untuk membaca detail sanksi/apresiasi
+                  </div>
+                </div>
+              </div>
+              <span className="px-2 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-semibold shrink-0">
+                Konfirmasi →
+              </span>
+            </button>
+          )}
+
+          {/* Top Priority Announcement Strip */}
+          {unreadAnnouncementsCount > 0 ? (
+            <button
+              type="button"
+              onClick={onOpenAnnouncements}
+              className="w-full mt-2 bg-amber-50 hover:bg-amber-100/70 border border-amber-200 rounded-2xl px-3 py-2.5 flex items-center justify-between gap-2.5 text-left transition-all cursor-pointer"
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-7 h-7 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                  <Megaphone className="w-4 h-4 stroke-[2]" />
+                </div>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[11px] font-bold text-amber-900">PENGUMUMAN BARU</span>
+                    <span className="px-1.5 py-0.2 rounded-full bg-amber-200 text-amber-900 text-[9px] font-bold">
+                      {unreadAnnouncementsCount} Belum Dibaca
+                    </span>
+                  </div>
+                  <div className="text-[11px] font-medium text-[#3F3F3A] truncate mt-0.5">
+                    {latestAnnouncementTitle}
+                  </div>
+                </div>
+              </div>
+              <span className="px-2.5 py-1 rounded-xl bg-amber-200/70 text-amber-950 text-[10.5px] font-semibold shrink-0 transition">
+                Buka →
+              </span>
+            </button>
+          ) : announcements && announcements.length > 0 ? (
+            <button
+              type="button"
+              onClick={onOpenAnnouncements}
+              className="w-full mt-2 bg-[#FAF9F6] hover:bg-[#F3F2ED] border border-[#E7E5DE] rounded-2xl px-3 py-2 flex items-center justify-between gap-2 text-left transition cursor-pointer"
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <div className="w-6 h-6 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                  <Megaphone className="w-3.5 h-3.5" />
+                </div>
+                <div className="min-w-0">
+                  <span className="text-[11px] font-semibold text-[#18181B] truncate block">
+                    {latestAnnouncementTitle}
+                  </span>
+                </div>
+              </div>
+              <span className="text-[10.5px] font-semibold text-[#71716A] shrink-0">
+                Lihat →
+              </span>
+            </button>
+          ) : null}
+        </section>
         </div>
-      </nav>
+
+        {/* RIGHT COLUMN (Desktop): Hero Attendance & Refined Action Hub */}
+        <div className="lg:col-span-7 space-y-3.5">
+        <section className="bg-white border border-[#E7E5DE] rounded-2xl p-4 shadow-[0_1px_2px_rgba(20,20,19,0.04),0_8px_24px_-12px_rgba(20,20,19,0.08)] space-y-3 transition-all duration-300">
+          <div className="flex items-center justify-between border-b border-[#EFECE4] pb-2.5">
+            <span className="text-xs font-semibold text-[#3F3F3A] flex items-center gap-2">
+              <span className={`w-2 h-2 rounded-full ${activeShift ? 'bg-emerald-500 animate-pulse' : 'bg-[#18181B]'}`} />
+              <span>Absensi Shift Hari Ini</span>
+            </span>
+            <span className="px-2 py-0.5 rounded-md bg-[#F3F2ED] text-[11px] font-semibold text-[#52524B] font-mono">
+              {activeShift ? 'Shift Aktif Berjalan' : 'Siap Bertugas'}
+            </span>
+          </div>
+
+          <div className="space-y-2">
+            {isAttendanceBlocked && (
+              <div className="p-3 rounded-xl bg-rose-50 border border-rose-300 text-[11px] font-semibold text-rose-900 leading-relaxed">
+                ⛔ {activeBlock.message}
+              </div>
+            )}
+            {/* Absen Masuk */}
+            <button
+              type="button"
+              data-tour="absen"
+              onClick={handleClickCheckIn}
+              disabled={Boolean(activeShift) || isAttendanceBlocked}
+              className={`w-full px-4 py-3.5 rounded-xl flex items-center justify-between text-xs font-semibold transition ${
+                activeShift || isAttendanceBlocked
+                  ? 'bg-[#FAF9F6] text-[#6B6B64] border border-[#E7E5DE] cursor-not-allowed'
+                  : 'force-white-text bg-gradient-to-b from-[#1F2937] to-[#111827] hover:from-[#273446] hover:to-[#161F2E] !text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_6px_18px_-4px_rgba(17,24,39,0.35)] active:scale-[0.98] cursor-pointer'
+              }`}
+            >
+              <span className="flex items-center gap-2.5">
+                <LogIn className="w-4 h-4 shrink-0" />
+                <span className="text-sm">
+                  {isAttendanceBlocked
+                    ? 'Absen Masuk Diblokir'
+                    : activeShift
+                    ? 'Sudah Absen Masuk'
+                    : 'Absen Masuk Sekarang'}
+                </span>
+              </span>
+              {!activeShift && !isAttendanceBlocked && (
+                <span className="px-2.5 py-1 rounded-lg bg-white/15 !text-white text-[11px] font-medium shrink-0">
+                  Foto Selfie →
+                </span>
+              )}
+            </button>
+
+            {/* Ambil Istirahat / Selesai Break */}
+            <button
+              type="button"
+              onClick={handleClickBreak}
+              disabled={!canClickBreak}
+              className={`w-full px-4 py-2.5 rounded-xl flex items-center justify-between text-xs font-semibold transition border ${
+                !canClickBreak
+                  ? 'bg-[#FAF9F6] text-[#6B6B64] border-[#EFECE4] cursor-not-allowed'
+                  : isOnBreak
+                  ? 'bg-amber-500 hover:bg-amber-600 text-white border-amber-500 shadow-sm cursor-pointer animate-pulse'
+                  : 'bg-[#FAF9F6] hover:bg-[#F3F2ED] text-[#18181B] border-[#E7E5DE] cursor-pointer active:scale-[0.98]'
+              }`}
+            >
+              <span className="flex items-center gap-2.5">
+                <Coffee className="w-4 h-4 shrink-0" />
+                <span className="text-xs sm:text-sm">
+                  {isOnBreak
+                    ? 'Selesai Istirahat (Break)'
+                    : hasTakenBreak
+                    ? 'Istirahat Selesai (1x/shift)'
+                    : 'Ambil Istirahat'}
+                </span>
+              </span>
+              <span className="font-mono text-xs font-semibold shrink-0">
+                {isOnBreak
+                  ? `${formatTimerSeconds(breakElapsedSec)} →`
+                  : canClickBreak
+                  ? 'Kuis & Foto →'
+                  : '—'}
+              </span>
+            </button>
+
+            {/* Absen Pulang (Hex fallback for older Android WebViews without oklch support) */}
+            <button
+              type="button"
+              onClick={handleClickCheckOut}
+              disabled={isAttendanceBlocked}
+              style={
+                !activeShift || isAttendanceBlocked
+                  ? { backgroundColor: '#FAF9F6', borderColor: '#EFECE4', color: '#A1A1AA' }
+                  : checkoutLock.locked
+                  ? { backgroundColor: '#FAF9F6', borderColor: '#DFDDD4', color: '#52524B' }
+                  : { backgroundColor: '#E11D48', borderColor: '#E11D48', color: '#FFFFFF' }
+              }
+              className={`w-full px-4 py-2.5 rounded-xl flex items-center justify-between text-xs font-semibold transition border ${
+                !activeShift || isAttendanceBlocked
+                  ? 'cursor-not-allowed'
+                  : checkoutLock.locked
+                  ? 'cursor-not-allowed'
+                  : 'force-white-text shadow-sm active:scale-[0.98] cursor-pointer'
+              }`}
+            >
+              <span className="flex items-center gap-2.5 min-w-0">
+                {checkoutLock.locked || !activeShift || isAttendanceBlocked ? (
+                  <Lock className="w-4 h-4 shrink-0 text-[#71716A]" />
+                ) : (
+                  <LogOut className="w-4 h-4 shrink-0" />
+                )}
+                <span className="text-xs sm:text-sm truncate">
+                  {isAttendanceBlocked ? 'Absen Pulang Diblokir' : 'Absen Pulang (Check-Out)'}
+                </span>
+              </span>
+              <span className="text-xs shrink-0 font-semibold">
+                {!activeShift
+                  ? '—'
+                  : checkoutLock.locked
+                  ? checkoutLock.unlockTimeStr
+                    ? `Buka ${checkoutLock.unlockTimeStr}`
+                    : 'Terkunci'
+                  : 'Foto Selfie →'}
+              </span>
+            </button>
+          </div>
+        </section>
+
+        {/* Dynamic Break Auth Code Card (Visible ONLY to authorized staff & Management) */}
+        {(() => {
+          return <BreakAuthGeneratorCard staffId={staff?.id} />;
+        })()}
+
+        {/* =========================================================
+            3. HIGHLIGHT ACTIONS (2 Primary Cards)
+           ========================================================= */}
+        <div className="grid grid-cols-2 gap-3">
+          {/* C. PENGAJUAN (Izin, Cuti, Sakit, Pulang Awal) */}
+          <button
+            type="button"
+            data-tour="leave"
+            onClick={onOpenStaffLeaveModal}
+            className="bg-white hover:bg-[#FAF9F6] border border-[#E7E5DE] hover:border-[#C9C6BC] rounded-2xl p-3.5 text-left shadow-[0_1px_2px_rgba(20,20,19,0.04)] transition active:scale-[0.98] cursor-pointer flex items-start gap-3"
+          >
+            <div className="w-9 h-9 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center shrink-0">
+              <FileText className="w-4 h-4" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center justify-between gap-1">
+                <span className="text-xs font-semibold text-[#18181B] truncate">Pengajuan Izin</span>
+                {leaveUpdateCount > 0 && (
+                  <span className="px-1.5 py-0.5 rounded-full bg-sky-600 text-white font-bold text-[9px] shrink-0">
+                    {leaveUpdateCount}
+                  </span>
+                )}
+              </div>
+              <div className="text-[11px] text-[#71716A] mt-0.5 truncate">
+                Izin, sakit, cuti
+              </div>
+            </div>
+          </button>
+
+          {/* D. SCAN QR TOILET */}
+          <button
+            type="button"
+            data-tour="toilet-qr"
+            onClick={onSelectToilet}
+            className="bg-white hover:bg-[#FAF9F6] border border-[#E7E5DE] hover:border-[#C9C6BC] rounded-2xl p-3.5 text-left shadow-[0_1px_2px_rgba(20,20,19,0.04)] transition active:scale-[0.98] cursor-pointer flex items-start gap-3"
+          >
+            <div className="w-9 h-9 rounded-xl bg-teal-100 text-teal-700 flex items-center justify-center shrink-0">
+              <QrCode className="w-4 h-4" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="text-xs font-semibold text-[#18181B] truncate">Cek Restroom</div>
+              <div className="text-[11px] text-[#71716A] mt-0.5 truncate">
+                Scan QR toilet
+              </div>
+            </div>
+          </button>
+        </div>
+
+        {/* =========================================================
+            4. GROUPED ACTION HUB (Clean Hairline List)
+           ========================================================= */}
+        <div className="bg-white border border-[#E7E5DE] rounded-2xl overflow-hidden divide-y divide-[#EFECE4] shadow-[0_1px_2px_rgba(20,20,19,0.04)]">
+          <div className="px-4 py-2 bg-[#FAF9F6] text-[10px] font-black uppercase tracking-wider text-[#71716A]">Kehadiran &amp; Pengajuan</div>
+
+          {/* E. PENGAJUAN & ABSEN LEMBUR */}
+          <button
+            type="button"
+            data-tour="overtime"
+            onClick={onOpenOvertimeModal}
+            className={`w-full px-4 py-3 flex items-center justify-between gap-3 transition text-left cursor-pointer ${
+              activeOvertime ? 'bg-violet-50/70 hover:bg-violet-50' : 'hover:bg-[#FAF9F6]'
+            }`}
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
+                activeOvertime ? 'bg-violet-600 text-white' : 'bg-violet-100 text-violet-700'
+              }`}>
+                <Clock className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <div className="text-xs font-semibold text-[#18181B] flex items-center gap-1.5">
+                  <span>{activeOvertime ? 'Lembur Sedang Berjalan' : 'Pengajuan Lembur'}</span>
+                  {activeOvertime && (
+                    <span className="px-1.5 py-0.5 rounded bg-violet-600 text-white text-[9px] font-bold">LIVE</span>
+                  )}
+                </div>
+                {activeOvertime && (
+                  <div className="text-[11px] text-[#71716A] truncate">
+                    Mulai {activeOvertime.start_time_hm} WITA • Ketuk untuk selesai
+                  </div>
+                )}
+              </div>
+            </div>
+            <span className="text-xs font-medium text-[#71716A] shrink-0">{activeOvertime ? 'Selesai →' : '→'}</span>
+          </button>
+
+          {onOpenRosterModal && staff?.is_captain && (
+            <button
+              type="button"
+              onClick={() => onOpenRosterModal('CAPTAIN')}
+              className="w-full px-4 py-2.5 flex items-center justify-between gap-2 bg-amber-50 hover:bg-amber-100/80 border-b border-amber-200 text-left cursor-pointer"
+            >
+              <span className="text-[11px] font-bold text-amber-900">
+                ⭐ Reminder Captain: pastikan Roster &amp; Station minggu depan sudah diajukan ke Management.
+              </span>
+              <span className="text-[10.5px] font-black text-amber-800 shrink-0">Cek →</span>
+            </button>
+          )}
+
+          {/* Highlighted Top Card: Lapor Integritas & SOP (Rahasia & Berhadiah +Poin) */}
+          <button
+            type="button"
+            data-tour="lapor-integritas"
+            onClick={onOpenStaffReportModal}
+            className="w-full px-4 py-3 flex items-center justify-between gap-3 bg-gradient-to-r from-rose-50 via-amber-50 to-white hover:from-rose-100/70 transition text-left cursor-pointer border-b-2 border-rose-200"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-9 h-9 rounded-xl bg-rose-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+                <ShieldAlert className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <div className="text-xs font-black text-rose-950 flex items-center gap-1.5">
+                  <span>Lapor Integritas &amp; SOP</span>
+                </div>
+                <div className="text-[10.5px] font-semibold text-rose-800/90 mt-0.5 truncate">
+                  Rahasia &amp; terlindungi · Lihat pelanggaran/titip absen? Laporkan!
+                </div>
+              </div>
+            </div>
+            <span className="px-2.5 py-1 rounded-lg bg-rose-600 text-white text-[10px] font-black shrink-0">+Poin</span>
+          </button>
+
+          <div className="px-4 py-2 bg-[#FAF9F6] text-[10px] font-black uppercase tracking-wider text-[#71716A]">Jadwal, Station &amp; SOP</div>
+
+          {/* C2. JADWAL ROSTER & CAPTAIN ROSTER */}
+          {onOpenRosterModal && (staff?.is_captain || (!String(staff?.division || '').toLowerCase().includes('management') && !String(staff?.role || '').toLowerCase().includes('view only'))) && (
+            <button
+              type="button"
+              data-tour="roster"
+              onClick={() => onOpenRosterModal(incomingSwapCount > 0 ? 'MY' : (staff?.is_captain ? 'CAPTAIN' : 'MY'))}
+              className="w-full px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#FAF9F6] transition text-left cursor-pointer"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+                  <Calendar className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold text-[#18181B] flex items-center gap-1.5 flex-wrap">
+                    <span>{staff?.is_captain ? 'Roster Divisi' : 'Jadwal Saya'}</span>
+                    {staff?.is_captain && (
+                      <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[9.5px] font-bold">
+                        Captain
+                      </span>
+                    )}
+                    {incomingSwapCount > 0 && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-bold animate-pulse">
+                        {incomingSwapCount} ACC Tukar Shift
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+              <span className="text-xs text-[#71716A] shrink-0">→</span>
+            </button>
+          )}
+
+          {onOpenSopModal && (
+            <button
+              type="button"
+              data-tour="sop"
+              onClick={onOpenSopModal}
+              className="w-full px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#FAF9F6] transition text-left cursor-pointer border-t border-[#F0EFE9]"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-8 h-8 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center shrink-0">
+                  <BookOpen className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold text-[#18181B]">SOP AND RULES</div>
+                  <div className="text-[10.5px] text-[#71716A] truncate">
+                    SOP divisi, tata tertib, grooming &amp; sanksi
+                  </div>
+                </div>
+              </div>
+              <span className="text-xs text-[#71716A] shrink-0">→</span>
+            </button>
+          )}
+
+          {onOpenShiftDetails && (
+            <button
+              type="button"
+              data-tour="shift-details"
+              onClick={onOpenShiftDetails}
+              className="w-full px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#FAF9F6] transition text-left cursor-pointer border-t border-[#F0EFE9]"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-8 h-8 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center shrink-0">
+                  <Clock className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold text-[#18181B]">Shift Details</div>
+                  <div className="text-[10.5px] text-[#71716A] truncate">
+                    Shift, lantai, piket &amp; jadwal 1 minggu ke depan
+                  </div>
+                </div>
+              </div>
+              <span className="text-xs text-[#71716A] shrink-0">→</span>
+            </button>
+          )}
+
+          {onOpenFloorPlan && isLuckyCatServer(staff?.venue, staff?.division) && (
+            <button
+              type="button"
+              data-tour="floor-plan"
+              onClick={onOpenFloorPlan}
+              className="w-full px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#FAF9F6] transition text-left cursor-pointer border-t border-[#F0EFE9]"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-8 h-8 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                  <MapPin className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold text-[#18181B] flex items-center gap-1.5 flex-wrap">
+                    <span>{staff?.is_captain ? 'Atur Station & Denah' : 'Denah & Station Saya'}</span>
+                    {myStation?.stationName && (
+                      <span
+                        className="px-1.5 py-0.5 rounded text-[9.5px] font-black text-slate-950"
+                        style={{ background: myStation.color || '#D4AF37' }}
+                      >
+                        {myStation.stationName}{myStation.note ? ` · ${myStation.note}` : ''}
+                      </span>
+                    )}
+                  </div>
+                  {myStation?.targets?.length > 0 && (
+                    <div className="text-[10.5px] text-[#71716A] truncate mt-0.5">
+                      Area: {getNodeLabelsText(normalizeFloorKey(myStation.floor), myStation.targets)}
+                    </div>
+                  )}
+                </div>
+              </div>
+              <span className="text-xs text-[#71716A] shrink-0">→</span>
+            </button>
+          )}
+
+          {/* D2. APRESIASI TIM */}
+          {onOpenKudosModal && (
+            <button
+              type="button"
+              onClick={onOpenKudosModal}
+              className="w-full px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#FAF9F6] transition text-left cursor-pointer"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-8 h-8 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                  <Star className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold text-[#18181B]">Apresiasi Tim</div>
+                </div>
+              </div>
+              <span className="text-xs text-[#71716A] shrink-0">→</span>
+            </button>
+          )}
+
+          {/* B. KUIS MINGGUAN (LuckyCat) / LEADERBOARD (JP) */}
+          {String(staff?.venue || '').toLowerCase().includes('lucky') ? (
+            <button
+              type="button"
+              onClick={onOpenStaffQuizModal}
+              className="w-full px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#FAF9F6] transition text-left cursor-pointer"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-8 h-8 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                  <BookOpen className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold text-[#18181B]">Kuis Mingguan</div>
+                </div>
+              </div>
+              <span className="px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 text-[10.5px] font-semibold shrink-0">Wajib 1x</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={onOpenLeaderboard}
+              className="w-full px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#FAF9F6] transition text-left cursor-pointer"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-8 h-8 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                  <Crown className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold text-[#18181B]">Leaderboard Tim</div>
+                </div>
+              </div>
+              <span className="text-xs text-[#71716A] shrink-0">→</span>
+            </button>
+          )}
+
+          <div className="px-4 py-2 bg-[#FAF9F6] text-[10px] font-black uppercase tracking-wider text-[#71716A]">Lainnya</div>
+
+          {/* D3. SARAN, MASUKAN & IDE */}
+          {onOpenSuggestionModal && (
+            <button
+              type="button"
+              onClick={onOpenSuggestionModal}
+              className="w-full px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#FAF9F6] transition text-left cursor-pointer"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-8 h-8 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0">
+                  <Lightbulb className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold text-[#18181B]">Saran, Masukan &amp; Ide</div>
+                </div>
+              </div>
+              <span className="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 text-[10.5px] font-semibold shrink-0">+Poin</span>
+            </button>
+          )}
+
+          {/* A. LAPOR INTEGRITAS (Moved to top highlighted banner) */}
+        </div>
+
+        {/* =========================================================
+            5. PENGUMUMAN & LEADERBOARD (Warm Light Compact Cards)
+           ========================================================= */}
+        <div className="space-y-2.5 pt-1">
+          {/* Pengumuman Operasional */}
+          <button
+            type="button"
+            onClick={onOpenAnnouncements}
+            className={`w-full rounded-2xl p-3.5 flex items-center justify-between gap-2.5 text-left active:scale-[0.99] transition cursor-pointer border shadow-[0_1px_2px_rgba(20,20,19,0.04)] ${
+              unreadAnnouncementsCount > 0
+                ? 'bg-amber-50 hover:bg-amber-100/70 border-amber-200'
+                : 'bg-white hover:bg-[#FAF9F6] border-[#E7E5DE]'
+            }`}
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-8 h-8 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                <Megaphone className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5">
+                  <span className="text-xs font-semibold text-[#18181B]">Pengumuman</span>
+                  {unreadAnnouncementsCount > 0 && (
+                    <span className="px-1.5 py-0.2 rounded-full bg-amber-200 text-amber-900 text-[9.5px] font-bold">
+                      {unreadAnnouncementsCount} Baru
+                    </span>
+                  )}
+                </div>
+                <div className="text-[11px] text-[#71716A] truncate mt-0.5">
+                  {latestAnnouncementTitle}
+                </div>
+              </div>
+            </div>
+            <span className="px-2.5 py-1 rounded-xl text-[10.5px] font-semibold shrink-0 border bg-[#FAF9F6] text-[#18181B] border-[#E7E5DE]">
+              Baca →
+            </span>
+          </button>
+
+          {/* Leaderboard Tim (LuckyCat) */}
+          {String(staff?.venue || '').toLowerCase().includes('lucky') && (
+            <button
+              type="button"
+              onClick={onOpenLeaderboard}
+              className="w-full bg-white hover:bg-[#FAF9F6] active:scale-[0.99] border border-amber-200 rounded-2xl p-3.5 flex items-center justify-between gap-2.5 text-left shadow-[0_1px_2px_rgba(20,20,19,0.04)] transition-all duration-200 cursor-pointer"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                  <Crown className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold text-[#18181B] flex items-center gap-1.5">
+                    <span>Leaderboard &amp; Peringkat Juara</span>
+                  </div>
+                  <div className="text-[11px] text-[#71716A] truncate mt-0.5">
+                    Klasemen kedisiplinan &amp; perolehan poin tim
+                  </div>
+                </div>
+              </div>
+              <span className="px-3 py-1.5 rounded-xl bg-amber-100 text-amber-900 font-semibold text-[11px] shrink-0">
+                Cek Juara →
+              </span>
+            </button>
+          )}
+
+          {/* Live Monitoring Dashboard (Only if OM/AM Management Role) */}
+          {isManagementRole && onOpenMonitoring && (
+            <button
+              type="button"
+              onClick={onOpenMonitoring}
+              className="w-full bg-white hover:bg-[#FAF9F6] border border-[#E7E5DE] rounded-2xl p-3.5 flex items-center justify-between text-xs font-semibold text-[#18181B] transition cursor-pointer shadow-[0_1px_2px_rgba(20,20,19,0.04)]"
+            >
+              <span className="flex items-center gap-2.5">
+                <Eye className="w-4 h-4 text-emerald-700" />
+                <span>Pantau Laporan &amp; Live Dashboard Manajer</span>
+              </span>
+              <span className="text-emerald-700 font-semibold text-xs">Buka →</span>
+            </button>
+          )}
+
+          {/* Bantuan Akses Izin HP (Discreet Troubleshooting Helper) */}
+          <button
+            type="button"
+            onClick={() => setPermModalOpen(true)}
+            className="w-full py-2 px-3 rounded-xl bg-[#141821] hover:bg-[#1a202c] border border-white/5 text-slate-400 hover:text-slate-200 text-[10.5px] font-medium flex items-center justify-center gap-1.5 transition cursor-pointer"
+          >
+            <Smartphone className="w-3.5 h-3.5 text-blue-400" />
+            <span>Kamera atau GPS bermasalah? <strong>Cek Izin Perangkat HP</strong></span>
+          </button>
+        </div>
+        </div>
+      </div>
 
       {/* SHIFT CONFIRMATION MODAL (for Check-In) */}
       {shiftModalOpen && (

@@ -1,12 +1,11 @@
-const CACHE_NAME = 'jp-checkin-v15';
+const CACHE_NAME = 'jp-checkin-v14';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
   '/manifest.json',
   '/staff-portal-logo.png',
   '/icons/icon-192.png',
-  '/icons/icon-512.png',
-  '/figma-radar.svg'
+  '/icons/icon-512.png'
 ];
 
 self.addEventListener('install', (event) => {
