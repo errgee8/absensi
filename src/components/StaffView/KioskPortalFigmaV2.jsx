@@ -196,6 +196,22 @@ export default function KioskPortalFigmaV2({
     }
   }, [now]);
 
+  const operationalDateLabel = useMemo(() => {
+    const ymd = todayRosterEntry?.date || getOperationalDateYMD();
+    try {
+      const [y, m, d] = String(ymd).split('-').map(Number);
+      if (!y || !m || !d) return ymd;
+      return new Intl.DateTimeFormat('id-ID', {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric'
+      }).format(new Date(y, m - 1, d));
+    } catch {
+      return ymd;
+    }
+  }, [todayRosterEntry?.date, now]);
+
   const firstName = String(staff?.name || 'Staff').trim().split(/\s+/)[0] || 'Staff';
   const lateCount = activityStats?.totalLate ?? staff?.monthlyStats?.lateCount ?? 0;
   const workDays = activityStats?.workDays ?? staff?.monthlyStats?.presentDays ?? staff?.monthlyStats?.workDays ?? 0;
@@ -469,6 +485,15 @@ export default function KioskPortalFigmaV2({
                   </div>
 
                   <div className="relative z-10 grid grid-cols-2 gap-x-3 gap-y-2.5 bg-[#171717] border border-[#292929] rounded-[12px] p-3">
+                    <div className="col-span-2 pb-2 border-b border-[#292929] flex items-center justify-between gap-2 min-w-0">
+                      <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.6px] text-[#D4AF37] shrink-0">
+                        <Calendar className="w-3.5 h-3.5" />
+                        <span>Jadwal Berlaku</span>
+                      </span>
+                      <span className="text-[12px] font-semibold text-[#F6F5F2] truncate">
+                        {operationalDateLabel}
+                      </span>
+                    </div>
                     <div className="min-w-0">
                       <div className="text-[10px] font-medium uppercase tracking-[0.6px] text-[#8E8C84]">Divisi</div>
                       <div className="text-[12.5px] font-semibold text-[#F6F5F2] truncate mt-0.5">
@@ -490,7 +515,7 @@ export default function KioskPortalFigmaV2({
                       </div>
                     </div>
                     <div className="min-w-0">
-                      <div className="text-[10px] font-medium uppercase tracking-[0.6px] text-[#8E8C84]">Station Hari Ini</div>
+                      <div className="text-[10px] font-medium uppercase tracking-[0.6px] text-[#8E8C84]">Station</div>
                       <div className={`text-[12.5px] font-semibold truncate mt-0.5 ${myStation?.stationName ? 'text-[#D4AF37]' : 'text-[#A9A7A0]'}`}>
                         {myStation?.stationName
                           ? `${myStation.stationName}${myStation.note ? ` · ${myStation.note}` : ''}`
