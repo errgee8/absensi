@@ -89,25 +89,91 @@ export default function KioskLoginScreen({
   };
 
   return (
-    <div className="relative max-w-5xl mx-auto px-4 pt-3 sm:pt-8 pb-10 text-[#F6F5F2]">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-x-0 top-16 mx-auto w-[420px] h-[280px] rounded-full bg-[#D4AF37]/[0.06] blur-[120px] -z-10"
-      />
+    <div className="relative max-w-5xl mx-auto px-4 pt-3 sm:pt-8 pb-10 text-[#F6F5F2] overflow-x-hidden">
+      <style>{`
+        @keyframes ag-login-orb-a {
+          0%, 100% { transform: translate(-22%, -18%) scale(1); opacity: 0.45; }
+          50% { transform: translate(14%, 10%) scale(1.18); opacity: 0.65; }
+        }
+        @keyframes ag-login-orb-b {
+          0%, 100% { transform: translate(22%, 18%) scale(1.06); opacity: 0.28; }
+          50% { transform: translate(-14%, -12%) scale(0.94); opacity: 0.48; }
+        }
+        @keyframes ag-login-dust {
+          0% { transform: translateY(0px) scale(0.8); opacity: 0; }
+          25% { opacity: 0.6; }
+          75% { opacity: 0.3; }
+          100% { transform: translateY(-140px) scale(1.1); opacity: 0; }
+        }
+        @keyframes ag-login-draw {
+          0% { stroke-dashoffset: 340; opacity: 0.3; }
+          100% { stroke-dashoffset: 0; opacity: 1; }
+        }
+        @keyframes ag-login-float {
+          0%, 100% { transform: translateY(0px); filter: drop-shadow(0 0 12px rgba(212, 175, 55, 0.20)); }
+          50% { transform: translateY(-3px); filter: drop-shadow(0 0 22px rgba(212, 175, 55, 0.38)); }
+        }
+        @keyframes ag-login-reveal {
+          0% { opacity: 0; transform: translateY(16px); filter: blur(4px); }
+          100% { opacity: 1; transform: translateY(0); filter: blur(0px); }
+        }
+        .ag-login-orb-a { animation: ag-login-orb-a 12s ease-in-out infinite; will-change: transform, opacity; }
+        .ag-login-orb-b { animation: ag-login-orb-b 15s ease-in-out infinite; will-change: transform, opacity; }
+        .ag-login-draw { stroke-dasharray: 340; animation: ag-login-draw 1.5s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+        .ag-login-float { animation: ag-login-float 4s ease-in-out infinite; will-change: transform; }
+        .ag-login-in { animation: ag-login-reveal 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+        .ag-login-in-delay { opacity: 0; animation: ag-login-reveal 0.85s cubic-bezier(0.16, 1, 0.3, 1) 0.16s forwards; }
+        body.jplc-lite-mode .ag-login-orb-a,
+        body.jplc-lite-mode .ag-login-orb-b,
+        body.jplc-lite-mode .ag-login-float,
+        body.jplc-lite-mode .ag-login-dust { animation: none !important; }
+      `}</style>
+
+      <div aria-hidden="true" className="pointer-events-none fixed inset-0 overflow-hidden -z-10">
+        <div
+          className="absolute top-[10%] left-[8%] w-[440px] h-[440px] rounded-full blur-[125px] ag-login-orb-a"
+          style={{ background: 'radial-gradient(circle, rgba(212,175,55,0.22) 0%, rgba(212,175,55,0) 70%)' }}
+        />
+        <div
+          className="absolute bottom-[8%] right-[6%] w-[420px] h-[420px] rounded-full blur-[120px] ag-login-orb-b"
+          style={{ background: 'radial-gradient(circle, rgba(232,201,106,0.16) 0%, rgba(56,56,64,0.12) 48%, rgba(18,18,18,0) 76%)' }}
+        />
+        {[
+          { left: '12%', top: '82%', size: 2, dur: '7s', delay: '0s' },
+          { left: '26%', top: '74%', size: 2.5, dur: '8.8s', delay: '1.2s' },
+          { left: '44%', top: '88%', size: 1.5, dur: '7.5s', delay: '0.5s' },
+          { left: '62%', top: '78%', size: 2, dur: '8.2s', delay: '2s' },
+          { left: '78%', top: '86%', size: 2.5, dur: '9s', delay: '0.8s' },
+          { left: '90%', top: '72%', size: 1.5, dur: '7.8s', delay: '1.6s' }
+        ].map((p, i) => (
+          <span
+            key={i}
+            className="ag-login-dust absolute rounded-full bg-[#E8C96A]"
+            style={{
+              left: p.left,
+              top: p.top,
+              width: `${p.size}px`,
+              height: `${p.size}px`,
+              animation: `ag-login-dust ${p.dur} ease-in-out ${p.delay} infinite`
+            }}
+          />
+        ))}
+      </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 lg:gap-10 items-center min-h-[calc(100vh-8rem)]">
-        <div className="lg:col-span-6 flex flex-col items-center lg:items-start text-center lg:text-left space-y-4">
+        <div className="lg:col-span-6 flex flex-col items-center lg:items-start text-center lg:text-left space-y-4 ag-login-in">
           <div className="flex items-center gap-3.5">
             <svg
               aria-label="SP Staff Portal"
               viewBox="0 0 120 76"
               fill="none"
               xmlns="http://www.w3.org/2000/svg"
-              className="w-14 h-9 sm:w-16 sm:h-11 shrink-0"
+              className="w-14 h-9 sm:w-16 sm:h-11 shrink-0 ag-login-float"
             >
-              <rect x="61" y="21" width="10.5" height="18.5" rx="0.5" fill="none" stroke="#E8C96A" strokeWidth="2.2" />
-              <rect x="61" y="50" width="10.5" height="17.5" rx="0.5" fill="none" stroke="#E8C96A" strokeWidth="2.2" />
+              <rect className="ag-login-draw" x="61" y="21" width="10.5" height="18.5" rx="0.5" fill="none" stroke="#E8C96A" strokeWidth="2.2" />
+              <rect className="ag-login-draw" x="61" y="50" width="10.5" height="17.5" rx="0.5" fill="none" stroke="#E8C96A" strokeWidth="2.2" />
               <path
+                className="ag-login-draw"
                 d="M52 44.5C50 40 44.5 38.5 38.5 37.5C29.5 36 22 33 22 23.5C22 13.5 30 7.5 44 7.5H77C92 7.5 101 15 101 26.5C101 38 92 45 77 45H66C60.5 45 57.5 47 54 51.5C49 58 43 62 33.5 62C25 62 18.5 58.5 14 54"
                 stroke="#D4AF37"
                 strokeWidth="2.7"
@@ -115,13 +181,14 @@ export default function KioskLoginScreen({
                 strokeLinejoin="round"
               />
               <path
+                className="ag-login-draw"
                 d="M56 36.5C51.5 32.5 45.5 30.8 40 30C33.5 29 30 27 30 22.8C30 18.2 34 15.5 43.5 15.5H76.5C86 15.5 92.5 19.5 92.5 26.5C92.5 33.5 86 37 76.5 37H65C58 37 52.5 39.5 47.5 46C43 51.8 39 54 33.5 54C28 54 23 51.8 19.5 48.2"
                 stroke="#D4AF37"
                 strokeWidth="2.4"
                 strokeLinecap="round"
                 strokeLinejoin="round"
               />
-              <path d="M14 54L19.5 48.2" stroke="#D4AF37" strokeWidth="2.4" strokeLinecap="round" />
+              <path className="ag-login-draw" d="M14 54L19.5 48.2" stroke="#D4AF37" strokeWidth="2.4" strokeLinecap="round" />
             </svg>
             <div className="text-left space-y-0.5">
               <h1 className="text-[20px] sm:text-[22px] font-bold tracking-[-0.4px] text-[#F6F5F2] leading-tight">
@@ -221,8 +288,8 @@ export default function KioskLoginScreen({
           </button>
         </div>
 
-        <div className="lg:col-span-6 flex justify-center lg:justify-end">
-          <div className="keep-rounded w-full max-w-[356px] sm:max-w-[384px] min-w-[280px] bg-[#1E1E1E] border border-[#292929] rounded-[24px] p-6 sm:p-7 shadow-2xl space-y-5 relative overflow-hidden">
+        <div className="lg:col-span-6 flex justify-center lg:justify-end ag-login-in-delay">
+          <div className="keep-rounded w-full max-w-[356px] sm:max-w-[384px] min-w-[280px] bg-[#1E1E1E]/90 backdrop-blur-md border border-[#292929] rounded-[24px] p-6 sm:p-7 shadow-2xl space-y-5 relative overflow-hidden">
             {directToiletLocation && (
               <div className="p-3 bg-[#30291A] border border-[#D4AF37]/35 rounded-[14px] flex items-center space-x-3 text-xs animate-fade-in">
                 <div className="w-8 h-8 rounded-[10px] bg-[#D4AF37]/15 text-[#D4AF37] flex items-center justify-center shrink-0">
