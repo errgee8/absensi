@@ -470,31 +470,28 @@ export default function KioskPortalFigmaV2({
           <div className="flex items-center gap-3 min-w-0">
             <svg
               aria-label="SP Staff Portal"
-              viewBox="0 0 64 42"
+              viewBox="0 0 120 76"
               fill="none"
               xmlns="http://www.w3.org/2000/svg"
-              className="w-11 h-8 sm:w-12 sm:h-9 shrink-0"
+              className="w-12 h-8 sm:w-14 sm:h-9 shrink-0"
             >
+              <rect x="61" y="21" width="10.5" height="18.5" rx="0.5" fill="none" stroke="#E8C96A" strokeWidth="2.1" />
+              <rect x="61" y="50" width="10.5" height="17.5" rx="0.5" fill="none" stroke="#E8C96A" strokeWidth="2.1" />
               <path
-                d="M27.5 8.5H15C9.5 8.5 6 11.4 6 15.6C6 19.6 9.1 21.8 14.8 22.3L20.8 22.9C25.8 23.4 28.4 25.1 28.4 28.6C28.4 32.1 25.2 34.4 19.8 34.4H8.5"
+                d="M52 44.5C50 40 44.5 38.5 38.5 37.5C29.5 36 22 33 22 23.5C22 13.5 30 7.5 44 7.5H77C92 7.5 101 15 101 26.5C101 38 92 45 77 45H66C60.5 45 57.5 47 54 51.5C49 58 43 62 33.5 62C25 62 18.5 58.5 14 54"
                 stroke="#D4AF37"
-                strokeWidth="2.8"
+                strokeWidth="2.6"
                 strokeLinecap="round"
                 strokeLinejoin="round"
               />
               <path
-                d="M34.5 34.4V8.5H47.5C53.6 8.5 57.5 11.8 57.5 17C57.5 22.2 53.6 25.4 47.5 25.4H34.5"
-                stroke="#D4AF37"
-                strokeWidth="2.8"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-              <path
-                d="M27.5 21.4C29.5 21.4 31.8 20.6 34.5 18.8"
+                d="M56 36.5C51.5 32.5 45.5 30.8 40 30C33.5 29 30 27 30 22.8C30 18.2 34 15.5 43.5 15.5H76.5C86 15.5 92.5 19.5 92.5 26.5C92.5 33.5 86 37 76.5 37H65C58 37 52.5 39.5 47.5 46C43 51.8 39 54 33.5 54C28 54 23 51.8 19.5 48.2"
                 stroke="#D4AF37"
                 strokeWidth="2.4"
                 strokeLinecap="round"
+                strokeLinejoin="round"
               />
+              <path d="M14 54L19.5 48.2" stroke="#D4AF37" strokeWidth="2.4" strokeLinecap="round" />
             </svg>
             <div className="min-w-0 space-y-0.5">
               <div className="text-[15px] sm:text-[16px] font-bold leading-tight tracking-[-0.3px] text-[#F6F5F2] truncate">
