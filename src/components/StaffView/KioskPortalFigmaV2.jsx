@@ -385,6 +385,30 @@ export default function KioskPortalFigmaV2({
     }
   }, [todayRosterEntry?.date, now]);
 
+  const countdowns = useMemo(() => {
+    const build = (targetDay) => {
+      try {
+        const ymd = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Makassar' }).format(now);
+        const [y, m, d] = ymd.split('-').map(Number);
+        const today = new Date(y, m - 1, d);
+        let target = new Date(y, m - 1, targetDay);
+        let prev = new Date(y, m - 2, targetDay);
+        if (d > targetDay) {
+          prev = target;
+          target = new Date(y, m, targetDay);
+        }
+        const daysLeft = Math.max(0, Math.round((target - today) / 86400000));
+        const totalSpan = Math.max(1, Math.round((target - prev) / 86400000));
+        const pct = daysLeft === 0 ? 100 : Math.min(98, Math.max(6, Math.round(((totalSpan - daysLeft) / totalSpan) * 100)));
+        const dateLabel = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short' }).format(target);
+        return { daysLeft, pct, dateLabel };
+      } catch {
+        return { daysLeft: 0, pct: 0, dateLabel: '' };
+      }
+    };
+    return { gajian: build(5), sc: build(20) };
+  }, [now]);
+
   const firstName = String(staff?.name || 'Staff').trim().split(/\s+/)[0] || 'Staff';
   const lateCount = activityStats?.totalLate ?? staff?.monthlyStats?.lateCount ?? 0;
   const workDays = activityStats?.workDays ?? staff?.monthlyStats?.presentDays ?? staff?.monthlyStats?.workDays ?? 0;
@@ -948,6 +972,33 @@ export default function KioskPortalFigmaV2({
                         <span className="text-[#A9A7A0] text-sm shrink-0">→</span>
                       )}
                     </button>
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-[12px]">
+                <div className="bg-[#1E1E1E] border border-[#292929] rounded-[14px] p-3.5 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[10px] font-semibold uppercase tracking-[0.6px] text-[#D4AF37] truncate">Countdown to Gajian</span>
+                    <span className="text-[10px] font-mono text-[#8E8C84] shrink-0">{countdowns.gajian.dateLabel}</span>
+                  </div>
+                  <div className="text-[19px] font-bold text-[#F6F5F2] tabular-nums leading-tight">
+                    {countdowns.gajian.daysLeft === 0 ? 'Hari ini!' : `${countdowns.gajian.daysLeft} hari lagi`}
+                  </div>
+                  <div className="w-full h-1.5 rounded-full bg-[#292929] overflow-hidden">
+                    <div className="h-full rounded-full bg-[#D4AF37] transition-all" style={{ width: `${countdowns.gajian.pct}%` }} />
+                  </div>
+                </div>
+                <div className="bg-[#1E1E1E] border border-[#292929] rounded-[14px] p-3.5 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[10px] font-semibold uppercase tracking-[0.6px] text-[#D4AF37] truncate">Countdown to SC</span>
+                    <span className="text-[10px] font-mono text-[#8E8C84] shrink-0">{countdowns.sc.dateLabel}</span>
+                  </div>
+                  <div className="text-[19px] font-bold text-[#F6F5F2] tabular-nums leading-tight">
+                    {countdowns.sc.daysLeft === 0 ? 'Hari ini!' : `${countdowns.sc.daysLeft} hari lagi`}
+                  </div>
+                  <div className="w-full h-1.5 rounded-full bg-[#292929] overflow-hidden">
+                    <div className="h-full rounded-full bg-[#D4AF37] transition-all" style={{ width: `${countdowns.sc.pct}%` }} />
                   </div>
                 </div>
               </div>
