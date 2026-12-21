@@ -371,11 +371,14 @@ body.figma-dark-portal #root > div > footer {
   display: none !important;
 }
 
-body.figma-dark-portal .fixed.inset-0 > div {
+body.figma-dark-portal .fixed.inset-0:not(.sp-tour-root) > div {
   background-color: #1E1E1E !important;
   background-image: none !important;
   color: #F6F5F2 !important;
   border: 1px solid #292929 !important;
+}
+body.figma-dark-portal .sp-tour-root > div.sp-tour-ring {
+  background-color: transparent !important;
 }
 body.figma-dark-portal .fixed.inset-0 :is(
   .bg-white,
