@@ -270,8 +270,13 @@ export default function KioskPortalFigmaV2({
           {activeTab === 'HOME' && (
             <>
               <div className="flex items-center justify-between gap-3">
-                <div className="text-[11px] font-semibold leading-[14px] tracking-[0.9px] text-[#A9A7A0] truncate">
-                  {todayDateLabel}
+                <div className="min-w-0">
+                  <div className="text-[12px] sm:text-[13px] font-bold leading-[16px] tracking-[0.8px] text-[#F6F5F2] truncate">
+                    {todayDateLabel}
+                  </div>
+                  <div className="text-[24px] sm:text-[28px] font-bold leading-[30px] sm:leading-[34px] font-mono tabular-nums tracking-[-0.5px] text-[#D4AF37] mt-0.5">
+                    {formatWitaTimeOnly(now)}
+                  </div>
                 </div>
                 <span className="bg-[#282828] px-3 py-2 rounded-[20px] inline-flex items-center gap-[7px] text-[12px] font-medium text-[#D9D5CA] shrink-0">
                   <span
@@ -336,13 +341,33 @@ export default function KioskPortalFigmaV2({
                     <circle cx="104" cy="52" r="84" stroke="#D4AF37" strokeOpacity="0.06" strokeWidth="1" />
                     <line x1="20" y1="52" x2="156" y2="52" stroke="#D4AF37" strokeOpacity="0.10" strokeDasharray="2 4" />
                     <line x1="104" y1="0" x2="104" y2="140" stroke="#D4AF37" strokeOpacity="0.10" strokeDasharray="2 4" />
-                    <g className="sp-orbit-cw" style={{ transformOrigin: '104px 52px' }}>
-                      <circle cx="104" cy="8" r="2.6" fill="#D4AF37" fillOpacity="0.85" />
-                      <circle cx="148" cy="52" r="1.8" fill="#D4AF37" fillOpacity="0.45" />
+                    <g>
+                      {!liteMode && (
+                        <animateTransform
+                          attributeName="transform"
+                          type="rotate"
+                          from="0 104 52"
+                          to="360 104 52"
+                          dur="8s"
+                          repeatCount="indefinite"
+                        />
+                      )}
+                      <circle cx="104" cy="8" r="2.8" fill="#D4AF37" fillOpacity="0.95" />
+                      <circle cx="148" cy="52" r="2" fill="#D4AF37" fillOpacity="0.55" />
                     </g>
-                    <g className="sp-orbit-ccw" style={{ transformOrigin: '104px 52px' }}>
-                      <circle cx="40" cy="52" r="2.2" fill="#D4AF37" fillOpacity="0.7" />
-                      <circle cx="104" cy="116" r="1.6" fill="#D4AF37" fillOpacity="0.4" />
+                    <g>
+                      {!liteMode && (
+                        <animateTransform
+                          attributeName="transform"
+                          type="rotate"
+                          from="360 104 52"
+                          to="0 104 52"
+                          dur="12s"
+                          repeatCount="indefinite"
+                        />
+                      )}
+                      <circle cx="40" cy="52" r="2.4" fill="#D4AF37" fillOpacity="0.85" />
+                      <circle cx="104" cy="116" r="1.8" fill="#D4AF37" fillOpacity="0.5" />
                     </g>
                     <circle cx="104" cy="52" r="17" fill="#1E1E1E" fillOpacity="0.85" stroke="#D4AF37" strokeOpacity="0.5" strokeWidth="1.2" />
                     <text
@@ -382,13 +407,7 @@ export default function KioskPortalFigmaV2({
                         <Camera className="w-2.5 h-2.5" />
                       </span>
                     </button>
-                    <div className="min-w-0 space-y-1">
-                      <div className="flex items-center gap-[7px]">
-                        <Clock className="w-[15px] h-[15px] text-[#D4AF37] shrink-0" />
-                        <span className="text-[11px] font-semibold leading-[15px] tracking-[0.5px] text-[#D4AF37]">
-                          {activeShift ? 'Shift Aktif' : 'Time Clock'}
-                        </span>
-                      </div>
+                    <div className="min-w-0">
                       <h1 className="text-[26px] sm:text-[30px] font-semibold leading-[32px] sm:leading-[36px] tracking-[-0.9px] text-[#F6F5F2] truncate">
                         Hi, {firstName}.
                       </h1>
@@ -444,17 +463,6 @@ export default function KioskPortalFigmaV2({
                       Area Station: <strong className="text-[#F6F5F2]">{getNodeLabelsText(normalizeFloorKey(myStation.floor), myStation.targets)}</strong>
                     </div>
                   )}
-
-                  <div className="relative z-10 flex flex-wrap items-center gap-[8px]">
-                    <span className="bg-[#292929] px-[9px] py-[7px] rounded-[8px] inline-flex items-center gap-[6px] text-[11px] font-medium text-[#D7D3C9]">
-                      <MapPin className="w-[14px] h-[14px]" />
-                      <span>Lokasi GPS</span>
-                    </span>
-                    <span className="bg-[#292929] px-[9px] py-[7px] rounded-[8px] inline-flex items-center gap-[6px] text-[11px] font-medium text-[#D7D3C9]">
-                      <Camera className="w-[14px] h-[14px]" />
-                      <span>Foto Selfie</span>
-                    </span>
-                  </div>
 
                   <div className="relative z-10 space-y-[9px]">
                     {!activeShift ? (
