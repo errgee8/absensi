@@ -91,8 +91,8 @@ export default function StaffOnboardingTour({
       {
         selector: '[data-tour="points"]',
         tab: 'ACTIVITY',
-        title: 'Ringkasan & Poin',
-        text: 'Pantau poin, telat, hadir, lembur, alpha, dan izin/sakit kamu bulan ini di sini.'
+        title: 'Ringkasan Aktivitas Bulan Ini',
+        text: '• Poin: total poin plus/minus disiplin.\n• Telat: jumlah keterlambatan.\n• Hadir: total hari kerja.\n• Lembur: jumlah sesi lembur.\n• Alpha: hari tanpa keterangan.\n• Izin & Sakit: total hari izin/sakit.\n\nKetuk masing-masing kotak untuk melihat detail lengkapnya.'
       },
       {
         selector: '[data-tour="leave"]',
@@ -373,7 +373,7 @@ export default function StaffOnboardingTour({
           </span>
         </div>
 
-        <p className="text-[12px] leading-relaxed" style={{ color: '#D7D3C9' }}>
+        <p className="text-[12px] leading-relaxed whitespace-pre-line" style={{ color: '#D7D3C9' }}>
           {currentStep?.text}
         </p>
 

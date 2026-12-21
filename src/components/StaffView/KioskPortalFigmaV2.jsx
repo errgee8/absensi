@@ -842,8 +842,8 @@ export default function KioskPortalFigmaV2({
                 <div className="text-[11px] font-semibold tracking-[0.5px] text-[#A9A7A0]">Operasional &amp; Rekor</div>
                 <h2 className="text-[28px] font-semibold leading-[34px] tracking-[-0.8px] text-[#F6F5F2] mt-1">Aktivitas</h2>
               </div>
-              <div className="grid grid-cols-3 gap-[10px]">
-                <button type="button" data-tour="points" onClick={handlePointsClick} className="bg-[#1E1E1E] hover:bg-[#242424] rounded-[14px] p-3 text-left cursor-pointer">
+              <div data-tour="points" className="grid grid-cols-3 gap-[10px]">
+                <button type="button" onClick={handlePointsClick} className="bg-[#1E1E1E] hover:bg-[#242424] rounded-[14px] p-3 text-left cursor-pointer">
                   <div className="text-[11px] font-semibold text-[#A9A7A0]">Poin</div>
                   <div className="text-[20px] font-semibold text-[#D4AF37] mt-1 tabular-nums">{pointTotal > 0 ? `+${pointTotal}` : pointTotal}</div>
                 </button>
