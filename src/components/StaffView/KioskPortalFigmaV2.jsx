@@ -270,13 +270,8 @@ export default function KioskPortalFigmaV2({
           {activeTab === 'HOME' && (
             <>
               <div className="flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="text-[10px] font-semibold leading-[14px] tracking-[0.9px] text-[#A9A7A0]">
-                    {todayDateLabel}
-                  </div>
-                  <h1 className="text-[34px] font-semibold leading-[40px] tracking-[-1.45px] text-[#F6F5F2] truncate mt-1">
-                    Hi, {firstName}.
-                  </h1>
+                <div className="text-[11px] font-semibold leading-[14px] tracking-[0.9px] text-[#A9A7A0] truncate">
+                  {todayDateLabel}
                 </div>
                 <span className="bg-[#282828] px-3 py-2 rounded-[20px] inline-flex items-center gap-[7px] text-[12px] font-medium text-[#D9D5CA] shrink-0">
                   <span
@@ -394,14 +389,9 @@ export default function KioskPortalFigmaV2({
                           {activeShift ? 'Shift Aktif' : 'Time Clock'}
                         </span>
                       </div>
-                      <div className="text-[24px] sm:text-[28px] font-semibold leading-[30px] sm:leading-[34px] tracking-[-0.8px] text-[#F6F5F2] truncate">
-                        {shiftHeadline}
-                      </div>
-                      <div className="text-[12.5px] sm:text-[13px] leading-[18px] text-[#A9A7A0] truncate">
-                        {shiftStartLabel === 'FLEXIBLE'
-                          ? 'Fleksibel • Target 9 Jam Kerja'
-                          : `Hari ini${shiftLabelName ? ` · ${shiftLabelName}` : ''}, ${shiftStartLabel}–${shiftEndLabel} WITA`}
-                      </div>
+                      <h1 className="text-[26px] sm:text-[30px] font-semibold leading-[32px] sm:leading-[36px] tracking-[-0.9px] text-[#F6F5F2] truncate">
+                        Hi, {firstName}.
+                      </h1>
                     </div>
                   </div>
 
