@@ -360,6 +360,11 @@ body.figma-dark-portal {
   background-color: #121212 !important;
   color: #F6F5F2 !important;
 }
+body.figma-dark-portal #root > div {
+  background: #121212 !important;
+  background-image: none !important;
+  color: #F6F5F2 !important;
+}
 body.figma-dark-portal #root > div > header,
 body.figma-dark-portal #root > div > div.no-print,
 body.figma-dark-portal #root > div > footer {

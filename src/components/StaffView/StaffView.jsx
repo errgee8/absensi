@@ -247,8 +247,15 @@ export default function StaffView({
   useEffect(() => {
     const useFigmaDark = step === 'PORTAL' && portalMode === 'ABSENSI' && isTestThemeStaff(loggedInStaff);
     document.body.classList.toggle('figma-dark-portal', useFigmaDark);
+    const appRoot = document.querySelector('#root > div');
+    if (appRoot) {
+      if (useFigmaDark) appRoot.classList.remove('warm-light-scope');
+      else appRoot.classList.add('warm-light-scope');
+    }
     return () => {
       document.body.classList.remove('figma-dark-portal');
+      const rootEl = document.querySelector('#root > div');
+      if (rootEl) rootEl.classList.add('warm-light-scope');
     };
   }, [step, portalMode, loggedInStaff]);
 
