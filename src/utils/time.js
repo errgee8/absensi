@@ -66,6 +66,36 @@ export function formatWitaTimeOnly(isoString) {
   }).format(date) + ' WITA';
 }
 
+export function formatWitaDateTime24(isoString, includeSeconds = false) {
+  const date = isoString ? new Date(isoString) : getAppNow();
+  if (isNaN(date.getTime())) return '-';
+
+  const opts = {
+    timeZone: 'Asia/Makassar',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false
+  };
+  if (includeSeconds) opts.second = '2-digit';
+
+  return new Intl.DateTimeFormat('en-GB', opts).format(date).replace(',', '') + ' WITA';
+}
+
+export function formatWitaTime24(isoString) {
+  const date = isoString ? new Date(isoString) : getAppNow();
+  if (isNaN(date.getTime())) return '-';
+
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Makassar',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false
+  }).format(date) + ' WITA';
+}
+
 /**
  * Operational Business Day Cutoff Hour in WITA (06:00 AM).
  * Venue operates from 08:00 AM to 05:00 AM next morning.

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { formatWitaTime24 } from '../../utils/time';
 import {
   Building2,
   Sparkles,
@@ -501,9 +502,9 @@ export default function ToiletInspectionTab({ isReadOnly = false }) {
                   return (
                     <tr key={ins.id} className="hover:bg-blue-50/40 transition">
                       <td className="py-3 px-3 font-mono text-xs text-slate-950 font-bold whitespace-nowrap">
-                        {new Date(ins.created_at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })} WITA
+                        {formatWitaTime24(ins.created_at)}
                         <div className="text-[10px] text-slate-600">
-                          {new Date(ins.created_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })}
+                          {new Date(ins.created_at).toLocaleDateString('id-ID', { timeZone: 'Asia/Makassar', day: 'numeric', month: 'short' })}
                         </div>
                       </td>
 
@@ -608,16 +609,12 @@ export default function ToiletInspectionTab({ isReadOnly = false }) {
                   <p className="text-xs text-blue-100 font-bold mt-0.5">
                     Petugas: <strong className="text-white underline">{selectedInspection.staff_name}</strong> •{' '}
                     {new Date(selectedInspection.created_at).toLocaleDateString('id-ID', {
+                      timeZone: 'Asia/Makassar',
                       day: 'numeric',
                       month: 'short',
                       year: 'numeric'
                     })}{' '}
-                    pkl{' '}
-                    {new Date(selectedInspection.created_at).toLocaleTimeString('id-ID', {
-                      hour: '2-digit',
-                      minute: '2-digit'
-                    })}{' '}
-                    WITA
+                    pkl {formatWitaTime24(selectedInspection.created_at)}
                   </p>
                 </div>
                 <button

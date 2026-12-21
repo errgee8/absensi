@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import TimeInput24 from '../Common/TimeInput24';
+import { formatWitaDateTime24 } from '../../utils/time';
 import {
   MapPin,
   Shield,
@@ -769,34 +771,34 @@ export default function MasterSettingsTab({ adminAuth }) {
                   <div className="flex flex-wrap items-center gap-2 text-xs">
                     <div className="flex items-center gap-1 bg-[#FAF9F6] border border-[#DFDDD4] rounded-md px-2 py-1">
                       <span className="text-[10.5px] font-bold text-[#71716A]">Sesi 1:</span>
-                      <input
-                        type="time"
+                      <TimeInput24
                         value={settings.cs_split_session1_start || '10:00'}
                         onChange={(e) => updateField('cs_split_session1_start', e.target.value)}
-                        className="font-mono font-semibold bg-transparent focus:outline-none"
+                        allowEmpty={false}
+                        className="font-mono font-semibold bg-transparent"
                       />
                       <span>–</span>
-                      <input
-                        type="time"
+                      <TimeInput24
                         value={settings.cs_split_session1_end || '15:00'}
                         onChange={(e) => updateField('cs_split_session1_end', e.target.value)}
-                        className="font-mono font-semibold bg-transparent focus:outline-none"
+                        allowEmpty={false}
+                        className="font-mono font-semibold bg-transparent"
                       />
                     </div>
                     <div className="flex items-center gap-1 bg-[#FAF9F6] border border-[#DFDDD4] rounded-md px-2 py-1">
                       <span className="text-[10.5px] font-bold text-[#71716A]">Sesi 2:</span>
-                      <input
-                        type="time"
+                      <TimeInput24
                         value={settings.cs_split_session2_start || '22:00'}
                         onChange={(e) => updateField('cs_split_session2_start', e.target.value)}
-                        className="font-mono font-semibold bg-transparent focus:outline-none"
+                        allowEmpty={false}
+                        className="font-mono font-semibold bg-transparent"
                       />
                       <span>–</span>
-                      <input
-                        type="time"
+                      <TimeInput24
                         value={settings.cs_split_session2_end || '03:00'}
                         onChange={(e) => updateField('cs_split_session2_end', e.target.value)}
-                        className="font-mono font-semibold bg-transparent focus:outline-none"
+                        allowEmpty={false}
+                        className="font-mono font-semibold bg-transparent"
                       />
                     </div>
                   </div>
@@ -1039,7 +1041,7 @@ export default function MasterSettingsTab({ adminAuth }) {
               {isDirty
                 ? 'Ada perubahan yang belum disimpan.'
                 : settings.updated_at
-                ? `Terakhir disimpan oleh ${settings.updated_by || 'Manager'} • ${new Date(settings.updated_at).toLocaleString('id-ID', { timeZone: 'Asia/Makassar' })} WITA`
+                ? `Terakhir disimpan oleh ${settings.updated_by || 'Manager'} • ${formatWitaDateTime24(settings.updated_at)}`
                 : 'Semua pengaturan tersinkronisasi.'}
             </span>
             <div className="flex items-center gap-2">

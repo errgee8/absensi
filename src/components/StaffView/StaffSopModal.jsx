@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { formatWitaDateTime24 } from '../../utils/time';
 import {
   X,
   BookOpen,
@@ -288,7 +289,7 @@ export default function StaffSopModal({ isOpen, onClose, staff }) {
   const sopData = DIVISION_SOPS[defaultKey];
 
   const handleAcknowledge = () => {
-    const nowText = new Date().toLocaleString('id-ID', { timeZone: 'Asia/Makassar' }) + ' WITA';
+    const nowText = formatWitaDateTime24(new Date().toISOString());
     try {
       localStorage.setItem(getSopAckKey(staff.id), nowText);
     } catch {}

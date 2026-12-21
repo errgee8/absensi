@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { formatWitaDateTime24 } from '../../utils/time';
 import {
   X,
   Calendar,
@@ -793,11 +794,11 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                         <div className="text-[10px] text-slate-400">{sw.reason}</div>
                         <div className="text-[9.5px] font-mono text-slate-400 mt-0.5 flex flex-wrap gap-x-2">
                           {sw.createdAt && (
-                            <span>Diajukan: {new Date(sw.createdAt).toLocaleString('id-ID', { timeZone: 'Asia/Makassar' })} WITA</span>
+                            <span>Diajukan: {formatWitaDateTime24(sw.createdAt)}</span>
                           )}
                           {sw.peerRespondedAt && (
                             <span className={sw.status === 'REJECTED_PEER' ? 'text-rose-300' : 'text-emerald-300'}>
-                              {sw.status === 'REJECTED_PEER' ? 'Ditolak' : 'ACC'} {sw.targetStaffName || 'Teman'}: {new Date(sw.peerRespondedAt).toLocaleString('id-ID', { timeZone: 'Asia/Makassar' })} WITA
+                              {sw.status === 'REJECTED_PEER' ? 'Ditolak' : 'ACC'} {sw.targetStaffName || 'Teman'}: {formatWitaDateTime24(sw.peerRespondedAt)}
                             </span>
                           )}
                         </div>

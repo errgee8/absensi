@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import TimeInput24 from '../Common/TimeInput24';
+import { formatWitaDateTime24 } from '../../utils/time';
 import {
   Calendar,
   CheckCircle2,
@@ -820,7 +822,7 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
                       </div>
                       <div className="text-[11px] text-slate-400">
                         Diajukan oleh <strong className="text-slate-200">{item.submittedBy}</strong>
-                        {item.submittedAt ? ` • ${new Date(item.submittedAt).toLocaleString('id-ID', { timeZone: 'Asia/Makassar' })} WITA` : ''}
+                        {item.submittedAt ? ` • ${formatWitaDateTime24(item.submittedAt)}` : ''}
                       </div>
                     </div>
 
@@ -1864,17 +1866,17 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
                             placeholder="Nama (Middle)"
                             className="px-2 py-1 rounded-lg bg-[#161b24] border border-slate-700 text-[11px] text-white font-bold"
                           />
-                          <input
-                            type="time"
+                          <TimeInput24
                             value={customShiftStart}
                             onChange={(e) => setCustomShiftStart(e.target.value)}
-                            className="px-1.5 py-1 rounded-lg bg-[#161b24] border border-slate-700 text-[11px] text-white font-mono"
+                            allowEmpty={false}
+                            className="px-1 py-1 rounded-lg bg-[#161b24] border border-slate-700 text-[11px] text-white font-mono justify-center"
                           />
-                          <input
-                            type="time"
+                          <TimeInput24
                             value={customShiftEnd}
                             onChange={(e) => setCustomShiftEnd(e.target.value)}
-                            className="px-1.5 py-1 rounded-lg bg-[#161b24] border border-slate-700 text-[11px] text-white font-mono"
+                            allowEmpty={false}
+                            className="px-1 py-1 rounded-lg bg-[#161b24] border border-slate-700 text-[11px] text-white font-mono justify-center"
                           />
                         </div>
                         <button
@@ -2255,17 +2257,17 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10.5px] font-mono text-slate-400 pt-0.5">
                       {sw.createdAt && (
                         <span>
-                          🕒 Diajukan: <strong className="text-slate-200">{new Date(sw.createdAt).toLocaleString('id-ID', { timeZone: 'Asia/Makassar' })} WITA</strong>
+                          🕒 Diajukan: <strong className="text-slate-200">{formatWitaDateTime24(sw.createdAt)}</strong>
                         </span>
                       )}
                       {sw.peerRespondedAt && (
                         <span>
-                          {sw.status === 'REJECTED_PEER' ? '❌ Ditolak' : '✅ ACC'} {sw.targetStaffName || 'Teman'}: <strong className={sw.status === 'REJECTED_PEER' ? 'text-rose-300' : 'text-emerald-300'}>{new Date(sw.peerRespondedAt).toLocaleString('id-ID', { timeZone: 'Asia/Makassar' })} WITA</strong>
+                          {sw.status === 'REJECTED_PEER' ? '❌ Ditolak' : '✅ ACC'} {sw.targetStaffName || 'Teman'}: <strong className={sw.status === 'REJECTED_PEER' ? 'text-rose-300' : 'text-emerald-300'}>{formatWitaDateTime24(sw.peerRespondedAt)}</strong>
                         </span>
                       )}
                       {sw.reviewedAt && sw.reviewedAt !== sw.peerRespondedAt && (
                         <span>
-                          {sw.status === 'REJECTED' ? '❌ Ditolak' : '✅ ACC'} {sw.reviewedBy || 'Management'}: <strong className={sw.status === 'REJECTED' ? 'text-rose-300' : 'text-emerald-300'}>{new Date(sw.reviewedAt).toLocaleString('id-ID', { timeZone: 'Asia/Makassar' })} WITA</strong>
+                          {sw.status === 'REJECTED' ? '❌ Ditolak' : '✅ ACC'} {sw.reviewedBy || 'Management'}: <strong className={sw.status === 'REJECTED' ? 'text-rose-300' : 'text-emerald-300'}>{formatWitaDateTime24(sw.reviewedAt)}</strong>
                         </span>
                       )}
                     </div>

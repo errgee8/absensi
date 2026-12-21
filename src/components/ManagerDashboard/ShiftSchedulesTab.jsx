@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Clock, Edit2, Save, X, Coffee, Plus, Trash2, CheckCircle2, ShieldAlert, Sparkles, Building2, Users, CheckSquare, Square, Search, Zap, Check } from 'lucide-react';
 import { getShiftSchedules, updateShiftSchedule, createShiftSchedule, deleteShiftSchedule, getFlexible9hSettings, updateFlexible9hEligibleStaff, getAdminStaffList } from '../../utils/api';
 import { showToast } from '../Common/Toast';
+import TimeInput24 from '../Common/TimeInput24';
 
 export default function ShiftSchedulesTab({ globalVenue = 'ALL' }) {
   const [schedules, setSchedules] = useState([]);
@@ -493,11 +494,11 @@ export default function ShiftSchedulesTab({ globalVenue = 'ALL' }) {
                       {/* Start Time */}
                       <td className="py-3 px-3 font-mono font-black text-emerald-800">
                         {isEditing ? (
-                          <input
-                            type="time"
+                          <TimeInput24
                             value={editStartTime}
                             onChange={(e) => setEditStartTime(e.target.value)}
-                            className="bg-slate-50 border-2 border-slate-300 rounded-lg px-2 py-1 text-slate-950 font-mono font-black text-xs focus:outline-none focus:border-blue-600 focus:bg-white"
+                            allowEmpty={false}
+                            className="bg-slate-50 border-2 border-slate-300 rounded-lg px-1.5 py-1 text-slate-950 font-mono font-black text-xs"
                           />
                         ) : (
                           sched.start_time
@@ -533,20 +534,18 @@ export default function ShiftSchedulesTab({ globalVenue = 'ALL' }) {
                               <span className="text-xs text-slate-950 font-black">Bolehkan Istirahat</span>
                             </label>
                             {editAllowsBreak && (
-                              <div className="flex items-center space-x-1.5 text-xs text-slate-800 font-bold pt-1">
+                              <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-800 font-bold pt-1">
                                 <span>Dari:</span>
-                                <input
-                                  type="time"
+                                <TimeInput24
                                   value={editBreakStartTime}
                                   onChange={(e) => setEditBreakStartTime(e.target.value)}
-                                  className="bg-white border-2 border-slate-300 rounded px-1.5 py-0.5 text-slate-950 font-mono font-bold"
+                                  className="bg-white border-2 border-slate-300 rounded px-1 py-0.5 text-slate-950 font-mono font-bold"
                                 />
                                 <span>Sampai:</span>
-                                <input
-                                  type="time"
+                                <TimeInput24
                                   value={editMaxBreakEnd}
                                   onChange={(e) => setEditMaxBreakEnd(e.target.value)}
-                                  className="bg-white border-2 border-slate-300 rounded px-1.5 py-0.5 text-slate-950 font-mono font-bold"
+                                  className="bg-white border-2 border-slate-300 rounded px-1 py-0.5 text-slate-950 font-mono font-bold"
                                 />
                               </div>
                             )}
@@ -714,11 +713,11 @@ export default function ShiftSchedulesTab({ globalVenue = 'ALL' }) {
                     {/* Start Time */}
                     <td className="py-3 px-3 font-mono font-black text-emerald-800">
                       {isEditing ? (
-                        <input
-                          type="time"
+                        <TimeInput24
                           value={editStartTime}
                           onChange={(e) => setEditStartTime(e.target.value)}
-                          className="bg-slate-50 border-2 border-slate-300 rounded-lg px-2 py-1 text-slate-950 font-mono font-black text-xs focus:outline-none focus:border-blue-600 focus:bg-white"
+                          allowEmpty={false}
+                          className="bg-slate-50 border-2 border-slate-300 rounded-lg px-1.5 py-1 text-slate-950 font-mono font-black text-xs"
                         />
                       ) : (
                         sched.start_time
@@ -754,20 +753,18 @@ export default function ShiftSchedulesTab({ globalVenue = 'ALL' }) {
                             <span className="text-xs text-slate-950 font-black">Bolehkan Istirahat</span>
                           </label>
                           {editAllowsBreak && (
-                            <div className="flex items-center space-x-1.5 text-xs text-slate-800 font-bold pt-1">
+                            <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-800 font-bold pt-1">
                               <span>Dari:</span>
-                              <input
-                                type="time"
+                              <TimeInput24
                                 value={editBreakStartTime}
                                 onChange={(e) => setEditBreakStartTime(e.target.value)}
-                                className="bg-white border-2 border-slate-300 rounded px-1.5 py-0.5 text-slate-950 font-mono font-bold"
+                                className="bg-white border-2 border-slate-300 rounded px-1 py-0.5 text-slate-950 font-mono font-bold"
                               />
                               <span>Sampai:</span>
-                              <input
-                                type="time"
+                              <TimeInput24
                                 value={editMaxBreakEnd}
                                 onChange={(e) => setEditMaxBreakEnd(e.target.value)}
-                                className="bg-white border-2 border-slate-300 rounded px-1.5 py-0.5 text-slate-950 font-mono font-bold"
+                                className="bg-white border-2 border-slate-300 rounded px-1 py-0.5 text-slate-950 font-mono font-bold"
                               />
                             </div>
                           )}
@@ -972,12 +969,12 @@ export default function ShiftSchedulesTab({ globalVenue = 'ALL' }) {
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="text-slate-300 font-black block mb-1">Jam Mulai (Masuk)</label>
-                    <input
-                      type="time"
+                    <TimeInput24
                       required
+                      allowEmpty={false}
                       value={newStartTime}
                       onChange={(e) => setNewStartTime(e.target.value)}
-                      className="w-full bg-[#12161f] border border-slate-700 rounded-xl px-3 py-2 text-slate-100 font-mono font-black focus:outline-none focus:border-blue-500"
+                      className="w-full justify-center bg-[#12161f] border border-slate-700 rounded-xl px-3 py-2 text-slate-100 font-mono font-black"
                     />
                   </div>
 
@@ -1038,12 +1035,10 @@ export default function ShiftSchedulesTab({ globalVenue = 'ALL' }) {
                           <label className="text-xs text-slate-400 font-black block mb-1">
                             Tombol Istirahat Muncul Dari Jam:
                           </label>
-                          <input
-                            type="time"
+                          <TimeInput24
                             value={newBreakStartTime}
                             onChange={(e) => setNewBreakStartTime(e.target.value)}
-                            placeholder="Contoh: 14:00"
-                            className="w-full bg-[#12161f] border border-slate-700 rounded-xl px-3 py-1.5 text-slate-100 font-mono font-black text-xs focus:outline-none focus:border-blue-500"
+                            className="w-full justify-center bg-[#12161f] border border-slate-700 rounded-xl px-3 py-1.5 text-slate-100 font-mono font-black text-xs"
                           />
                         </div>
 
@@ -1051,12 +1046,10 @@ export default function ShiftSchedulesTab({ globalVenue = 'ALL' }) {
                           <label className="text-xs text-slate-400 font-black block mb-1">
                             Batas Akhir Selesai Istirahat:
                           </label>
-                          <input
-                            type="time"
+                          <TimeInput24
                             value={newMaxBreakEnd}
                             onChange={(e) => setNewMaxBreakEnd(e.target.value)}
-                            placeholder="Contoh: 17:00"
-                            className="w-full bg-[#12161f] border border-slate-700 rounded-xl px-3 py-1.5 text-slate-100 font-mono font-black text-xs focus:outline-none focus:border-blue-500"
+                            className="w-full justify-center bg-[#12161f] border border-slate-700 rounded-xl px-3 py-1.5 text-slate-100 font-mono font-black text-xs"
                           />
                         </div>
                       </div>

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { X, Clock, Calendar, Check, AlertCircle, Plus, Edit3 } from 'lucide-react';
 import { updateShiftRecord, createManualShift } from '../../utils/api';
 import { showToast } from '../Common/Toast';
+import TimeInput24 from '../Common/TimeInput24';
 
 function toWitaDatetimeLocal(isoStr) {
   if (!isoStr) return '';
@@ -393,12 +394,12 @@ export function ManualShiftModal({ staff, staffList = [], initialDate = '', admi
               <label className="block text-[11px] font-black text-slate-400 uppercase mb-1.5">
                 Jam Masuk (WITA)
               </label>
-              <input
-                type="time"
+              <TimeInput24
                 value={checkinHm}
                 onChange={(e) => setCheckinHm(e.target.value)}
                 required
-                className="w-full bg-[#10141d] border border-slate-700 rounded-xl px-3 py-2.5 text-white font-bold focus:outline-none focus:border-emerald-500"
+                allowEmpty={false}
+                className="w-full justify-center bg-[#10141d] border border-slate-700 rounded-xl px-3 py-2.5 text-white font-bold"
               />
             </div>
 
@@ -406,11 +407,11 @@ export function ManualShiftModal({ staff, staffList = [], initialDate = '', admi
               <label className="block text-[11px] font-black text-slate-400 uppercase mb-1.5">
                 Jam Pulang (WITA)
               </label>
-              <input
-                type="time"
+              <TimeInput24
                 value={checkoutHm}
                 onChange={(e) => setCheckoutHm(e.target.value)}
-                className="w-full bg-[#10141d] border border-slate-700 rounded-xl px-3 py-2.5 text-white font-bold focus:outline-none focus:border-emerald-500"
+                allowEmpty
+                className="w-full justify-center bg-[#10141d] border border-slate-700 rounded-xl px-3 py-2.5 text-white font-bold"
               />
               {checkoutHm && checkoutHm < checkinHm && (
                 <p className="text-[10px] text-sky-400 font-bold mt-1">

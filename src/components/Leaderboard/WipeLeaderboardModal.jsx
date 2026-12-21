@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { AlertTriangle, Trash2, X, CheckCircle2, Lock, Sparkles, RefreshCw, RotateCcw, ShieldCheck, Zap } from 'lucide-react';
 import { wipeLeaderboardData } from '../../utils/api';
+import { formatWitaDateTime24 } from '../../utils/time';
 
 export default function WipeLeaderboardModal({ isOpen, onClose, onSuccess, currentResetAt }) {
   const [pin, setPin] = useState('');
@@ -83,7 +84,7 @@ export default function WipeLeaderboardModal({ isOpen, onClose, onSuccess, curre
             <div className="p-3 bg-amber-50 border-2 border-amber-300 rounded-2xl flex items-center justify-between gap-2 text-xs font-bold text-amber-950">
               <div className="flex items-center space-x-2">
                 <Sparkles className="w-4 h-4 text-amber-600 shrink-0" />
-                <span>Leaderboard aktif di-reset sejak: <strong className="font-mono">{new Date(currentResetAt).toLocaleString('id-ID')}</strong></span>
+                <span>Leaderboard aktif di-reset sejak: <strong className="font-mono">{formatWitaDateTime24(currentResetAt)}</strong></span>
               </div>
               <button
                 type="button"

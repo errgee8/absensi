@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import TimeInput24 from '../Common/TimeInput24';
 import {
   Clock,
   Camera,
@@ -499,24 +500,22 @@ export default function StaffOvertimeModal({
                       <label className="block text-xs font-bold text-slate-300 mb-1">
                         Dari Jam (WITA) *
                       </label>
-                      <input
-                        type="time"
+                      <TimeInput24
                         value={retroStart}
                         onChange={(e) => setRetroStart(e.target.value)}
                         required
-                        className="w-full px-3.5 py-2.5 bg-[#12161f] border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-amber-500"
+                        className="w-full justify-center px-3.5 py-2.5 bg-[#12161f] border border-slate-700 rounded-xl text-xs text-white"
                       />
                     </div>
                     <div>
                       <label className="block text-xs font-bold text-slate-300 mb-1">
                         Sampai Jam (WITA) *
                       </label>
-                      <input
-                        type="time"
+                      <TimeInput24
                         value={retroEnd}
                         onChange={(e) => setRetroEnd(e.target.value)}
                         required
-                        className="w-full px-3.5 py-2.5 bg-[#12161f] border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-amber-500"
+                        className="w-full justify-center px-3.5 py-2.5 bg-[#12161f] border border-slate-700 rounded-xl text-xs text-white"
                       />
                     </div>
                   </div>

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { ShieldCheck, RefreshCw, Search, Clock } from 'lucide-react';
 import { getManagerAuditLogs } from '../../utils/api';
+import { formatWitaDateTime24 } from '../../utils/time';
 
 const ACTION_BADGES = {
   POINT_EDIT: { label: 'Edit Poin', cls: 'bg-amber-100 text-amber-900 border-amber-300' },
@@ -123,7 +124,7 @@ export default function ManagerAuditLogsTab({ isActive = true }) {
             {filtered.map((item) => {
               const badge = ACTION_BADGES[item.action] || { label: item.action, cls: 'bg-slate-100 text-slate-800 border-slate-300' };
               const timeText = item.at
-                ? new Date(item.at).toLocaleString('id-ID', { timeZone: 'Asia/Makassar' }) + ' WITA'
+                ? formatWitaDateTime24(item.at)
                 : '—';
               return (
                 <div key={item.id} className="p-3.5 sm:px-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs hover:bg-[#FAF9F6]">

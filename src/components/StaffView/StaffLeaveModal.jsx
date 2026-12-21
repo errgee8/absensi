@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import TimeInput24 from '../Common/TimeInput24';
 import {
   Calendar,
   Clock,
@@ -918,12 +919,11 @@ export default function StaffLeaveModal({ isOpen, onClose, staff, onRefreshShift
                       <label className="block text-xs font-black text-slate-900 mb-1">
                         Jam Rencana Pulang (WITA): <span className="text-rose-600">*</span>
                       </label>
-                      <input
-                        type="time"
+                      <TimeInput24
                         value={departureTime}
                         onChange={(e) => setDepartureTime(e.target.value)}
                         required
-                        className="w-full bg-white border-2 border-amber-400 rounded-xl px-3 py-2 text-xs font-black text-slate-950 focus:outline-none focus:border-blue-600"
+                        className="w-full justify-center bg-white border-2 border-amber-400 rounded-xl px-3 py-2 text-xs font-black text-slate-950"
                       />
                     </div>
                   </div>

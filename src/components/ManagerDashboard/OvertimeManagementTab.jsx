@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import TimeInput24 from '../Common/TimeInput24';
 import {
   Timer,
   CheckCircle2,
@@ -922,22 +923,20 @@ export default function OvertimeManagementTab({ adminAuth, isReadOnly = false, o
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-bold text-slate-300 mb-1">Dari Jam (WITA) *</label>
-                <input
-                  type="time"
+                <TimeInput24
                   value={manualStart}
                   onChange={(e) => setManualStart(e.target.value)}
                   required
-                  className="w-full px-3 py-2 bg-[#12161f] border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-violet-500"
+                  className="w-full justify-center px-3 py-2 bg-[#12161f] border border-slate-700 rounded-xl text-xs text-white"
                 />
               </div>
               <div>
                 <label className="block text-xs font-bold text-slate-300 mb-1">Sampai Jam (WITA) *</label>
-                <input
-                  type="time"
+                <TimeInput24
                   value={manualEnd}
                   onChange={(e) => setManualEnd(e.target.value)}
                   required
-                  className="w-full px-3 py-2 bg-[#12161f] border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-violet-500"
+                  className="w-full justify-center px-3 py-2 bg-[#12161f] border border-slate-700 rounded-xl text-xs text-white"
                 />
               </div>
             </div>
