@@ -1108,28 +1108,36 @@ export default function KioskPortalFigmaV2({
               </div>
 
               <div className="grid grid-cols-2 gap-[12px]">
-                <div className="bg-[#1E1E1E] border border-[#292929] rounded-[14px] p-3.5 space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[10px] font-semibold uppercase tracking-[0.6px] text-[#D4AF37] truncate">Countdown to Gajian</span>
-                    <span className="text-[10px] font-mono text-[#8E8C84] shrink-0">{countdowns.gajian.dateLabel}</span>
+                <div className="bg-[#1E1E1E] border border-[#292929] rounded-[14px] p-3.5 flex flex-col justify-between gap-2">
+                  <div className="space-y-1">
+                    <div className="text-[10.5px] font-semibold leading-snug text-[#D4AF37]">
+                      Menghitung hari sampai gajian
+                    </div>
+                    <div className="text-[10px] font-mono text-[#8E8C84]">{countdowns.gajian.dateLabel}</div>
                   </div>
-                  <div className="text-[19px] font-bold text-[#F6F5F2] tabular-nums leading-tight">
-                    {countdowns.gajian.daysLeft === 0 ? 'Hari ini!' : `${countdowns.gajian.daysLeft} hari lagi`}
-                  </div>
-                  <div className="w-full h-1.5 rounded-full bg-[#292929] overflow-hidden">
-                    <div className="h-full rounded-full bg-[#D4AF37] transition-all" style={{ width: `${countdowns.gajian.pct}%` }} />
+                  <div className="space-y-2">
+                    <div className="text-[19px] font-bold text-[#F6F5F2] tabular-nums leading-tight">
+                      {countdowns.gajian.daysLeft === 0 ? 'Hari ini!' : `${countdowns.gajian.daysLeft} hari lagi`}
+                    </div>
+                    <div className="w-full h-1.5 rounded-full bg-[#292929] overflow-hidden">
+                      <div className="h-full rounded-full bg-[#D4AF37] transition-all" style={{ width: `${countdowns.gajian.pct}%` }} />
+                    </div>
                   </div>
                 </div>
-                <div className="bg-[#1E1E1E] border border-[#292929] rounded-[14px] p-3.5 space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[10px] font-semibold uppercase tracking-[0.6px] text-[#D4AF37] truncate">Countdown to SC</span>
-                    <span className="text-[10px] font-mono text-[#8E8C84] shrink-0">{countdowns.sc.dateLabel}</span>
+                <div className="bg-[#1E1E1E] border border-[#292929] rounded-[14px] p-3.5 flex flex-col justify-between gap-2">
+                  <div className="space-y-1">
+                    <div className="text-[10.5px] font-semibold leading-snug text-[#D4AF37]">
+                      Menghitung hari sampai SC
+                    </div>
+                    <div className="text-[10px] font-mono text-[#8E8C84]">{countdowns.sc.dateLabel}</div>
                   </div>
-                  <div className="text-[19px] font-bold text-[#F6F5F2] tabular-nums leading-tight">
-                    {countdowns.sc.daysLeft === 0 ? 'Hari ini!' : `${countdowns.sc.daysLeft} hari lagi`}
-                  </div>
-                  <div className="w-full h-1.5 rounded-full bg-[#292929] overflow-hidden">
-                    <div className="h-full rounded-full bg-[#D4AF37] transition-all" style={{ width: `${countdowns.sc.pct}%` }} />
+                  <div className="space-y-2">
+                    <div className="text-[19px] font-bold text-[#F6F5F2] tabular-nums leading-tight">
+                      {countdowns.sc.daysLeft === 0 ? 'Hari ini!' : `${countdowns.sc.daysLeft} hari lagi`}
+                    </div>
+                    <div className="w-full h-1.5 rounded-full bg-[#292929] overflow-hidden">
+                      <div className="h-full rounded-full bg-[#D4AF37] transition-all" style={{ width: `${countdowns.sc.pct}%` }} />
+                    </div>
                   </div>
                 </div>
               </div>
