@@ -346,7 +346,6 @@ export default function KioskPortalFigmaV2({
 
   const navItems = [
     { key: 'HOME', label: 'Home', Icon: Home, badge: pendingPointsCount > 0 },
-    { key: 'ROSTER', label: 'Roster', Icon: Calendar, badge: false },
     { key: 'ACTIVITY', label: 'Aktivitas', Icon: Clock, badge: unreadAnnouncementsCount > 0 || Boolean(activeOvertime) },
     { key: 'PROFILE', label: 'Profil', Icon: User, badge: false }
   ];
@@ -565,7 +564,13 @@ export default function KioskPortalFigmaV2({
                     </div>
                   </div>
 
-                  <div className="relative z-10 grid grid-cols-2 gap-x-3 gap-y-2.5 bg-[#171717] border border-[#292929] rounded-[12px] p-3">
+                  <button
+                    type="button"
+                    data-tour="shift-details"
+                    onClick={() => onOpenShiftDetails?.()}
+                    className="relative z-10 w-full text-left grid grid-cols-2 gap-x-3 gap-y-2.5 bg-[#171717] hover:bg-[#1c1c1c] border border-[#292929] hover:border-[#D4AF37]/45 rounded-[12px] p-3 transition cursor-pointer active:scale-[0.99]"
+                    title="Klik untuk lihat detail shift besok, 1 minggu ke depan, atau tanggal tertentu"
+                  >
                     <div className="col-span-2 pb-2 border-b border-[#292929] flex items-center justify-between gap-2 min-w-0">
                       <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.6px] text-[#D4AF37] shrink-0">
                         <Calendar className="w-3.5 h-3.5" />
@@ -610,13 +615,9 @@ export default function KioskPortalFigmaV2({
                           {piketLabel || 'Tidak ada piket'}
                         </span>
                       </div>
-                      {myStation?.targets?.length > 0 && onOpenFloorPlan && (
-                        <button type="button" onClick={onOpenFloorPlan} className="text-[11px] text-[#D4AF37] font-semibold shrink-0 cursor-pointer">
-                          Denah
-                        </button>
-                      )}
+                      <span className="text-[10.5px] font-semibold text-[#D4AF37] shrink-0">Lihat jadwal →</span>
                     </div>
-                  </div>
+                  </button>
 
                   {myStation?.targets?.length > 0 && (
                     <div className="relative z-10 bg-[#171717] border border-[#292929] rounded-[10px] px-3 py-2 text-[11px] text-[#A9A7A0] truncate">
@@ -803,28 +804,6 @@ export default function KioskPortalFigmaV2({
                 </div>
               </div>
             </>
-          )}
-
-          {activeTab === 'ROSTER' && (
-            <div className="space-y-5">
-              <div>
-                <div className="text-[11px] font-semibold tracking-[0.5px] text-[#A9A7A0]">Jadwal</div>
-                <h2 className="text-[28px] font-semibold leading-[34px] tracking-[-0.8px] text-[#F6F5F2] mt-1">Shift Saya</h2>
-              </div>
-              <div className="bg-[#1E1E1E] rounded-[16px] overflow-hidden divide-y divide-[#292929]">
-                {onOpenShiftDetails && (
-                  <button type="button" data-tour="shift-details" onClick={onOpenShiftDetails} className="w-full px-4 py-3.5 flex items-center justify-between text-left hover:bg-[#242424] cursor-pointer">
-                    <span className="flex items-center gap-3">
-                      <span className="bg-[#2C2922] p-2 rounded-[9px]"><Clock className="w-[18px] h-[18px] text-[#D4AF37]" /></span>
-                      <span>
-                        <span className="block text-[13px] font-semibold text-[#F6F5F2]">Shift Details</span>
-                        <span className="block text-[11px] text-[#A9A7A0]">{shiftHeadline} · {shiftStartLabel}–{shiftEndLabel} WITA</span>
-                      </span>
-                    </span>
-                  </button>
-                )}
-              </div>
-            </div>
           )}
 
           {activeTab === 'ACTIVITY' && (
