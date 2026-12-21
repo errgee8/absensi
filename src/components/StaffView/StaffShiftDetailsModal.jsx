@@ -107,6 +107,103 @@ export default function StaffShiftDetailsModal({ isOpen, onClose, staff }) {
       ? getNodeLabelsText(normalizeFloorKey(stAssign.floor), stAssign.targets)
       : '';
 
+    const isFigmaDark = typeof document !== 'undefined' && document.body.classList.contains('figma-dark-portal');
+    if (isFigmaDark) {
+      return (
+        <div className="bg-[#1E1E1E] border border-[#292929] rounded-[16px] p-5 relative overflow-hidden space-y-4">
+          <svg
+            aria-hidden="true"
+            className="pointer-events-none select-none absolute right-0 top-0 h-[140px] w-[140px] opacity-85"
+            viewBox="0 0 150 152"
+            fill="none"
+          >
+            <circle cx="110" cy="48" r="24" stroke="#D4AF37" strokeOpacity="0.22" strokeWidth="1" />
+            <circle cx="110" cy="48" r="46" stroke="#D4AF37" strokeOpacity="0.15" strokeWidth="1" />
+            <circle cx="110" cy="48" r="68" stroke="#D4AF37" strokeOpacity="0.09" strokeWidth="1" />
+          </svg>
+          <div className="relative z-10 flex flex-wrap items-start justify-between gap-2 border-b border-[#292929] pb-3.5">
+            <div>
+              <div className="text-[10px] font-bold uppercase tracking-[1.35px] text-[#D4AF37]">
+                {dateStr === todayYmd ? 'HARI INI' : dateStr === shiftYMD(todayYmd, 1) ? 'BESOK' : dateStr === shiftYMD(todayYmd, 2) ? 'LUSA' : 'DETAIL TANGGAL'}
+              </div>
+              <div className="text-[19px] font-semibold text-[#F6F5F2] tracking-[-0.4px] mt-0.5">{formatIndoDate(dateStr)}</div>
+            </div>
+            <span className="px-2.5 py-1 rounded-full bg-[#292929] text-[#D7D3C9] text-[10.5px] font-medium">
+              {staff.venue} · {staff.division}
+            </span>
+          </div>
+
+          {!entry ? (
+            <div className="relative z-10 py-8 text-center text-xs font-medium text-[#A9A7A0]">
+              Belum ada jadwal yang dipublish untuk tanggal ini.
+            </div>
+          ) : (
+            <div className="relative z-10 space-y-3">
+              <div className="bg-[#171717] border border-[#292929] rounded-[14px] p-4 flex items-center justify-between gap-3">
+                <div>
+                  <div className="text-[10px] font-bold uppercase tracking-[1.2px] text-[#D4AF37] mb-1">SHIFT</div>
+                  <div className="text-[22px] font-semibold text-[#F6F5F2] leading-tight">
+                    {isOff ? 'OFF (Libur)' : lbl || 'Masuk'}
+                  </div>
+                  {!isOff && timeText && (
+                    <div className="text-xs text-[#A9A7A0] mt-1 font-mono">{timeText} WITA</div>
+                  )}
+                </div>
+                <span className={`px-3 py-1 rounded-full text-[11px] font-semibold ${
+                  isOff ? 'bg-[#282828] text-[#D9D5CA]' : isAlpha ? 'bg-[#2A1D1D] text-[#FCA5A5]' : isLeave ? 'bg-[#282828] text-[#D4AF37]' : 'bg-[#30291A] text-[#D4AF37]'
+                }`}>
+                  {isOff ? 'Libur' : isAlpha ? 'Alpha' : isLeave ? 'Izin/Cuti' : 'Terjadwal'}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <div className="bg-[#171717] border border-[#292929] rounded-[14px] p-3.5">
+                  <div className="text-[10px] font-bold uppercase tracking-[1px] text-[#A9A7A0] flex items-center gap-1 mb-1">
+                    <Layers className="w-3 h-3 text-[#D4AF37]" /> Lantai / Lokasi
+                  </div>
+                  <div className="text-[15px] font-semibold text-[#F6F5F2]">
+                    {isOff ? '—' : (floorText || staff.venue || '—')}
+                  </div>
+                </div>
+                <div className="bg-[#171717] border border-[#292929] rounded-[14px] p-3.5">
+                  <div className="text-[10px] font-bold uppercase tracking-[1px] text-[#A9A7A0] flex items-center gap-1 mb-1">
+                    <Sparkles className="w-3 h-3 text-[#D4AF37]" /> Piket / Tugas
+                  </div>
+                  <div className="text-[14px] font-semibold text-[#D4AF37]">
+                    {piketText || 'Tidak ada piket'}
+                  </div>
+                </div>
+              </div>
+
+              {isLCServer && (
+                <div className="bg-[#171717] border border-[#292929] rounded-[14px] p-3.5 space-y-1.5">
+                  <div className="text-[10px] font-bold uppercase tracking-[1px] text-[#A9A7A0] flex items-center gap-1">
+                    <MapPin className="w-3 h-3 text-[#D4AF37]" /> Station Denah
+                  </div>
+                  {stAssign ? (
+                    <>
+                      <span className="inline-block px-2.5 py-1 rounded-[8px] bg-[#30291A] text-[#D4AF37] text-xs font-bold">
+                        {stAssign.stationName}{stAssign.note ? ` · ${stAssign.note}` : ''}
+                      </span>
+                      {tableLabels && (
+                        <div className="text-[11.5px] text-[#A9A7A0] leading-snug">
+                          Area: <span className="text-[#F6F5F2]">{tableLabels}</span>
+                        </div>
+                      )}
+                    </>
+                  ) : (
+                    <div className="text-xs text-[#A9A7A0]">
+                      {isOff ? '—' : 'Belum dipublish Management'}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      );
+    }
+
     return (
       <div className="bg-white border border-[#E7E5DE] rounded-3xl p-4 sm:p-5 shadow-sm space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#F0EFE9] pb-3">

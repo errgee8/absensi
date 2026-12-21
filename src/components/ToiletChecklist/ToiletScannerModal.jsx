@@ -122,7 +122,8 @@ export default function ToiletScannerModal({ isOpen, onClose, onLocationSelected
           </button>
         </div>
 
-        {/* Tab Switcher - High Contrast */}
+        {/* Tab Switcher - Scan QR Only when inside Figma dark-gold preview (9399) */}
+        {!document.body.classList.contains('figma-dark-portal') && (
         <div className="p-3 bg-slate-100 border-b-2 border-slate-200 flex space-x-2">
           <button
             type="button"
@@ -149,6 +150,7 @@ export default function ToiletScannerModal({ isOpen, onClose, onLocationSelected
             <span>Pilih Lokasi Toilet</span>
           </button>
         </div>
+        )}
 
         {/* Content */}
         <div className="p-5">
