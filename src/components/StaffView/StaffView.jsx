@@ -245,7 +245,7 @@ export default function StaffView({
   }, []);
 
   useEffect(() => {
-    const useFigmaDark = step === 'LOGIN' || (step === 'PORTAL' && portalMode === 'ABSENSI' && isTestThemeStaff(loggedInStaff));
+    const useFigmaDark = step === 'LOGIN' || (step === 'PORTAL' && portalMode === 'ABSENSI');
     document.body.classList.toggle('figma-dark-portal', useFigmaDark);
     const appRoot = document.querySelector('#root > div');
     if (appRoot) {
@@ -526,7 +526,7 @@ export default function StaffView({
                 onVisitProfile={(id) => setVisitedProfileId(id)}
               />
             </Suspense>
-          ) : isTestThemeStaff(loggedInStaff) ? (
+          ) : (
             <KioskPortalFigmaV2
               staff={loggedInStaff}
               activeShift={activeShift}
@@ -575,62 +575,6 @@ export default function StaffView({
                 setLoggedInStaff((prev) => (prev ? { ...prev, profile_photo_url: url } : prev))
               }
             />
-          ) : (
-            <KioskPortalScreen
-          staff={loggedInStaff}
-          activeShift={activeShift}
-          hasApprovedEarlyLeaveToday={hasApprovedEarlyLeaveToday}
-          onSelectAttendance={() => setStep('ATTENDANCE')}
-          onSelectToilet={() => setToiletScannerOpen(true)}
-          onOpenLeaderboard={onOpenLeaderboard}
-          onOpenStaffLeaveModal={() => {
-            setLeaveModalInitialCategory(null);
-            setLeaveModalOpen(true);
-          }}
-          onOpenRosterModal={(initTab = 'MY') => {
-            setRosterModalInitialTab(initTab);
-            setRosterModalOpen(true);
-          }}
-          onOpenFloorPlan={() => setFloorPlanModalOpen(true)}
-          onOpenShiftDetails={() => setShiftDetailsOpen(true)}
-          onOpenSopModal={() => setSopModalOpen(true)}
-          myStation={myStation}
-          onOpenMonitoring={() => {
-            if (onOpenViewOnly) {
-              onOpenViewOnly({ ...loggedInStaff, pin });
-            }
-          }}
-          onTriggerCamera={handleTriggerCamera}
-          onLogout={handleResetToLogin}
-          leaveUpdateCount={leaveUpdateCount}
-          announcements={announcements}
-          unreadAnnouncementsCount={unreadAnnouncementsCount}
-          onOpenAnnouncements={() => {
-            setAnnouncementInitialView('LIST');
-            setAnnouncementModalOpen(true);
-          }}
-          pointTotal={staffPointTotal}
-          pointCycleLabel={staffPointCycleLabel}
-          pendingPointsCount={pendingPoints.length}
-          onOpenPointHistory={() => setPointHistoryModalOpen(true)}
-          onOpenPendingPoints={() => setPointNoticeModalOpen(true)}
-          onOpenAttendanceHistory={(tab) => {
-            setAttendanceHistoryInitialTab(tab || 'LATE');
-            setAttendanceHistoryModalOpen(true);
-          }}
-          onProfilePhotoUpdated={(url) =>
-            setLoggedInStaff((prev) => (prev ? { ...prev, profile_photo_url: url } : prev))
-          }
-          onOpenStaffReportModal={() => setStaffReportModalOpen(true)}
-          onOpenStaffQuizModal={() => setStaffQuizModalOpen(true)}
-          activeOvertime={activeOvertime}
-          onOpenOvertimeModal={() => setOvertimeModalOpen(true)}
-          onOpenKudosModal={() => {
-            setKudosTargetStaff(null);
-            setKudosModalOpen(true);
-          }}
-          onOpenSuggestionModal={() => setSuggestionModalOpen(true)}
-        />
           )}
         </div>
       )}
