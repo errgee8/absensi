@@ -6809,6 +6809,13 @@ router.post('/points', async (req, res) => {
         point: pointRecord,
         pointType: cleanPointType
       });
+      recordAuditLog({
+        actor: pointRecord.given_by || 'Manager',
+        role: auth.role || 'MANAGER',
+        action: 'POINT_CREATE',
+        target: pointRecord.staff_name || pointRecord.staff_id,
+        detail: `${isPlusMode ? '+' : '-'}${Math.abs(Number(pointRecord.points || 0))} poin · ${pointRecord.reason}`
+      }).catch(() => {});
       if (notifyPointsEnabled) {
         sendPushNotification({
           staffIds: [pointRecord.staff_id, pointRecord.staff_uuid].filter(Boolean),
@@ -12324,14 +12331,14 @@ router.get('/manager/audit-logs', requireManager, async (req, res) => {
     try {
       let pts = [];
       if (isSupabaseConfigured && supabase) {
-        const { data } = await supabase
+        const { data, error } = await supabase
           .from('staff_points')
-          .select('id, staff_name, points, point_type, type, reason, given_by, created_at')
+          .select('id, staff_name, points, point_type, reason, given_by, created_at')
           .order('created_at', { ascending: false })
           .limit(120);
-        if (Array.isArray(data)) pts = data;
+        if (!error && Array.isArray(data)) pts = data;
       } else {
-        pts = db.prepare('SELECT id, staff_name, points, point_type, type, reason, given_by, created_at FROM staff_points ORDER BY created_at DESC LIMIT 120').all();
+        pts = db.prepare('SELECT id, staff_name, points, point_type, reason, given_by, created_at FROM staff_points ORDER BY created_at DESC LIMIT 120').all();
       }
       pts.forEach((p) => {
         if (!p.created_at) return;
