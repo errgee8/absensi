@@ -163,6 +163,16 @@ export default function KioskLoginScreen({
       </div>
 
       <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-7 lg:gap-10 items-center min-h-[calc(100vh-8rem)]">
+        {onOpenAdminAuth && (
+          <button
+            type="button"
+            onClick={onOpenAdminAuth}
+            aria-label="Akses terkunci"
+            className="fixed top-4 right-4 z-30 w-9 h-9 rounded-full bg-[#1E1E1E]/80 hover:bg-[#292929] border border-[#292929] hover:border-[#D4AF37]/40 text-[#5C5A54] hover:text-[#D4AF37] flex items-center justify-center transition cursor-pointer backdrop-blur-sm"
+          >
+            <Lock className="w-3.5 h-3.5" />
+          </button>
+        )}
         <div className="lg:col-span-6 flex flex-col items-center lg:items-start text-center lg:text-left space-y-4 ag-login-in">
           <div className="flex items-center gap-3.5">
             <svg
