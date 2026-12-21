@@ -167,8 +167,8 @@ export default function KioskPortalFigmaV2({
     setOvertimeLoading(true);
     getMyRoster(staff.id)
       .then((res) => {
-        const entry = res?.entries?.[todayYmd] || res?.today || null;
-        setTodayRosterEntry(entry ? { ...entry, splitConfig: res?.splitConfig || null } : null);
+        const entry = res?.myDays?.[todayYmd] || res?.entries?.[todayYmd] || res?.today || null;
+        setTodayRosterEntry(entry ? { ...entry, date: todayYmd, splitConfig: res?.splitConfig || null } : null);
       })
       .catch(() => {});
     getStaffAttendanceHistory(staff.id, monthKey)
@@ -287,6 +287,15 @@ export default function KioskPortalFigmaV2({
   };
 
   const detectedShift = staff?.detectedShift || null;
+  const isRosterOff = Boolean(
+    todayRosterEntry?.isOff ||
+    String(todayRosterEntry?.label || '').toUpperCase() === 'OFF'
+  );
+  const rosterLeaveLabel =
+    todayRosterEntry?.leaveType ||
+    (['CUTI', 'IZIN', 'SAKIT', 'ALPHA'].includes(String(todayRosterEntry?.label || '').toUpperCase())
+      ? String(todayRosterEntry.label).toUpperCase()
+      : '');
   const shiftStartLabel = todayRosterEntry?.startTime || detectedShift?.start_time || staff?.shift_start || '10:00';
   const shiftEndLabel = todayRosterEntry?.endTime || detectedShift?.end_time || staff?.shift_end || '19:00';
   const activeFloorLabel =
@@ -300,10 +309,25 @@ export default function KioskPortalFigmaV2({
     : todayRosterEntry?.isCustom
     ? todayRosterEntry?.label || 'Custom'
     : todayRosterEntry?.label || detectedShift?.name || '';
-  const piketLabel =
-    todayRosterEntry?.note && !String(todayRosterEntry.note).toLowerCase().includes('custom by manager')
-      ? String(todayRosterEntry.note).trim()
-      : '';
+  const piketLabel = (() => {
+    const raw = todayRosterEntry?.piket || todayRosterEntry?.note || '';
+    const cleaned = String(raw).trim();
+    if (!cleaned || cleaned.toLowerCase().includes('custom by manager')) return '';
+    return cleaned;
+  })();
+  const resolvedStationText = (() => {
+    if (myStation?.stationName) {
+      return `${myStation.stationName}${myStation.note ? ` · ${myStation.note}` : ''}`;
+    }
+    const rName = todayRosterEntry?.stationName || todayRosterEntry?.stationLabel || '';
+    if (rName) return rName;
+    if (todayRosterEntry?.stationNumber) return `Station ${todayRosterEntry.stationNumber}`;
+    if (todayRosterEntry?.stationId) {
+      const m = String(todayRosterEntry.stationId).match(/\d+/);
+      return m ? `Station ${m[0]}` : String(todayRosterEntry.stationId);
+    }
+    return '';
+  })();
 
   const activeBlock = staff?.activeBlock || null;
   const isAttendanceBlocked = Boolean(activeBlock?.message);
@@ -712,16 +736,20 @@ export default function KioskPortalFigmaV2({
                     <div className="min-w-0">
                       <div className="text-[10px] font-medium uppercase tracking-[0.6px] text-[#8E8C84]">Shift & Jam Masuk</div>
                       <div className="text-[12.5px] font-semibold text-[#F6F5F2] truncate mt-0.5">
-                        {shiftStartLabel === 'FLEXIBLE'
+                        {rosterLeaveLabel
+                          ? rosterLeaveLabel
+                          : isRosterOff
+                          ? 'OFF / Libur'
+                          : shiftStartLabel === 'FLEXIBLE'
                           ? 'Fleksibel (9 Jam)'
                           : `${shiftLabelName || 'Masuk'} · ${shiftStartLabel}–${shiftEndLabel}`}
                       </div>
                     </div>
                     <div className="min-w-0">
                       <div className="text-[10px] font-medium uppercase tracking-[0.6px] text-[#8E8C84]">Station</div>
-                      <div className={`text-[12.5px] font-semibold truncate mt-0.5 ${myStation?.stationName ? 'text-[#D4AF37]' : 'text-[#A9A7A0]'}`}>
-                        {myStation?.stationName
-                          ? `${myStation.stationName}${myStation.note ? ` · ${myStation.note}` : ''}`
+                      <div className={`text-[12.5px] font-semibold truncate mt-0.5 ${resolvedStationText ? 'text-[#D4AF37]' : 'text-[#A9A7A0]'}`}>
+                        {resolvedStationText
+                          ? resolvedStationText
                           : (isLuckyCatServer(staff?.venue, staff?.division) ? 'Belum diatur' : '—')}
                       </div>
                     </div>
