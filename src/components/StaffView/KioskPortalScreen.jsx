@@ -670,17 +670,17 @@ export default function KioskPortalScreen({
     announcements?.[0]?.title || 'Lihat info operasional & jadwal terbaru';
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-[#F5F4F0] via-[#F4F2EC] to-[#EAE7DF] text-[#18181B] pb-10 px-3 pt-3 sm:px-6 transition-all duration-500 relative overflow-hidden">
+    <div className="min-h-screen bg-[#121212] text-[#F6F5F2] pb-12 px-4 pt-4 sm:px-6 transition-all duration-500 relative overflow-hidden">
 
       <div className="max-w-md lg:max-w-5xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-5 items-start relative z-10">
         {/* Toast feedback banner */}
         {toastMessage && (
-          <div className="lg:col-span-12 bg-[#141a29]/95 backdrop-blur-xl border border-amber-500/40 text-amber-100 text-xs font-medium px-4 py-3 rounded-2xl shadow-lg flex items-center justify-between gap-2 animate-fade-in">
+          <div className="lg:col-span-12 bg-[#1E1E1E]/95 backdrop-blur-xl border border-[#D4AF37]/40 text-[#F6F5F2] text-xs font-medium px-4 py-3 rounded-2xl shadow-lg flex items-center justify-between gap-2 animate-fade-in">
             <span className="leading-snug">{toastMessage}</span>
             <button
               type="button"
               onClick={() => setToastMessage(null)}
-              className="text-slate-400 hover:text-white shrink-0 p-1 cursor-pointer"
+              className="text-[#A9A7A0] hover:text-[#F6F5F2] shrink-0 p-1 cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -688,60 +688,60 @@ export default function KioskPortalScreen({
         )}
 
         {/* LEFT COLUMN (Desktop): Profile, Stats & Announcements */}
-        <div className="lg:col-span-5 lg:sticky lg:top-20 space-y-3">
+        <div className="lg:col-span-5 lg:sticky lg:top-20 space-y-3.5">
 
         {/* =========================================================
-            1. UNIFIED PROFILE & IDENTITY CARD (Mobile Optimized)
+            1. UNIFIED PROFILE & IDENTITY CARD (Figma Dark Gold)
            ========================================================= */}
-        <section className="bg-white border border-[#E7E5DE] rounded-2xl p-4 shadow-[0_1px_2px_rgba(20,20,19,0.04),0_8px_24px_-12px_rgba(20,20,19,0.08)] space-y-3 transition-colors duration-300">
-          {/* Top Bar: Venue & Clock on Left | Duty Status & Logout on Right */}
-          <div className="flex items-center justify-between gap-2 border-b border-[#EFECE4] pb-2.5">
+        <section className="bg-[#1E1E1E] border border-[#292929] rounded-[16px] p-4 sm:p-5 space-y-3.5 transition-colors duration-300">
+          {/* Top Bar: Venue & Clock on Left | Duty Status & Controls on Right */}
+          <div className="flex items-center justify-between gap-2 border-b border-[#292929] pb-3 flex-wrap">
             <div className="flex items-center gap-2 min-w-0">
               {isVip ? (
-                <span className="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 font-bold text-[10px] tracking-wide shrink-0 border border-amber-300 flex items-center gap-1">
-                  <Crown className="w-3 h-3 text-amber-700" />
+                <span className="px-2.5 py-0.5 rounded-full bg-[#30291A] text-[#D4AF37] font-bold text-[10px] tracking-[1.1px] shrink-0 border border-[#D4AF37]/30 flex items-center gap-1">
+                  <Crown className="w-3 h-3 text-[#D4AF37]" />
                   <span>VIP OWNER</span>
                 </span>
               ) : (
-                <span className="px-2.5 py-0.5 rounded-full bg-[#F3F2ED] text-[#3F3F3A] border border-[#E2E0D8] font-semibold text-[10px] tracking-wide shrink-0">
+                <span className="px-2.5 py-0.5 rounded-full bg-[#292929] text-[#D9D5CA] font-semibold text-[10px] tracking-[1.1px] uppercase shrink-0">
                   {staff?.venue || 'LuckyCat'}
                 </span>
               )}
-              <span className="text-[11px] text-[#71716A] font-mono flex items-center gap-1 shrink-0">
-                <Clock className="w-3 h-3 text-[#71716A]" />
+              <span className="text-[11px] text-[#A9A7A0] font-mono flex items-center gap-1 shrink-0">
+                <Clock className="w-3 h-3 text-[#D4AF37]" />
                 <span>{formatWitaTimeOnly(now)}</span>
               </span>
             </div>
 
-            <div className="flex items-center gap-1.5 shrink-0">
+            <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
               <span
-                className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold border ${
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium ${
                   isOnBreak
-                    ? 'bg-amber-50 text-amber-800 border-amber-200'
+                    ? 'bg-[#30291A] text-[#D4AF37]'
                     : isOnDuty
-                    ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                    : 'bg-[#F3F2ED] text-[#52524B] border-[#E5E3DC]'
+                    ? 'bg-emerald-500/15 text-emerald-300'
+                    : 'bg-[#282828] text-[#D9D5CA]'
                 }`}
               >
                 <span
                   className={`w-1.5 h-1.5 rounded-full ${
                     isOnBreak
-                      ? 'bg-amber-500 animate-pulse'
+                      ? 'bg-[#D4AF37] animate-pulse'
                       : isOnDuty
-                      ? 'bg-emerald-500 animate-pulse'
-                      : 'bg-[#A1A1AA]'
+                      ? 'bg-emerald-400 animate-pulse'
+                      : 'bg-[#B6B2A6]'
                   }`}
                 />
-                <span>{isOnBreak ? 'Istirahat' : isOnDuty ? 'On Duty' : 'Off Duty'}</span>
+                <span>{isOnBreak ? 'Istirahat' : isOnDuty ? 'On Duty' : 'Off shift'}</span>
               </span>
 
               <button
                 type="button"
                 onClick={handleToggleLiteMode}
-                className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold transition cursor-pointer border ${
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10.5px] font-semibold transition cursor-pointer border ${
                   liteMode
-                    ? 'bg-emerald-600 text-white border-emerald-700'
-                    : 'bg-[#FAF9F6] hover:bg-emerald-50 hover:text-emerald-800 hover:border-emerald-200 text-[#52524B] border-[#E5E3DC]'
+                    ? 'bg-[#D4AF37] text-[#121212] border-[#D4AF37]'
+                    : 'bg-[#292929] hover:bg-[#333333] text-[#D7D3C9] border-[#333333]'
                 }`}
                 title="Mode Lite: matikan animasi & efek berat agar lebih ringan di HP"
               >
@@ -752,7 +752,7 @@ export default function KioskPortalScreen({
               <button
                 type="button"
                 onClick={() => setShowTour(true)}
-                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold transition cursor-pointer border bg-[#FAF9F6] hover:bg-amber-50 hover:text-amber-800 hover:border-amber-200 text-[#52524B] border-[#E5E3DC]"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10.5px] font-semibold transition cursor-pointer border bg-[#292929] hover:bg-[#30291A] hover:text-[#D4AF37] text-[#D7D3C9] border-[#333333]"
                 title="Lihat panduan singkat Portal"
               >
                 <HelpCircle className="w-3 h-3" />
@@ -762,7 +762,7 @@ export default function KioskPortalScreen({
               <button
                 type="button"
                 onClick={onLogout}
-                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold transition cursor-pointer border bg-[#FAF9F6] hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 text-[#52524B] border-[#E5E3DC]"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10.5px] font-semibold transition cursor-pointer border bg-[#292929] hover:bg-rose-500/20 hover:text-rose-300 hover:border-rose-500/40 text-[#D7D3C9] border-[#333333]"
                 title="Keluar dari akun staff"
               >
                 <LogOut className="w-3 h-3" />
@@ -772,8 +772,7 @@ export default function KioskPortalScreen({
           </div>
 
           {/* Profile Details: Avatar + Name + Role + Actions */}
-          <div className="flex items-center gap-4 sm:gap-5">
-            {/* Real Profile Photo Avatar with Streak-Unlocked Fantasy Frame or Exclusive VIP Frame */}
+          <div className="flex items-center gap-4">
             <StreakAvatar
               photo={staff?.profile_photo_url}
               name={staff?.name}
@@ -783,97 +782,93 @@ export default function KioskPortalScreen({
               themeRing={staffTheme?.avatarRing}
               onClick={handleOpenPhotoModal}
             >
-              <span className={`absolute -bottom-1 -right-1 w-5 h-5 rounded-full ${isVip ? 'bg-amber-400 text-slate-950 font-black' : 'bg-[#18181B] text-white'} flex items-center justify-center border-2 border-white shadow z-30 pointer-events-none`}>
+              <span className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-[#D4AF37] text-[#121212] flex items-center justify-center border-2 border-[#1E1E1E] shadow z-30 pointer-events-none">
                 <Pencil className="w-2.5 h-2.5" />
               </span>
             </StreakAvatar>
 
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2 flex-wrap">
-                <h1 className={`text-base sm:text-lg font-bold truncate leading-tight ${streakTier.nameGold ? streakTier.nameClass : 'text-[#18181B]'}`}>
-                  {staff?.name || 'Staff'}
+                <h1 className={`text-xl sm:text-2xl font-semibold truncate leading-tight tracking-[-0.6px] ${streakTier.nameGold ? 'text-[#D4AF37]' : 'text-[#F6F5F2]'}`}>
+                  Hi, {staff?.name || 'Staff'}.
                 </h1>
-                {/* VIP Logo Badge */}
                 {isVip && (
                   <span
-                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-amber-100 text-amber-900 border border-amber-300 tracking-wider"
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#30291A] text-[#D4AF37] border border-[#D4AF37]/30 tracking-wider"
                     title="Executive VIP Owner"
                   >
-                    <Crown className="w-3 h-3 text-amber-700" />
+                    <Crown className="w-3 h-3 text-[#D4AF37]" />
                     <span>VIP</span>
                   </span>
                 )}
-                {/* Streak Badge */}
                 <span
-                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border bg-[#FAF9F6] border-[#E7E5DE] text-[#52524B]"
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#292929] text-[#D7D3C9]"
                   title={isVip ? 'Infinite VIP Streak: 888 Hari' : `Streak On-Time: ${currentStreak} hari berturut-turut (${streakTier.name})`}
                 >
                   <span>{currentStreak} Hari Streak</span>
                 </span>
               </div>
-              <div className="text-xs text-[#71716A] font-medium flex items-center gap-1.5 mt-0.5 truncate">
+              <div className="text-xs text-[#A9A7A0] font-normal flex items-center gap-1.5 mt-0.5 truncate">
                 {isVip ? (
                   <>
-                    <span className="text-amber-700 font-semibold">Executive Management</span>
-                    <span className="text-[#D6D3C9]">•</span>
-                    <span className="text-[#71716A] font-mono text-[11px]">Akses Penuh Seluruh Venue</span>
+                    <span className="text-[#D4AF37] font-semibold">Executive Management</span>
+                    <span className="text-[#52524B]">•</span>
+                    <span className="text-[#A9A7A0] font-mono text-[11px]">Akses Penuh Seluruh Venue</span>
                   </>
                 ) : (
                   <>
                     <span>{staff?.role || 'Staff'}</span>
-                    <span className="text-[#D6D3C9]">•</span>
-                    <span className="text-[#52524B] font-mono text-[11px]">
+                    <span className="text-[#52524B]">•</span>
+                    <span className="text-[#D7D3C9] font-mono text-[11px]">
                       {shiftStartLabel === 'FLEXIBLE' ? 'Fleksibel (9 Jam Kerja)' : `${shiftStartLabel} - ${shiftEndLabel}`}
                     </span>
                   </>
                 )}
               </div>
 
-              {/* Staff Bio Display */}
               {staffBio ? (
                 <div
                   onClick={() => setBioModalOpen(true)}
-                  className="mt-1 text-[11px] text-[#52524B] italic line-clamp-2 cursor-pointer hover:text-[#18181B] transition flex items-start gap-1 group"
+                  className="mt-1 text-[11px] text-[#A9A7A0] italic line-clamp-2 cursor-pointer hover:text-[#F6F5F2] transition flex items-start gap-1 group"
                   title="Ketuk untuk mengedit bio profil"
                 >
-                  <Quote className="w-2.5 h-2.5 text-[#71716A] shrink-0 mt-0.5" />
+                  <Quote className="w-2.5 h-2.5 text-[#D4AF37] shrink-0 mt-0.5" />
                   <span className="leading-tight">"{staffBio}"</span>
-                  <Pencil className="w-2.5 h-2.5 text-[#71716A] group-hover:text-[#18181B] opacity-0 group-hover:opacity-100 transition shrink-0 ml-1" />
+                  <Pencil className="w-2.5 h-2.5 text-[#A9A7A0] group-hover:text-[#F6F5F2] opacity-0 group-hover:opacity-100 transition shrink-0 ml-1" />
                 </div>
               ) : (
                 <button
                   type="button"
                   onClick={() => setBioModalOpen(true)}
-                  className="mt-0.5 text-[10.5px] text-[#71716A] hover:text-[#18181B] transition flex items-center gap-1 font-medium cursor-pointer"
+                  className="mt-0.5 text-[10.5px] text-[#A9A7A0] hover:text-[#D4AF37] transition flex items-center gap-1 font-medium cursor-pointer"
                 >
-                  <Quote className="w-2.5 h-2.5 text-[#71716A]" />
+                  <Quote className="w-2.5 h-2.5 text-[#A9A7A0]" />
                   <span>+ Tulis bio singkat profil kamu</span>
                 </button>
               )}
-
             </div>
           </div>
 
-          {/* Primary Profile & HR Actions (Warm Light Pastel Cards) */}
-          <div className="grid grid-cols-3 gap-2">
+          {/* Primary Profile & HR Actions */}
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
             <button
               type="button"
               data-tour="biodata"
               onClick={() => setBiodataModalOpen(true)}
               className={`py-2 px-2.5 rounded-xl border text-left transition cursor-pointer active:scale-95 flex items-center gap-2 ${
                 biodataComplete
-                  ? 'bg-[#FAF9F6] border-[#E7E5DE] text-[#18181B] hover:bg-white'
-                  : 'bg-amber-50 border-amber-200 text-amber-900 hover:bg-amber-100/70'
+                  ? 'bg-[#252525] border-[#2F2F2F] text-[#F6F5F2] hover:bg-[#2C2C2C]'
+                  : 'bg-[#30291A] border-[#D4AF37]/40 text-[#F6F5F2] hover:bg-[#3A3120]'
               }`}
             >
-              <div className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 ${biodataComplete ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}`}>
+              <div className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${biodataComplete ? 'bg-[#2C2922] text-emerald-400' : 'bg-[#D4AF37]/20 text-[#D4AF37]'}`}>
                 <FileText className="w-3.5 h-3.5" />
               </div>
               <div className="min-w-0">
                 <div className="text-[11px] font-semibold leading-tight truncate">
                   {biodataComplete ? 'Data Diri' : 'Isi Data Diri'}
                 </div>
-                <div className="text-[9.5px] text-[#71716A] truncate">
+                <div className="text-[9.5px] text-[#A9A7A0] truncate">
                   {biodataComplete ? 'KTP & Rek' : 'Wajib Diisi'}
                 </div>
               </div>
@@ -882,87 +877,86 @@ export default function KioskPortalScreen({
             <button
               type="button"
               onClick={handleOpenPhotoModal}
-              className="py-2 px-2.5 rounded-xl border border-[#E7E5DE] bg-[#FAF9F6] hover:bg-white text-[#18181B] text-left transition cursor-pointer active:scale-95 flex items-center gap-2"
+              className="py-2 px-2.5 rounded-xl border border-[#2F2F2F] bg-[#252525] hover:bg-[#2C2C2C] text-[#F6F5F2] text-left transition cursor-pointer active:scale-95 flex items-center gap-2"
             >
-              <div className="w-6 h-6 rounded-lg bg-sky-100 text-sky-700 flex items-center justify-center shrink-0">
+              <div className="w-7 h-7 rounded-lg bg-[#2C2922] text-[#D4AF37] flex items-center justify-center shrink-0">
                 <Camera className="w-3.5 h-3.5" />
               </div>
               <div className="min-w-0">
                 <div className="text-[11px] font-semibold leading-tight truncate">Foto Profil</div>
-                <div className="text-[9.5px] text-[#71716A] truncate">Ganti Foto</div>
+                <div className="text-[9.5px] text-[#A9A7A0] truncate">Ganti Foto</div>
               </div>
             </button>
-          </div>
 
-          {/* Compact Mood Selector (Tema & Mampir removed for clean UI) */}
-          <div className="relative" ref={moodContainerRef}>
-            <button
-              type="button"
-              onClick={() => setMoodDropdownOpen((prev) => !prev)}
-              disabled={savingMood}
-              className="w-full py-1.5 px-3 rounded-xl border border-[#E7E5DE] bg-[#FAF9F6] hover:bg-white text-[#18181B] flex items-center justify-between transition cursor-pointer active:scale-95"
-            >
-              <span className="flex items-center gap-2">
-                <span className="text-sm leading-none">{currentMood || '😶'}</span>
-                <span className="text-[11px] font-semibold text-[#3F3F3A]">Mood Hari Ini</span>
-              </span>
-              <span className="text-[10.5px] text-[#71716A]">Ubah</span>
-            </button>
+            <div className="relative col-span-2 sm:col-span-1" ref={moodContainerRef}>
+              <button
+                type="button"
+                onClick={() => setMoodDropdownOpen((prev) => !prev)}
+                disabled={savingMood}
+                className="w-full h-full py-2 px-2.5 rounded-xl border border-[#2F2F2F] bg-[#252525] hover:bg-[#2C2C2C] text-[#F6F5F2] flex items-center justify-between transition cursor-pointer active:scale-95"
+              >
+                <span className="flex items-center gap-2 min-w-0">
+                  <span className="text-sm leading-none">{currentMood || '😶'}</span>
+                  <span className="text-[11px] font-semibold truncate">Mood</span>
+                </span>
+                <span className="text-[10px] text-[#A9A7A0]">Ubah</span>
+              </button>
 
-            {moodDropdownOpen && (
-              <div className="absolute left-0 top-full mt-1.5 z-40 bg-white border border-[#E7E5DE] rounded-2xl p-2 shadow-xl grid grid-cols-4 gap-1.5 w-44">
-                {MOOD_EMOJIS.map((emoji) => (
-                  <button
-                    key={emoji}
-                    type="button"
-                    onClick={() => handleSelectMood(emoji)}
-                    className={`h-9 rounded-xl text-lg flex items-center justify-center transition cursor-pointer ${
-                      currentMood === emoji
-                        ? 'bg-[#F5F4F0] border border-[#18181B]/30 scale-105'
-                        : 'bg-[#FAF9F6] hover:bg-[#F5F4F0] border border-transparent'
-                    }`}
-                  >
-                    {emoji}
-                  </button>
-                ))}
-              </div>
-            )}
+              {moodDropdownOpen && (
+                <div className="absolute right-0 top-full mt-1.5 z-40 bg-[#1E1E1E] border border-[#333333] rounded-2xl p-2 shadow-2xl grid grid-cols-4 gap-1.5 w-44">
+                  {MOOD_EMOJIS.map((emoji) => (
+                    <button
+                      key={emoji}
+                      type="button"
+                      onClick={() => handleSelectMood(emoji)}
+                      className={`h-9 rounded-xl text-lg flex items-center justify-center transition cursor-pointer ${
+                        currentMood === emoji
+                          ? 'bg-[#30291A] border border-[#D4AF37] scale-105'
+                          : 'bg-[#252525] hover:bg-[#2E2E2E] border border-transparent'
+                      }`}
+                    >
+                      {emoji}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
 
           {/* 3 Metric Pills */}
-          <div className="grid grid-cols-3 gap-2 pt-1 border-t border-[#EFECE4]">
+          <div className="grid grid-cols-3 gap-2 pt-2 border-t border-[#292929]">
             <button
               type="button"
               data-tour="points"
               onClick={handleClickPointsCard}
-              className="bg-[#FAF9F6] hover:bg-[#F3F2ED] border border-[#EFECE4] rounded-xl p-2.5 text-left transition cursor-pointer active:scale-95"
+              className="bg-[#252525] hover:bg-[#2C2C2C] border border-[#2F2F2F] rounded-xl p-2.5 text-left transition cursor-pointer active:scale-95"
             >
-              <div className="text-[10px] font-semibold uppercase tracking-wider text-[#71716A] truncate">
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-[#A9A7A0] truncate">
                 Total Poin
               </div>
               <div className={`text-lg font-bold tabular-nums mt-0.5 leading-none ${
-                pointTotal > 0 ? 'text-emerald-700' : pointTotal < 0 ? 'text-rose-700' : 'text-[#18181B]'
+                pointTotal > 0 ? 'text-emerald-400' : pointTotal < 0 ? 'text-rose-400' : 'text-[#F6F5F2]'
               }`}>
                 {pointTotal > 0 ? `+${pointTotal}` : pointTotal}
               </div>
-              <div className="text-[10px] text-[#71716A] mt-1 truncate">
-                Lihat riwayat →
+              <div className="text-[10px] text-[#D4AF37] mt-1 truncate">
+                Riwayat →
               </div>
             </button>
 
             <button
               type="button"
               onClick={() => onOpenAttendanceHistory?.('LATE')}
-              className="bg-[#FAF9F6] hover:bg-[#F3F2ED] border border-[#EFECE4] rounded-xl p-2.5 text-left transition cursor-pointer active:scale-95 group"
+              className="bg-[#252525] hover:bg-[#2C2C2C] border border-[#2F2F2F] rounded-xl p-2.5 text-left transition cursor-pointer active:scale-95 group"
               title="Ketuk untuk melihat riwayat keterlambatan"
             >
-              <div className="text-[10px] font-semibold uppercase tracking-wider text-[#71716A] truncate">
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-[#A9A7A0] truncate">
                 Telat Bln Ini
               </div>
-              <div className="text-lg font-bold tabular-nums text-[#18181B] mt-0.5 leading-none">
+              <div className="text-lg font-bold tabular-nums text-[#F6F5F2] mt-0.5 leading-none">
                 {lateCount}x
               </div>
-              <div className="text-[10px] text-amber-700 mt-1 truncate font-medium">
+              <div className="text-[10px] text-[#D4AF37] mt-1 truncate font-medium">
                 Cek telat →
               </div>
             </button>
@@ -970,16 +964,16 @@ export default function KioskPortalScreen({
             <button
               type="button"
               onClick={() => onOpenAttendanceHistory?.('ABSENT')}
-              className="bg-[#FAF9F6] hover:bg-[#F3F2ED] border border-[#EFECE4] rounded-xl p-2.5 text-left transition cursor-pointer active:scale-95 group"
+              className="bg-[#252525] hover:bg-[#2C2C2C] border border-[#2F2F2F] rounded-xl p-2.5 text-left transition cursor-pointer active:scale-95 group"
               title="Ketuk untuk melihat riwayat hari kerja & izin/alpa"
             >
-              <div className="text-[10px] font-semibold uppercase tracking-wider text-[#71716A] truncate">
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-[#A9A7A0] truncate">
                 Hari Kerja
               </div>
-              <div className="text-lg font-bold tabular-nums text-[#18181B] mt-0.5 leading-none">
+              <div className="text-lg font-bold tabular-nums text-[#F6F5F2] mt-0.5 leading-none">
                 {workDays}
               </div>
-              <div className="text-[10px] text-sky-700 mt-1 truncate font-medium">
+              <div className="text-[10px] text-[#D4AF37] mt-1 truncate font-medium">
                 Cek hari →
               </div>
             </button>
@@ -990,23 +984,23 @@ export default function KioskPortalScreen({
             <button
               type="button"
               onClick={onOpenPendingPoints}
-              className="w-full mt-2 bg-rose-50 hover:bg-rose-100/70 border border-rose-200 rounded-2xl px-3 py-2 flex items-center justify-between gap-2 text-left transition cursor-pointer"
+              className="w-full mt-1 bg-rose-500/15 hover:bg-rose-500/20 border border-rose-500/35 rounded-2xl px-3 py-2 flex items-center justify-between gap-2 text-left transition cursor-pointer"
             >
               <div className="flex items-center gap-2 min-w-0">
                 <span className="w-6 h-6 rounded-lg bg-rose-600 text-white flex items-center justify-center shrink-0">
                   <AlertTriangle className="w-3.5 h-3.5" />
                 </span>
                 <div className="min-w-0">
-                  <div className="text-[11.5px] font-bold text-rose-900 truncate">
+                  <div className="text-[11.5px] font-bold text-rose-200 truncate">
                     {pendingPointsCount} Poin Baru Perlu Dikonfirmasi
                   </div>
-                  <div className="text-[10px] text-rose-700 truncate">
+                  <div className="text-[10px] text-rose-300/80 truncate">
                     Ketuk untuk membaca detail sanksi/apresiasi
                   </div>
                 </div>
               </div>
               <span className="px-2 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-semibold shrink-0">
-                Konfirmasi →
+                Cek →
               </span>
             </button>
           )}
@@ -1016,25 +1010,25 @@ export default function KioskPortalScreen({
             <button
               type="button"
               onClick={onOpenAnnouncements}
-              className="w-full mt-2 bg-amber-50 hover:bg-amber-100/70 border border-amber-200 rounded-2xl px-3 py-2.5 flex items-center justify-between gap-2.5 text-left transition-all cursor-pointer"
+              className="w-full mt-1 bg-[#30291A] hover:bg-[#3A3120] border border-[#D4AF37]/35 rounded-2xl px-3 py-2.5 flex items-center justify-between gap-2.5 text-left transition-all cursor-pointer"
             >
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-7 h-7 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                <div className="w-7 h-7 rounded-xl bg-[#D4AF37]/20 text-[#D4AF37] flex items-center justify-center shrink-0">
                   <Megaphone className="w-4 h-4 stroke-[2]" />
                 </div>
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5">
-                    <span className="text-[11px] font-bold text-amber-900">PENGUMUMAN BARU</span>
-                    <span className="px-1.5 py-0.2 rounded-full bg-amber-200 text-amber-900 text-[9px] font-bold">
-                      {unreadAnnouncementsCount} Belum Dibaca
+                    <span className="text-[11px] font-bold text-[#D4AF37]">PENGUMUMAN BARU</span>
+                    <span className="px-1.5 py-0.2 rounded-full bg-[#D4AF37] text-[#121212] text-[9px] font-bold">
+                      {unreadAnnouncementsCount} Baru
                     </span>
                   </div>
-                  <div className="text-[11px] font-medium text-[#3F3F3A] truncate mt-0.5">
+                  <div className="text-[11px] font-medium text-[#F6F5F2] truncate mt-0.5">
                     {latestAnnouncementTitle}
                   </div>
                 </div>
               </div>
-              <span className="px-2.5 py-1 rounded-xl bg-amber-200/70 text-amber-950 text-[10.5px] font-semibold shrink-0 transition">
+              <span className="px-2.5 py-1 rounded-xl bg-[#D4AF37] text-[#121212] text-[10.5px] font-bold shrink-0 transition">
                 Buka →
               </span>
             </button>
@@ -1042,14 +1036,14 @@ export default function KioskPortalScreen({
             <button
               type="button"
               onClick={onOpenAnnouncements}
-              className="w-full mt-2 bg-[#FAF9F6] hover:bg-[#F3F2ED] border border-[#E7E5DE] rounded-2xl px-3 py-2 flex items-center justify-between gap-2 text-left transition cursor-pointer"
+              className="w-full mt-1 bg-[#252525] hover:bg-[#2C2C2C] border border-[#2F2F2F] rounded-2xl px-3 py-2 flex items-center justify-between gap-2 text-left transition cursor-pointer"
             >
               <div className="flex items-center gap-2 min-w-0">
-                <div className="w-6 h-6 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                <div className="w-6 h-6 rounded-lg bg-[#2C2922] text-[#D4AF37] flex items-center justify-center shrink-0">
                   <Megaphone className="w-3.5 h-3.5" />
                 </div>
                 <div className="min-w-0">
-                  <span className="text-[11px] font-semibold text-[#18181B] truncate block">
+                  <span className="text-[11px] font-semibold text-[#F6F5F2] truncate block">
                     {latestAnnouncementTitle}
                   </span>
                 </div>
@@ -1063,21 +1057,46 @@ export default function KioskPortalScreen({
         </div>
 
         {/* RIGHT COLUMN (Desktop): Hero Attendance & Refined Action Hub */}
-        <div className="lg:col-span-7 space-y-3.5">
-        <section className="bg-white border border-[#E7E5DE] rounded-2xl p-4 shadow-[0_1px_2px_rgba(20,20,19,0.04),0_8px_24px_-12px_rgba(20,20,19,0.08)] space-y-3 transition-all duration-300">
-          <div className="flex items-center justify-between border-b border-[#EFECE4] pb-2.5">
-            <span className="text-xs font-semibold text-[#3F3F3A] flex items-center gap-2">
-              <span className={`w-2 h-2 rounded-full ${activeShift ? 'bg-emerald-500 animate-pulse' : 'bg-[#18181B]'}`} />
-              <span>Absensi Shift Hari Ini</span>
+        <div className="lg:col-span-7 space-y-4">
+        <section className="bg-[#1E1E1E] border border-[#292929] rounded-[16px] p-5 relative overflow-hidden space-y-4 transition-all duration-300">
+          <img
+            src="/figma-radar.svg"
+            alt=""
+            aria-hidden="true"
+            className="pointer-events-none select-none absolute right-0 top-0 h-[152px] w-[150px] opacity-90"
+          />
+
+          <div className="relative z-10 space-y-1.5">
+            <div className="flex items-center gap-2">
+              <Clock className="w-3.5 h-3.5 text-[#D4AF37]" />
+              <span className="text-[10px] font-bold uppercase tracking-[1.45px] text-[#D4AF37]">
+                {activeShift ? 'Shift Aktif Berjalan' : 'Time Clock'}
+              </span>
+            </div>
+            <div className="text-2xl font-semibold text-[#F6F5F2] tracking-[-0.6px] leading-tight">
+              {staff?.division || staff?.role || 'Absensi Shift'}
+            </div>
+            <div className="text-[13px] text-[#A9A7A0]">
+              {shiftStartLabel === 'FLEXIBLE'
+                ? 'Fleksibel • 9 Jam Kerja'
+                : `Hari ini, ${shiftStartLabel}–${shiftEndLabel} WITA`}
+            </div>
+          </div>
+
+          <div className="relative z-10 flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[8px] bg-[#292929] text-[#D7D3C9] text-[11px] font-medium">
+              <MapPin className="w-3.5 h-3.5 text-[#D4AF37]" />
+              <span>Lokasi GPS</span>
             </span>
-            <span className="px-2 py-0.5 rounded-md bg-[#F3F2ED] text-[11px] font-semibold text-[#52524B] font-mono">
-              {activeShift ? 'Shift Aktif Berjalan' : 'Siap Bertugas'}
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[8px] bg-[#292929] text-[#D7D3C9] text-[11px] font-medium">
+              <Camera className="w-3.5 h-3.5 text-[#D4AF37]" />
+              <span>Foto Selfie</span>
             </span>
           </div>
 
-          <div className="space-y-2">
+          <div className="relative z-10 space-y-2.5">
             {isAttendanceBlocked && (
-              <div className="p-3 rounded-xl bg-rose-50 border border-rose-300 text-[11px] font-semibold text-rose-900 leading-relaxed">
+              <div className="p-3 rounded-xl bg-rose-500/15 border border-rose-500/40 text-[11px] font-semibold text-rose-200 leading-relaxed">
                 ⛔ {activeBlock.message}
               </div>
             )}
@@ -1087,40 +1106,38 @@ export default function KioskPortalScreen({
               data-tour="absen"
               onClick={handleClickCheckIn}
               disabled={Boolean(activeShift) || isAttendanceBlocked}
-              className={`w-full px-4 py-3.5 rounded-xl flex items-center justify-between text-xs font-semibold transition ${
+              className={`w-full px-4 py-4 rounded-[12px] flex items-center justify-center gap-2.5 text-[15px] font-bold transition ${
                 activeShift || isAttendanceBlocked
-                  ? 'bg-[#FAF9F6] text-[#6B6B64] border border-[#E7E5DE] cursor-not-allowed'
-                  : 'force-white-text bg-gradient-to-b from-[#1F2937] to-[#111827] hover:from-[#273446] hover:to-[#161F2E] !text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_6px_18px_-4px_rgba(17,24,39,0.35)] active:scale-[0.98] cursor-pointer'
+                  ? 'bg-[#292929] text-[#A9A7A0] border border-[#333333] cursor-not-allowed'
+                  : 'bg-[#D4AF37] hover:bg-[#DFBD4F] text-[#121212] shadow-[0_8px_24px_-6px_rgba(212,175,55,0.4)] active:scale-[0.98] cursor-pointer'
               }`}
             >
-              <span className="flex items-center gap-2.5">
-                <LogIn className="w-4 h-4 shrink-0" />
-                <span className="text-sm">
-                  {isAttendanceBlocked
-                    ? 'Absen Masuk Diblokir'
-                    : activeShift
-                    ? 'Sudah Absen Masuk'
-                    : 'Absen Masuk Sekarang'}
-                </span>
+              <LogIn className="w-4 h-4 shrink-0" />
+              <span>
+                {isAttendanceBlocked
+                  ? 'Absen Masuk Diblokir'
+                  : activeShift
+                  ? 'Sudah Absen Masuk'
+                  : 'Absen Masuk Sekarang'}
               </span>
-              {!activeShift && !isAttendanceBlocked && (
-                <span className="px-2.5 py-1 rounded-lg bg-white/15 !text-white text-[11px] font-medium shrink-0">
-                  Foto Selfie →
-                </span>
-              )}
             </button>
+            {!activeShift && !isAttendanceBlocked && (
+              <p className="text-[11px] text-[#A9A7A0] text-center">
+                Lokasi GPS dan foto selfie wajib untuk absen masuk.
+              </p>
+            )}
 
             {/* Ambil Istirahat / Selesai Break */}
             <button
               type="button"
               onClick={handleClickBreak}
               disabled={!canClickBreak}
-              className={`w-full px-4 py-2.5 rounded-xl flex items-center justify-between text-xs font-semibold transition border ${
+              className={`w-full px-4 py-2.5 rounded-[12px] flex items-center justify-between text-xs font-semibold transition border ${
                 !canClickBreak
-                  ? 'bg-[#FAF9F6] text-[#6B6B64] border-[#EFECE4] cursor-not-allowed'
+                  ? 'bg-[#252525] text-[#71716A] border-[#2F2F2F] cursor-not-allowed'
                   : isOnBreak
-                  ? 'bg-amber-500 hover:bg-amber-600 text-white border-amber-500 shadow-sm cursor-pointer animate-pulse'
-                  : 'bg-[#FAF9F6] hover:bg-[#F3F2ED] text-[#18181B] border-[#E7E5DE] cursor-pointer active:scale-[0.98]'
+                  ? 'bg-[#D4AF37] hover:bg-[#DFBD4F] text-[#121212] border-[#D4AF37] shadow-sm cursor-pointer animate-pulse'
+                  : 'bg-[#292929] hover:bg-[#323232] text-[#F6F5F2] border-[#333333] cursor-pointer active:scale-[0.98]'
               }`}
             >
               <span className="flex items-center gap-2.5">
@@ -1142,19 +1159,19 @@ export default function KioskPortalScreen({
               </span>
             </button>
 
-            {/* Absen Pulang (Hex fallback for older Android WebViews without oklch support) */}
+            {/* Absen Pulang */}
             <button
               type="button"
               onClick={handleClickCheckOut}
               disabled={isAttendanceBlocked}
               style={
                 !activeShift || isAttendanceBlocked
-                  ? { backgroundColor: '#FAF9F6', borderColor: '#EFECE4', color: '#A1A1AA' }
+                  ? { backgroundColor: '#252525', borderColor: '#2F2F2F', color: '#71716A' }
                   : checkoutLock.locked
-                  ? { backgroundColor: '#FAF9F6', borderColor: '#DFDDD4', color: '#52524B' }
+                  ? { backgroundColor: '#292929', borderColor: '#333333', color: '#A9A7A0' }
                   : { backgroundColor: '#E11D48', borderColor: '#E11D48', color: '#FFFFFF' }
               }
-              className={`w-full px-4 py-2.5 rounded-xl flex items-center justify-between text-xs font-semibold transition border ${
+              className={`w-full px-4 py-2.5 rounded-[12px] flex items-center justify-between text-xs font-semibold transition border ${
                 !activeShift || isAttendanceBlocked
                   ? 'cursor-not-allowed'
                   : checkoutLock.locked
@@ -1164,7 +1181,7 @@ export default function KioskPortalScreen({
             >
               <span className="flex items-center gap-2.5 min-w-0">
                 {checkoutLock.locked || !activeShift || isAttendanceBlocked ? (
-                  <Lock className="w-4 h-4 shrink-0 text-[#71716A]" />
+                  <Lock className="w-4 h-4 shrink-0" />
                 ) : (
                   <LogOut className="w-4 h-4 shrink-0" />
                 )}
@@ -1191,58 +1208,64 @@ export default function KioskPortalScreen({
         })()}
 
         {/* =========================================================
-            3. HIGHLIGHT ACTIONS (2 Primary Cards)
+            3. QUICK ACTIONS (Figma 2x2 Dark Cards)
            ========================================================= */}
-        <div className="grid grid-cols-2 gap-3">
-          {/* C. PENGAJUAN (Izin, Cuti, Sakit, Pulang Awal) */}
-          <button
-            type="button"
-            data-tour="leave"
-            onClick={onOpenStaffLeaveModal}
-            className="bg-white hover:bg-[#FAF9F6] border border-[#E7E5DE] hover:border-[#C9C6BC] rounded-2xl p-3.5 text-left shadow-[0_1px_2px_rgba(20,20,19,0.04)] transition active:scale-[0.98] cursor-pointer flex items-start gap-3"
-          >
-            <div className="w-9 h-9 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center shrink-0">
-              <FileText className="w-4 h-4" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center justify-between gap-1">
-                <span className="text-xs font-semibold text-[#18181B] truncate">Pengajuan Izin</span>
-                {leaveUpdateCount > 0 && (
-                  <span className="px-1.5 py-0.5 rounded-full bg-sky-600 text-white font-bold text-[9px] shrink-0">
+        <div className="space-y-3">
+          <h2 className="text-[19px] font-semibold text-[#F6F5F2] tracking-[-0.45px] px-0.5">
+            Aksi Cepat
+          </h2>
+          <div className="grid grid-cols-2 gap-3">
+            {/* Pengajuan Izin */}
+            <button
+              type="button"
+              data-tour="leave"
+              onClick={onOpenStaffLeaveModal}
+              className="bg-[#1E1E1E] hover:bg-[#252525] border border-[#292929] hover:border-[#D4AF37]/30 rounded-[16px] p-3.5 text-left transition active:scale-[0.98] cursor-pointer flex flex-col gap-2.5 min-h-[104px]"
+            >
+              <div className="flex items-center justify-between w-full">
+                <div className="w-8 h-8 rounded-[9px] bg-[#2C2922] text-[#D4AF37] flex items-center justify-center shrink-0">
+                  <FileText className="w-4 h-4" />
+                </div>
+                {leaveUpdateCount > 0 ? (
+                  <span className="px-1.5 py-0.5 rounded-full bg-[#D4AF37] text-[#121212] font-bold text-[9px] shrink-0">
                     {leaveUpdateCount}
                   </span>
+                ) : (
+                  <span className="text-[#A9A7A0] text-xs">↗</span>
                 )}
               </div>
-              <div className="text-[11px] text-[#71716A] mt-0.5 truncate">
-                Izin, sakit, cuti
+              <div className="min-w-0">
+                <div className="text-[14px] font-semibold text-[#F6F5F2] tracking-[-0.15px] truncate">Pengajuan Izin</div>
+                <div className="text-[11px] text-[#A9A7A0] mt-0.5 truncate">Izin, sakit, cuti</div>
               </div>
-            </div>
-          </button>
+            </button>
 
-          {/* D. SCAN QR TOILET */}
-          <button
-            type="button"
-            data-tour="toilet-qr"
-            onClick={onSelectToilet}
-            className="bg-white hover:bg-[#FAF9F6] border border-[#E7E5DE] hover:border-[#C9C6BC] rounded-2xl p-3.5 text-left shadow-[0_1px_2px_rgba(20,20,19,0.04)] transition active:scale-[0.98] cursor-pointer flex items-start gap-3"
-          >
-            <div className="w-9 h-9 rounded-xl bg-teal-100 text-teal-700 flex items-center justify-center shrink-0">
-              <QrCode className="w-4 h-4" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="text-xs font-semibold text-[#18181B] truncate">Cek Restroom</div>
-              <div className="text-[11px] text-[#71716A] mt-0.5 truncate">
-                Scan QR toilet
+            {/* Cek Restroom */}
+            <button
+              type="button"
+              data-tour="toilet-qr"
+              onClick={onSelectToilet}
+              className="bg-[#1E1E1E] hover:bg-[#252525] border border-[#292929] hover:border-[#D4AF37]/30 rounded-[16px] p-3.5 text-left transition active:scale-[0.98] cursor-pointer flex flex-col gap-2.5 min-h-[104px]"
+            >
+              <div className="flex items-center justify-between w-full">
+                <div className="w-8 h-8 rounded-[9px] bg-[#2C2922] text-[#D4AF37] flex items-center justify-center shrink-0">
+                  <QrCode className="w-4 h-4" />
+                </div>
+                <span className="text-[#A9A7A0] text-xs">↗</span>
               </div>
-            </div>
-          </button>
+              <div className="min-w-0">
+                <div className="text-[14px] font-semibold text-[#F6F5F2] tracking-[-0.15px] truncate">Cek Restroom</div>
+                <div className="text-[11px] text-[#A9A7A0] mt-0.5 truncate">Scan QR toilet</div>
+              </div>
+            </button>
+          </div>
         </div>
 
         {/* =========================================================
-            4. GROUPED ACTION HUB (Clean Hairline List)
+            4. GROUPED ACTION HUB (Dark Hairline List)
            ========================================================= */}
-        <div className="bg-white border border-[#E7E5DE] rounded-2xl overflow-hidden divide-y divide-[#EFECE4] shadow-[0_1px_2px_rgba(20,20,19,0.04)]">
-          <div className="px-4 py-2 bg-[#FAF9F6] text-[10px] font-black uppercase tracking-wider text-[#71716A]">Kehadiran &amp; Pengajuan</div>
+        <div className="bg-[#1E1E1E] border border-[#292929] rounded-[16px] overflow-hidden divide-y divide-[#292929]">
+          <div className="px-4 py-2 bg-[#171717] text-[10px] font-bold uppercase tracking-[1.2px] text-[#A9A7A0]">Kehadiran &amp; Pengajuan</div>
 
           {/* E. PENGAJUAN & ABSEN LEMBUR */}
           <button
@@ -1250,69 +1273,69 @@ export default function KioskPortalScreen({
             data-tour="overtime"
             onClick={onOpenOvertimeModal}
             className={`w-full px-4 py-3 flex items-center justify-between gap-3 transition text-left cursor-pointer ${
-              activeOvertime ? 'bg-violet-50/70 hover:bg-violet-50' : 'hover:bg-[#FAF9F6]'
+              activeOvertime ? 'bg-[#30291A] hover:bg-[#3A3120]' : 'hover:bg-[#252525]'
             }`}
           >
             <div className="flex items-center gap-3 min-w-0">
-              <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
-                activeOvertime ? 'bg-violet-600 text-white' : 'bg-violet-100 text-violet-700'
+              <div className={`w-8 h-8 rounded-[9px] flex items-center justify-center shrink-0 ${
+                activeOvertime ? 'bg-[#D4AF37] text-[#121212]' : 'bg-[#2C2922] text-[#D4AF37]'
               }`}>
                 <Clock className="w-4 h-4" />
               </div>
               <div className="min-w-0">
-                <div className="text-xs font-semibold text-[#18181B] flex items-center gap-1.5">
+                <div className="text-xs font-semibold text-[#F6F5F2] flex items-center gap-1.5">
                   <span>{activeOvertime ? 'Lembur Sedang Berjalan' : 'Pengajuan Lembur'}</span>
                   {activeOvertime && (
-                    <span className="px-1.5 py-0.5 rounded bg-violet-600 text-white text-[9px] font-bold">LIVE</span>
+                    <span className="px-1.5 py-0.5 rounded bg-[#D4AF37] text-[#121212] text-[9px] font-bold">LIVE</span>
                   )}
                 </div>
                 {activeOvertime && (
-                  <div className="text-[11px] text-[#71716A] truncate">
+                  <div className="text-[11px] text-[#A9A7A0] truncate">
                     Mulai {activeOvertime.start_time_hm} WITA • Ketuk untuk selesai
                   </div>
                 )}
               </div>
             </div>
-            <span className="text-xs font-medium text-[#71716A] shrink-0">{activeOvertime ? 'Selesai →' : '→'}</span>
+            <span className="text-xs font-medium text-[#A9A7A0] shrink-0">{activeOvertime ? 'Selesai →' : '↗'}</span>
           </button>
 
           {onOpenRosterModal && staff?.is_captain && (
             <button
               type="button"
               onClick={() => onOpenRosterModal('CAPTAIN')}
-              className="w-full px-4 py-2.5 flex items-center justify-between gap-2 bg-amber-50 hover:bg-amber-100/80 border-b border-amber-200 text-left cursor-pointer"
+              className="w-full px-4 py-2.5 flex items-center justify-between gap-2 bg-[#30291A] hover:bg-[#3A3120] text-left cursor-pointer"
             >
-              <span className="text-[11px] font-bold text-amber-900">
+              <span className="text-[11px] font-semibold text-[#D4AF37]">
                 ⭐ Reminder Captain: pastikan Roster &amp; Station minggu depan sudah diajukan ke Management.
               </span>
-              <span className="text-[10.5px] font-black text-amber-800 shrink-0">Cek →</span>
+              <span className="text-[10.5px] font-bold text-[#F6F5F2] shrink-0">Cek →</span>
             </button>
           )}
 
-          {/* Highlighted Top Card: Lapor Integritas & SOP (Rahasia & Berhadiah +Poin) */}
+          {/* Highlighted Top Card: Lapor Integritas & SOP */}
           <button
             type="button"
             data-tour="lapor-integritas"
             onClick={onOpenStaffReportModal}
-            className="w-full px-4 py-3 flex items-center justify-between gap-3 bg-gradient-to-r from-rose-50 via-amber-50 to-white hover:from-rose-100/70 transition text-left cursor-pointer border-b-2 border-rose-200"
+            className="w-full px-4 py-3 flex items-center justify-between gap-3 bg-gradient-to-r from-rose-950/60 via-[#2C201B] to-[#1E1E1E] hover:from-rose-900/60 transition text-left cursor-pointer"
           >
             <div className="flex items-center gap-3 min-w-0">
-              <div className="w-9 h-9 rounded-xl bg-rose-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+              <div className="w-9 h-9 rounded-[9px] bg-rose-600 text-white flex items-center justify-center shrink-0">
                 <ShieldAlert className="w-4 h-4" />
               </div>
               <div className="min-w-0">
-                <div className="text-xs font-black text-rose-950 flex items-center gap-1.5">
+                <div className="text-xs font-bold text-[#F6F5F2] flex items-center gap-1.5">
                   <span>Lapor Integritas &amp; SOP</span>
                 </div>
-                <div className="text-[10.5px] font-semibold text-rose-800/90 mt-0.5 truncate">
+                <div className="text-[10.5px] font-medium text-rose-200/80 mt-0.5 truncate">
                   Rahasia &amp; terlindungi · Lihat pelanggaran/titip absen? Laporkan!
                 </div>
               </div>
             </div>
-            <span className="px-2.5 py-1 rounded-lg bg-rose-600 text-white text-[10px] font-black shrink-0">+Poin</span>
+            <span className="px-2.5 py-1 rounded-lg bg-[#D4AF37] text-[#121212] text-[10px] font-bold shrink-0">+Poin</span>
           </button>
 
-          <div className="px-4 py-2 bg-[#FAF9F6] text-[10px] font-black uppercase tracking-wider text-[#71716A]">Jadwal, Station &amp; SOP</div>
+          <div className="px-4 py-2 bg-[#171717] text-[10px] font-bold uppercase tracking-[1.2px] text-[#A9A7A0]">Jadwal, Station &amp; SOP</div>
 
           {/* C2. JADWAL ROSTER & CAPTAIN ROSTER */}
           {onOpenRosterModal && (staff?.is_captain || (!String(staff?.division || '').toLowerCase().includes('management') && !String(staff?.role || '').toLowerCase().includes('view only'))) && (
@@ -1320,17 +1343,17 @@ export default function KioskPortalScreen({
               type="button"
               data-tour="roster"
               onClick={() => onOpenRosterModal(incomingSwapCount > 0 ? 'MY' : (staff?.is_captain ? 'CAPTAIN' : 'MY'))}
-              className="w-full px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#FAF9F6] transition text-left cursor-pointer"
+              className="w-full px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#252525] transition text-left cursor-pointer"
             >
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+                <div className="w-8 h-8 rounded-[9px] bg-[#2C2922] text-[#D4AF37] flex items-center justify-center shrink-0">
                   <Calendar className="w-4 h-4" />
                 </div>
                 <div className="min-w-0">
-                  <div className="text-xs font-semibold text-[#18181B] flex items-center gap-1.5 flex-wrap">
+                  <div className="text-xs font-semibold text-[#F6F5F2] flex items-center gap-1.5 flex-wrap">
                     <span>{staff?.is_captain ? 'Roster Divisi' : 'Jadwal Saya'}</span>
                     {staff?.is_captain && (
-                      <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[9.5px] font-bold">
+                      <span className="px-1.5 py-0.5 rounded bg-[#30291A] text-[#D4AF37] text-[9.5px] font-bold">
                         Captain
                       </span>
                     )}
@@ -1342,7 +1365,7 @@ export default function KioskPortalScreen({
                   </div>
                 </div>
               </div>
-              <span className="text-xs text-[#71716A] shrink-0">→</span>
+              <span className="text-xs text-[#A9A7A0] shrink-0">↗</span>
             </button>
           )}
 
@@ -1351,20 +1374,20 @@ export default function KioskPortalScreen({
               type="button"
               data-tour="sop"
               onClick={onOpenSopModal}
-              className="w-full px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#FAF9F6] transition text-left cursor-pointer border-t border-[#F0EFE9]"
+              className="w-full px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#252525] transition text-left cursor-pointer"
             >
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-8 h-8 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center shrink-0">
+                <div className="w-8 h-8 rounded-[9px] bg-[#2C2922] text-[#D4AF37] flex items-center justify-center shrink-0">
                   <BookOpen className="w-4 h-4" />
                 </div>
                 <div className="min-w-0">
-                  <div className="text-xs font-semibold text-[#18181B]">SOP AND RULES</div>
-                  <div className="text-[10.5px] text-[#71716A] truncate">
+                  <div className="text-xs font-semibold text-[#F6F5F2]">SOP AND RULES</div>
+                  <div className="text-[10.5px] text-[#A9A7A0] truncate">
                     SOP divisi, tata tertib, grooming &amp; sanksi
                   </div>
                 </div>
               </div>
-              <span className="text-xs text-[#71716A] shrink-0">→</span>
+              <span className="text-xs text-[#A9A7A0] shrink-0">↗</span>
             </button>
           )}
 
@@ -1373,20 +1396,20 @@ export default function KioskPortalScreen({
               type="button"
               data-tour="shift-details"
               onClick={onOpenShiftDetails}
-              className="w-full px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#FAF9F6] transition text-left cursor-pointer border-t border-[#F0EFE9]"
+              className="w-full px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#252525] transition text-left cursor-pointer"
             >
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-8 h-8 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center shrink-0">
+                <div className="w-8 h-8 rounded-[9px] bg-[#2C2922] text-[#D4AF37] flex items-center justify-center shrink-0">
                   <Clock className="w-4 h-4" />
                 </div>
                 <div className="min-w-0">
-                  <div className="text-xs font-semibold text-[#18181B]">Shift Details</div>
-                  <div className="text-[10.5px] text-[#71716A] truncate">
+                  <div className="text-xs font-semibold text-[#F6F5F2]">Shift Details</div>
+                  <div className="text-[10.5px] text-[#A9A7A0] truncate">
                     Shift, lantai, piket &amp; jadwal 1 minggu ke depan
                   </div>
                 </div>
               </div>
-              <span className="text-xs text-[#71716A] shrink-0">→</span>
+              <span className="text-xs text-[#A9A7A0] shrink-0">↗</span>
             </button>
           )}
 
@@ -1395,18 +1418,18 @@ export default function KioskPortalScreen({
               type="button"
               data-tour="floor-plan"
               onClick={onOpenFloorPlan}
-              className="w-full px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#FAF9F6] transition text-left cursor-pointer border-t border-[#F0EFE9]"
+              className="w-full px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#252525] transition text-left cursor-pointer"
             >
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-8 h-8 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                <div className="w-8 h-8 rounded-[9px] bg-[#2C2922] text-[#D4AF37] flex items-center justify-center shrink-0">
                   <MapPin className="w-4 h-4" />
                 </div>
                 <div className="min-w-0">
-                  <div className="text-xs font-semibold text-[#18181B] flex items-center gap-1.5 flex-wrap">
+                  <div className="text-xs font-semibold text-[#F6F5F2] flex items-center gap-1.5 flex-wrap">
                     <span>{staff?.is_captain ? 'Atur Station & Denah' : 'Denah & Station Saya'}</span>
                     {myStation?.stationName && (
                       <span
-                        className="px-1.5 py-0.5 rounded text-[9.5px] font-black text-slate-950"
+                        className="px-1.5 py-0.5 rounded text-[9.5px] font-black text-[#121212]"
                         style={{ background: myStation.color || '#D4AF37' }}
                       >
                         {myStation.stationName}{myStation.note ? ` · ${myStation.note}` : ''}
@@ -1414,13 +1437,13 @@ export default function KioskPortalScreen({
                     )}
                   </div>
                   {myStation?.targets?.length > 0 && (
-                    <div className="text-[10.5px] text-[#71716A] truncate mt-0.5">
+                    <div className="text-[10.5px] text-[#A9A7A0] truncate mt-0.5">
                       Area: {getNodeLabelsText(normalizeFloorKey(myStation.floor), myStation.targets)}
                     </div>
                   )}
                 </div>
               </div>
-              <span className="text-xs text-[#71716A] shrink-0">→</span>
+              <span className="text-xs text-[#A9A7A0] shrink-0">↗</span>
             </button>
           )}
 
@@ -1429,17 +1452,17 @@ export default function KioskPortalScreen({
             <button
               type="button"
               onClick={onOpenKudosModal}
-              className="w-full px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#FAF9F6] transition text-left cursor-pointer"
+              className="w-full px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#252525] transition text-left cursor-pointer"
             >
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-8 h-8 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                <div className="w-8 h-8 rounded-[9px] bg-[#2C2922] text-[#D4AF37] flex items-center justify-center shrink-0">
                   <Star className="w-4 h-4" />
                 </div>
                 <div className="min-w-0">
-                  <div className="text-xs font-semibold text-[#18181B]">Apresiasi Tim</div>
+                  <div className="text-xs font-semibold text-[#F6F5F2]">Apresiasi Tim</div>
                 </div>
               </div>
-              <span className="text-xs text-[#71716A] shrink-0">→</span>
+              <span className="text-xs text-[#A9A7A0] shrink-0">↗</span>
             </button>
           )}
 
@@ -1448,118 +1471,114 @@ export default function KioskPortalScreen({
             <button
               type="button"
               onClick={onOpenStaffQuizModal}
-              className="w-full px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#FAF9F6] transition text-left cursor-pointer"
+              className="w-full px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#252525] transition text-left cursor-pointer"
             >
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-8 h-8 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                <div className="w-8 h-8 rounded-[9px] bg-[#2C2922] text-[#D4AF37] flex items-center justify-center shrink-0">
                   <BookOpen className="w-4 h-4" />
                 </div>
                 <div className="min-w-0">
-                  <div className="text-xs font-semibold text-[#18181B]">Kuis Mingguan</div>
+                  <div className="text-xs font-semibold text-[#F6F5F2]">Kuis Mingguan</div>
                 </div>
               </div>
-              <span className="px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 text-[10.5px] font-semibold shrink-0">Wajib 1x</span>
+              <span className="px-2 py-0.5 rounded-md bg-[#30291A] text-[#D4AF37] text-[10.5px] font-semibold shrink-0">Wajib 1x</span>
             </button>
           ) : (
             <button
               type="button"
               onClick={onOpenLeaderboard}
-              className="w-full px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#FAF9F6] transition text-left cursor-pointer"
+              className="w-full px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#252525] transition text-left cursor-pointer"
             >
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-8 h-8 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                <div className="w-8 h-8 rounded-[9px] bg-[#2C2922] text-[#D4AF37] flex items-center justify-center shrink-0">
                   <Crown className="w-4 h-4" />
                 </div>
                 <div className="min-w-0">
-                  <div className="text-xs font-semibold text-[#18181B]">Leaderboard Tim</div>
+                  <div className="text-xs font-semibold text-[#F6F5F2]">Leaderboard Tim</div>
                 </div>
               </div>
-              <span className="text-xs text-[#71716A] shrink-0">→</span>
+              <span className="text-xs text-[#A9A7A0] shrink-0">↗</span>
             </button>
           )}
 
-          <div className="px-4 py-2 bg-[#FAF9F6] text-[10px] font-black uppercase tracking-wider text-[#71716A]">Lainnya</div>
+          <div className="px-4 py-2 bg-[#171717] text-[10px] font-bold uppercase tracking-[1.2px] text-[#A9A7A0]">Lainnya</div>
 
           {/* D3. SARAN, MASUKAN & IDE */}
           {onOpenSuggestionModal && (
             <button
               type="button"
               onClick={onOpenSuggestionModal}
-              className="w-full px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#FAF9F6] transition text-left cursor-pointer"
+              className="w-full px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#252525] transition text-left cursor-pointer"
             >
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-8 h-8 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0">
+                <div className="w-8 h-8 rounded-[9px] bg-[#2C2922] text-[#D4AF37] flex items-center justify-center shrink-0">
                   <Lightbulb className="w-4 h-4" />
                 </div>
                 <div className="min-w-0">
-                  <div className="text-xs font-semibold text-[#18181B]">Saran, Masukan &amp; Ide</div>
+                  <div className="text-xs font-semibold text-[#F6F5F2]">Saran, Masukan &amp; Ide</div>
                 </div>
               </div>
-              <span className="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 text-[10.5px] font-semibold shrink-0">+Poin</span>
+              <span className="px-2 py-0.5 rounded-md bg-[#30291A] text-[#D4AF37] text-[10.5px] font-semibold shrink-0">+Poin</span>
             </button>
           )}
-
-          {/* A. LAPOR INTEGRITAS (Moved to top highlighted banner) */}
         </div>
 
         {/* =========================================================
-            5. PENGUMUMAN & LEADERBOARD (Warm Light Compact Cards)
+            5. PENGUMUMAN & LEADERBOARD (Dark Gold Cards)
            ========================================================= */}
         <div className="space-y-2.5 pt-1">
-          {/* Pengumuman Operasional */}
           <button
             type="button"
             onClick={onOpenAnnouncements}
-            className={`w-full rounded-2xl p-3.5 flex items-center justify-between gap-2.5 text-left active:scale-[0.99] transition cursor-pointer border shadow-[0_1px_2px_rgba(20,20,19,0.04)] ${
+            className={`w-full rounded-[16px] p-3.5 flex items-center justify-between gap-2.5 text-left active:scale-[0.99] transition cursor-pointer border ${
               unreadAnnouncementsCount > 0
-                ? 'bg-amber-50 hover:bg-amber-100/70 border-amber-200'
-                : 'bg-white hover:bg-[#FAF9F6] border-[#E7E5DE]'
+                ? 'bg-[#30291A] hover:bg-[#3A3120] border-[#D4AF37]/40'
+                : 'bg-[#1E1E1E] hover:bg-[#252525] border-[#292929]'
             }`}
           >
             <div className="flex items-center gap-3 min-w-0">
-              <div className="w-8 h-8 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+              <div className="w-8 h-8 rounded-[9px] bg-[#2C2922] text-[#D4AF37] flex items-center justify-center shrink-0">
                 <Megaphone className="w-4 h-4" />
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5">
-                  <span className="text-xs font-semibold text-[#18181B]">Pengumuman</span>
+                  <span className="text-xs font-semibold text-[#F6F5F2]">Pengumuman</span>
                   {unreadAnnouncementsCount > 0 && (
-                    <span className="px-1.5 py-0.2 rounded-full bg-amber-200 text-amber-900 text-[9.5px] font-bold">
+                    <span className="px-1.5 py-0.2 rounded-full bg-[#D4AF37] text-[#121212] text-[9.5px] font-bold">
                       {unreadAnnouncementsCount} Baru
                     </span>
                   )}
                 </div>
-                <div className="text-[11px] text-[#71716A] truncate mt-0.5">
+                <div className="text-[11px] text-[#A9A7A0] truncate mt-0.5">
                   {latestAnnouncementTitle}
                 </div>
               </div>
             </div>
-            <span className="px-2.5 py-1 rounded-xl text-[10.5px] font-semibold shrink-0 border bg-[#FAF9F6] text-[#18181B] border-[#E7E5DE]">
+            <span className="px-2.5 py-1 rounded-xl text-[10.5px] font-semibold shrink-0 border bg-[#292929] text-[#F6F5F2] border-[#333333]">
               Baca →
             </span>
           </button>
 
-          {/* Leaderboard Tim (LuckyCat) */}
           {String(staff?.venue || '').toLowerCase().includes('lucky') && (
             <button
               type="button"
               onClick={onOpenLeaderboard}
-              className="w-full bg-white hover:bg-[#FAF9F6] active:scale-[0.99] border border-amber-200 rounded-2xl p-3.5 flex items-center justify-between gap-2.5 text-left shadow-[0_1px_2px_rgba(20,20,19,0.04)] transition-all duration-200 cursor-pointer"
+              className="w-full bg-[#1E1E1E] hover:bg-[#252525] active:scale-[0.99] border border-[#D4AF37]/30 rounded-[16px] p-3.5 flex items-center justify-between gap-2.5 text-left transition-all duration-200 cursor-pointer"
             >
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                <div className="w-9 h-9 rounded-[9px] bg-[#2C2922] text-[#D4AF37] flex items-center justify-center shrink-0">
                   <Crown className="w-4 h-4" />
                 </div>
                 <div className="min-w-0">
-                  <div className="text-xs font-semibold text-[#18181B] flex items-center gap-1.5">
+                  <div className="text-xs font-semibold text-[#F6F5F2] flex items-center gap-1.5">
                     <span>Leaderboard &amp; Peringkat Juara</span>
                   </div>
-                  <div className="text-[11px] text-[#71716A] truncate mt-0.5">
+                  <div className="text-[11px] text-[#A9A7A0] truncate mt-0.5">
                     Klasemen kedisiplinan &amp; perolehan poin tim
                   </div>
                 </div>
               </div>
-              <span className="px-3 py-1.5 rounded-xl bg-amber-100 text-amber-900 font-semibold text-[11px] shrink-0">
+              <span className="px-3 py-1.5 rounded-xl bg-[#D4AF37] text-[#121212] font-bold text-[11px] shrink-0">
                 Cek Juara →
               </span>
             </button>
