@@ -25,7 +25,6 @@ export const APP_SETTINGS_KEYS = {
   STAFF_THEMES_MAP: 'staff_themes_map',
   STAFF_BIOS: 'staff_bios',
   STAFF_BIOS_MAP: 'staff_bios_map',
-  STAFF_MOODS: 'staff_moods',
   STAFF_BIOMETRICS: 'staff_biometrics',
 
   // Operational Modules

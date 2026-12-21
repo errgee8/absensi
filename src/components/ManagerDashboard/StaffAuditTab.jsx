@@ -1791,11 +1791,6 @@ return (
                                       {s.late_reason && (
                                         <span className="italic">Alasan: &quot;{s.late_reason}&quot;</span>
                                       )}
-                                      {parsedNotes?.mood && (
-                                        <span className="px-1.5 py-0.5 rounded bg-white border border-[#E7E5DE]">
-                                          Mood: {parsedNotes.mood}
-                                        </span>
-                                      )}
                                     </div>
                                     <div className="text-[11px] text-[#52524B] pt-0.5 space-y-1">
                                       {breaksList.length > 0 ? (

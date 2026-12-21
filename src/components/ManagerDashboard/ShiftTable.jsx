@@ -364,7 +364,6 @@ export default function ShiftTable({
                       {formatWitaDateOnly(shift.shift_date || shift.date || shift.checkin_time)}
                     </td>
 
-                    {/* Staff Name, Action Badges, Real Photo & Mood */}
                     <td className={`${cellPy} px-1.5`}>
                       <div className="flex items-center space-x-2">
                         {shift.staff_profile_photo_url ? (
@@ -395,14 +394,6 @@ export default function ShiftTable({
                             >
                               {shift.staff_name}
                             </span>
-                            {shift.mood_emoji && (
-                              <span
-                                className="text-[10px] px-1 rounded bg-slate-800/90 border border-slate-700/70 shrink-0"
-                                title={`Mood: ${shift.mood_emoji}`}
-                              >
-                                {shift.mood_emoji}
-                              </span>
-                            )}
                           </div>
                           
                           {/* Action badges under name */}

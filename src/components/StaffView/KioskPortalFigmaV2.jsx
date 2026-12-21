@@ -36,6 +36,7 @@ import {
   computeCheckoutLockState
 } from '../../utils/time';
 import StaffOnboardingTour from './StaffOnboardingTour';
+import ProfilePhotoLightboxModal from './ProfilePhotoLightboxModal';
 
 export function isTestThemeStaff(staff) {
   if (!staff) return false;
@@ -76,13 +77,15 @@ export default function KioskPortalFigmaV2({
   activeOvertime = null,
   onOpenOvertimeModal,
   onOpenKudosModal,
-  onOpenSuggestionModal
+  onOpenSuggestionModal,
+  onProfilePhotoUpdated
 }) {
   const [activeTab, setActiveTab] = useState('HOME');
   const [now, setNow] = useState(() => getAppNow());
   const [todayRosterEntry, setTodayRosterEntry] = useState(null);
   const [liteMode, setLiteMode] = useState(() => isLiteModeEnabled());
   const [showTour, setShowTour] = useState(false);
+  const [photoLightboxOpen, setPhotoLightboxOpen] = useState(false);
   const [toastMsg, setToastMsg] = useState(null);
 
   useEffect(() => {
@@ -362,18 +365,39 @@ export default function KioskPortalFigmaV2({
                     </text>
                   </svg>
 
-                  <div className="relative z-10 space-y-[9px]">
-                    <div className="flex items-center gap-[7px]">
-                      <Clock className="w-[15px] h-[15px] text-[#D4AF37]" />
-                      <span className="text-[11px] font-semibold leading-[15px] tracking-[0.5px] text-[#D4AF37]">
-                        {activeShift ? 'Shift Aktif' : 'Time Clock'}
+                  <div className="relative z-10 flex items-center gap-3.5 pr-16">
+                    <button
+                      type="button"
+                      onClick={() => setPhotoLightboxOpen(true)}
+                      title="Lihat / ganti foto profil"
+                      className="relative w-14 h-14 sm:w-16 sm:h-16 rounded-full shrink-0 border-2 border-[#D4AF37]/65 bg-[#171717] overflow-hidden flex items-center justify-center shadow-lg cursor-pointer active:scale-95 transition group"
+                    >
+                      {staff?.profile_photo_url ? (
+                        <img
+                          src={staff.profile_photo_url}
+                          alt={staff?.name || 'Foto Profil'}
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <span className="text-[18px] font-bold text-[#D4AF37]">
+                          {String(staff?.name || 'SP').trim().split(/\s+/).slice(0, 2).map((p) => p[0] || '').join('').toUpperCase()}
+                        </span>
+                      )}
+                      <span className="absolute bottom-0 right-0 w-5 h-5 rounded-full bg-[#D4AF37] text-[#121212] border-2 border-[#1E1E1E] flex items-center justify-center shadow">
+                        <Camera className="w-2.5 h-2.5" />
                       </span>
-                    </div>
-                    <div>
-                      <div className="text-[28px] font-semibold leading-[34px] tracking-[-0.8px] text-[#F6F5F2]">
+                    </button>
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex items-center gap-[7px]">
+                        <Clock className="w-[15px] h-[15px] text-[#D4AF37] shrink-0" />
+                        <span className="text-[11px] font-semibold leading-[15px] tracking-[0.5px] text-[#D4AF37]">
+                          {activeShift ? 'Shift Aktif' : 'Time Clock'}
+                        </span>
+                      </div>
+                      <div className="text-[24px] sm:text-[28px] font-semibold leading-[30px] sm:leading-[34px] tracking-[-0.8px] text-[#F6F5F2] truncate">
                         {shiftHeadline}
                       </div>
-                      <div className="text-[13px] leading-[20px] text-[#A9A7A0] mt-[3px]">
+                      <div className="text-[12.5px] sm:text-[13px] leading-[18px] text-[#A9A7A0] truncate">
                         {shiftStartLabel === 'FLEXIBLE'
                           ? 'Fleksibel • Target 9 Jam Kerja'
                           : `Hari ini${shiftLabelName ? ` · ${shiftLabelName}` : ''}, ${shiftStartLabel}–${shiftEndLabel} WITA`}
@@ -800,6 +824,16 @@ export default function KioskPortalFigmaV2({
       {showTour && (
         <StaffOnboardingTour staffId={staff?.id} onFinish={() => setShowTour(false)} />
       )}
+
+      <ProfilePhotoLightboxModal
+        isOpen={photoLightboxOpen}
+        onClose={() => setPhotoLightboxOpen(false)}
+        staff={staff}
+        onProfilePhotoUpdated={(url) => {
+          onProfilePhotoUpdated?.(url);
+          showNotice('Foto profil berhasil diperbarui.');
+        }}
+      />
     </div>
   );
 }

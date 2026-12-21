@@ -1781,14 +1781,12 @@ router.post('/staff/verify-pin', async (req, res) => {
     cloudActiveShift,
     cProfiles,
     cBiometrics,
-    cMoods,
     cBios,
     cMonthlyStats
   ] = await Promise.all([
     !activeShift && isSupabaseConfigured ? fetchCloudShift() : Promise.resolve(null),
     isSupabaseConfigured ? cloudDb.getStaffProfilesMap().catch(() => ({})) : Promise.resolve({}),
     Promise.resolve({}),
-    isSupabaseConfigured ? cloudDb.getStaffMoodsMap().catch(() => ({})) : Promise.resolve({}),
     isSupabaseConfigured ? cloudDb.getSetting('staff_bios').catch(() => ({})) : Promise.resolve({}),
     isSupabaseConfigured ? cloudDb.getStaffMonthlyStats(staff.uuid || staff.id, currentYearMonth).catch(() => null) : Promise.resolve(null)
   ]);
@@ -1911,10 +1909,9 @@ router.post('/staff/verify-pin', async (req, res) => {
   const isLuckyCatVenue = (normVenue || '').toLowerCase().includes('luckycat');
   const staffAllowsBreak = (detectedShift?.allows_break !== 0 && detectedShift?.allows_break !== false) || isLuckyCatVenue || staff.allows_break === 1;
 
-  // Resolve Custom Profile Photo, Official Biometric Reference & Today's Mood Emoji
+  // Resolve Custom Profile Photo & Official Biometric Reference
   const profilesMap = { ...(getSetting('staff_profiles') || {}), ...(cProfiles || {}) };
   const biometricsMap = { ...(getSetting('staff_biometrics') || {}), ...(cBiometrics || {}) };
-  const moodsMap = { ...(getSetting('staff_moods') || {}), ...(cMoods || {}) };
   const biosMap = { ...(getSetting('staff_bios') || {}), ...(cBios || {}) };
 
   const targetLookupKeys = [
@@ -1932,7 +1929,6 @@ router.post('/staff/verify-pin', async (req, res) => {
     if (!biometricEntry && biometricsMap?.[k]) biometricEntry = biometricsMap[k];
   }
 
-  const moodEntry = moodsMap?.[staff.uuid] || moodsMap?.[staff.id] || moodsMap?.[staff.legacy_code] || null;
   const staffBio = biosMap?.[staff.uuid] || biosMap?.[staff.id] || biosMap?.[staff.legacy_code] || staff.bio || '';
 
   const isVip = (
@@ -1988,7 +1984,6 @@ router.post('/staff/verify-pin', async (req, res) => {
     profile_photo_url: profileEntry?.photo_url || biometricEntry?.photo_url || staff.avatar || null,
     face_biometrics_registered: Boolean(biometricEntry?.photo_url || profileEntry?.photo_url || staff.avatar),
     biometric_photo_url: biometricEntry?.photo_url || profileEntry?.photo_url || staff.avatar || null,
-    mood_emoji: moodEntry && moodEntry.date_ymd === currentOpDate ? moodEntry.emoji : null,
     theme_id: staff.theme_id || getCachedStaffTheme(staff.id, staff.uuid, staff.name, isVip),
     streak: isVip ? 888 : staffStreak,
     longestStreak: isVip ? 888 : staffStreak,
@@ -2199,9 +2194,7 @@ router.delete('/staff/:id', requireManager, async (req, res) => {
   res.json({ success: true, message: 'Karyawan berhasil dihapus dari sistem.' });
 });
 
-const ALLOWED_MOOD_EMOJIS = ['😊', '🔥', '😐', '😴', '😮‍💨', '😢', '😡', '💔'];
-
-// 9c. Staff Custom Profile Photo (Real gallery photo only, no emoji avatars)
+// 9c. Staff Custom Profile Photo
 router.post('/staff/:id/profile-photo', async (req, res) => {
   const { id } = req.params;
   const { photoBase64 } = req.body || {};
@@ -2742,76 +2735,6 @@ router.get('/staff/:id/attendance-history', async (req, res) => {
   });
 });
 
-// 9d. Staff Daily Mood Emoji ("my mood today :" - emoji only)
-router.post('/staff/:id/mood', async (req, res) => {
-  const { id } = req.params;
-  const { emoji } = req.body || {};
-
-  if (!emoji || !ALLOWED_MOOD_EMOJIS.includes(String(emoji).trim())) {
-    return res.status(400).json({ error: 'Pilih emoji mood yang valid.' });
-  }
-
-  const cleanEmoji = String(emoji).trim();
-  const dateYmd = getOperationalDateYMD(new Date());
-
-  try {
-    let staff = null;
-    if (isSupabaseConfigured) {
-      const supa = await findStaffInSupabase(id);
-      if (supa) {
-        staff = { ...supa, id: supa.legacy_code || supa.id, uuid: supa.id };
-      }
-    }
-    if (!staff) {
-      staff = db.prepare('SELECT * FROM staff WHERE id = ? OR uuid = ?').get(id, id);
-    }
-    if (!staff) {
-      return res.status(404).json({ error: 'Staff tidak ditemukan.' });
-    }
-
-    const record = { emoji: cleanEmoji, date_ymd: dateYmd, updated_at: new Date().toISOString() };
-    const localMap = getSetting('staff_moods') || {};
-    const nextLocalMap = { ...localMap };
-    if (staff.uuid) nextLocalMap[String(staff.uuid)] = record;
-    if (staff.id) nextLocalMap[String(staff.id)] = record;
-    setSetting('staff_moods', nextLocalMap);
-
-    // Sync to today's SQLite shift notes if already checked in
-    try {
-      const activeSqlShift = db.prepare('SELECT id, notes FROM shifts WHERE staff_id = ? AND date = ? ORDER BY id DESC LIMIT 1').get(staff.id, dateYmd);
-      if (activeSqlShift) {
-        let parsedNotes = {};
-        try {
-          if (typeof activeSqlShift.notes === 'string' && activeSqlShift.notes.startsWith('{')) {
-            parsedNotes = JSON.parse(activeSqlShift.notes);
-          }
-        } catch {}
-        parsedNotes.mood_emoji = cleanEmoji;
-        db.prepare('UPDATE shifts SET notes = ?, updated_at = datetime(\'now\') WHERE id = ?').run(JSON.stringify(parsedNotes), activeSqlShift.id);
-      }
-    } catch {}
-
-    if (isSupabaseConfigured) {
-      await cloudDb.saveStaffMood({
-        staffId: staff.id,
-        staffUuid: staff.uuid,
-        emoji: cleanEmoji,
-        dateYmd
-      });
-    }
-
-    broadcastEvent('SHIFT_UPDATE', { action: 'MOOD_UPDATED', staffId: staff.id, emoji: cleanEmoji });
-    return res.json({
-      success: true,
-      mood_emoji: cleanEmoji,
-      date_ymd: dateYmd
-    });
-  } catch (err) {
-    console.error('Error saving staff mood:', err);
-    return res.status(500).json({ error: 'Gagal menyimpan mood hari ini: ' + err.message });
-  }
-});
-
 // Helper: Auto-seed initial streaks from cloud logs if not yet populated
 let isStreakSeeding = false;
 async function seedInitialStreaksFromLogs() {
@@ -3206,25 +3129,6 @@ router.post('/checkin', async (req, res) => {
     }
   }
 
-  // Resolve today's mood emoji if staff already selected it before check-in
-  let checkinMoodEmoji = req.body.moodEmoji && ALLOWED_MOOD_EMOJIS.includes(String(req.body.moodEmoji).trim())
-    ? String(req.body.moodEmoji).trim()
-    : null;
-  if (!checkinMoodEmoji) {
-    try {
-      let moodsMap = getSetting('staff_moods') || {};
-      if (isSupabaseConfigured) {
-        const cloudMoods = await cloudDb.getStaffMoodsMap();
-        if (cloudMoods && Object.keys(cloudMoods).length > 0) moodsMap = cloudMoods;
-      }
-      const mEntry = moodsMap?.[staff.uuid] || moodsMap?.[staff.id] || null;
-      if (mEntry && (mEntry.date_ymd === dateStr || mEntry.emoji)) {
-        checkinMoodEmoji = mEntry.emoji;
-      }
-    } catch {}
-  }
-  // Mood is optional: null if staff hasn't selected a mood
-
   // Biometric Face Recognition Verification against registered Official Staff Biometrics (Separated from Profile Photos)
   let refBiometricPhoto = null;
   try {
@@ -3266,7 +3170,6 @@ router.post('/checkin', async (req, res) => {
         shiftName,
         lateReason,
         latePhotoUrl,
-        moodEmoji: checkinMoodEmoji,
         faceRecogStatus: faceRecogResult.status,
         faceRecogSimilarity: faceRecogResult.similarity,
         faceRecogDistance: faceRecogResult.distance
@@ -3282,7 +3185,6 @@ router.post('/checkin', async (req, res) => {
     scheduled_end: scheduledEnd,
     shift_number: shiftNumber,
     shift_name: shiftName,
-    mood_emoji: checkinMoodEmoji || null,
     late_reason: lateReason || null,
     late_photo_url: latePhotoUrl || null,
     late_status: isLate ? (lateReason ? 'PENDING_REVIEW' : null) : null,
@@ -4583,7 +4485,6 @@ router.get('/shifts', async (req, res) => {
   const rows = db.prepare(query).all(...params);
 
   const localProfiles = getSetting('staff_profiles') || {};
-  const localMoods = getSetting('staff_moods') || {};
 
   const curMonthKey = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Makassar' }).format(new Date()).slice(0, 7);
   let monthRows = [];
@@ -4611,8 +4512,6 @@ router.get('/shifts', async (req, res) => {
     try {
       if (typeof r.notes === 'string' && r.notes.startsWith('{')) parsedNotes = JSON.parse(r.notes);
     } catch {}
-    const moodEntry = localMoods?.[r.staff_id] || null;
-    const resolvedMood = parsedNotes.mood_emoji || (moodEntry && moodEntry.date_ymd === r.date ? moodEntry.emoji : null) || null;
     const profEntry = localProfiles?.[r.staff_id] || null;
     return {
       ...r,
@@ -4621,7 +4520,6 @@ router.get('/shifts', async (req, res) => {
       monthly_leave_days: 0,
       monthly_leave_count: 0,
       flags: JSON.parse(r.flags || '[]'),
-      mood_emoji: resolvedMood,
       staff_profile_photo_url: profEntry?.photo_url || null,
       face_recog_status: parsedNotes.face_recog_status || null,
       face_recog_similarity: parsedNotes.face_recog_similarity != null ? Number(parsedNotes.face_recog_similarity) : null,
@@ -4918,13 +4816,6 @@ router.post('/admin/wipe-leaderboard', async (req, res) => {
         } catch (sqliteErr) {
           console.warn('SQLite shifts wipe note:', sqliteErr.message);
         }
-      }
-
-      // Clear daily staff moods only. Leave requests & points are strictly preserved!
-      try {
-        setSetting('staff_moods', {});
-      } catch (sqliteErr) {
-        console.warn('SQLite moods wipe note:', sqliteErr.message);
       }
 
       // 2. Wipe Supabase Cloud tables
@@ -8147,19 +8038,8 @@ router.get('/staff/:id/public-profile', async (req, res) => {
     }
     const bio = biosMap[staffUuid] || biosMap[staffId] || (staff.name ? biosMap[String(staff.name).toLowerCase()] : null) || staff.bio || '';
 
-    // 5. Resolve Mood Today
+    // 5. Resolve Streak (Instant memory/SQLite lookup)
     const currentOpDate = getOperationalDateYMD();
-    let moodsMap = {};
-    if (isSupabaseConfigured) {
-      try { moodsMap = await cloudDb.getStaffMoodsMap(); } catch {}
-    }
-    if (!moodsMap || Object.keys(moodsMap).length === 0) {
-      moodsMap = getSetting('staff_moods') || {};
-    }
-    const moodEntry = moodsMap[staffUuid] || moodsMap[staffId] || (staff.name ? moodsMap[String(staff.name).toLowerCase()] : null);
-    const moodEmoji = moodEntry && moodEntry.date_ymd === currentOpDate ? moodEntry.emoji : null;
-
-    // 6. Resolve Streak (Instant memory/SQLite lookup)
     let streak = 0;
     if (isVip) {
       streak = 888;
@@ -8281,7 +8161,6 @@ router.get('/staff/:id/public-profile', async (req, res) => {
       department: staff.department,
       profile_photo_url: profilePhotoUrl,
       bio,
-      mood_emoji: moodEmoji,
       theme_id: themeId,
       is_vip: isVip,
       streak,
@@ -11068,17 +10947,15 @@ router.get('/moments', async (req, res) => {
     const offset = Math.max(0, parseInt(req.query.offset || '0', 10) || 0);
     const limit = Math.min(20, Math.max(1, parseInt(req.query.limit || '10', 10) || 10));
 
-    const [{ active: allPosts }, { active: activeStories }, allStaff, cProfiles, cMoods, cKudos] = await Promise.all([
+    const [{ active: allPosts }, { active: activeStories }, allStaff, cProfiles, cKudos] = await Promise.all([
       pruneExpiredMoments(),
       pruneExpiredStories(),
       loadAllActiveStaffBasic().catch(() => []),
       isSupabaseConfigured ? cloudDb.getSetting('staff_profiles').catch(() => ({})) : Promise.resolve({}),
-      isSupabaseConfigured ? cloudDb.getSetting('staff_moods').catch(() => ({})) : Promise.resolve({}),
       isSupabaseConfigured ? cloudDb.getSetting('staff_kudos_logs').catch(() => []) : Promise.resolve([])
     ]);
 
     const profilesMap = { ...(getSetting('staff_profiles') || {}), ...(cProfiles || {}) };
-    const moodsMap = { ...(getSetting('staff_moods') || {}), ...(cMoods || {}) };
     const kudosArr = Array.isArray(cKudos) && cKudos.length > 0 ? cKudos : (getSetting('staff_kudos_logs') || []);
 
     const kudosCountByStaff = new Map();
@@ -11091,11 +10968,9 @@ router.get('/moments', async (req, res) => {
     const stories = (allStaff || []).map((st) => {
       const keys = [st.uuid, st.id, st.legacy_code].filter(Boolean).map(String);
       let prof = null;
-      let mood = null;
       let kCount = 0;
       for (const k of keys) {
         if (!prof && profilesMap?.[k]) prof = profilesMap[k];
-        if (!mood && moodsMap?.[k]) mood = moodsMap[k];
         kCount = Math.max(kCount, kudosCountByStaff.get(k) || 0);
       }
       const streak = staffStreaksCache.get(st.uuid) || staffStreaksCache.get(st.id) || 0;
@@ -11107,7 +10982,6 @@ router.get('/moments', async (req, res) => {
         venue: st.venue,
         division: st.division,
         profile_photo_url: prof?.photo_url || prof?.photoUrl || st.profile_photo_url || null,
-        mood_emoji: mood?.emoji || st.mood_emoji || null,
         streak,
         kudos_count: kCount
       };
@@ -11229,7 +11103,7 @@ router.get('/moments', async (req, res) => {
       posts: paged,
       hasMore,
       total: sorted.length,
-      stories: stories.sort((a, b) => (b.mood_emoji ? 1 : 0) - (a.mood_emoji ? 1 : 0) || b.streak - a.streak),
+      stories: stories.sort((a, b) => b.streak - a.streak),
       storyGroups,
       topMoments,
       topKudos,

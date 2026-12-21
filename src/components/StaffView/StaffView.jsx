@@ -571,6 +571,9 @@ export default function StaffView({
                 setKudosModalOpen(true);
               }}
               onOpenSuggestionModal={() => setSuggestionModalOpen(true)}
+              onProfilePhotoUpdated={(url) =>
+                setLoggedInStaff((prev) => (prev ? { ...prev, profile_photo_url: url } : prev))
+              }
             />
           ) : (
             <KioskPortalScreen
@@ -617,9 +620,6 @@ export default function StaffView({
           }}
           onProfilePhotoUpdated={(url) =>
             setLoggedInStaff((prev) => (prev ? { ...prev, profile_photo_url: url } : prev))
-          }
-          onMoodUpdated={(emoji) =>
-            setLoggedInStaff((prev) => (prev ? { ...prev, mood_emoji: emoji } : prev))
           }
           onOpenStaffReportModal={() => setStaffReportModalOpen(true)}
           onOpenStaffQuizModal={() => setStaffQuizModalOpen(true)}

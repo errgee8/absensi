@@ -810,7 +810,7 @@ export async function getPointDeletionLogs(params = {}) {
   return data;
 }
 
-// Custom Staff Profile Photo (Gallery photo only) & Daily Emoji Mood
+// Custom Staff Profile Photo
 export async function registerStaffBiometrics(staffId, { photoBase64, livenessVerified = true }) {
   const res = await fetchWithTimeout(`${API_BASE}/staff/${encodeURIComponent(staffId)}/biometrics`, {
     method: 'POST',
@@ -830,17 +830,6 @@ export async function updateStaffProfilePhoto(staffId, photoBase64) {
   });
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || 'Gagal menyimpan foto profil');
-  return data;
-}
-
-export async function updateStaffMood(staffId, emoji) {
-  const res = await fetchWithTimeout(`${API_BASE}/staff/${encodeURIComponent(staffId)}/mood`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ emoji })
-  });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error || 'Gagal menyimpan mood hari ini');
   return data;
 }
 

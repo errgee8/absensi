@@ -407,12 +407,11 @@ export default function TeamMomentsView({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* MAIN FEED COLUMN */}
         <div className="lg:col-span-8 space-y-4">
-          {/* 1. Stories (24h) & Mood Hari Ini Strip */}
           <div className="bg-white border border-[#E7E5DE] rounded-2xl p-3.5 shadow-[0_1px_2px_rgba(20,20,19,0.04)]">
             <div className="flex items-center justify-between mb-2.5 px-1">
               <span className="text-[11px] font-semibold uppercase tracking-wider text-[#71716A] flex items-center gap-1.5">
                 <Sparkles className="w-3.5 h-3.5 text-amber-600" />
-                <span>Story 24 Jam &amp; Mood Tim</span>
+                <span>Story 24 Jam</span>
               </span>
               <button
                 type="button"
@@ -511,11 +510,6 @@ export default function TeamMomentsView({
                           <span className="text-xs font-bold text-[#52524B]">{getInitials(st.name)}</span>
                         )}
                       </div>
-                      {st.mood_emoji && (
-                        <span className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-white border border-[#E7E5DE] shadow-xs flex items-center justify-center text-[11px]">
-                          {st.mood_emoji}
-                        </span>
-                      )}
                     </div>
                     <span className="text-[10.5px] font-medium text-[#71716A] group-hover:text-[#18181B] truncate w-full text-center">
                       {st.name}

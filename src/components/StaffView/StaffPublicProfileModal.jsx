@@ -168,15 +168,6 @@ export default function StaffPublicProfileModal({
                     <span>{visitedTheme.shortName || visitedTheme.name}</span>
                   </span>
                 </div>
-
-                {/* Mood Hari Ini (Jika Diset) */}
-                {profile.mood_emoji && (
-                  <div className="mt-2 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-slate-900/90 border border-white/10 text-xs shadow-xs">
-                    <Smile className="w-3 h-3 text-amber-400" />
-                    <span className="text-[10px] text-slate-400 font-bold">Mood Hari Ini:</span>
-                    <span className="text-sm leading-none">{profile.mood_emoji}</span>
-                  </div>
-                )}
               </div>
             </div>
 

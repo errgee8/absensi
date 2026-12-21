@@ -44,8 +44,6 @@ import {
   computeCheckoutLockState
 } from '../../utils/time';
 import {
-  updateStaffProfilePhoto,
-  updateStaffMood,
   saveStaffThemeRemote,
   getMyRoster,
   getStaffBiodata,
@@ -56,10 +54,9 @@ import StaffThemeModal, { getStaffTheme, saveStaffTheme } from './StaffThemeModa
 import StaffBioModal from './StaffBioModal';
 import StaffPublicProfileModal from './StaffPublicProfileModal';
 import StaffMampirModal from './StaffMampirModal';
+import ProfilePhotoLightboxModal from './ProfilePhotoLightboxModal';
 import StreakAvatar from '../Common/StreakAvatar';
 import { getStreakTier, isVipStaff } from '../../utils/streakFrames';
-
-const MOOD_EMOJIS = ['😊', '🔥', '😐', '😴', '😮‍💨', '😢', '😡', '💔'];
 
 function BreakAuthGeneratorCard({ staffId }) {
   const [info, setInfo] = useState(null);
@@ -170,15 +167,12 @@ export default function KioskPortalScreen({
   onOpenKudosModal,
   onOpenSuggestionModal,
   onProfilePhotoUpdated,
-  onMoodUpdated,
   onOpenStaffReportModal,
   onOpenStaffQuizModal,
   activeOvertime = null,
   onOpenOvertimeModal
 }) {
   const [now, setNow] = useState(() => getAppNow());
-  const [moodDropdownOpen, setMoodDropdownOpen] = useState(false);
-  const [savingMood, setSavingMood] = useState(false);
   const [permModalOpen, setPermModalOpen] = useState(false);
   const [showTour, setShowTour] = useState(false);
   const [liteMode, setLiteMode] = useState(() => isLiteModeEnabled());
@@ -323,26 +317,12 @@ export default function KioskPortalScreen({
     } catch {}
   }, []);
 
-  const moodContainerRef = useRef(null);
-
   useEffect(() => {
     const timer = setInterval(() => {
       setNow(getAppNow());
     }, 1000);
     return () => clearInterval(timer);
   }, []);
-
-  useEffect(() => {
-    const handleOutsideClick = (e) => {
-      if (moodContainerRef.current && !moodContainerRef.current.contains(e.target)) {
-        setMoodDropdownOpen(false);
-      }
-    };
-    if (moodDropdownOpen) {
-      document.addEventListener('mousedown', handleOutsideClick);
-    }
-    return () => document.removeEventListener('mousedown', handleOutsideClick);
-  }, [moodDropdownOpen]);
 
   useEffect(() => {
     if (!toastMessage) return undefined;
@@ -409,60 +389,9 @@ export default function KioskPortalScreen({
 
   const lateCount = staff?.monthlyStats?.lateCount ?? 0;
   const workDays = staff?.monthlyStats?.workDays ?? 0;
-  const currentMood = staff?.mood_emoji || null;
-
-  const handleSelectMood = async (emoji) => {
-    setMoodDropdownOpen(false);
-    if (!staff?.id || savingMood) return;
-    setSavingMood(true);
-    try {
-      await updateStaffMood(staff.id, emoji);
-      if (onMoodUpdated) onMoodUpdated(emoji);
-    } catch (err) {
-      setToastMessage(err?.message || 'Gagal menyimpan mood hari ini.');
-    } finally {
-      setSavingMood(false);
-    }
-  };
 
   const handleOpenPhotoModal = () => {
-    setPhotoPreview(staff?.profile_photo_url || null);
-    setPhotoError('');
     setPhotoModalOpen(true);
-  };
-
-  const handleGalleryFileChange = async (e) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-    setPhotoError('');
-    try {
-      const base64 = await cropImageToSquareBase64(file, 480);
-      setPhotoPreview(base64);
-    } catch (err) {
-      setPhotoError(err?.message || 'Gagal memproses foto dari galeri.');
-    }
-  };
-
-  const handleSaveProfilePhoto = async () => {
-    if (!photoPreview || !photoPreview.startsWith('data:image/')) {
-      setPhotoError('Silakan pilih foto wajah dari galeri terlebih dahulu.');
-      return;
-    }
-    setSavingPhoto(true);
-    setPhotoError('');
-    try {
-      const res = await updateStaffProfilePhoto(staff.id, photoPreview);
-      if (onProfilePhotoUpdated) {
-        onProfilePhotoUpdated(res.profile_photo_url || photoPreview);
-      }
-      setPhotoModalOpen(false);
-      setToastMessage('Foto profil berhasil diperbarui.');
-    } catch (err) {
-      setPhotoError(err?.message || 'Gagal menyimpan foto profil.');
-    } finally {
-      setSavingPhoto(false);
-    }
   };
 
   const handleKtpFileChange = (e) => {
@@ -892,41 +821,6 @@ export default function KioskPortalScreen({
                 <div className="text-[9.5px] text-[#71716A] truncate">Ganti Foto</div>
               </div>
             </button>
-          </div>
-
-          {/* Compact Mood Selector (Tema & Mampir removed for clean UI) */}
-          <div className="relative" ref={moodContainerRef}>
-            <button
-              type="button"
-              onClick={() => setMoodDropdownOpen((prev) => !prev)}
-              disabled={savingMood}
-              className="w-full py-1.5 px-3 rounded-xl border border-[#E7E5DE] bg-[#FAF9F6] hover:bg-white text-[#18181B] flex items-center justify-between transition cursor-pointer active:scale-95"
-            >
-              <span className="flex items-center gap-2">
-                <span className="text-sm leading-none">{currentMood || '😶'}</span>
-                <span className="text-[11px] font-semibold text-[#3F3F3A]">Mood Hari Ini</span>
-              </span>
-              <span className="text-[10.5px] text-[#71716A]">Ubah</span>
-            </button>
-
-            {moodDropdownOpen && (
-              <div className="absolute left-0 top-full mt-1.5 z-40 bg-white border border-[#E7E5DE] rounded-2xl p-2 shadow-xl grid grid-cols-4 gap-1.5 w-44">
-                {MOOD_EMOJIS.map((emoji) => (
-                  <button
-                    key={emoji}
-                    type="button"
-                    onClick={() => handleSelectMood(emoji)}
-                    className={`h-9 rounded-xl text-lg flex items-center justify-center transition cursor-pointer ${
-                      currentMood === emoji
-                        ? 'bg-[#F5F4F0] border border-[#18181B]/30 scale-105'
-                        : 'bg-[#FAF9F6] hover:bg-[#F5F4F0] border border-transparent'
-                    }`}
-                  >
-                    {emoji}
-                  </button>
-                ))}
-              </div>
-            )}
           </div>
 
           {/* 3 Metric Pills */}
@@ -1660,84 +1554,15 @@ export default function KioskPortalScreen({
         </div>
       )}
 
-      {/* REAL PHOTO PROFILE MODAL (Gallery Upload Only, NO Emoji Presets) */}
-      {photoModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-[#191d26] border border-white/15 rounded-3xl w-full max-w-sm p-5 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="text-base font-extrabold text-white">Ganti Foto Profil</h3>
-              <button
-                type="button"
-                onClick={() => setPhotoModalOpen(false)}
-                className="text-slate-400 hover:text-white cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="flex flex-col items-center gap-3">
-              <div className="w-28 h-28 rounded-3xl bg-[#131720] border-2 border-dashed border-white/20 overflow-hidden flex items-center justify-center">
-                {photoPreview ? (
-                  <img
-                    src={photoPreview}
-                    alt="Preview Foto Profil"
-                    className="w-full h-full object-cover"
-                  />
-                ) : (
-                  <span className="text-2xl font-black text-slate-400">
-                    {getInitials(staff?.name)}
-                  </span>
-                )}
-              </div>
-
-              <div className="w-full bg-amber-500/10 border border-amber-400/35 rounded-2xl p-3 text-center">
-                <p className="text-xs font-bold text-amber-200 leading-relaxed">
-                  pastikan memakai foto asli, bukan gambar, dan bukan object lain
-                </p>
-              </div>
-
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/*"
-                onChange={handleGalleryFileChange}
-                className="hidden"
-              />
-
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="w-full py-2.5 px-4 rounded-2xl bg-[#232938] hover:bg-[#2c3345] border border-white/15 text-slate-100 text-xs font-bold flex items-center justify-center gap-2 transition cursor-pointer"
-              >
-                <Upload className="w-4 h-4 text-indigo-400" />
-                <span>Pilih Foto Wajah dari Galeri</span>
-              </button>
-
-              {photoError && (
-                <p className="text-xs text-rose-400 font-semibold text-center">{photoError}</p>
-              )}
-            </div>
-
-            <div className="flex gap-2 pt-1">
-              <button
-                type="button"
-                onClick={() => setPhotoModalOpen(false)}
-                className="flex-1 py-2.5 rounded-xl bg-[#232938] text-slate-300 text-xs font-bold cursor-pointer"
-              >
-                Batal
-              </button>
-              <button
-                type="button"
-                onClick={handleSaveProfilePhoto}
-                disabled={savingPhoto || !photoPreview || !photoPreview.startsWith('data:image/')}
-                className="flex-1 py-2.5 rounded-xl bg-indigo-500 hover:bg-indigo-400 disabled:opacity-45 text-white text-xs font-extrabold transition cursor-pointer"
-              >
-                {savingPhoto ? 'Menyimpan...' : 'Simpan Foto'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <ProfilePhotoLightboxModal
+        isOpen={photoModalOpen}
+        onClose={() => setPhotoModalOpen(false)}
+        staff={staff}
+        onProfilePhotoUpdated={(url) => {
+          if (onProfilePhotoUpdated) onProfilePhotoUpdated(url);
+          setToastMessage('Foto profil berhasil diperbarui.');
+        }}
+      />
 
       {/* STAFF BIODATA / DATA DIRI MODAL */}
       {biodataModalOpen && (

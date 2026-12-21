@@ -496,7 +496,7 @@ export const cloudDb = {
   },
 
   // 3. Record Check-In in attendance_logs
-  async recordCheckin({ staffId, checkinTime: providedCheckinTime, userLat, userLng, accuracy, distance, photoUrl, clientIp, wifiPass, flags, scheduledStart, scheduledEnd, shiftNumber, shiftName, lateReason, latePhotoUrl, moodEmoji, faceRecogStatus, faceRecogSimilarity, faceRecogDistance }) {
+  async recordCheckin({ staffId, checkinTime: providedCheckinTime, userLat, userLng, accuracy, distance, photoUrl, clientIp, wifiPass, flags, scheduledStart, scheduledEnd, shiftNumber, shiftName, lateReason, latePhotoUrl, faceRecogStatus, faceRecogSimilarity, faceRecogDistance }) {
     if (!supabase) return null;
     const staff = await findStaffInSupabase(staffId);
     if (!staff) throw new Error('Staff record not found: ' + staffId);
@@ -509,7 +509,6 @@ export const cloudDb = {
       scheduled_end: scheduledEnd || staff.shift_end || '22:00',
       shift_number: shiftNumber != null ? Number(shiftNumber) : null,
       shift_name: shiftName || null,
-      mood_emoji: moodEmoji || null,
       late_reason: lateReason || null,
       late_photo_url: latePhotoUrl || null,
       late_status: isLate ? (lateReason ? 'PENDING_REVIEW' : null) : null,
@@ -885,7 +884,6 @@ export const cloudDb = {
     const [
       { data, error },
       profilesMap,
-      moodsMap,
       pointsList,
       monthLogsRes,
       allDayAdjustments,
@@ -893,7 +891,6 @@ export const cloudDb = {
     ] = await Promise.all([
       query,
       this.getStaffProfilesMap().catch(() => ({})),
-      this.getStaffMoodsMap().catch(() => ({})),
       this.getStaffPoints().catch(() => ([])),
       supabase
         .from('attendance_logs')
@@ -1000,11 +997,6 @@ export const cloudDb = {
       const staffCode = st.legacy_code || st.id || row.staff_id;
       const staffUuid = st.id || row.staff_id;
       const profileEntry = profilesMap?.[staffUuid] || profilesMap?.[staffCode] || null;
-      const moodEntry = moodsMap?.[staffUuid] || moodsMap?.[staffCode] || null;
-      const resolvedMoodEmoji =
-        parsedNotes.mood_emoji ||
-        (moodEntry && moodEntry.date_ymd === shiftDateYmd ? moodEntry.emoji : null) ||
-        null;
 
       const actualDays = monthlyStatsMap[staffUuid]?.dates?.size || monthlyStatsMap[staffCode]?.dates?.size || 0;
       const manualDays = dayAdjMap[staffUuid] || dayAdjMap[staffCode] || 0;
@@ -1021,7 +1013,6 @@ export const cloudDb = {
         staff_uuid: staffUuid,
         staff_name: st.name || 'Staff',
         staff_profile_photo_url: profileEntry?.photo_url || null,
-        mood_emoji: resolvedMoodEmoji,
         monthly_work_days: monthlyDays,
         monthly_late_count: monthlyLate,
         monthly_leave_days: monthlyLeaveDays,
@@ -1242,15 +1233,6 @@ export const cloudDb = {
         }
       } catch (err) {
         console.warn('Error wiping toilet inspections:', err.message);
-      }
-    }
-
-    // 3. Clear daily mood emojis only (Points and Leave Requests are safely PRESERVED per Master Reset specification)
-    if (scope === 'all' || scope === 'master_reset') {
-      try {
-        await this.saveSetting('staff_moods', {}, 'Daily Staff Mood Emojis');
-      } catch (err) {
-        console.warn('Failed to wipe staff_moods in Supabase:', err.message);
       }
     }
 
@@ -2117,7 +2099,7 @@ export const cloudDb = {
     return deletedItem || true;
   },
 
-  // 14. Custom Staff Profile Photos (Gallery photo only) & Daily Emoji Mood
+  // 14. Custom Staff Profile Photos
   async getStaffProfilesMap() {
     if (!supabase) return {};
     try {
@@ -2246,59 +2228,6 @@ export const cloudDb = {
     if (staffUuid) next[String(staffUuid)] = record;
     if (staffId) next[String(staffId)] = record;
     await this.saveSetting('staff_profiles', next, 'Custom Staff Profile Photos');
-    return record;
-  },
-
-  async getStaffMoodsMap() {
-    if (!supabase) return {};
-    try {
-      const val = await this.getSetting('staff_moods');
-      return val && typeof val === 'object' && !Array.isArray(val) ? val : {};
-    } catch {
-      return {};
-    }
-  },
-
-  async saveStaffMood({ staffId, staffUuid, emoji, dateYmd }) {
-    if (!supabase || !emoji) return null;
-    const current = await this.getStaffMoodsMap();
-    const now = new Date().toISOString();
-    const record = { emoji, date_ymd: dateYmd, updated_at: now };
-    const next = { ...current };
-    if (staffUuid) next[String(staffUuid)] = record;
-    if (staffId) next[String(staffId)] = record;
-    await this.saveSetting('staff_moods', next, 'Daily Staff Mood Emojis');
-
-    // Sync today's active shift notes if already checked in today
-    if (staffUuid && dateYmd) {
-      try {
-        const { data: openLog } = await supabase
-          .from('attendance_logs')
-          .select('id, notes')
-          .eq('staff_id', staffUuid)
-          .eq('shift_date', dateYmd)
-          .order('created_at', { ascending: false })
-          .limit(1)
-          .maybeSingle();
-
-        if (openLog) {
-          let parsedNotes = {};
-          try {
-            if (typeof openLog.notes === 'string' && openLog.notes.startsWith('{')) {
-              parsedNotes = JSON.parse(openLog.notes);
-            }
-          } catch {}
-          parsedNotes.mood_emoji = emoji;
-          await supabase
-            .from('attendance_logs')
-            .update({ notes: JSON.stringify(parsedNotes), updated_at: now })
-            .eq('id', openLog.id);
-        }
-      } catch (e) {
-        console.warn('Mood sync to attendance_logs note:', e.message);
-      }
-    }
-
     return record;
   },
 

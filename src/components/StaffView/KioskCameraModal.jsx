@@ -352,7 +352,6 @@ export default function KioskCameraModal({
         confirmedShift: confirmedShift || null,
         lateReason: isCheckinLate ? lateReason.trim() : null,
         latePhotoBase64: latePhotoRef,
-        moodEmoji: staff?.mood_emoji || null,
         breakAuthCode: requiresBreakAuth ? breakAuthCode.trim() : undefined
       };
 
