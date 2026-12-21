@@ -27,7 +27,8 @@ export default function StaffOnboardingTour({
   staff,
   isOpen,
   onFinish,
-  isLuckyCatServer = false
+  isLuckyCatServer = false,
+  onSwitchTab = null
 }) {
   const [stepIdx, setStepIdx] = useState(-1);
   const [rect, setRect] = useState(null);
@@ -37,31 +38,37 @@ export default function StaffOnboardingTour({
     const base = [
       {
         selector: '[data-tour="biodata"]',
+        tab: 'PROFILE',
         title: 'Wajib: Isi Data Diri',
         text: 'Sebelum mulai kerja, lengkapi data diri kamu dulu di sini (KTP, nomor rekening, dan kontak darurat).'
       },
       {
         selector: '[data-tour="absen"]',
+        tab: 'HOME',
         title: 'Absen Masuk & Pulang',
         text: 'Absen masuk & pulang di sini. Pastikan GPS aktif dan foto selfie jelas ya.'
       },
       {
         selector: '[data-tour="sop"]',
-        title: 'Wajib: SOP AND RULES',
+        tab: 'PROFILE',
+        title: 'Wajib: SOP & Rules',
         text: 'Baca SOP divisi & tata tertib kerja (HP, grooming, 3S, aksesoris, sanksi) di sini supaya tidak salah langkah.'
       },
       {
         selector: '[data-tour="shift-details"]',
-        title: 'Shift Details',
-        text: 'Cek shift, lantai, piket, sampai jadwal 1 minggu ke depan cukup dari sini.'
+        tab: 'HOME',
+        title: 'Jadwal & Shift Details',
+        text: 'Klik kotak jadwal ini untuk cek shift, lantai, piket, sampai jadwal 1 minggu ke depan.'
       },
       {
         selector: '[data-tour="leave"]',
+        tab: 'ACTIVITY',
         title: 'Pengajuan Izin',
         text: 'Kalau berhalangan hadir, sakit, cuti, atau perlu pulang awal, ajukan langsung lewat sini.'
       },
       {
         selector: '[data-tour="overtime"]',
+        tab: 'ACTIVITY',
         title: 'Pengajuan Lembur',
         text: 'Ada jam kerja tambahan? Ajukan & catat absen lembur kamu di menu ini.'
       }
@@ -69,6 +76,7 @@ export default function StaffOnboardingTour({
     if (isLuckyCatServer) {
       base.push({
         selector: '[data-tour="floor-plan"]',
+        tab: 'HOME',
         title: staff?.is_captain ? 'Atur Station & Denah' : 'Denah & Station',
         text: staff?.is_captain
           ? 'Atur pembagian station & meja tim Server di sini, lalu ajukan ke Management.'
@@ -78,23 +86,27 @@ export default function StaffOnboardingTour({
     if (staff?.is_captain) {
       base.push({
         selector: '[data-tour="roster"]',
-        title: 'Roster Divisi',
+        tab: 'HOME',
+        title: 'Roster & Tukar Shift',
         text: 'Susun jadwal mingguan tim dan langsung pilih station tiap Server dari sini.'
       });
     }
     base.push(
       {
         selector: '[data-tour="toilet-qr"]',
+        tab: 'HOME',
         title: 'QR Checklist',
         text: 'Habis cek atau bersihin area, langsung scan QR lewat sini buat laporan.'
       },
       {
         selector: '[data-tour="lapor-integritas"]',
-        title: 'Lapor Integritas (Rahasia & +Poin)',
+        tab: 'HOME',
+        title: 'Lapor! (Rahasia & +Poin)',
         text: 'Lihat titip absen, pelanggaran SOP, atau kecurangan? Laporkan secara rahasia di sini — identitas terlindungi dan laporan valid berhadiah +Poin!'
       },
       {
         selector: '[data-tour="points"]',
+        tab: 'ACTIVITY',
         title: 'Poin & Performa',
         text: 'Pantau poin plus/minus dan disiplin kamu di sini. Jangan sampai kena minus!'
       }
@@ -104,8 +116,9 @@ export default function StaffOnboardingTour({
 
   const activeSteps = useMemo(() => {
     if (!isOpen || typeof document === 'undefined') return [];
+    if (onSwitchTab) return candidateSteps;
     return candidateSteps.filter((st) => Boolean(document.querySelector(st.selector)));
-  }, [isOpen, candidateSteps]);
+  }, [isOpen, candidateSteps, onSwitchTab]);
 
   const currentStep = stepIdx >= 0 ? (activeSteps[stepIdx] || null) : null;
 
@@ -143,21 +156,27 @@ export default function StaffOnboardingTour({
 
   useEffect(() => {
     if (!isOpen || !currentStep) return;
-    const el = document.querySelector(currentStep.selector);
-    if (!el) return;
-    try {
-      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    } catch {}
-    const t = setTimeout(measureCurrent, 280);
+    if (onSwitchTab && currentStep.tab) {
+      onSwitchTab(currentStep.tab);
+    }
+    const focusTimer = setTimeout(() => {
+      const el = document.querySelector(currentStep.selector);
+      if (!el) return;
+      try {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      } catch {}
+    }, 100);
+    const t = setTimeout(measureCurrent, 360);
     const onResizeOrScroll = () => measureCurrent();
     window.addEventListener('resize', onResizeOrScroll);
     window.addEventListener('scroll', onResizeOrScroll, true);
     return () => {
+      clearTimeout(focusTimer);
       clearTimeout(t);
       window.removeEventListener('resize', onResizeOrScroll);
       window.removeEventListener('scroll', onResizeOrScroll, true);
     };
-  }, [isOpen, currentStep, measureCurrent]);
+  }, [isOpen, currentStep, measureCurrent, onSwitchTab]);
 
   if (!isOpen) return null;
 

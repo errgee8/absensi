@@ -109,7 +109,9 @@ export default function KioskPortalFigmaV2({
     nomor_rekening: '',
     nama_bank: '',
     tanggal_bergabung: '',
-    outlet: staff?.venue || 'LuckyCat'
+    outlet: staff?.venue || 'LuckyCat',
+    foto_ktp_url: '',
+    foto_ktp_base64: ''
   });
   const [savingBiodata, setSavingBiodata] = useState(false);
   const [biodataError, setBiodataError] = useState('');
@@ -187,9 +189,34 @@ export default function KioskPortalFigmaV2({
       nomor_rekening: biodata?.nomor_rekening || '',
       nama_bank: biodata?.nama_bank || '',
       tanggal_bergabung: biodata?.tanggal_bergabung || '',
-      outlet: biodata?.outlet || staff?.venue || 'LuckyCat'
+      outlet: biodata?.outlet || staff?.venue || 'LuckyCat',
+      foto_ktp_url: biodata?.foto_ktp_url || '',
+      foto_ktp_base64: ''
     });
     setBiodataEditOpen(true);
+  };
+
+  const handleKtpFileChange = (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const maxW = 1000;
+        const scale = img.width > maxW ? maxW / img.width : 1;
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        const compressed = canvas.toDataURL('image/jpeg', 0.82);
+        setBiodataForm((prev) => ({ ...prev, foto_ktp_base64: compressed, foto_ktp_url: compressed }));
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
   };
 
   const handleSaveBiodata = async (e) => {
@@ -200,7 +227,7 @@ export default function KioskPortalFigmaV2({
     try {
       const payload = {
         ...biodataForm,
-        foto_ktp_url: biodata?.foto_ktp_url || ''
+        foto_ktp_url: biodataForm.foto_ktp_base64 || biodataForm.foto_ktp_url || biodata?.foto_ktp_url || ''
       };
       const res = await saveStaffBiodata(staff.id, payload);
       setBiodata(res?.biodata || { ...biodata, ...payload });
@@ -934,7 +961,7 @@ export default function KioskPortalFigmaV2({
               <div className="bg-[#1E1E1E] rounded-[16px] p-4 space-y-3">
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] font-semibold uppercase tracking-[0.6px] text-[#D4AF37]">Detail Data Diri</span>
-                  {biodata?.no_ktp && biodata?.nomor_rekening ? (
+                  {biodata?.no_ktp && biodata?.nama_lengkap && biodata?.nomor_rekening && biodata?.foto_ktp_url ? (
                     <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">Lengkap</span>
                   ) : (
                     <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#30291A] text-[#D4AF37] border border-[#D4AF37]/30">Belum Lengkap</span>
@@ -1057,6 +1084,7 @@ export default function KioskPortalFigmaV2({
         staff={staff}
         isOpen={showTour}
         isLuckyCatServer={isLuckyCatServer(staff?.venue, staff?.division)}
+        onSwitchTab={(tab) => setActiveTab(tab)}
         onFinish={() => setShowTour(false)}
       />
 
@@ -1181,6 +1209,19 @@ export default function KioskPortalFigmaV2({
                     <option value="JP Karaoke">JP Karaoke</option>
                   </select>
                 </div>
+              </div>
+              <div className="pt-1">
+                <label className="block text-[11px] text-[#A9A7A0] mb-1.5">Foto KTP (Opsional Update)</label>
+                <label className="w-full py-2.5 px-3 rounded-[10px] bg-[#171717] hover:bg-[#242424] border border-dashed border-[#D4AF37]/45 text-[#D4AF37] text-[12px] font-semibold flex items-center justify-center gap-2 cursor-pointer transition">
+                  <Camera className="w-4 h-4" />
+                  <span>{biodataForm.foto_ktp_base64 ? 'Foto KTP Baru Siap Disimpan' : biodataForm.foto_ktp_url ? 'Ganti Foto KTP (Sudah Ada)' : 'Upload / Foto KTP'}</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handleKtpFileChange}
+                    className="hidden"
+                  />
+                </label>
               </div>
               {biodataError && <p className="text-xs text-rose-400 font-medium text-center">{biodataError}</p>}
             </div>
