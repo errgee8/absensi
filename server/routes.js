@@ -10495,6 +10495,25 @@ router.post('/roster/swaps', async (req, res) => {
     if (!body.requesterId || !body.date || !String(body.reason || '').trim()) {
       return res.status(400).json({ error: 'Staff, tanggal, dan alasan tukar shift wajib diisi.' });
     }
+    const swapDateStr = String(body.date).slice(0, 10);
+    const todayWita = getWitaDateYMD(new Date());
+    if (swapDateStr <= todayWita) {
+      return res.status(400).json({ error: 'Tukar shift tidak boleh dilakukan di hari yang sama atau tanggal yang sudah lewat.' });
+    }
+    const nowMs = Date.now();
+    const candidateTimes = [body.fromStartTime, body.toStartTime]
+      .filter((t) => typeof t === 'string' && /^\d{1,2}:\d{2}/.test(t.trim()))
+      .map((t) => {
+        const [hh, mm] = t.trim().slice(0, 5).split(':').map(Number);
+        return new Date(`${swapDateStr}T${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}:00+08:00`).getTime();
+      })
+      .filter((ms) => Number.isFinite(ms));
+    const earliestShiftMs = candidateTimes.length > 0
+      ? Math.min(...candidateTimes)
+      : new Date(`${swapDateStr}T09:00:00+08:00`).getTime();
+    if (earliestShiftMs - nowMs < 12 * 3600 * 1000) {
+      return res.status(400).json({ error: 'Pengajuan tukar shift wajib dilakukan minimal 12 jam sebelum jam shift dimulai.' });
+    }
     const created = await createSwapRequest(body);
     if (created.targetStaffId) {
       await sendPushNotification({

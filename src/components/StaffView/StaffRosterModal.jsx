@@ -512,6 +512,26 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
       createdBy: staff.name
     };
 
+    const todayWita = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Makassar' }).format(new Date());
+    if (String(swapTargetDate).slice(0, 10) <= todayWita) {
+      showToast('Tukar shift tidak boleh dilakukan di hari yang sama atau tanggal yang sudah lewat.', 'error');
+      return;
+    }
+    const candidateTimes = [fromIsOff ? null : cur?.startTime, peerIsOff ? null : peerEntry?.startTime]
+      .filter((t) => typeof t === 'string' && /^\d{1,2}:\d{2}/.test(t.trim()))
+      .map((t) => {
+        const [hh, mm] = t.trim().slice(0, 5).split(':').map(Number);
+        return new Date(`${String(swapTargetDate).slice(0, 10)}T${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}:00+08:00`).getTime();
+      })
+      .filter((ms) => Number.isFinite(ms));
+    const earliestShiftMs = candidateTimes.length > 0
+      ? Math.min(...candidateTimes)
+      : new Date(`${String(swapTargetDate).slice(0, 10)}T09:00:00+08:00`).getTime();
+    if (earliestShiftMs - Date.now() < 12 * 3600 * 1000) {
+      showToast('Pengajuan tukar shift wajib dilakukan minimal 12 jam sebelum jam shift dimulai.', 'error');
+      return;
+    }
+
     setSwapSubmitting(true);
     try {
       await createRosterSwap(payload);

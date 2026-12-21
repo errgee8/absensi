@@ -66,6 +66,7 @@ const UNIVERSAL_RULES = [
       'Hadir selambat-lambatnya 30 menit sebelum jam shift dimulai untuk persiapan area kerja.',
       'Toleransi keterlambatan/pulang awal di aplikasi: 10 menit. Keterlambatan/ketidakhadiran tak terencana wajib lapor atasan minimal 60 menit sebelum shift.',
       'Pengajuan cuti tahunan / keperluan pribadi wajib minimal 14 hari kerja sebelumnya melalui aplikasi.',
+      'Tukar shift tidak boleh di hari yang sama dan wajib diajukan minimal 12 jam sebelum jam shift dimulai.',
       'Dilarang menitipkan absensi atau memalsukan data kehadiran (pelanggaran berat: -50 Point).',
       'Karyawan yang sedang Day-Off (libur) dilarang keras memasuki area khusus staf (STAFF ONLY AREA/ROOM/BUILDING).',
       'Jaga kerahasiaan kata sandi, data perusahaan, dan data pelanggan. Dilarang menyambungkan USB/penyimpanan eksternal tanpa izin.'
