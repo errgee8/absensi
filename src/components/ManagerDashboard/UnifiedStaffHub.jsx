@@ -695,6 +695,7 @@ export default function UnifiedStaffHub({
                     {[
                       ['Nama Lengkap (KTP)', drawerStaff.bio?.nama_lengkap],
                       ['No. KTP / NIK', drawerStaff.bio?.no_ktp],
+                      ['No. WhatsApp Pribadi', drawerStaff.bio?.no_whatsapp],
                       ['No. Telp / Kontak Darurat', drawerStaff.bio?.telp_darurat || drawerStaff.bio?.kontak_darurat || drawerStaff.bio?.no_hp || drawerStaff.bio?.phone],
                       ['Bank & No. Rekening', drawerStaff.bio?.nomor_rekening ? `${drawerStaff.bio?.nama_bank || ''} ${drawerStaff.bio.nomor_rekening}${drawerStaff.bio?.nama_rekening ? ` a/n ${drawerStaff.bio.nama_rekening}` : ''}`.trim() : ''],
                       ['Alamat Saat Ini', drawerStaff.bio?.alamat_sekarang || drawerStaff.bio?.alamat],

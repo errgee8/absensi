@@ -104,6 +104,7 @@ export default function KioskPortalFigmaV2({
     no_ktp: '',
     nama_lengkap: '',
     alamat_sekarang: '',
+    no_whatsapp: '',
     telp_darurat: '',
     nama_rekening: '',
     nomor_rekening: '',
@@ -166,6 +167,7 @@ export default function KioskPortalFigmaV2({
             no_ktp: b.no_ktp || '',
             nama_lengkap: b.nama_lengkap || staff.name || '',
             alamat_sekarang: b.alamat_sekarang || '',
+            no_whatsapp: b.no_whatsapp || '',
             telp_darurat: b.telp_darurat || '',
             nama_rekening: b.nama_rekening || '',
             nomor_rekening: b.nomor_rekening || '',
@@ -184,6 +186,7 @@ export default function KioskPortalFigmaV2({
       no_ktp: biodata?.no_ktp || '',
       nama_lengkap: biodata?.nama_lengkap || staff?.name || '',
       alamat_sekarang: biodata?.alamat_sekarang || '',
+      no_whatsapp: biodata?.no_whatsapp || '',
       telp_darurat: biodata?.telp_darurat || '',
       nama_rekening: biodata?.nama_rekening || '',
       nomor_rekening: biodata?.nomor_rekening || '',
@@ -977,7 +980,11 @@ export default function KioskPortalFigmaV2({
                     <span className="text-[#F6F5F2] font-mono text-right truncate">{biodata?.no_ktp || '—'}</span>
                   </div>
                   <div className="py-2 flex items-center justify-between gap-3">
-                    <span className="text-[#8E8C84] shrink-0">No. Telp / Darurat</span>
+                    <span className="text-[#8E8C84] shrink-0">No. WhatsApp</span>
+                    <span className="text-[#F6F5F2] font-mono text-right truncate">{biodata?.no_whatsapp || '—'}</span>
+                  </div>
+                  <div className="py-2 flex items-center justify-between gap-3">
+                    <span className="text-[#8E8C84] shrink-0">No. Telp Darurat</span>
                     <span className="text-[#F6F5F2] font-mono text-right truncate">{biodata?.telp_darurat || '—'}</span>
                   </div>
                   <div className="py-2 flex items-start justify-between gap-3">
@@ -1135,15 +1142,27 @@ export default function KioskPortalFigmaV2({
                   className="w-full px-3 py-2 rounded-[10px] bg-[#171717] border border-[#333333] text-[#F6F5F2] font-mono"
                 />
               </div>
-              <div>
-                <label className="block text-[11px] text-[#A9A7A0] mb-1">No. Telp / Darurat (WA)</label>
-                <input
-                  type="tel"
-                  required
-                  value={biodataForm.telp_darurat}
-                  onChange={(e) => setBiodataForm((p) => ({ ...p, telp_darurat: e.target.value }))}
-                  className="w-full px-3 py-2 rounded-[10px] bg-[#171717] border border-[#333333] text-[#F6F5F2] font-mono"
-                />
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block text-[11px] text-[#A9A7A0] mb-1">No. WhatsApp Pribadi</label>
+                  <input
+                    type="tel"
+                    placeholder="08xxxxxxxxxx"
+                    value={biodataForm.no_whatsapp}
+                    onChange={(e) => setBiodataForm((p) => ({ ...p, no_whatsapp: e.target.value }))}
+                    className="w-full px-3 py-2 rounded-[10px] bg-[#171717] border border-[#333333] text-[#F6F5F2] font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] text-[#A9A7A0] mb-1">No. Telp Darurat</label>
+                  <input
+                    type="tel"
+                    required
+                    value={biodataForm.telp_darurat}
+                    onChange={(e) => setBiodataForm((p) => ({ ...p, telp_darurat: e.target.value }))}
+                    className="w-full px-3 py-2 rounded-[10px] bg-[#171717] border border-[#333333] text-[#F6F5F2] font-mono"
+                  />
+                </div>
               </div>
               <div>
                 <label className="block text-[11px] text-[#A9A7A0] mb-1">Alamat Domisili</label>

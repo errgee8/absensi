@@ -210,6 +210,7 @@ export default function KioskPortalScreen({
     no_ktp: '',
     nama_lengkap: '',
     alamat_sekarang: '',
+    no_whatsapp: '',
     telp_darurat: '',
     nama_rekening: '',
     nomor_rekening: '',
@@ -1618,6 +1619,19 @@ export default function KioskPortalScreen({
                   value={biodataForm.alamat_sekarang}
                   onChange={(e) => setBiodataForm((p) => ({ ...p, alamat_sekarang: e.target.value }))}
                   placeholder="Alamat tempat tinggal saat ini..."
+                  className="w-full bg-[#11151d] border border-slate-700 rounded-xl px-3 py-2 text-white font-semibold"
+                />
+              </div>
+
+              <div>
+                <label className="text-[10px] font-black uppercase text-slate-400 block mb-1">
+                  No. WhatsApp Pribadi
+                </label>
+                <input
+                  type="tel"
+                  value={biodataForm.no_whatsapp || ''}
+                  onChange={(e) => setBiodataForm((p) => ({ ...p, no_whatsapp: e.target.value }))}
+                  placeholder="Contoh: 081234567890"
                   className="w-full bg-[#11151d] border border-slate-700 rounded-xl px-3 py-2 text-white font-semibold"
                 />
               </div>
