@@ -370,3 +370,56 @@ body.figma-dark-portal #root > div > div.no-print,
 body.figma-dark-portal #root > div > footer {
   display: none !important;
 }
+
+body.figma-dark-portal .fixed.inset-0 > div {
+  background-color: #1E1E1E !important;
+  color: #F6F5F2 !important;
+  border-color: #292929 !important;
+}
+body.figma-dark-portal .fixed.inset-0 :is(.bg-white, .bg-\[\#FAF9F6\], .bg-\[\#F5F4F0\], .bg-\[\#F4F3EE\], .bg-\[\#F3F2ED\], .bg-\[\#EAE8E1\], .bg-slate-50, .bg-slate-100) {
+  background-color: #252525 !important;
+  color: #F6F5F2 !important;
+  border-color: #2F2F2F !important;
+}
+body.figma-dark-portal .fixed.inset-0 :is(.bg-amber-50, .bg-amber-100, .bg-amber-50\/60) {
+  background-color: #30291A !important;
+  color: #D4AF37 !important;
+  border-color: rgba(212, 175, 55, 0.35) !important;
+}
+body.figma-dark-portal .fixed.inset-0 :is(.bg-emerald-50, .bg-emerald-100) {
+  background-color: rgba(16, 185, 129, 0.14) !important;
+  color: #6EE7B7 !important;
+  border-color: rgba(16, 185, 129, 0.35) !important;
+}
+body.figma-dark-portal .fixed.inset-0 :is(.bg-rose-50, .bg-rose-100) {
+  background-color: rgba(244, 63, 94, 0.14) !important;
+  color: #FDA4AF !important;
+  border-color: rgba(244, 63, 94, 0.35) !important;
+}
+body.figma-dark-portal .fixed.inset-0 :is(.bg-sky-50, .bg-sky-100, .bg-blue-50, .bg-blue-100, .bg-violet-50, .bg-violet-100) {
+  background-color: #282828 !important;
+  color: #F6F5F2 !important;
+  border-color: #333333 !important;
+}
+body.figma-dark-portal .fixed.inset-0 :is(.text-\[\#18181B\], .text-\[\#3F3F3A\], .text-slate-900, .text-slate-950, .text-slate-800) {
+  color: #F6F5F2 !important;
+}
+body.figma-dark-portal .fixed.inset-0 :is(.text-\[\#52524B\], .text-\[\#71716A\], .text-\[\#6B6B64\], .text-slate-500, .text-slate-600, .text-slate-700) {
+  color: #A9A7A0 !important;
+}
+body.figma-dark-portal .fixed.inset-0 :is(.border-\[\#E7E5DE\], .border-\[\#EFECE4\], .border-\[\#DFDDD4\], .border-\[\#F0EFE9\], .border-slate-200, .border-slate-300, .divide-\[\#EFECE4\], .divide-\[\#F0EFE9\]) {
+  border-color: #292929 !important;
+}
+body.figma-dark-portal .fixed.inset-0 :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+  background-color: #171717 !important;
+  color: #F6F5F2 !important;
+  border-color: #333333 !important;
+}
+body.figma-dark-portal .fixed.inset-0 :is(.bg-\[\#18181B\], .bg-emerald-600, .bg-blue-600, .bg-amber-500) {
+  background-color: #D4AF37 !important;
+  color: #121212 !important;
+  border-color: #D4AF37 !important;
+}
+body.figma-dark-portal .fixed.inset-0 :is(.bg-\[\#18181B\], .bg-emerald-600, .bg-blue-600, .bg-amber-500) :is(span, svg) {
+  color: #121212 !important;
+}

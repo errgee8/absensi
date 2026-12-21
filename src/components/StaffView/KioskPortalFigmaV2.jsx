@@ -228,26 +228,35 @@ export default function KioskPortalFigmaV2({
 
   return (
     <div className="min-h-screen bg-[#121212] text-[#F6F5F2] pb-28">
-      <div className="max-w-md lg:max-w-[980px] mx-auto px-6 pt-0 pb-6">
-        <header className="min-h-[64px] border-b border-[#292929] flex items-center justify-between gap-3">
-          <div className="flex items-center gap-[10px]">
-            <div className="bg-[#30291A] p-[7px] rounded-[10px] flex items-center justify-center">
-              <Clock className="w-[20px] h-[20px] text-[#D4AF37]" />
+      <div className="max-w-md lg:max-w-[980px] mx-auto px-4 sm:px-6 pt-0 pb-6">
+        <header className="min-h-[60px] sm:min-h-[64px] border-b border-[#292929] flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="bg-[#30291A] p-[7px] rounded-[10px] flex items-center justify-center shrink-0">
+              <Clock className="w-[18px] h-[18px] sm:w-[20px] sm:h-[20px] text-[#D4AF37]" />
             </div>
-            <div>
-              <div className="text-[16px] font-semibold leading-[20px] tracking-[-0.35px] text-[#F6F5F2]">
+            <div className="min-w-0">
+              <div className="text-[15px] sm:text-[16px] font-semibold leading-[20px] tracking-[-0.35px] text-[#F6F5F2] truncate">
                 Staff Portal
               </div>
-              <div className="text-[10px] font-mono text-[#A9A7A0]">{formatWitaTimeOnly(now)}</div>
+              <div className="text-[10px] font-mono text-[#A9A7A0] truncate">{formatWitaTimeOnly(now)}</div>
             </div>
           </div>
-          <div className="flex items-center gap-2">
-            <span className="px-2 py-0.5 rounded bg-[#30291A] text-[#D4AF37] text-[9.5px] font-bold tracking-[1px]">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <span className="hidden sm:inline-block px-2 py-0.5 rounded bg-[#30291A] text-[#D4AF37] text-[9.5px] font-bold tracking-[0.8px]">
               PREVIEW
             </span>
-            <span className="text-[10px] font-semibold tracking-[1.4px] uppercase text-[#A9A7A0]">
+            <span className="hidden md:inline-block text-[10px] font-semibold tracking-[1.4px] uppercase text-[#A9A7A0]">
               {staff?.venue || 'LUCKYCAT'}
             </span>
+            <button
+              type="button"
+              onClick={onLogout}
+              title="Keluar dari akun"
+              className="px-2.5 py-1.5 rounded-[10px] bg-[#1E1E1E] hover:bg-rose-500/15 border border-[#292929] hover:border-rose-500/40 text-[#D7D3C9] hover:text-rose-300 text-[11px] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span>Keluar</span>
+            </button>
           </div>
         </header>
 
@@ -321,13 +330,25 @@ export default function KioskPortalFigmaV2({
               )}
 
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-                <section className="lg:col-span-7 bg-[#1E1E1E] rounded-[16px] p-5 relative overflow-hidden space-y-[18px]">
-                  <img
-                    src="/figma-radar.svg"
-                    alt=""
+                <section className="lg:col-span-7 bg-[#1E1E1E] rounded-[16px] p-4 sm:p-5 relative overflow-hidden space-y-[18px]">
+                  <svg
                     aria-hidden="true"
-                    className="pointer-events-none select-none absolute right-0 top-0 h-[152px] w-[150px]"
-                  />
+                    className="pointer-events-none select-none absolute right-0 top-0 h-[152px] w-[150px] opacity-95"
+                    viewBox="0 0 150 152"
+                    fill="none"
+                    xmlns="http://www.w3.org/2000/svg"
+                  >
+                    <circle cx="110" cy="48" r="24" stroke="#D4AF37" strokeOpacity="0.22" strokeWidth="1" />
+                    <circle cx="110" cy="48" r="46" stroke="#D4AF37" strokeOpacity="0.16" strokeWidth="1" />
+                    <circle cx="110" cy="48" r="68" stroke="#D4AF37" strokeOpacity="0.11" strokeWidth="1" />
+                    <circle cx="110" cy="48" r="90" stroke="#D4AF37" strokeOpacity="0.06" strokeWidth="1" />
+                    <line x1="20" y1="48" x2="150" y2="48" stroke="#D4AF37" strokeOpacity="0.12" strokeDasharray="2 4" />
+                    <line x1="110" y1="0" x2="110" y2="140" stroke="#D4AF37" strokeOpacity="0.12" strokeDasharray="2 4" />
+                    <circle cx="72" cy="76" r="2.5" fill="#D4AF37" fillOpacity="0.6" />
+                    <circle cx="128" cy="24" r="2" fill="#D4AF37" fillOpacity="0.5" />
+                    <path d="M110 38c-4.4 0-8 3.5-8 7.8 0 5.5 8 12.2 8 12.2s8-6.7 8-12.2c0-4.3-3.6-7.8-8-7.8z" stroke="#D4AF37" strokeOpacity="0.65" strokeWidth="1.3" />
+                    <circle cx="110" cy="45.8" r="2.4" stroke="#D4AF37" strokeOpacity="0.65" strokeWidth="1.2" />
+                  </svg>
 
                   <div className="relative z-10 space-y-[9px]">
                     <div className="flex items-center gap-[7px]">
