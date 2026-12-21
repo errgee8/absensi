@@ -6,7 +6,6 @@ import AdminPinModal from './components/ManagerDashboard/AdminPinModal';
 import StaffPublicProfileModal from './components/StaffView/StaffPublicProfileModal';
 import ToastContainer, { showToast } from './components/Common/Toast';
 import ErrorBoundary from './components/Common/ErrorBoundary';
-import PetCompanionOverlay from './components/Common/PetCompanionOverlay';
 import StaffPortalLoader from './components/Common/StaffPortalLoader';
 import { getNetworkStatus, getStaffList, getSettings, getServerTime, verifyAdminPin } from './utils/api';
 import { Smartphone, Download } from 'lucide-react';
@@ -200,7 +199,6 @@ export default function App() {
           label={bootProgress < 100 ? 'Menyiapkan data & sinkronisasi waktu...' : 'Siap digunakan'}
         />
       )}
-      {masterSettings?.enable_pet_companion !== false && <PetCompanionOverlay />}
       {/* PWA Home Screen Banner - Warm Light */}
       {!isInstalled && (
         <div className="no-print bg-[#FAF9F6] border-b border-[#E7E5DE] text-[#3F3F3A] px-4 py-2 flex items-center justify-between text-xs font-medium">

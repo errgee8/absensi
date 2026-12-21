@@ -11756,7 +11756,6 @@ const DEFAULT_MASTER_SETTINGS = {
   enable_zombie_spotlight: true,
   enable_weekly_quiz: true,
   weekly_quiz_mandatory: true,
-  enable_pet_companion: true,
   enable_portalgram: true,
   enable_kudos_stars: true,
   enable_staff_suggestions: true,

@@ -820,9 +820,6 @@ export default function MasterSettingsTab({ adminAuth }) {
                 <SettingRow title="Kuis Mingguan Bersifat Wajib" description="Beri tanda wajib 1x per minggu bagi staf.">
                   <Toggle checked={settings.weekly_quiz_mandatory !== false} onChange={(v) => updateField('weekly_quiz_mandatory', v)} />
                 </SettingRow>
-                <SettingRow title="Pet Companion Motivasi" description="Tampilkan pet interaktif dengan kata-kata motivasi.">
-                  <Toggle checked={settings.enable_pet_companion !== false} onChange={(v) => updateField('enable_pet_companion', v)} />
-                </SettingRow>
                 <SettingRow title="Portalgram (Social Feed)" description="Tampilkan tab Portalgram di Staff Portal.">
                   <Toggle checked={settings.enable_portalgram !== false} onChange={(v) => updateField('enable_portalgram', v)} />
                 </SettingRow>
