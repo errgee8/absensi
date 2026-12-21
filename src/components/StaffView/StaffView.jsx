@@ -458,15 +458,15 @@ export default function StaffView({
       {step === 'PORTAL' && loggedInStaff && (
         <div className="w-full">
           {/* Isolated Top Segmented Switcher */}
-          <div className="sticky top-16 z-30 py-2.5 px-3 flex justify-center bg-[#F5F4F0]/90 backdrop-blur-md border-b border-[#E7E5DE]">
-            <div className="inline-flex items-center p-1 rounded-full bg-[#EAE8E1] border border-[#DFDDD4]">
+          <div className="sticky top-16 z-30 py-2.5 px-3 flex justify-center bg-[#121212]/95 backdrop-blur-md border-b border-[#292929]">
+            <div className="inline-flex items-center p-1 rounded-full bg-[#1E1E1E] border border-[#292929]">
               <button
                 type="button"
                 onClick={() => setPortalMode('ABSENSI')}
                 className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
                   portalMode === 'ABSENSI'
-                    ? 'bg-white text-[#18181B] shadow-sm'
-                    : 'text-[#6B6B64] hover:text-[#18181B]'
+                    ? 'bg-[#312A1B] text-[#D4AF37] shadow-sm'
+                    : 'text-[#A9A7A0] hover:text-[#F6F5F2]'
                 }`}
               >
                 Portal Absensi
@@ -483,13 +483,13 @@ export default function StaffView({
                 }}
                 className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer inline-flex items-center gap-1.5 ${
                   portalMode === 'MOMENTS'
-                    ? 'bg-white text-[#18181B] shadow-sm'
-                    : 'text-[#6B6B64] hover:text-[#18181B]'
+                    ? 'bg-[#312A1B] text-[#D4AF37] shadow-sm'
+                    : 'text-[#A9A7A0] hover:text-[#F6F5F2]'
                 }`}
               >
                 <span>Portalgram</span>
                 {portalgramUnread > 0 && portalMode !== 'MOMENTS' && (
-                  <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded-full bg-rose-500 text-white text-[10px] font-semibold">
+                  <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded-full bg-[#D4AF37] text-[#121212] text-[10px] font-bold">
                     <span>{portalgramUnread}</span>
                   </span>
                 )}
