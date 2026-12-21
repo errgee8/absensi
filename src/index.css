@@ -615,6 +615,17 @@ body.figma-dark-portal .fixed.inset-0 :is(
 ) :is(span, svg, strong, div) {
   color: #121212 !important;
 }
+body.figma-dark-portal .fixed.inset-0 :is(
+  .bg-\[\#18181B\],
+  .bg-emerald-600,
+  .bg-blue-600,
+  .bg-amber-500,
+  .bg-amber-400,
+  .bg-indigo-600,
+  .bg-violet-600
+) :is([class*="bg-rose-"], [class*="bg-red-"], .bg-slate-900, .bg-slate-950, .bg-\[\#121212\], .rounded-full[class*="bg-"]) {
+  color: #F6F5F2 !important;
+}
 body.figma-dark-portal .fixed.inset-0 table td[style*="background"],
 body.figma-dark-portal .fixed.inset-0 table td[style*="background"] :is(div, span, strong) {
   color: #0F172A !important;
