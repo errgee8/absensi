@@ -5898,8 +5898,68 @@ router.post('/leave-requests/:id/review', async (req, res) => {
 // ==========================================
 
 // Get Announcements (Staff & Manager)
+function normalizeTargetDivisions(raw) {
+  if (!raw || raw === 'ALL') return ['ALL'];
+  let arr = [];
+  if (Array.isArray(raw)) {
+    arr = raw;
+  } else if (typeof raw === 'string') {
+    try {
+      const parsed = JSON.parse(raw);
+      arr = Array.isArray(parsed) ? parsed : [raw];
+    } catch {
+      arr = raw.split(',');
+    }
+  }
+  const cleaned = [...new Set(arr.map((d) => String(d || '').trim()).filter(Boolean))];
+  if (cleaned.length === 0 || cleaned.some((d) => d.toUpperCase() === 'ALL')) return ['ALL'];
+  return cleaned;
+}
+
+function matchesAnnouncementDivision(announcement, division) {
+  const divs = normalizeTargetDivisions(announcement?.target_divisions);
+  if (divs.includes('ALL')) return true;
+  if (!division) return false;
+  const dLow = String(division).trim().toLowerCase();
+  return divs.some((d) => d.toLowerCase() === dLow);
+}
+
+function matchesAnnouncementVenue(announcement, venue) {
+  if (!announcement?.target_venue || announcement.target_venue === 'ALL') return true;
+  if (!venue) return false;
+  const vLow = String(venue).toLowerCase();
+  const tLow = String(announcement.target_venue).toLowerCase();
+  if (tLow === vLow) return true;
+  if (vLow.includes('jp') && tLow.includes('jp')) return true;
+  if (vLow.includes('lucky') && tLow.includes('lucky')) return true;
+  return false;
+}
+
+async function resolveAnnouncementTargetStaffIds(announcement) {
+  const venueTargeted = announcement?.target_venue && announcement.target_venue !== 'ALL';
+  const divs = normalizeTargetDivisions(announcement?.target_divisions);
+  const divTargeted = !divs.includes('ALL');
+  if (!venueTargeted && !divTargeted) return 'ALL';
+  try {
+    let staffList = [];
+    if (isSupabaseConfigured) {
+      staffList = await cloudDb.getStaff(venueTargeted ? announcement.target_venue : 'ALL');
+    } else {
+      staffList = db.prepare('SELECT id, venue, division FROM staff WHERE is_active = 1').all();
+    }
+    if (!Array.isArray(staffList)) return [];
+    const filtered = staffList.filter((s) =>
+      matchesAnnouncementVenue(announcement, s.venue) &&
+      matchesAnnouncementDivision(announcement, s.division)
+    );
+    return filtered.flatMap((s) => [s.id, s.code, s.legacy_code, s.uuid].filter(Boolean).map(String));
+  } catch {
+    return [];
+  }
+}
+
 router.get('/announcements', async (req, res) => {
-  const { staffId, staffUuid, staffLegacyCode, staffName, venue, activeOnly } = req.query;
+  const { staffId, staffUuid, staffLegacyCode, staffName, venue, division, activeOnly } = req.query;
 
   try {
     let announcements = [];
@@ -5935,15 +5995,12 @@ router.get('/announcements', async (req, res) => {
 
     // Filter by target venue (case-insensitive & supports JP/LuckyCat partial matching)
     if (venue && venue !== 'ALL') {
-      const vLow = venue.toLowerCase();
-      announcements = announcements.filter(a => {
-        if (!a.target_venue || a.target_venue === 'ALL') return true;
-        const tLow = a.target_venue.toLowerCase();
-        if (tLow === vLow) return true;
-        if (vLow.includes('jp') && tLow.includes('jp')) return true;
-        if (vLow.includes('lucky') && tLow.includes('lucky')) return true;
-        return false;
-      });
+      announcements = announcements.filter((a) => matchesAnnouncementVenue(a, venue));
+    }
+
+    // Filter by target division
+    if (division && division !== 'ALL') {
+      announcements = announcements.filter((a) => matchesAnnouncementDivision(a, division));
     }
 
     const staffIdStr = staffId ? String(staffId).trim().toLowerCase() : '';
@@ -5994,7 +6051,7 @@ router.get('/announcements', async (req, res) => {
 
 // Create Announcement (Strictly Operational Manager - PIN 8980)
 router.post('/announcements', async (req, res) => {
-  const { pin, title, content, urgency, targetVenue, expiresAt, images } = req.body || {};
+  const { pin, title, content, urgency, targetVenue, targetDivisions, expiresAt, images } = req.body || {};
 
   const auth = await verifyManagementAuth(pin);
   if (!auth.authorized || (auth.role !== 'FULL_ADMIN' && auth.role !== 'MANAGER')) {
@@ -6023,12 +6080,14 @@ router.post('/announcements', async (req, res) => {
     }
   }
 
+  const normalizedDivisions = normalizeTargetDivisions(targetDivisions);
   const newAnnouncement = {
     id: announcementId,
     title: title.trim(),
     content: content.trim(),
     urgency: urgency || 'NORMAL', // 'NORMAL' | 'URGENT'
     target_venue: targetVenue || 'ALL', // 'ALL' | 'JP Karaoke' | 'LuckyCat'
+    target_divisions: normalizedDivisions,
     author_name: auth.reviewerName || 'Operational Manager',
     expires_at: expiresAt || null,
     images: savedImages,
@@ -6044,14 +6103,15 @@ router.post('/announcements', async (req, res) => {
 
     try {
       db.prepare(`
-        INSERT INTO announcements (id, title, content, urgency, target_venue, author_name, expires_at, images, is_active, created_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
+        INSERT INTO announcements (id, title, content, urgency, target_venue, target_divisions, author_name, expires_at, images, is_active, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
       `).run(
         newAnnouncement.id,
         newAnnouncement.title,
         newAnnouncement.content,
         newAnnouncement.urgency,
         newAnnouncement.target_venue,
+        JSON.stringify(normalizedDivisions),
         newAnnouncement.author_name,
         newAnnouncement.expires_at,
         JSON.stringify(savedImages),
@@ -6072,23 +6132,12 @@ router.post('/announcements', async (req, res) => {
       try {
         const urgencyTag = newAnnouncement.urgency === 'URGENT' ? '🚨 [URGENT] ' : '📢 ';
 
-        let targetStaffIds = 'ALL';
-        if (newAnnouncement.target_venue && newAnnouncement.target_venue !== 'ALL') {
-          try {
-            let staffList = [];
-            if (isSupabaseConfigured) {
-              staffList = await cloudDb.getStaff(newAnnouncement.target_venue);
-            } else {
-              staffList = db.prepare('SELECT id FROM staff WHERE is_active = 1').all();
-            }
-            if (Array.isArray(staffList) && staffList.length > 0) {
-              targetStaffIds = staffList.map((s) => String(s.id || s.code || s.uuid)).filter(Boolean);
-            }
-          } catch {}
-        }
+        const targetStaffIds = await resolveAnnouncementTargetStaffIds(newAnnouncement);
 
         // Await push delivery with a timeout so Vercel serverless does not terminate prematurely
-        pushResult = await Promise.race([
+        pushResult = (Array.isArray(targetStaffIds) && targetStaffIds.length === 0)
+          ? { sentCount: 0 }
+          : await Promise.race([
           sendPushNotification({
             staffIds: targetStaffIds,
             title: `${urgencyTag}Pengumuman Management: ${newAnnouncement.title}`,
@@ -6119,7 +6168,7 @@ router.post('/announcements', async (req, res) => {
 // Update Announcement (Operational Manager Only)
 router.put('/announcements/:id', async (req, res) => {
   const { id } = req.params;
-  const { pin, title, content, urgency, targetVenue, expiresAt, isActive, images } = req.body || {};
+  const { pin, title, content, urgency, targetVenue, targetDivisions, expiresAt, isActive, images } = req.body || {};
 
   const auth = await verifyManagementAuth(pin);
   if (!auth.authorized || (auth.role !== 'FULL_ADMIN' && auth.role !== 'MANAGER')) {
@@ -6161,6 +6210,7 @@ router.put('/announcements/:id', async (req, res) => {
       content: content !== undefined ? content.trim() : existing.content,
       urgency: urgency !== undefined ? urgency : existing.urgency,
       target_venue: targetVenue !== undefined ? targetVenue : existing.target_venue,
+      target_divisions: targetDivisions !== undefined ? normalizeTargetDivisions(targetDivisions) : normalizeTargetDivisions(existing.target_divisions),
       expires_at: expiresAt !== undefined ? (expiresAt || null) : existing.expires_at,
       is_active: isActive !== undefined ? (isActive ? 1 : 0) : existing.is_active,
       images: savedImages,
@@ -6174,13 +6224,14 @@ router.put('/announcements/:id', async (req, res) => {
     try {
       db.prepare(`
         UPDATE announcements
-        SET title = ?, content = ?, urgency = ?, target_venue = ?, is_active = ?, images = ?, updated_at = ?
+        SET title = ?, content = ?, urgency = ?, target_venue = ?, target_divisions = ?, is_active = ?, images = ?, updated_at = ?
         WHERE id = ?
       `).run(
         updated.title,
         updated.content,
         updated.urgency,
         updated.target_venue,
+        JSON.stringify(updated.target_divisions),
         updated.is_active ? 1 : 0,
         JSON.stringify(savedImages),
         now,
@@ -6280,8 +6331,21 @@ router.get('/announcements/:id/readers', async (req, res) => {
     const readStaffIds = new Set(thisReads.map(r => String(r.staff_id || '').toLowerCase()));
     const readStaffNames = new Set(thisReads.map(r => String(r.staff_name || '').toLowerCase()));
 
-    // Active operational staff pool (exclude Management)
-    const activeStaff = staffList.filter(s => s.is_active && s.division !== 'Management');
+    // Active operational staff pool (exclude Management unless explicitly targeted) filtered by announcement target
+    let announcementObj = null;
+    if (isSupabaseConfigured) {
+      const anns = await cloudDb.getAnnouncements();
+      announcementObj = (anns || []).find((a) => String(a.id) === String(id)) || null;
+    } else {
+      try { announcementObj = db.prepare('SELECT * FROM announcements WHERE id = ?').get(id); } catch {}
+    }
+    const targetedDivs = normalizeTargetDivisions(announcementObj?.target_divisions);
+    const includesMgmt = targetedDivs.some((d) => d.toLowerCase() === 'management');
+    const activeStaff = staffList.filter((s) =>
+      s.is_active &&
+      (includesMgmt || s.division !== 'Management') &&
+      (!announcementObj || (matchesAnnouncementVenue(announcementObj, s.venue) && matchesAnnouncementDivision(announcementObj, s.division)))
+    );
 
     const readers = thisReads.map(r => ({
       staff_id: r.staff_id,
@@ -6350,22 +6414,11 @@ router.post('/announcements/:id/send-push', async (req, res) => {
     }
 
     const urgencyTag = announcement.urgency === 'URGENT' ? '🚨 [URGENT] ' : '📢 ';
-    let targetStaffIds = 'ALL';
-    if (announcement.target_venue && announcement.target_venue !== 'ALL') {
-      try {
-        let staffList = [];
-        if (isSupabaseConfigured) {
-          staffList = await cloudDb.getStaff(announcement.target_venue);
-        } else {
-          staffList = db.prepare('SELECT id FROM staff WHERE is_active = 1').all();
-        }
-        if (Array.isArray(staffList) && staffList.length > 0) {
-          targetStaffIds = staffList.map((s) => String(s.id || s.code || s.uuid)).filter(Boolean);
-        }
-      } catch {}
-    }
+    const targetStaffIds = await resolveAnnouncementTargetStaffIds(announcement);
 
-    const pushResult = await Promise.race([
+    const pushResult = (Array.isArray(targetStaffIds) && targetStaffIds.length === 0)
+      ? { sentCount: 0 }
+      : await Promise.race([
       sendPushNotification({
         staffIds: targetStaffIds,
         title: `${urgencyTag}Pengumuman Management: ${announcement.title}`,
@@ -7417,6 +7470,14 @@ router.post('/reports/:id/reward', async (req, res) => {
     broadcastEvent('POINT_UPDATE', { staffId: target.staff_id });
     broadcastEvent('POINTS_UPDATE', { staffId: target.staff_id });
     broadcastEvent('LEADERBOARD_UPDATE');
+
+    await recordAuditLog({
+      actor: managerName || 'Operational Manager',
+      role: 'MANAGER',
+      action: 'POINT_CREATE',
+      target: target.staff_name || target.staff_id,
+      detail: `+${Math.abs(Number(bonusPoints || 0))} poin · ${pointRecord.reason}`
+    }).catch(() => {});
 
     return res.json({
       success: true,
@@ -11675,6 +11736,14 @@ router.post('/admin/suggestions/:id/review', async (req, res) => {
       broadcastEvent('POINTS_UPDATE', { staffId: target.staff_id });
       broadcastEvent('LEADERBOARD_UPDATE');
 
+      await recordAuditLog({
+        actor: reviewedBy || 'Operational Manager',
+        role: 'MANAGER',
+        action: 'POINT_CREATE',
+        target: target.staff_name || target.staff_id,
+        detail: `+${Math.abs(Number(pts || 0))} poin · ${pointRecord.reason}`
+      }).catch(() => {});
+
       await sendPushNotification({
         staffIds: [target.staff_id, target.staff_uuid, target.staff_legacy_code].filter(Boolean).map(String),
         title: `💡 Ide Kamu Dijalankan Management! (+${pts} Poin)`,
@@ -12872,5 +12941,166 @@ router.delete('/admin/staff-blocks/:staffId', requireManager, async (req, res) =
     res.status(500).json({ error: 'Gagal membuka blokir staf: ' + err.message });
   }
 });
+
+const POINT_REMINDER_INTERVAL_MS = 55 * 60 * 1000;
+
+async function readPointReminderLog() {
+  if (isSupabaseConfigured) {
+    try {
+      const val = await cloudDb.getSetting('point_reminder_last_sent');
+      if (val && typeof val === 'object') return val;
+    } catch {}
+  }
+  try {
+    const localVal = getSetting('point_reminder_last_sent');
+    if (localVal && typeof localVal === 'object') return localVal;
+  } catch {}
+  return {};
+}
+
+async function savePointReminderLog(log) {
+  try {
+    setSetting('point_reminder_last_sent', log);
+  } catch {}
+  if (isSupabaseConfigured) {
+    try {
+      await cloudDb.saveSetting('point_reminder_last_sent', log, 'Last hourly push reminder timestamp per staff for unaccepted points');
+    } catch {}
+  }
+}
+
+async function runPointReminderCycle({ force = false } = {}) {
+  const notifyPointsEnabled = getSetting('notify_points') !== 0 && getSetting('notify_points') !== 'false';
+  if (!notifyPointsEnabled) {
+    return { skipped: true, reason: 'notify_points disabled', remindedCount: 0, pendingStaffCount: 0 };
+  }
+
+  let points = [];
+  if (isSupabaseConfigured) {
+    try {
+      points = await cloudDb.getStaffPoints();
+    } catch {}
+  }
+  if (!Array.isArray(points) || points.length === 0) {
+    try {
+      points = db.prepare('SELECT * FROM staff_points').all();
+    } catch {}
+  }
+
+  const unaccepted = (Array.isArray(points) ? points : []).filter((p) => {
+    if (!p) return false;
+    if (p.deleted_at) return false;
+    return p.status !== 'ACKNOWLEDGED';
+  });
+
+  if (unaccepted.length === 0) {
+    return { skipped: false, remindedCount: 0, pendingStaffCount: 0 };
+  }
+
+  const grouped = new Map();
+  for (const p of unaccepted) {
+    const key = String(p.staff_id || p.staff_uuid || '').trim();
+    if (!key) continue;
+    if (!grouped.has(key)) {
+      grouped.set(key, {
+        staffKey: key,
+        staffIds: new Set(),
+        staffName: p.staff_name || 'Staff',
+        items: []
+      });
+    }
+    const entry = grouped.get(key);
+    if (p.staff_id) entry.staffIds.add(String(p.staff_id));
+    if (p.staff_uuid) entry.staffIds.add(String(p.staff_uuid));
+    entry.items.push(p);
+  }
+
+  const reminderLog = await readPointReminderLog();
+  const activeKeys = new Set(grouped.keys());
+  let logDirty = false;
+  for (const k of Object.keys(reminderLog)) {
+    if (!activeKeys.has(k)) {
+      delete reminderLog[k];
+      logDirty = true;
+    }
+  }
+
+  const nowMs = Date.now();
+  const nowIso = new Date(nowMs).toISOString();
+  let remindedCount = 0;
+
+  for (const [staffKey, group] of grouped.entries()) {
+    const lastIso = reminderLog[staffKey];
+    const lastMs = lastIso ? new Date(lastIso).getTime() : 0;
+    if (!force && lastMs && nowMs - lastMs < POINT_REMINDER_INTERVAL_MS) {
+      continue;
+    }
+    const count = group.items.length;
+    const hasMinus = group.items.some((p) => String(p.point_type || p.type || '').toUpperCase() === 'MINUS' || Number(p.points) < 0);
+    const title = hasMinus
+      ? `Pengingat: ${count} Poin Menunggu Persetujuan`
+      : `Pengingat: ${count} Poin Baru Belum Disetujui`;
+    const body = `Halo ${group.staffName}, Anda memiliki ${count} catatan poin yang belum dibaca & disetujui. Buka Staff Portal dan klik "Saya Mengerti" untuk menghentikan pengingat ini.`;
+
+    try {
+      await Promise.race([
+        sendPushNotification({
+          staffIds: Array.from(group.staffIds),
+          title,
+          body,
+          url: '/',
+          tag: `point-reminder-${staffKey}`
+        }),
+        new Promise((resolve) => setTimeout(() => resolve({ sentCount: 0, timeout: true }), 4500))
+      ]);
+      reminderLog[staffKey] = nowIso;
+      logDirty = true;
+      remindedCount += 1;
+    } catch {}
+  }
+
+  if (logDirty) {
+    await savePointReminderLog(reminderLog);
+  }
+
+  return {
+    skipped: false,
+    pendingStaffCount: grouped.size,
+    unacceptedPointCount: unaccepted.length,
+    remindedCount
+  };
+}
+
+async function handlePointReminderCron(req, res) {
+  const cronSecret = process.env.CRON_SECRET;
+  if (cronSecret) {
+    const authHeader = String(req.headers.authorization || '');
+    const managerPin = req.headers['x-manager-pin'];
+    const isBearerValid = authHeader === `Bearer ${cronSecret}`;
+    if (!isBearerValid) {
+      const mgmt = managerPin ? await verifyManagementAuth(managerPin) : { authorized: false };
+      if (!mgmt.authorized) {
+        return res.status(401).json({ error: 'Unauthorized cron call.' });
+      }
+    }
+  }
+  try {
+    const force = req.query?.force === '1' || req.body?.force === true;
+    const result = await runPointReminderCycle({ force });
+    return res.json({ success: true, ...result });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+}
+
+router.get('/cron/point-reminders', handlePointReminderCron);
+router.post('/cron/point-reminders', handlePointReminderCron);
+
+if (!process.env.VERCEL && !globalThis.__pointReminderTimerStarted) {
+  globalThis.__pointReminderTimerStarted = true;
+  setInterval(() => {
+    runPointReminderCycle().catch(() => {});
+  }, 60 * 60 * 1000);
+}
 
 export default router;

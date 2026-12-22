@@ -42,15 +42,15 @@ import { LayoutDashboard, Users, Clock, Radio, Building2, Sparkles, Eye, ShieldA
 const MANAGER_UI_STORAGE_KEY = 'manager_ui_state';
 
 function readManagerUiState(isReadOnly, isStrictViewOnly) {
-  const fallback = { activeTab: 'OVERVIEW', staffHubTab: 'DIRECTORY', rosterHubTab: 'ROSTER', auditHubTab: 'LOG', settingsHubTab: 'MASTER' };
+  const fallback = { activeTab: 'AUDIT', staffHubTab: 'DIRECTORY', rosterHubTab: 'ROSTER', auditHubTab: 'LOG', settingsHubTab: 'MASTER' };
   try {
     const raw = localStorage.getItem(MANAGER_UI_STORAGE_KEY);
     if (!raw) return fallback;
     const saved = JSON.parse(raw);
-    const allowedTabs = ['OVERVIEW', 'STAFF', 'ROSTER', 'AUDIT', 'LEAVE', 'OVERTIME', 'POINT', 'REPORTS', 'TOILET', 'QUIZ', 'FLOOR_PLAN', 'ANALYTICS', 'SETTINGS'];
-    let activeTab = allowedTabs.includes(saved.activeTab) ? saved.activeTab : 'OVERVIEW';
-    if (isReadOnly && (activeTab === 'SETTINGS' || activeTab === 'ANALYTICS')) activeTab = 'OVERVIEW';
-    if (isStrictViewOnly && activeTab === 'ANALYTICS') activeTab = 'OVERVIEW';
+    const allowedTabs = ['STAFF', 'ROSTER', 'AUDIT', 'LEAVE', 'OVERTIME', 'POINT', 'REPORTS', 'TOILET', 'QUIZ', 'FLOOR_PLAN', 'ANALYTICS', 'SETTINGS'];
+    let activeTab = allowedTabs.includes(saved.activeTab) ? saved.activeTab : 'AUDIT';
+    if (isReadOnly && (activeTab === 'SETTINGS' || activeTab === 'ANALYTICS')) activeTab = 'AUDIT';
+    if (isStrictViewOnly && activeTab === 'ANALYTICS') activeTab = 'AUDIT';
     let staffHubTab = ['DIRECTORY', 'JEJAK'].includes(saved.staffHubTab) ? saved.staffHubTab : 'DIRECTORY';
     if (!isReadOnly && saved.staffHubTab === 'MANAGE') staffHubTab = 'MANAGE';
     const rosterHubTab = ['SUMMARY', 'ROSTER', 'PENDING_APPROVALS', 'BRIEFING', 'AUDIT', 'SWAPS'].includes(saved.rosterHubTab) ? saved.rosterHubTab : 'ROSTER';
@@ -73,7 +73,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
   const [auditHubTab, setAuditHubTab] = useState(persistedUi.auditHubTab);
   const [settingsHubTab, setSettingsHubTab] = useState(persistedUi.settingsHubTab);
   const [auditInitialStaff, setAuditInitialStaff] = useState(null);
-  const [visitedTabs, setVisitedTabs] = useState(() => new Set(['OVERVIEW', persistedUi.activeTab]));
+  const [visitedTabs, setVisitedTabs] = useState(() => new Set(['AUDIT', persistedUi.activeTab]));
   const loadDataSeqRef = useRef(0);
   const loadDataRef = useRef(null);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -1293,10 +1293,9 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
               key: 'UTAMA',
               label: '',
               items: [
-                { id: 'OVERVIEW', icon: LayoutDashboard, label: 'Ringkasan' },
+                { id: 'AUDIT', icon: ShieldAlert, label: 'Audit & Telat', badge: pendingLateCount },
                 { id: 'STAFF', icon: Users, label: 'Staf' },
-                { id: 'ROSTER', icon: Calendar, label: 'Roster & Shift', badge: pendingRosterCount + pendingSwapsCount },
-                { id: 'AUDIT', icon: ShieldAlert, label: 'Audit & Telat', badge: pendingLateCount }
+                { id: 'ROSTER', icon: Calendar, label: 'Roster & Shift', badge: pendingRosterCount + pendingSwapsCount }
               ]
             },
             {
@@ -1325,7 +1324,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
           ];
 
           const allItems = tabGroups.flatMap((g) => g.items);
-          const currentItem = allItems.find((t) => t.id === activeTab) || { label: 'Ringkasan Operasional' };
+          const currentItem = allItems.find((t) => t.id === activeTab) || { label: 'Audit & Telat' };
 
           const renderNavList = (onSelectExtra) => (
             <nav className="mc-nav">
@@ -1414,7 +1413,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                 <header className="mc-top">
                   <div className="min-w-0">
                     <div className="mc-tt truncate">
-                      {activeTab === 'OVERVIEW' ? 'Ringkasan Operasional' : currentItem.label}
+                      {currentItem.label}
                     </div>
                     <div className="mc-td">
                       {getOperationalDateYMD()} · LuckyCat &amp; JP Karaoke
@@ -1560,27 +1559,6 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
 
                 <div className="mc-content space-y-6">
                   <Suspense fallback={<div className="p-8 text-center text-xs text-[#7A828E]">Memuat modul…</div>}>
-                  {/* Tab 0: OVERVIEW (Ringkasan Operasional - kept mounted for 0ms switching) */}
-                  {visitedTabs.has('OVERVIEW') && (
-                    <div className={activeTab === 'OVERVIEW' ? 'block' : 'hidden'}>
-                      <ManagerOverviewView
-                        shifts={shifts}
-                        allStaffList={directoryStaffList}
-                        mangkirAlerts={mangkirAlerts}
-                        approvedLeaveTodayKeys={approvedLeaveTodayKeys}
-                        pendingLateCount={pendingLateCount}
-                        pendingLeaveCount={pendingLeaveCount}
-                        pendingOvertimeCount={pendingOvertimeCount}
-                        pendingPointsCount={pendingPointsCount}
-                        pendingSwapsCount={pendingSwapsCount}
-                        venue={venue}
-                        onOpenStaffTrail={handleOpenStaffTrail}
-                        onEditShift={(s) => setEditingShift(s)}
-                        onNavigateTab={handleNavigateTab}
-                      />
-                    </div>
-                  )}
-
                   {/* Tab: STAFF hub (Direktori | Kelola Staf | Jejak & Audit) */}
                   {visitedTabs.has('STAFF') && (
                     <div className={activeTab === 'STAFF' ? 'block' : 'hidden'}>
@@ -1984,210 +1962,19 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
               totalResults={displayedShifts.length}
             />
 
-            {/* Audit View Switcher: Log Shift Harian vs Rekap Audit HOD (Per Staff) */}
-            <div className="flex flex-wrap items-center justify-between gap-3 bg-[#161b24] border border-slate-800 rounded-2xl p-2.5 shadow-sm">
-              <div className="flex items-center space-x-2">
+            {!isReadOnly && (
+              <div className="flex justify-end">
                 <button
                   type="button"
-                  onClick={() => {
-                    setAuditViewMode('HOD_SUMMARY');
-                    if (dateRange === 'TODAY' || dateRange === 'YESTERDAY') {
-                      setSpecificDate('');
-                      setDateRange('SINCE_RESET');
-                    }
-                  }}
-                  className={`px-3.5 py-2 rounded-xl text-xs font-black transition flex items-center space-x-1.5 cursor-pointer ${
-                    auditViewMode === 'HOD_SUMMARY'
-                      ? 'bg-blue-600 text-white shadow-md shadow-blue-600/25'
-                      : 'bg-[#12161f] text-slate-300 hover:text-white border border-slate-800'
-                  }`}
+                  onClick={() => setManualShiftModalState({ staff: null })}
+                  className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black shadow-md shadow-emerald-600/25 transition flex items-center space-x-1.5 cursor-pointer"
                 >
-                  <Users className="w-3.5 h-3.5" />
-                  <span>Rekap Audit HOD (Per Staff)</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setAuditViewMode('COMPACT_LOG')}
-                  className={`px-3.5 py-2 rounded-xl text-xs font-black transition flex items-center space-x-1.5 cursor-pointer ${
-                    auditViewMode === 'COMPACT_LOG'
-                      ? 'bg-blue-600 text-white shadow-md shadow-blue-600/25'
-                      : 'bg-[#12161f] text-slate-300 hover:text-white border border-slate-800'
-                  }`}
-                >
-                  <FileText className="w-3.5 h-3.5" />
-                  <span>Log Absen Minimalis ({displayedShifts.length})</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setAuditViewMode('SHIFT_LOGS')}
-                  className={`px-3.5 py-2 rounded-xl text-xs font-black transition flex items-center space-x-1.5 cursor-pointer ${
-                    auditViewMode === 'SHIFT_LOGS'
-                      ? 'bg-blue-600 text-white shadow-md shadow-blue-600/25'
-                      : 'bg-[#12161f] text-slate-300 hover:text-white border border-slate-800'
-                  }`}
-                >
-                  <Clock className="w-3.5 h-3.5" />
-                  <span>Kartu Shift Detail</span>
+                  <span>+ Tambah Shift Manual</span>
                 </button>
               </div>
+            )}
 
-              <div className="flex items-center space-x-2">
-                {auditViewMode === 'HOD_SUMMARY' && dateRange !== 'SINCE_RESET' && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSpecificDate('');
-                      setDateRange('SINCE_RESET');
-                    }}
-                    className="px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 text-[11px] font-black transition cursor-pointer"
-                  >
-                    Tampilkan Sejak Reset (23 Nov - Hari Ini)
-                  </button>
-                )}
-                {!isReadOnly && (
-                  <button
-                    type="button"
-                    onClick={() => setManualShiftModalState({ staff: null })}
-                    className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black shadow-md shadow-emerald-600/25 transition flex items-center space-x-1.5 cursor-pointer"
-                  >
-                    <span>+ Tambah Shift Manual</span>
-                  </button>
-                )}
-              </div>
-            </div>
-
-            {auditViewMode === 'HOD_SUMMARY' ? (
-              <HodAuditSummaryTable
-                staffList={hodAuditData.staffList}
-                shifts={displayedShifts}
-                leaveRequests={hodAuditData.leaveRequests}
-                overtimeLogs={hodAuditData.overtimeLogs}
-                staffPointTotals={hodAuditData.pointTotals}
-                dayAdjustments={hodAuditData.dayAdjustments}
-                schedules={schedules}
-                startDate={hodAuditData.startDate}
-                endDate={hodAuditData.endDate}
-                venue={venue}
-                department={department}
-                search={search}
-                isReadOnly={isReadOnly}
-                onInspectStaff={(staffObj) => handleOpenStaffTrail(staffObj)}
-                onAddManualShift={(staffObj) => setManualShiftModalState({ staff: staffObj })}
-                onGiveOvertime={(staffObj) =>
-                  handleOpenGiveOvertimeModal({
-                    staff_id: staffObj.id,
-                    staff_uuid: staffObj.uuid,
-                    staff_name: staffObj.name,
-                    staff_venue: staffObj.venue,
-                    staff_division: staffObj.division
-                  })
-                }
-              />
-            ) : auditViewMode === 'COMPACT_LOG' ? (
-              <div className="bg-[#161b24] border border-slate-800 rounded-3xl overflow-hidden shadow-xl">
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse text-xs">
-                    <thead>
-                      <tr className="bg-[#11151d] border-b border-slate-800 text-[10px] font-black uppercase tracking-wider text-slate-400">
-                        <th className="py-3 px-3">Tanggal</th>
-                        <th className="py-3 px-3">Staff</th>
-                        <th className="py-3 px-3">Shift</th>
-                        <th className="py-3 px-3 text-center">Masuk</th>
-                        <th className="py-3 px-3 text-center">Pulang</th>
-                        <th className="py-3 px-3 text-center">Durasi</th>
-                        <th className="py-3 px-3 text-center">Status / Telat</th>
-                        <th className="py-3 px-3 text-right">Aksi</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-800/70">
-                      {displayedShifts.length === 0 ? (
-                        <tr>
-                          <td colSpan={8} className="py-12 text-center text-slate-400 font-bold">
-                            Tidak ada data absensi pada filter ini.
-                          </td>
-                        </tr>
-                      ) : (
-                        displayedShifts.map((s) => {
-                          const sInfo = resolveShift(s, schedules);
-                          const lateM = computeShiftLateMinutes(s, schedules, sInfo);
-                          const isOut = Boolean(s.checkout_time);
-                          const isLateExcused = s.late_status === 'APPROVED' || s.late_status === 'CLEARED_BY_MANAGER';
-                          return (
-                            <tr key={s.id} className="hover:bg-[#1b2230]/60 transition">
-                              <td className="py-2.5 px-3 font-mono text-[11px] text-slate-300 whitespace-nowrap">
-                                {s.shift_date || s.date || '-'}
-                              </td>
-                              <td className="py-2.5 px-3 whitespace-nowrap">
-                                <div className="font-black text-white">{s.staff_name}</div>
-                                <div className="text-[10px] text-slate-400">
-                                  {s.staff_venue} • {s.staff_division}
-                                </div>
-                              </td>
-                              <td className="py-2.5 px-3 text-[11px] font-bold text-slate-300 whitespace-nowrap">
-                                {sInfo?.shiftName || '-'}
-                              </td>
-                              <td className="py-2.5 px-3 text-center font-mono text-[11px] text-emerald-300 whitespace-nowrap">
-                                {s.checkin_time ? formatWitaTimeOnly(s.checkin_time) : '-'}
-                              </td>
-                              <td className="py-2.5 px-3 text-center font-mono text-[11px] text-sky-300 whitespace-nowrap">
-                                {isOut ? formatWitaTimeOnly(s.checkout_time) : 'Aktif'}
-                              </td>
-                              <td className="py-2.5 px-3 text-center font-mono text-[11px] text-slate-300 whitespace-nowrap">
-                                {s.duration_minutes ? formatDuration(s.duration_minutes) : '-'}
-                              </td>
-                              <td className="py-2.5 px-3 text-center whitespace-nowrap">
-                                {lateM > 0 && !isLateExcused ? (
-                                  <span className="px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-300 border border-rose-500/30 text-[10px] font-black">
-                                    Telat {lateM}m
-                                  </span>
-                                ) : isOut ? (
-                                  <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-[10px] font-black">
-                                    Selesai
-                                  </span>
-                                ) : (
-                                  <span className="px-2 py-0.5 rounded-full bg-blue-500/15 text-blue-300 border border-blue-500/30 text-[10px] font-black">
-                                    On Duty
-                                  </span>
-                                )}
-                              </td>
-                              <td className="py-2.5 px-3 text-right whitespace-nowrap space-x-1">
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    handleOpenStaffTrail({
-                                      id: s.staff_id,
-                                      uuid: s.staff_uuid,
-                                      name: s.staff_name,
-                                      venue: s.staff_venue,
-                                      role: s.staff_role,
-                                      division: s.staff_division,
-                                      photo_url: s.staff_profile_photo_url
-                                    })
-                                  }
-                                  className="px-2 py-1 rounded-lg bg-blue-600/20 hover:bg-blue-600 text-blue-300 hover:text-white text-[10px] font-black cursor-pointer transition"
-                                >
-                                  Detail
-                                </button>
-                                {!isReadOnly && (
-                                  <button
-                                    type="button"
-                                    onClick={() => setEditingShift(s)}
-                                    className="px-2 py-1 rounded-lg bg-amber-600/20 hover:bg-amber-600 text-amber-300 hover:text-white text-[10px] font-black cursor-pointer transition"
-                                  >
-                                    Edit
-                                  </button>
-                                )}
-                              </td>
-                            </tr>
-                          );
-                        })
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            ) : (
-              <ShiftTable
+            <ShiftTable
                 shifts={displayedShifts}
                 schedules={schedules}
                 readersSet={announcementCompliance?.readersSet}
@@ -2211,7 +1998,6 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                   })
                 }
               />
-            )}
           </div>
           )}
           {auditHubTab === 'LATE' && (

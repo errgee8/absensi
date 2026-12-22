@@ -160,6 +160,7 @@ export default function StaffView({
           staffLegacyCode: staff.legacy_code || '',
           staffName: staff.name || '',
           venue: staff.venue,
+          division: staff.division || '',
           activeOnly: true
         }),
         getLeaveRequests({ staffId: staff.id }),

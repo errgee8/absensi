@@ -110,6 +110,7 @@ db.exec(`
     content TEXT NOT NULL,
     urgency TEXT DEFAULT 'NORMAL',
     target_venue TEXT DEFAULT 'ALL',
+    target_divisions TEXT DEFAULT 'ALL',
     author_name TEXT DEFAULT 'Operational Manager',
     is_active INTEGER DEFAULT 1,
     created_at TEXT DEFAULT (datetime('now')),
@@ -165,6 +166,7 @@ db.exec(`
     content TEXT NOT NULL,
     urgency TEXT DEFAULT 'NORMAL',
     target_venue TEXT DEFAULT 'ALL',
+    target_divisions TEXT DEFAULT 'ALL',
     author_name TEXT DEFAULT 'Operational Manager',
     is_active INTEGER DEFAULT 1,
     created_at TEXT DEFAULT (datetime('now')),
@@ -301,6 +303,7 @@ ensureColumn('leave_requests', 'departure_time', 'TEXT');
 ensureColumn('leave_requests', 'active_shift_id', 'TEXT');
 ensureColumn('announcements', 'expires_at', 'TEXT');
 ensureColumn('announcements', 'images', 'TEXT');
+ensureColumn('announcements', 'target_divisions', "TEXT DEFAULT 'ALL'");
 
 // Settings Helper
 export const getSetting = (key) => {

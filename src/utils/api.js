@@ -483,6 +483,28 @@ export async function getAnnouncements(params = {}) {
           });
         }
 
+        // 2b. Filter by target divisions
+        if (params.division && params.division !== 'ALL') {
+          const dLow = String(params.division).trim().toLowerCase();
+          list = list.filter((a) => {
+            const rawDivs = a.target_divisions;
+            if (!rawDivs || rawDivs === 'ALL') return true;
+            let divs = [];
+            if (Array.isArray(rawDivs)) {
+              divs = rawDivs;
+            } else if (typeof rawDivs === 'string') {
+              try {
+                const parsed = JSON.parse(rawDivs);
+                divs = Array.isArray(parsed) ? parsed : [rawDivs];
+              } catch {
+                divs = rawDivs.split(',').map((s) => s.trim()).filter(Boolean);
+              }
+            }
+            if (divs.length === 0 || divs.some((d) => String(d).trim().toUpperCase() === 'ALL')) return true;
+            return divs.some((d) => String(d).trim().toLowerCase() === dLow);
+          });
+        }
+
         const reads = Array.isArray(readsData) ? readsData : [];
         const staffIdStr = params.staffId ? String(params.staffId).trim().toLowerCase() : '';
         const staffUuidStr = params.staffUuid ? String(params.staffUuid).trim().toLowerCase() : '';

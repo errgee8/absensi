@@ -48,8 +48,22 @@ export default function AnnouncementManagementModal({
   const [expandedMap, setExpandedMap] = useState({});
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
+  const DIVISION_OPTIONS = ['Server', 'Cashier', 'Bar', 'Kitchen', 'Cleaning Service', 'Storage Staff', 'Sound / Operator', 'Management'];
+  const parseDivisions = (raw) => {
+    if (!raw || raw === 'ALL') return ['ALL'];
+    let arr = [];
+    if (Array.isArray(raw)) arr = raw;
+    else if (typeof raw === 'string') {
+      try { const p = JSON.parse(raw); arr = Array.isArray(p) ? p : [raw]; }
+      catch { arr = raw.split(','); }
+    }
+    const cleaned = [...new Set(arr.map((d) => String(d || '').trim()).filter(Boolean))];
+    return cleaned.length === 0 || cleaned.some((d) => d.toUpperCase() === 'ALL') ? ['ALL'] : cleaned;
+  };
+
   const [urgency, setUrgency] = useState('NORMAL');
   const [targetVenue, setTargetVenue] = useState('ALL');
+  const [targetDivisions, setTargetDivisions] = useState(['ALL']);
   const [expiryPreset, setExpiryPreset] = useState('FOREVER'); // 'FOREVER' | '1D' | '3D' | '7D' | '14D' | '30D' | 'CUSTOM'
   const [customExpiresAt, setCustomExpiresAt] = useState('');
   const [pin, setPin] = useState(adminAuth?.pin || sessionStorage.getItem('manager_pin') || '');
@@ -185,6 +199,7 @@ export default function AnnouncementManagementModal({
     setContent(ann.content || '');
     setUrgency(ann.urgency || 'NORMAL');
     setTargetVenue(ann.target_venue || 'ALL');
+    setTargetDivisions(parseDivisions(ann.target_divisions));
     setImages(Array.isArray(ann.images) ? ann.images : []);
     setExpiryPreset('FOREVER');
     setCustomExpiresAt('');
@@ -213,6 +228,7 @@ export default function AnnouncementManagementModal({
           content: content.trim(),
           urgency,
           targetVenue,
+          targetDivisions,
           expiresAt: computedExpiry,
           images
         });
@@ -224,15 +240,17 @@ export default function AnnouncementManagementModal({
           content: content.trim(),
           urgency,
           targetVenue,
+          targetDivisions,
           expiresAt: computedExpiry,
           images
         });
-        setFormSuccess('Pengumuman resmi berhasil diterbitkan ke semua portal staf!');
+        setFormSuccess('Pengumuman resmi berhasil diterbitkan ke staf target!');
       }
 
       setEditingAnnouncement(null);
       setTitle('');
       setContent('');
+      setTargetDivisions(['ALL']);
       setImages([]);
       setExpiryPreset('FOREVER');
       setCustomExpiresAt('');
@@ -422,6 +440,15 @@ export default function AnnouncementManagementModal({
                         <span className="text-[11px] font-black text-slate-900">
                           {ann.target_venue === 'ALL' ? '🌐 Semua Outlet' : `📍 ${ann.target_venue}`}
                         </span>
+
+                        {(() => {
+                          const divs = parseDivisions(ann.target_divisions);
+                          return (
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#30291A] text-[#D4AF37] border border-[#D4AF37]/40">
+                              {divs.includes('ALL') ? 'Semua Divisi' : divs.join(', ')}
+                            </span>
+                          );
+                        })()}
 
                         {ann.expires_at && (
                           <span className={`px-2 py-0.5 rounded-full text-[9px] font-black ${
@@ -624,6 +651,57 @@ export default function AnnouncementManagementModal({
                     <option value="JP Karaoke">🎤 Khusus JP Karaoke</option>
                     <option value="LuckyCat">🐱 Khusus LuckyCat Billiard</option>
                   </select>
+                </div>
+              </div>
+
+              <div className="bg-slate-50 p-3 rounded-2xl border-2 border-slate-200 space-y-2">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <label className="block text-xs font-black text-slate-900">
+                    Target Divisi Penerima:
+                  </label>
+                  <span className="text-[10px] text-slate-500 font-bold">
+                    {targetDivisions.includes('ALL')
+                      ? 'Seluruh divisi di outlet terpilih'
+                      : `${targetDivisions.length} divisi dipilih`}
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setTargetDivisions(['ALL'])}
+                    className={`py-1.5 px-3 rounded-xl border text-[11px] font-bold transition cursor-pointer ${
+                      targetDivisions.includes('ALL')
+                        ? 'bg-[#D4AF37] text-[#121212] border-[#D4AF37]'
+                        : 'bg-white text-slate-700 border-slate-300'
+                    }`}
+                  >
+                    Semua Divisi
+                  </button>
+                  {DIVISION_OPTIONS.map((div) => {
+                    const active = !targetDivisions.includes('ALL') && targetDivisions.includes(div);
+                    return (
+                      <button
+                        key={div}
+                        type="button"
+                        onClick={() => {
+                          setTargetDivisions((prev) => {
+                            const base = prev.includes('ALL') ? [] : [...prev];
+                            const next = base.includes(div)
+                              ? base.filter((d) => d !== div)
+                              : [...base, div];
+                            return next.length === 0 ? ['ALL'] : next;
+                          });
+                        }}
+                        className={`py-1.5 px-3 rounded-xl border text-[11px] font-bold transition cursor-pointer ${
+                          active
+                            ? 'bg-[#D4AF37] text-[#121212] border-[#D4AF37]'
+                            : 'bg-white text-slate-700 border-slate-300'
+                        }`}
+                      >
+                        {div}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
