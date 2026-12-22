@@ -429,15 +429,17 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
 
       const CLEAN_RESET_DATE = '2026-11-23';
       if (dateRange === 'CUSTOM' && specificDate) {
-        startDate = specificDate;
-        endDate = specificDate;
+        const clampedDate = specificDate < CLEAN_RESET_DATE ? CLEAN_RESET_DATE : specificDate;
+        startDate = clampedDate;
+        endDate = clampedDate;
       } else if (dateRange === 'TODAY') {
         startDate = currentOpToday;
         endDate = currentOpToday;
       } else if (dateRange === 'YESTERDAY') {
         const opYesterday = getOperationalYesterdayYMD(now);
-        startDate = opYesterday;
-        endDate = opYesterday;
+        const clampedYest = opYesterday < CLEAN_RESET_DATE ? CLEAN_RESET_DATE : opYesterday;
+        startDate = clampedYest;
+        endDate = clampedYest;
       } else if (dateRange === 'LAST_7_DAYS') {
         const [y, m, d] = currentOpToday.split('-').map(Number);
         const past7 = new Date(Date.UTC(y, m - 1, d - 7, 12, 0, 0));

@@ -55,7 +55,8 @@ export default function FilterBar({
   const handlePickDate = (e) => {
     const val = e.target.value;
     if (val) {
-      setSpecificDate(val);
+      const CLEAN_RESET_DATE = '2026-11-23';
+      setSpecificDate(val < CLEAN_RESET_DATE ? CLEAN_RESET_DATE : val);
       setDateRange('CUSTOM');
     } else {
       setSpecificDate('');
@@ -169,6 +170,7 @@ export default function FilterBar({
           <div className="relative">
             <input
               type="date"
+              min="2026-11-23"
               value={specificDate || ''}
               onChange={handlePickDate}
               title="Pilih tanggal spesifik untuk audit riwayat absensi"
@@ -225,18 +227,6 @@ export default function FilterBar({
               }`}
             >
               Bulan Ini
-            </button>
-            <button
-              type="button"
-              onClick={() => handlePresetDate('SINCE_RESET')}
-              className={`px-2.5 py-1.5 rounded-xl text-xs font-bold transition active:scale-95 ${
-                dateRange === 'SINCE_RESET' && !specificDate
-                  ? 'bg-emerald-600 text-white shadow-sm'
-                  : 'bg-[#1c2230] text-emerald-300 hover:text-white hover:bg-emerald-700/40 border border-emerald-500/30'
-              }`}
-              title="Data bersih sejak reset terakhir (23 Nov 2026 s/d Hari Ini)"
-            >
-              Sejak Reset (23 Nov)
             </button>
             <button
               type="button"
