@@ -45,7 +45,17 @@ export default function KioskLoginScreen({
   // Keyboard navigation for physical numpad / keyboard typing
   useEffect(() => {
     const handleKeyDown = (e) => {
-      if (loading) return;
+      if (loading || guideModalOpen) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const target = e.target;
+      const active = document.activeElement;
+      const isEditable = (el) => {
+        if (!el || !el.tagName) return false;
+        const tag = el.tagName.toUpperCase();
+        return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable;
+      };
+      if (isEditable(target) || isEditable(active)) return;
+      if (document.querySelector('[aria-modal="true"], [role="dialog"]')) return;
       if (e.key >= '0' && e.key <= '9') {
         if (pin.length < 4) {
           const nextPin = pin + e.key;
@@ -63,7 +73,7 @@ export default function KioskLoginScreen({
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [pin, loading, onLogin, setPin]);
+  }, [pin, loading, guideModalOpen, onLogin, setPin]);
 
   // Numpad click
   const handleNumClick = (val) => {

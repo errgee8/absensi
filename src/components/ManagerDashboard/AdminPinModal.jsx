@@ -36,7 +36,11 @@ export default function AdminPinModal({ isOpen, onClose, onSuccess }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#18181B]/45 backdrop-blur-sm animate-fade-in">
+    <div
+      role="dialog"
+      aria-modal="true"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#18181B]/45 backdrop-blur-sm animate-fade-in"
+    >
       <div className="bg-white border border-[#E7E5DE] rounded-3xl max-w-xs w-full overflow-hidden shadow-2xl p-5 text-[#18181B]">
         <div className="flex items-center justify-between mb-4 pb-3 border-b border-[#EFECE4]">
           <div className="flex items-center space-x-2.5">
