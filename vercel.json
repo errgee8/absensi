@@ -72,11 +72,5 @@
       "src": "/(.*)",
       "dest": "/index.html"
     }
-  ],
-  "crons": [
-    {
-      "path": "/api/cron/point-reminders",
-      "schedule": "0 * * * *"
-    }
   ]
 }
