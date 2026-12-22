@@ -375,7 +375,7 @@ body.figma-dark-portal .fixed.inset-0:not(.sp-tour-root):not(.sp-loader-root) > 
   background-color: #1E1E1E !important;
   background-image: none !important;
   color: #F6F5F2 !important;
-  border: 1px solid #292929 !important;
+  border: 1px solid #484844 !important;
 }
 body.figma-dark-portal .sp-tour-root > div.sp-tour-ring {
   background-color: transparent !important;
@@ -414,7 +414,7 @@ body.figma-dark-portal .fixed.inset-0 :is(
   background-color: #252525 !important;
   background-image: none !important;
   color: #F6F5F2 !important;
-  border-color: #2F2F2F !important;
+  border-color: #484844 !important;
 }
 body.figma-dark-portal .fixed.inset-0 :is(
   [class*="bg-gradient-to-"],
@@ -427,7 +427,7 @@ body.figma-dark-portal .fixed.inset-0 :is(
 ) {
   background-image: none !important;
   background-color: #171717 !important;
-  border-color: #292929 !important;
+  border-color: #484844 !important;
 }
 body.figma-dark-portal .fixed.inset-0 :is(
   [class*="bg-amber-50"],
@@ -436,7 +436,7 @@ body.figma-dark-portal .fixed.inset-0 :is(
 ) {
   background-color: #30291A !important;
   color: #D4AF37 !important;
-  border-color: rgba(212, 175, 55, 0.35) !important;
+  border-color: rgba(212, 175, 55, 0.58) !important;
 }
 body.figma-dark-portal .fixed.inset-0 :is(
   [class*="bg-emerald-50"],
@@ -445,7 +445,7 @@ body.figma-dark-portal .fixed.inset-0 :is(
 ) {
   background-color: #1F2922 !important;
   color: #86EFAC !important;
-  border-color: #2E4234 !important;
+  border-color: #437050 !important;
 }
 body.figma-dark-portal .fixed.inset-0 :is(
   [class*="bg-rose-50"],
@@ -457,7 +457,7 @@ body.figma-dark-portal .fixed.inset-0 :is(
 ) {
   background-color: #2E1D1D !important;
   color: #FCA5A5 !important;
-  border-color: #4D2B2B !important;
+  border-color: #824242 !important;
 }
 body.figma-dark-portal .fixed.inset-0 :is(
   [class*="bg-rose-50"],
@@ -484,7 +484,7 @@ body.figma-dark-portal .fixed.inset-0 :is(
 ) {
   background-color: #282828 !important;
   color: #F6F5F2 !important;
-  border-color: #363636 !important;
+  border-color: #52524D !important;
 }
 body.figma-dark-portal .fixed.inset-0 :is(
   .text-\[\#18181B\],
@@ -593,12 +593,12 @@ body.figma-dark-portal .fixed.inset-0 :is(
   .divide-\[\#EFECE4\],
   .divide-\[\#F0EFE9\]
 ) {
-  border-color: #2E2E2E !important;
+  border-color: #484844 !important;
 }
 body.figma-dark-portal .fixed.inset-0 :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
   background-color: #171717 !important;
   color: #F6F5F2 !important;
-  border-color: #333333 !important;
+  border-color: #575752 !important;
 }
 body.figma-dark-portal .fixed.inset-0 :is(
   .bg-\[\#18181B\],
@@ -709,12 +709,12 @@ body.jplc-lite-mode .sp-orbit-ccw {
 ):not(.sp-loader-root):not(.sp-tour-root):not(.sp-tour-ring) {
   background-color: #1E1E1E !important;
   background-image: none !important;
-  border-color: #292929 !important;
+  border-color: #484844 !important;
 }
 .dark-gold-scope main [class*="bg-gradient-to-"]:not(.sp-loader-root):not(.sp-tour-root) {
   background-image: none !important;
   background-color: #171717 !important;
-  border-color: #292929 !important;
+  border-color: #484844 !important;
 }
 .dark-gold-scope main :is(
   [class*="bg-amber-50"],
@@ -723,7 +723,7 @@ body.jplc-lite-mode .sp-orbit-ccw {
 ) {
   background-color: #30291A !important;
   color: #D4AF37 !important;
-  border-color: rgba(212, 175, 55, 0.35) !important;
+  border-color: rgba(212, 175, 55, 0.58) !important;
 }
 .dark-gold-scope main :is(
   [class*="bg-emerald-50"],
@@ -735,7 +735,7 @@ body.jplc-lite-mode .sp-orbit-ccw {
 ) {
   background-color: #1F2922 !important;
   color: #86EFAC !important;
-  border-color: #2E4234 !important;
+  border-color: #437050 !important;
 }
 .dark-gold-scope main :is(
   [class*="bg-rose-50"],
@@ -749,7 +749,7 @@ body.jplc-lite-mode .sp-orbit-ccw {
 ) {
   background-color: #2E1D1D !important;
   color: #FCA5A5 !important;
-  border-color: #4D2B2B !important;
+  border-color: #824242 !important;
 }
 .dark-gold-scope main :is(
   [class*="bg-sky-50"],
@@ -768,7 +768,7 @@ body.jplc-lite-mode .sp-orbit-ccw {
 ) {
   background-color: #252525 !important;
   color: #F6F5F2 !important;
-  border-color: #363636 !important;
+  border-color: #52524D !important;
 }
 .dark-gold-scope main :is(
   .text-\[\#18181B\],
@@ -863,12 +863,12 @@ body.jplc-lite-mode .sp-orbit-ccw {
   .divide-\[\#EFECE4\],
   .divide-\[\#F0EFE9\]
 ) {
-  border-color: #292929 !important;
+  border-color: #484844 !important;
 }
 .dark-gold-scope main :is(input:not([type="checkbox"]):not([type="radio"]):not([type="color"]), select, textarea) {
   background-color: #171717 !important;
   color: #F6F5F2 !important;
-  border-color: #333333 !important;
+  border-color: #575752 !important;
 }
 .dark-gold-scope main :is(
   .bg-\[\#18181B\],
@@ -912,7 +912,57 @@ body.jplc-lite-mode .sp-orbit-ccw {
 .dark-gold-scope main table th {
   background-color: #171717 !important;
   color: #A9A7A0 !important;
-  border-color: #292929 !important;
+  border-color: #484844 !important;
+}
+.dark-gold-scope :is(
+  .border-\[\#242424\],
+  .border-\[\#262626\],
+  .border-\[\#292929\],
+  .border-\[\#2A2A2A\],
+  .border-\[\#2C2C2C\],
+  .border-\[\#2E2E2E\],
+  .border-\[\#2F2F2F\],
+  .border-\[\#292929\]\/80,
+  .border-\[\#292929\]\/70,
+  .divide-\[\#242424\] > :not(:first-child),
+  .divide-\[\#292929\] > :not(:first-child),
+  .divide-\[\#2E2E2E\] > :not(:first-child),
+  .divide-\[\#2F2F2F\] > :not(:first-child),
+  hr
+),
+body.figma-dark-portal :is(
+  .border-\[\#242424\],
+  .border-\[\#262626\],
+  .border-\[\#292929\],
+  .border-\[\#2A2A2A\],
+  .border-\[\#2C2C2C\],
+  .border-\[\#2E2E2E\],
+  .border-\[\#2F2F2F\],
+  .border-\[\#292929\]\/80,
+  .border-\[\#292929\]\/70,
+  .divide-\[\#242424\] > :not(:first-child),
+  .divide-\[\#292929\] > :not(:first-child),
+  .divide-\[\#2E2E2E\] > :not(:first-child),
+  .divide-\[\#2F2F2F\] > :not(:first-child),
+  hr
+) {
+  border-color: #484844 !important;
+}
+.dark-gold-scope :is(
+  .border-\[\#333333\],
+  .border-\[\#363636\],
+  .border-\[\#383838\],
+  .divide-\[\#333333\] > :not(:first-child),
+  .divide-\[\#363636\] > :not(:first-child)
+),
+body.figma-dark-portal :is(
+  .border-\[\#333333\],
+  .border-\[\#363636\],
+  .border-\[\#383838\],
+  .divide-\[\#333333\] > :not(:first-child),
+  .divide-\[\#363636\] > :not(:first-child)
+) {
+  border-color: #575752 !important;
 }
 .dark-gold-scope main table td[style*="background"],
 .dark-gold-scope main table td[style*="background"] :is(div, span, strong) {
