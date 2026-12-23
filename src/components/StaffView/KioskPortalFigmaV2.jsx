@@ -50,6 +50,7 @@ import {
   computeCheckoutLockState
 } from '../../utils/time';
 import StaffOnboardingTour from './StaffOnboardingTour';
+import LiveWitaClock from '../Common/LiveWitaClock';
 import ProfilePhotoLightboxModal from './ProfilePhotoLightboxModal';
 
 function BreakAuthGeneratorCard({ staffId }) {
@@ -69,7 +70,14 @@ function BreakAuthGeneratorCard({ staffId }) {
     if (!staffId) return;
     loadCode();
     const timer = setInterval(loadCode, 20000);
-    return () => clearInterval(timer);
+    const onVis = () => {
+      if (!document.hidden) loadCode();
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVis);
+    };
   }, [staffId]);
 
   if (!info?.authorized || !info?.code) return null;
@@ -189,9 +197,19 @@ export default function KioskPortalFigmaV2({
   const [toastMsg, setToastMsg] = useState(null);
 
   useEffect(() => {
-    const t = setInterval(() => setNow(getAppNow()), 1000);
-    return () => clearInterval(t);
-  }, []);
+    const intervalMs = isOnBreak ? 1000 : 30000;
+    const t = setInterval(() => {
+      if (!document.hidden) setNow(getAppNow());
+    }, intervalMs);
+    const onVis = () => {
+      if (!document.hidden) setNow(getAppNow());
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener('visibilitychange', onVis);
+    };
+  }, [isOnBreak]);
 
   useEffect(() => {
     applyLiteModeClass(liteMode);
@@ -722,8 +740,8 @@ export default function KioskPortalFigmaV2({
                   <div className="text-[12px] sm:text-[13px] font-bold leading-[16px] tracking-[0.8px] text-[#F6F5F2] truncate">
                     {todayDateLabel}
                   </div>
-                  <div className="text-[24px] sm:text-[28px] font-bold leading-[30px] sm:leading-[34px] font-mono tabular-nums tracking-[-0.5px] text-[#D4AF37] mt-0.5">
-                    {formatWitaTimeOnly(now)}
+                  <div className="text-[24px] sm:text-[28px] font-bold leading-[30px] sm:leading-[34px] font-mono tabular-nums tracking-[-0.5px] text-[#D4AF37] mt-0.5 flex items-baseline gap-1.5">
+                    <LiveWitaClock showSuffix={true} suffixClassName="text-[11px] font-semibold tracking-widest text-[#A9A7A0]" separator=":" />
                   </div>
                 </div>
                 <span className="bg-[#282828] px-3 py-2 rounded-[20px] inline-flex items-center gap-[7px] text-[12px] font-medium text-[#D9D5CA] shrink-0">

@@ -5,25 +5,25 @@ import KioskPortalFigmaV2, { isTestThemeStaff } from './KioskPortalFigmaV2';
 import KioskActionScreen from './KioskActionScreen';
 import KioskCameraModal from './KioskCameraModal';
 import StaffPortalLoader from '../Common/StaffPortalLoader';
-import StaffPublicProfileModal from './StaffPublicProfileModal';
+const StaffPublicProfileModal = lazyWithRetry(() => import('./StaffPublicProfileModal'));
 const ToiletScannerModal = lazyWithRetry(() => import('../ToiletChecklist/ToiletScannerModal'));
-import ToiletChecklistForm from '../ToiletChecklist/ToiletChecklistForm';
-import StaffLeaveModal from './StaffLeaveModal';
-import StaffAnnouncementModal from './StaffAnnouncementModal';
-import MandatoryNotificationModal from './MandatoryNotificationModal';
-import StaffPointNoticeModal from './StaffPointNoticeModal';
-import StaffPointHistoryModal from './StaffPointHistoryModal';
-import StaffAttendanceHistoryModal from './StaffAttendanceHistoryModal';
-import StaffReportModal from './StaffReportModal';
-import StaffQuizModal from './StaffQuizModal';
-import StaffOvertimeModal from './StaffOvertimeModal';
-import StaffRosterModal from './StaffRosterModal';
-import StaffFloorPlanModal from './StaffFloorPlanModal';
-import StaffShiftDetailsModal from './StaffShiftDetailsModal';
-import StaffSopModal from './StaffSopModal';
-import StaffKudosModal from './StaffKudosModal';
-import StaffSuggestionModal from './StaffSuggestionModal';
-import ShiftClearedModal from './ShiftClearedModal';
+const ToiletChecklistForm = lazyWithRetry(() => import('../ToiletChecklist/ToiletChecklistForm'));
+const StaffLeaveModal = lazyWithRetry(() => import('./StaffLeaveModal'));
+const StaffAnnouncementModal = lazyWithRetry(() => import('./StaffAnnouncementModal'));
+const MandatoryNotificationModal = lazyWithRetry(() => import('./MandatoryNotificationModal'));
+const StaffPointNoticeModal = lazyWithRetry(() => import('./StaffPointNoticeModal'));
+const StaffPointHistoryModal = lazyWithRetry(() => import('./StaffPointHistoryModal'));
+const StaffAttendanceHistoryModal = lazyWithRetry(() => import('./StaffAttendanceHistoryModal'));
+const StaffReportModal = lazyWithRetry(() => import('./StaffReportModal'));
+const StaffQuizModal = lazyWithRetry(() => import('./StaffQuizModal'));
+const StaffOvertimeModal = lazyWithRetry(() => import('./StaffOvertimeModal'));
+const StaffRosterModal = lazyWithRetry(() => import('./StaffRosterModal'));
+const StaffFloorPlanModal = lazyWithRetry(() => import('./StaffFloorPlanModal'));
+const StaffShiftDetailsModal = lazyWithRetry(() => import('./StaffShiftDetailsModal'));
+const StaffSopModal = lazyWithRetry(() => import('./StaffSopModal'));
+const StaffKudosModal = lazyWithRetry(() => import('./StaffKudosModal'));
+const StaffSuggestionModal = lazyWithRetry(() => import('./StaffSuggestionModal'));
+const ShiftClearedModal = lazyWithRetry(() => import('./ShiftClearedModal'));
 const TeamMomentsView = lazyWithRetry(() => import('./TeamMomentsView'));
 import { getNotificationPermission } from '../../utils/pushNotifications';
 import { verifyStaffPin, getAnnouncements, acknowledgeAnnouncement, getLeaveRequests, getPoints, acknowledgeStaffPoint, subscribeRealtimeEvents, sendPresenceHeartbeat, getWeeklyQuiz, getStaffOvertimeLogs, getPortalgramUnreadCount, getMyFloorPlanStation, getRosterSwaps, isLuckyCatServer } from '../../utils/api';
@@ -625,6 +625,7 @@ export default function StaffView({
         />
       )}
 
+      <Suspense fallback={null}>
       {/* Shift Cleared Confetti Celebration Modal */}
       {shiftClearedData && (
         <ShiftClearedModal
@@ -891,6 +892,7 @@ export default function StaffView({
           }}
         />
       )}
+      </Suspense>
     </div>
   );
 }

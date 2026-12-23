@@ -57,8 +57,8 @@ export default function StaffPortalLoader({
           100% { transform: translateY(-130px) scale(1.1); opacity: 0; }
         }
         @keyframes ag-text-reveal {
-          0% { opacity: 0; transform: translateY(14px); filter: blur(4px); }
-          100% { opacity: 1; transform: translateY(0); filter: blur(0px); }
+          0% { opacity: 0; transform: translateY(14px); }
+          100% { opacity: 1; transform: translateY(0); }
         }
         @keyframes ag-beam-glide {
           0% { transform: translateX(-100%); }
@@ -81,13 +81,13 @@ export default function StaffPortalLoader({
         <>
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute w-[420px] h-[420px] rounded-full blur-[120px] ag-orb-a"
-            style={{ background: 'radial-gradient(circle, rgba(212,175,55,0.28) 0%, rgba(212,175,55,0) 70%)' }}
+            className="pointer-events-none absolute w-[480px] h-[480px] rounded-full ag-orb-a"
+            style={{ background: 'radial-gradient(circle, rgba(212,175,55,0.20) 0%, rgba(212,175,55,0.06) 38%, rgba(212,175,55,0) 70%)' }}
           />
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute w-[380px] h-[380px] rounded-full blur-[110px] ag-orb-b"
-            style={{ background: 'radial-gradient(circle, rgba(232,201,106,0.18) 0%, rgba(56,56,64,0.14) 45%, rgba(11,11,13,0) 75%)' }}
+            className="pointer-events-none absolute w-[440px] h-[440px] rounded-full ag-orb-b"
+            style={{ background: 'radial-gradient(circle, rgba(232,201,106,0.14) 0%, rgba(56,56,64,0.09) 42%, rgba(11,11,13,0) 72%)' }}
           />
           {DUST_PARTICLES.map((p, i) => (
             <span

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Lock, Delete, AlertCircle, Loader2, Trophy, Clock, QrCode, Megaphone, BookOpen, Smartphone, X, ShieldAlert, CheckCircle2, Coffee, FileText, Star, ChevronRight } from 'lucide-react';
 import StaffPortalLoader from '../Common/StaffPortalLoader';
+import LiveWitaClock from '../Common/LiveWitaClock';
 
 export default function KioskLoginScreen({
   pin,
@@ -21,8 +22,8 @@ export default function KioskLoginScreen({
   // Real-time live WITA clock ticking every second
   useEffect(() => {
     const timer = setInterval(() => {
-      setLiveTime(new Date());
-    }, 1000);
+      if (!document.hidden) setLiveTime(new Date());
+    }, 60000);
     return () => clearInterval(timer);
   }, []);
 
@@ -124,8 +125,8 @@ export default function KioskLoginScreen({
           50% { transform: translateY(-3px); filter: drop-shadow(0 0 22px rgba(212, 175, 55, 0.38)); }
         }
         @keyframes ag-login-reveal {
-          0% { opacity: 0; transform: translateY(16px); filter: blur(4px); }
-          100% { opacity: 1; transform: translateY(0); filter: blur(0px); }
+          0% { opacity: 0; transform: translateY(14px); }
+          100% { opacity: 1; transform: translateY(0); }
         }
         .ag-login-orb-a { animation: ag-login-orb-a 12s ease-in-out infinite; will-change: transform, opacity; }
         .ag-login-orb-b { animation: ag-login-orb-b 15s ease-in-out infinite; will-change: transform, opacity; }
@@ -141,12 +142,12 @@ export default function KioskLoginScreen({
 
       <div aria-hidden="true" className="pointer-events-none fixed inset-0 overflow-hidden z-0">
         <div
-          className="absolute top-[6%] left-[4%] w-[520px] h-[520px] rounded-full blur-[120px] ag-login-orb-a"
-          style={{ background: 'radial-gradient(circle, rgba(212,175,55,0.34) 0%, rgba(212,175,55,0.08) 42%, rgba(18,18,18,0) 72%)' }}
+          className="absolute top-[6%] left-[4%] w-[560px] h-[560px] rounded-full ag-login-orb-a"
+          style={{ background: 'radial-gradient(circle, rgba(212,175,55,0.22) 0%, rgba(212,175,55,0.08) 38%, rgba(18,18,18,0) 70%)' }}
         />
         <div
-          className="absolute bottom-[4%] right-[2%] w-[480px] h-[480px] rounded-full blur-[115px] ag-login-orb-b"
-          style={{ background: 'radial-gradient(circle, rgba(232,201,106,0.24) 0%, rgba(90,90,104,0.16) 45%, rgba(18,18,18,0) 74%)' }}
+          className="absolute bottom-[4%] right-[2%] w-[520px] h-[520px] rounded-full ag-login-orb-b"
+          style={{ background: 'radial-gradient(circle, rgba(232,201,106,0.16) 0%, rgba(90,90,104,0.10) 42%, rgba(18,18,18,0) 72%)' }}
         />
         {[
           { left: '10%', top: '82%', size: 3, dur: '6.5s', delay: '0s' },
@@ -227,8 +228,7 @@ export default function KioskLoginScreen({
 
           <div className="py-1">
             <div className="font-mono text-4xl sm:text-5xl font-bold tracking-tight text-[#D4AF37] tabular-nums flex items-baseline justify-center lg:justify-start gap-2">
-              <span>{timeStr}</span>
-              <span className="text-sm sm:text-base font-semibold tracking-widest text-[#A9A7A0]">WITA</span>
+              <LiveWitaClock separator=":" suffixClassName="text-sm sm:text-base font-semibold tracking-widest text-[#A9A7A0]" />
             </div>
             <p className="text-xs sm:text-sm text-[#D7D3C9] font-medium mt-1">
               {dateStr}
