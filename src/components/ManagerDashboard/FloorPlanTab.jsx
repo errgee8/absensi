@@ -46,6 +46,8 @@ export default function FloorPlanTab({ adminAuth, staffList = [], isReadOnly = f
   const [rosterInfo, setRosterInfo] = useState({ total: 0, excluded: 0, activeNames: [], activeStaff: [], excludedStaff: [] });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [approvingFloorKeys, setApprovingFloorKeys] = useState(() => new Set());
+  const floorApproveChainRef = React.useRef(Promise.resolve());
   const [dirty, setDirty] = useState(false);
   const [showNodePicker, setShowNodePicker] = useState(false);
 
@@ -368,27 +370,55 @@ export default function FloorPlanTab({ adminAuth, staffList = [], isReadOnly = f
     }
   };
 
-  const handleApprovePublish = async () => {
+  const handleApprovePublish = () => {
     if (isReadOnly) return;
     const pin = adminAuth?.pin || sessionStorage.getItem('manager_pin') || '';
-    setSaving(true);
-    try {
-      const res = await approveFloorPlan({
-        floor: activeFloor,
-        date: selectedDate,
-        shift: selectedShift,
-        stations,
-        pin
+    const floorSnap = activeFloor;
+    const dateSnap = selectedDate;
+    const shiftSnap = selectedShift;
+    const stationsSnap = stations;
+    const labelSnap = floorConfig.label;
+    const itemKey = `${floorSnap}_${dateSnap}_${shiftSnap}`;
+    if (approvingFloorKeys.has(itemKey)) return;
+
+    setApprovingFloorKeys((prev) => {
+      const next = new Set(prev);
+      next.add(itemKey);
+      return next;
+    });
+    setPendingItems((prev) => {
+      const next = prev.filter((it) => !(it.floor === floorSnap && it.date === dateSnap && it.shift === shiftSnap));
+      if (onPendingChange) onPendingChange(next.length);
+      return next;
+    });
+    setDirty(false);
+
+    floorApproveChainRef.current = floorApproveChainRef.current
+      .catch(() => {})
+      .then(async () => {
+        try {
+          const res = await approveFloorPlan({
+            floor: floorSnap,
+            date: dateSnap,
+            shift: shiftSnap,
+            stations: stationsSnap,
+            pin
+          });
+          if (res?.floorPlan && floorSnap === activeFloor) setStore(res.floorPlan);
+          showToast(`Denah ${labelSnap} (${dateSnap}) di-ACC & dipublish ke dashboard staf!`, 'success');
+        } catch (err) {
+          showToast(err.message || 'Gagal publish denah', 'error');
+        } finally {
+          setApprovingFloorKeys((prev) => {
+            const next = new Set(prev);
+            next.delete(itemKey);
+            if (next.size === 0) {
+              loadPendingItems();
+            }
+            return next;
+          });
+        }
       });
-      if (res?.floorPlan) setStore(res.floorPlan);
-      setDirty(false);
-      loadPendingItems();
-      showToast(`Denah ${floorConfig.label} (${selectedDate}) di-ACC & dipublish ke dashboard staf!`, 'success');
-    } catch (err) {
-      showToast(err.message || 'Gagal publish denah', 'error');
-    } finally {
-      setSaving(false);
-    }
   };
 
   const selectedStation = stations.find((s) => s.id === selectedStationId) || stations[0];
@@ -513,7 +543,7 @@ export default function FloorPlanTab({ adminAuth, staffList = [], isReadOnly = f
               {mode === 'SCHEDULE' && (
                 <button
                   type="button"
-                  disabled={saving}
+                  disabled={approvingFloorKeys.has(`${activeFloor}_${selectedDate}_${selectedShift}`)}
                   onClick={handleApprovePublish}
                   className="px-3.5 sm:px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black inline-flex items-center gap-1.5 cursor-pointer shadow-sm disabled:opacity-50"
                 >

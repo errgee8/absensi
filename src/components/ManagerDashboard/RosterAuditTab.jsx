@@ -72,6 +72,8 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
   const [weekAuditMap, setWeekAuditMap] = useState(() => initialRosterCache?.weekAuditMap || {});
   const [loading, setLoading] = useState(() => !initialRosterCache);
   const [saving, setSaving] = useState(false);
+  const [approvingKeys, setApprovingKeys] = useState(() => new Set());
+  const approvalChainRef = React.useRef(Promise.resolve());
   const [dirtyEntries, setDirtyEntries] = useState({});
 
   const [venueFilter, setVenueFilter] = useState(globalVenue || initialVenueFilter);
@@ -512,36 +514,58 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
     }
   };
 
-  const handleManagerApproval = async (venue, division, decision, targetWeekStart = weekStart) => {
-    setSaving(true);
-    try {
-      const res = await reviewRosterApproval({
-        weekStart: targetWeekStart,
-        venue,
-        division,
-        decision,
-        approvedBy: adminAuth?.label || 'Manager'
-      });
-      if (res?.divKey && res?.approval && targetWeekStart === weekStart) {
-        setApprovals((prev) => ({ ...prev, [res.divKey]: res.approval }));
-      }
-      const nextPending = pendingApprovals.filter(
+  const handleManagerApproval = (venue, division, decision, targetWeekStart = weekStart) => {
+    const itemKey = `${targetWeekStart}__${getRosterApprovalKey(venue, division)}`;
+    if (approvingKeys.has(itemKey)) return;
+
+    setApprovingKeys((prev) => {
+      const next = new Set(prev);
+      next.add(itemKey);
+      return next;
+    });
+
+    setPendingApprovals((prev) => {
+      const next = prev.filter(
         (p) => !(p.weekStart === targetWeekStart && getRosterApprovalKey(p.venue, p.division) === getRosterApprovalKey(venue, division))
       );
-      setPendingApprovals(nextPending);
-      if (onPendingApprovalsChange) onPendingApprovalsChange(nextPending.length);
-      await loadRoster();
-      showToast(
-        decision === 'PUBLISH'
-          ? `Roster ${division} berhasil di-ACC & Terpublish!`
-          : `Roster ${division} dikembalikan ke Draft untuk revisi Captain.`,
-        'success'
-      );
-    } catch (err) {
-      showToast(err.message, 'error');
-    } finally {
-      setSaving(false);
-    }
+      if (onPendingApprovalsChange) onPendingApprovalsChange(next.length);
+      return next;
+    });
+
+    approvalChainRef.current = approvalChainRef.current
+      .catch(() => {})
+      .then(async () => {
+        try {
+          const res = await reviewRosterApproval({
+            weekStart: targetWeekStart,
+            venue,
+            division,
+            decision,
+            approvedBy: adminAuth?.label || 'Manager'
+          });
+          if (res?.divKey && res?.approval && targetWeekStart === weekStart) {
+            setApprovals((prev) => ({ ...prev, [res.divKey]: res.approval }));
+          }
+          showToast(
+            decision === 'PUBLISH'
+              ? `Roster ${division} berhasil di-ACC & Terpublish!`
+              : `Roster ${division} dikembalikan ke Draft untuk revisi Captain.`,
+            'success'
+          );
+        } catch (err) {
+          showToast(err.message, 'error');
+          await loadRoster();
+        } finally {
+          setApprovingKeys((prev) => {
+            const next = new Set(prev);
+            next.delete(itemKey);
+            if (next.size === 0) {
+              loadRoster().catch(() => {});
+            }
+            return next;
+          });
+        }
+      });
   };
 
   const handleCopyPrevWeek = async () => {
@@ -841,17 +865,17 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
                       </button>
                       <button
                         type="button"
-                        disabled={saving}
+                        disabled={approvingKeys.has(`${item.weekStart}__${getRosterApprovalKey(item.venue, item.division)}`)}
                         onClick={() => handleManagerApproval(item.venue, item.division, 'PUBLISH', item.weekStart)}
-                        className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black cursor-pointer shadow"
+                        className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black cursor-pointer shadow disabled:opacity-50"
                       >
                         ✓ ACC &amp; Publish
                       </button>
                       <button
                         type="button"
-                        disabled={saving}
+                        disabled={approvingKeys.has(`${item.weekStart}__${getRosterApprovalKey(item.venue, item.division)}`)}
                         onClick={() => handleManagerApproval(item.venue, item.division, 'REVISION', item.weekStart)}
-                        className="px-3 py-2 rounded-xl bg-rose-600/20 border border-rose-500/40 text-rose-300 hover:bg-rose-600/30 text-xs font-bold cursor-pointer"
+                        className="px-3 py-2 rounded-xl bg-rose-600/20 border border-rose-500/40 text-rose-300 hover:bg-rose-600/30 text-xs font-bold cursor-pointer disabled:opacity-50"
                       >
                         ↩️ Revisi
                       </button>
