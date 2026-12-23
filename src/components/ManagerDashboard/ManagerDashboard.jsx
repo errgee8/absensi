@@ -1397,7 +1397,9 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
               {/* LEFT SIDEBAR (Desktop) */}
               <aside className="mc-side">
                 <div className="mc-brand">
-                  <div className="mc-mark">JP</div>
+                  <div className="mc-mark" style={{ background: '#30291A', borderColor: 'rgba(212,175,55,0.45)' }}>
+                    <img src="/sp-logo-gold.svg" alt="SP" className="w-6 h-4 object-contain" />
+                  </div>
                   <div>
                     <div className="mc-t">Manager Console</div>
                     <div className="mc-s">LuckyCat · JP Karaoke</div>
@@ -1422,7 +1424,9 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                   <div className="relative z-10 w-64 max-w-[82vw] bg-white h-full flex flex-col border-r border-[#E6E8EC]">
                     <div className="mc-brand justify-between border-b border-[#EEF0F3]">
                       <div className="flex items-center gap-2.5">
-                        <div className="mc-mark">JP</div>
+                        <div className="mc-mark" style={{ background: '#30291A', borderColor: 'rgba(212,175,55,0.45)' }}>
+                          <img src="/sp-logo-gold.svg" alt="SP" className="w-6 h-4 object-contain" />
+                        </div>
                         <div>
                           <div className="mc-t">Manager Console</div>
                           <div className="mc-s">LuckyCat · JP Karaoke</div>
@@ -1462,7 +1466,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                             .catch(() => {})
                         }
                         className="mc-chip cursor-pointer"
-                        style={{ background: '#E7F4EF', borderColor: '#CBE7DB', color: '#0A5C44' }}
+                        style={{ background: '#30291A', borderColor: 'rgba(212,175,55,0.45)', color: '#D4AF37' }}
                         title="PIN 1x pakai untuk otorisasi istirahat (otomatis ganti baru setelah dipakai, klik untuk refresh)"
                       >
                         PIN Break (1x): <strong className="mc-num text-xs">{mgrBreakCode.code}</strong>
@@ -1482,23 +1486,11 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                       type="button"
                       onClick={handleCacheAllManagerData}
                       disabled={cachingAll}
-                      className="mc-ghost acc"
-                      title="Simpan seluruh data Manager (Ringkasan, Semua Staf, Jejak, Roster) ke cache lokal perangkat ini"
+                      className="mc-iconbtn"
+                      title={cachingAll ? `Cache ${cacheProgressText}` : `Cache All (${cacheSizeLabel})`}
+                      aria-label="Simpan cache lokal"
                     >
-                      <HardDriveDownload className={`w-3.5 h-3.5 ${cachingAll ? 'animate-pulse' : ''}`} />
-                      <span>
-                        {cachingAll ? `Cache ${cacheProgressText}` : `Cache All (${cacheSizeLabel})`}
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleOpenExportModal}
-                      disabled={isExporting}
-                      className="mc-ghost"
-                      title="Export Excel"
-                    >
-                      <FileSpreadsheet className="w-3.5 h-3.5" />
-                      <span className="hidden sm:inline">{isExporting ? 'Menyiapkan…' : 'Export Excel'}</span>
+                      <HardDriveDownload className={`w-4 h-4 ${cachingAll ? 'animate-pulse text-[#D4AF37]' : ''}`} />
                     </button>
                     <button
                       type="button"
@@ -1511,6 +1503,16 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                     >
                       <Megaphone className="w-3.5 h-3.5" />
                       <span className="hidden md:inline">Pengumuman</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleOpenExportModal}
+                      disabled={isExporting}
+                      className="px-3 py-1.5 rounded-[10px] bg-[#D4AF37] hover:bg-[#E8C96A] text-[#121212] text-[12px] font-bold inline-flex items-center gap-1.5 disabled:opacity-60 cursor-pointer transition"
+                      title="Export Excel"
+                    >
+                      <FileSpreadsheet className="w-3.5 h-3.5 text-[#121212]" />
+                      <span className="hidden sm:inline">{isExporting ? 'Menyiapkan…' : 'Export Excel'}</span>
                     </button>
                     </div>
                     <button

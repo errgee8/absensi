@@ -16,7 +16,10 @@ import {
   ChevronRight,
   Building2,
   Sparkles,
-  X
+  X,
+  Eye,
+  Check,
+  RotateCcw
 } from 'lucide-react';
 import {
   getRosterWeek,
@@ -859,25 +862,28 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
                           setDivisionFilter(item.division);
                           setSubTab('SUMMARY');
                         }}
-                        className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold cursor-pointer"
+                        className="px-3 py-2 rounded-[10px] bg-[#252525] hover:bg-[#2F2F2F] border border-[#484844] text-[#F6F5F2] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                       >
-                        👁️ Lihat Jadwal
+                        <Eye className="w-3.5 h-3.5 text-[#D4AF37]" />
+                        <span>Lihat Jadwal</span>
                       </button>
                       <button
                         type="button"
                         disabled={approvingKeys.has(`${item.weekStart}__${getRosterApprovalKey(item.venue, item.division)}`)}
                         onClick={() => handleManagerApproval(item.venue, item.division, 'PUBLISH', item.weekStart)}
-                        className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black cursor-pointer shadow disabled:opacity-50"
+                        className="px-3.5 py-2 rounded-[10px] bg-[#D4AF37] hover:bg-[#E8C96A] text-[#121212] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                       >
-                        ✓ ACC &amp; Publish
+                        <Check className="w-3.5 h-3.5 text-[#121212]" />
+                        <span>ACC &amp; Publish</span>
                       </button>
                       <button
                         type="button"
                         disabled={approvingKeys.has(`${item.weekStart}__${getRosterApprovalKey(item.venue, item.division)}`)}
                         onClick={() => handleManagerApproval(item.venue, item.division, 'REVISION', item.weekStart)}
-                        className="px-3 py-2 rounded-xl bg-rose-600/20 border border-rose-500/40 text-rose-300 hover:bg-rose-600/30 text-xs font-bold cursor-pointer disabled:opacity-50"
+                        className="px-3 py-2 rounded-[10px] bg-[#2E1D1D] border border-[#824242] text-rose-300 hover:bg-[#3B2424] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                       >
-                        ↩️ Revisi
+                        <RotateCcw className="w-3.5 h-3.5 text-rose-300" />
+                        <span>Revisi</span>
                       </button>
                     </div>
                   </div>

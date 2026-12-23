@@ -732,7 +732,7 @@ export default function KioskPortalFigmaV2({
           </div>
         )}
 
-        <main className="pt-[22px] space-y-6">
+        <main className="pt-[18px] space-y-4 sm:space-y-5">
           {activeTab === 'HOME' && (
             <>
               <div className="flex items-center justify-between gap-3">
@@ -1416,6 +1416,7 @@ export default function KioskPortalFigmaV2({
                         <span className="block text-[11px] text-[#A9A7A0]">SOP divisi &amp; peraturan umum</span>
                       </span>
                     </span>
+                    <span className="text-[#8E8C84] text-base leading-none">›</span>
                   </button>
                 )}
                 <button type="button" onClick={toggleLite} className="w-full px-4 py-3.5 flex items-center justify-between text-left hover:bg-[#242424] cursor-pointer">
@@ -1475,6 +1476,7 @@ export default function KioskPortalFigmaV2({
                     <span className="bg-[#2C2922] p-2 rounded-[9px]"><HelpCircle className="w-[18px] h-[18px] text-[#D4AF37]" /></span>
                     <span className="text-[13px] font-semibold text-[#F6F5F2]">Panduan Portal</span>
                   </span>
+                  <span className="text-[#8E8C84] text-base leading-none">›</span>
                 </button>
                 <button type="button" onClick={onLogout} className="w-full px-4 py-3.5 flex items-center justify-between text-left hover:bg-rose-500/10 cursor-pointer">
                   <span className="flex items-center gap-3">

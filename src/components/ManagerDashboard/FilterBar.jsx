@@ -75,18 +75,18 @@ export default function FilterBar({
   };
 
   return (
-    <div className="bg-[#161b24] border border-slate-800 rounded-3xl p-5 mb-6 space-y-4 shadow-md">
+    <div className="bg-[#1E1E1E] border border-[#484844] rounded-[16px] p-3.5 mb-4 space-y-2.5 shadow-sm">
       {/* Top Filter Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
         {/* 1. Search */}
         <div className="relative">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 stroke-[2]" />
+          <Search className="w-4 h-4 text-[#A9A7A0] absolute left-3 top-1/2 -translate-y-1/2 stroke-[2]" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Cari nama / ID staf..."
-            className="w-full bg-[#12161f] border border-slate-700/80 rounded-xl pl-9 pr-3 py-2 text-xs text-white font-medium placeholder-slate-500 focus:outline-none focus:border-blue-500 focus:bg-[#151a24] transition"
+            className="w-full bg-[#171717] border border-[#575752] rounded-[10px] pl-9 pr-3 py-1.5 text-xs text-[#F6F5F2] font-medium placeholder-[#8E8C84] focus:outline-none focus:border-[#D4AF37] transition"
           />
         </div>
 
@@ -95,11 +95,11 @@ export default function FilterBar({
           <select
             value={venue}
             onChange={(e) => setVenue && setVenue(e.target.value)}
-            className="w-full bg-[#12161f] border border-slate-700/80 rounded-xl px-3 py-2 text-xs text-white font-medium focus:outline-none focus:border-blue-500 focus:bg-[#151a24] transition cursor-pointer"
+            className="w-full bg-[#171717] border border-[#575752] rounded-[10px] px-3 py-1.5 text-xs text-[#F6F5F2] font-medium focus:outline-none focus:border-[#D4AF37] transition cursor-pointer"
           >
-            <option value="ALL">Semua Outlet / Venue</option>
-            <option value="JP Karaoke">🎤 JP Karaoke</option>
-            <option value="LuckyCat">🐱 LuckyCat</option>
+            <option value="ALL">Semua Outlet</option>
+            <option value="JP Karaoke">JP Karaoke</option>
+            <option value="LuckyCat">LuckyCat</option>
           </select>
         </div>
 
@@ -108,7 +108,7 @@ export default function FilterBar({
           <select
             value={department}
             onChange={(e) => setDepartment(e.target.value)}
-            className="w-full bg-[#12161f] border border-slate-700/80 rounded-xl px-3 py-2 text-xs text-white font-medium focus:outline-none focus:border-blue-500 focus:bg-[#151a24] transition cursor-pointer"
+            className="w-full bg-[#171717] border border-[#575752] rounded-[10px] px-3 py-1.5 text-xs text-[#F6F5F2] font-medium focus:outline-none focus:border-[#D4AF37] transition cursor-pointer"
           >
             <option value="ALL">Semua Divisi</option>
             {departments.map((dept) => (
@@ -124,10 +124,10 @@ export default function FilterBar({
           <select
             value={shiftFilter}
             onChange={(e) => setShiftFilter && setShiftFilter(e.target.value)}
-            className={`w-full border rounded-xl px-3 py-2 text-xs font-medium focus:outline-none transition cursor-pointer ${
+            className={`w-full border rounded-[10px] px-3 py-1.5 text-xs font-medium focus:outline-none transition cursor-pointer ${
               shiftFilter !== 'ALL'
-                ? 'bg-blue-950/80 border-blue-500 text-blue-200'
-                : 'bg-[#12161f] border-slate-700/80 text-white focus:border-blue-500'
+                ? 'bg-[#30291A] border-[#D4AF37] text-[#D4AF37]'
+                : 'bg-[#171717] border-[#575752] text-[#F6F5F2] focus:border-[#D4AF37]'
             }`}
           >
             <option value="ALL">Semua Shift</option>
@@ -187,10 +187,10 @@ export default function FilterBar({
             <button
               type="button"
               onClick={() => handlePresetDate('TODAY')}
-              className={`px-2.5 py-1.5 rounded-xl text-xs font-bold transition active:scale-95 ${
+              className={`px-2.5 py-1 rounded-[9px] text-[11.5px] font-bold transition active:scale-95 cursor-pointer ${
                 dateRange === 'TODAY' && !specificDate
-                  ? 'bg-blue-600 text-white shadow-sm'
-                  : 'bg-[#1c2230] text-slate-300 hover:text-white hover:bg-slate-700/60 border border-slate-700/60'
+                  ? 'bg-[#D4AF37] text-[#121212] border border-[#D4AF37]'
+                  : 'bg-[#252525] text-[#CFCBC2] hover:text-[#F6F5F2] border border-[#484844]'
               }`}
             >
               Hari Ini
@@ -198,10 +198,10 @@ export default function FilterBar({
             <button
               type="button"
               onClick={() => handlePresetDate('YESTERDAY')}
-              className={`px-2.5 py-1.5 rounded-xl text-xs font-bold transition active:scale-95 ${
+              className={`px-2.5 py-1 rounded-[9px] text-[11.5px] font-bold transition active:scale-95 cursor-pointer ${
                 dateRange === 'YESTERDAY' && !specificDate
-                  ? 'bg-blue-600 text-white shadow-sm'
-                  : 'bg-[#1c2230] text-slate-300 hover:text-white hover:bg-slate-700/60 border border-slate-700/60'
+                  ? 'bg-[#D4AF37] text-[#121212] border border-[#D4AF37]'
+                  : 'bg-[#252525] text-[#CFCBC2] hover:text-[#F6F5F2] border border-[#484844]'
               }`}
             >
               Kemarin
@@ -209,10 +209,10 @@ export default function FilterBar({
             <button
               type="button"
               onClick={() => handlePresetDate('LAST_7_DAYS')}
-              className={`px-2.5 py-1.5 rounded-xl text-xs font-bold transition active:scale-95 ${
+              className={`px-2.5 py-1 rounded-[9px] text-[11.5px] font-bold transition active:scale-95 cursor-pointer ${
                 dateRange === 'LAST_7_DAYS' && !specificDate
-                  ? 'bg-blue-600 text-white shadow-sm'
-                  : 'bg-[#1c2230] text-slate-300 hover:text-white hover:bg-slate-700/60 border border-slate-700/60'
+                  ? 'bg-[#D4AF37] text-[#121212] border border-[#D4AF37]'
+                  : 'bg-[#252525] text-[#CFCBC2] hover:text-[#F6F5F2] border border-[#484844]'
               }`}
             >
               7 Hari
@@ -220,10 +220,10 @@ export default function FilterBar({
             <button
               type="button"
               onClick={() => handlePresetDate('THIS_MONTH')}
-              className={`px-2.5 py-1.5 rounded-xl text-xs font-bold transition active:scale-95 ${
+              className={`px-2.5 py-1 rounded-[9px] text-[11.5px] font-bold transition active:scale-95 cursor-pointer ${
                 dateRange === 'THIS_MONTH' && !specificDate
-                  ? 'bg-blue-600 text-white shadow-sm'
-                  : 'bg-[#1c2230] text-slate-300 hover:text-white hover:bg-slate-700/60 border border-slate-700/60'
+                  ? 'bg-[#D4AF37] text-[#121212] border border-[#D4AF37]'
+                  : 'bg-[#252525] text-[#CFCBC2] hover:text-[#F6F5F2] border border-[#484844]'
               }`}
             >
               Bulan Ini
@@ -231,10 +231,10 @@ export default function FilterBar({
             <button
               type="button"
               onClick={() => handlePresetDate('ALL')}
-              className={`px-2.5 py-1.5 rounded-xl text-xs font-bold transition active:scale-95 ${
+              className={`px-2.5 py-1 rounded-[9px] text-[11.5px] font-bold transition active:scale-95 cursor-pointer ${
                 dateRange === 'ALL' && !specificDate
-                  ? 'bg-slate-700 text-white shadow-sm'
-                  : 'bg-[#1c2230] text-slate-300 hover:text-white hover:bg-slate-700/60 border border-slate-700/60'
+                  ? 'bg-[#D4AF37] text-[#121212] border border-[#D4AF37]'
+                  : 'bg-[#252525] text-[#CFCBC2] hover:text-[#F6F5F2] border border-[#484844]'
               }`}
             >
               Semua

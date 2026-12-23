@@ -292,7 +292,7 @@ export default function AnnouncementManagementModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-sm animate-fade-in text-slate-200">
-      <div className="bg-[#161b24] border border-slate-800 rounded-3xl max-w-3xl w-full overflow-hidden shadow-2xl animate-scale-up flex flex-col max-h-[92vh]">
+      <div className="bg-[#1E1E1E] border border-[#484844] rounded-[16px] max-w-3xl w-full overflow-hidden shadow-2xl animate-scale-up flex flex-col max-h-[92vh]">
         
         {/* Modal Header */}
         <div className="p-4 sm:p-5 bg-gradient-to-r from-blue-950 via-indigo-950 to-[#12161f] border-b border-slate-800 text-white flex items-center justify-between shrink-0">
@@ -647,9 +647,9 @@ export default function AnnouncementManagementModal({
                     onChange={(e) => setTargetVenue(e.target.value)}
                     className="w-full bg-slate-50 border-2 border-slate-300 rounded-xl px-3 py-2 text-xs font-black text-slate-950 focus:outline-none focus:border-blue-600"
                   >
-                    <option value="ALL">🌐 Semua Outlet (JP Karaoke &amp; LuckyCat)</option>
-                    <option value="JP Karaoke">🎤 Khusus JP Karaoke</option>
-                    <option value="LuckyCat">🐱 Khusus LuckyCat Billiard</option>
+                    <option value="ALL">Semua Outlet (JP Karaoke &amp; LuckyCat)</option>
+                    <option value="JP Karaoke">Khusus JP Karaoke</option>
+                    <option value="LuckyCat">Khusus LuckyCat Billiard</option>
                   </select>
                 </div>
               </div>
