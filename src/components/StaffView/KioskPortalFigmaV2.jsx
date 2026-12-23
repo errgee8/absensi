@@ -196,20 +196,6 @@ export default function KioskPortalFigmaV2({
   const [biodataError, setBiodataError] = useState('');
   const [toastMsg, setToastMsg] = useState(null);
 
-  useEffect(() => {
-    const intervalMs = isOnBreak ? 1000 : 30000;
-    const t = setInterval(() => {
-      if (!document.hidden) setNow(getAppNow());
-    }, intervalMs);
-    const onVis = () => {
-      if (!document.hidden) setNow(getAppNow());
-    };
-    document.addEventListener('visibilitychange', onVis);
-    return () => {
-      clearInterval(t);
-      document.removeEventListener('visibilitychange', onVis);
-    };
-  }, [isOnBreak]);
 
   useEffect(() => {
     applyLiteModeClass(liteMode);
@@ -430,6 +416,21 @@ export default function KioskPortalFigmaV2({
   const isOnBreak = Boolean(
     activeShift && (breakStatus === 'ON_BREAK' || (activeShift.break_start_at && !activeShift.break_end_at))
   );
+
+  useEffect(() => {
+    const intervalMs = isOnBreak ? 1000 : 30000;
+    const t = setInterval(() => {
+      if (!document.hidden) setNow(getAppNow());
+    }, intervalMs);
+    const onVis = () => {
+      if (!document.hidden) setNow(getAppNow());
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener('visibilitychange', onVis);
+    };
+  }, [isOnBreak]);
   const hasTakenBreak = Boolean(
     activeShift && ((activeShift.break_count >= 1) || breakStatus === 'COMPLETED')
   );
