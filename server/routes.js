@@ -13078,6 +13078,52 @@ async function runPointReminderCycle({ force = false } = {}) {
     } catch {}
   }
 
+  let swapsRemindedCount = 0;
+  try {
+    const allSwaps = await getSwapRequests();
+    const pendingSwaps = (Array.isArray(allSwaps) ? allSwaps : []).filter((sw) => sw?.status === 'PENDING_PEER' && sw?.targetStaffId);
+    let allStaffCache = null;
+    for (const sw of pendingSwaps) {
+      const swKey = `swap:${sw.id}`;
+      const lastSwIso = reminderLog[swKey];
+      const lastSwMs = lastSwIso ? new Date(lastSwIso).getTime() : 0;
+      if (!force && lastSwMs && nowMs - lastSwMs < POINT_REMINDER_INTERVAL_MS) continue;
+      if (!allStaffCache) {
+        try {
+          allStaffCache = isSupabaseConfigured
+            ? await cloudDb.getStaff('ALL')
+            : db.prepare('SELECT id, uuid, code, legacy_code, name FROM staff').all();
+        } catch {
+          allStaffCache = [];
+        }
+      }
+      const targetIds = new Set([String(sw.targetStaffId)]);
+      const match = (allStaffCache || []).find((s) =>
+        String(s.id || '') === String(sw.targetStaffId) ||
+        String(s.uuid || '') === String(sw.targetStaffId) ||
+        String(s.code || '') === String(sw.targetStaffId) ||
+        String(s.legacy_code || '') === String(sw.targetStaffId) ||
+        (sw.targetStaffName && String(s.name || '').toLowerCase() === String(sw.targetStaffName).toLowerCase())
+      );
+      if (match) {
+        [match.id, match.uuid, match.code, match.legacy_code].filter(Boolean).forEach((v) => targetIds.add(String(v)));
+      }
+      await Promise.race([
+        sendPushNotification({
+          staffIds: Array.from(targetIds),
+          title: `🔄 Pengingat Tukar Shift dari ${sw.requesterName || 'Rekan'}`,
+          body: `Ajakan tukar shift tgl ${sw.date || ''} masih menunggu persetujuan Anda. Buka Staff Portal → Jadwal Saya.`,
+          url: '/',
+          tag: `swap-peer-${sw.id}`
+        }),
+        new Promise((resolve) => setTimeout(() => resolve({ sentCount: 0, timeout: true }), 4500))
+      ]).catch(() => {});
+      reminderLog[swKey] = nowIso;
+      logDirty = true;
+      swapsRemindedCount += 1;
+    }
+  } catch {}
+
   if (logDirty) {
     await savePointReminderLog(reminderLog);
   }
@@ -13086,7 +13132,8 @@ async function runPointReminderCycle({ force = false } = {}) {
     skipped: false,
     pendingStaffCount: grouped.size,
     unacceptedPointCount: unaccepted.length,
-    remindedCount
+    remindedCount,
+    swapsRemindedCount
   };
 }
 

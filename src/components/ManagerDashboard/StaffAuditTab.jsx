@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { isPointPlus, getSignedPointValue } from '../../utils/pointsHelper';
+import { isUnpaidLeaveRequest, computeEffectiveWorkDays } from '../../utils/payrollRules';
 import {
   Search,
   Calendar,
@@ -400,12 +401,7 @@ export default function StaffAuditTab({
       .filter((lr) => matches(lr) && inRange(lr.start_date || lr.date || lr.created_at))
       .sort((a, b) => String(b.start_date || '').localeCompare(String(a.start_date || '')));
     const approvedLeaveDays = staffLeave
-      .filter((lr) => {
-        const cat = String(lr.category || '').toUpperCase();
-        const typ = String(lr.type || '').toUpperCase();
-        if (cat === 'EARLY_DEPARTURE' || cat === 'IZIN_PULANG_AWAL' || typ === 'PULANG_AWAL' || typ === 'TELAT') return false;
-        return lr.status === 'APPROVED';
-      })
+      .filter((lr) => isUnpaidLeaveRequest(lr))
       .reduce((sum, lr) => sum + Number(lr.total_days || lr.days || 1), 0);
 
     // 5. Points (filtered by range + cumulative total)
@@ -510,7 +506,7 @@ export default function StaffAuditTab({
       alpaCount: alpaDates.length,
       rawDays: uniqueWorkDates.size,
       adjDays,
-      totalDays: Math.max(0, uniqueWorkDates.size + adjDays),
+      totalDays: computeEffectiveWorkDays(uniqueWorkDates.size, adjDays),
       totalLateMinutes,
       lateCount,
       overtime: staffOt,

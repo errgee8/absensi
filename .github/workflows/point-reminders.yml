@@ -1,0 +1,21 @@
+name: Hourly Point & Swap Reminders
+
+on:
+  schedule:
+    - cron: '0 * * * *'
+  workflow_dispatch:
+
+jobs:
+  trigger-reminders:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger hourly reminder endpoint
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -n "$CRON_SECRET" ]; then
+            curl -sf -X POST "https://absensi-jplc.vercel.app/api/cron/point-reminders" \
+              -H "Authorization: Bearer $CRON_SECRET"
+          else
+            curl -sf -X POST "https://absensi-jplc.vercel.app/api/cron/point-reminders"
+          fi

@@ -26,8 +26,11 @@ import {
   X,
   Pencil,
   Check,
-  Loader2
+  Loader2,
+  Bell
 } from 'lucide-react';
+import { getNotificationPermission, subscribeStaffToPush } from '../../utils/pushNotifications';
+import { showToast } from '../Common/Toast';
 import {
   getMyRoster,
   isLuckyCatServer,
@@ -140,6 +143,23 @@ export default function KioskPortalFigmaV2({
   const [now, setNow] = useState(() => getAppNow());
   const [todayRosterEntry, setTodayRosterEntry] = useState(null);
   const [liteMode, setLiteMode] = useState(() => isLiteModeEnabled());
+  const [pushPerm, setPushPerm] = useState(() => getNotificationPermission());
+  const [enablingPush, setEnablingPush] = useState(false);
+
+  const handleEnablePush = async () => {
+    if (!staff?.id || enablingPush) return;
+    setEnablingPush(true);
+    try {
+      await subscribeStaffToPush(staff.id);
+      setPushPerm(getNotificationPermission());
+      showToast('Notifikasi push berhasil diaktifkan di perangkat ini.', 'success');
+    } catch (err) {
+      setPushPerm(getNotificationPermission());
+      showToast(err?.message || 'Gagal mengaktifkan notifikasi push.', 'error');
+    } finally {
+      setEnablingPush(false);
+    }
+  };
   const [showTour, setShowTour] = useState(false);
   const [photoLightboxOpen, setPhotoLightboxOpen] = useState(false);
   const [activityStats, setActivityStats] = useState(null);
@@ -1389,6 +1409,41 @@ export default function KioskPortalFigmaV2({
                     {liteMode ? 'ON' : 'OFF'}
                   </span>
                 </button>
+                <div className="w-full px-4 py-3.5 flex items-center justify-between gap-2">
+                  <span className="flex items-center gap-3 min-w-0">
+                    <span className="bg-[#2C2922] p-2 rounded-[9px] shrink-0"><Bell className="w-[18px] h-[18px] text-[#D4AF37]" /></span>
+                    <span className="min-w-0">
+                      <span className="block text-[13px] font-semibold text-[#F6F5F2]">Notifikasi HP</span>
+                      <span className="block text-[11px] text-[#A9A7A0] truncate">
+                        {pushPerm === 'granted'
+                          ? 'Aktif di perangkat ini'
+                          : pushPerm === 'denied'
+                          ? 'Diblokir di pengaturan browser'
+                          : pushPerm === 'unsupported'
+                          ? 'Tidak didukung di browser ini'
+                          : 'Belum aktif — agar info poin & tukar shift masuk'}
+                      </span>
+                    </span>
+                  </span>
+                  {pushPerm === 'granted' ? (
+                    <span className="px-2 py-1 rounded-[8px] text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/35 shrink-0">
+                      Aktif
+                    </span>
+                  ) : pushPerm === 'denied' ? (
+                    <span className="px-2 py-1 rounded-[8px] text-[10px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/35 shrink-0">
+                      Diblokir
+                    </span>
+                  ) : pushPerm !== 'unsupported' ? (
+                    <button
+                      type="button"
+                      disabled={enablingPush}
+                      onClick={handleEnablePush}
+                      className="px-2.5 py-1.5 rounded-[9px] text-[10.5px] font-bold bg-[#D4AF37] hover:bg-[#E8C96A] text-[#121212] disabled:opacity-60 shrink-0 cursor-pointer"
+                    >
+                      {enablingPush ? '...' : 'Aktifkan'}
+                    </button>
+                  ) : null}
+                </div>
                 <button
                   type="button"
                   onClick={() => {

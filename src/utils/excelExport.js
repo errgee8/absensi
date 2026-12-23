@@ -1,6 +1,7 @@
 import ExcelJS from 'exceljs';
 import { getOperationalDateYMD, formatWitaTimeOnly, formatWitaDateOnly, formatWitaDateTime, formatDuration } from './time.js';
 import { resolveShift } from './shiftResolver.js';
+import { isUnpaidLeaveRequest, getLeaveKindLabel, computeLateDeduction, computePointAdjustment } from './payrollRules.js';
 
 /**
  * Maps standard English/ISO weekday to Indonesian abbreviation.
@@ -321,17 +322,15 @@ function buildVenuePayrollSheet({
 
     (leaveRequests || []).forEach((req) => {
       if (!matchesStaff(req)) return;
-      const stUpper = String(req.status || '').toUpperCase();
-      if (stUpper !== 'APPROVED' && stUpper !== 'ADJUSTED') return;
+      if (!isUnpaidLeaveRequest(req, { includeAdjusted: true })) return;
 
       const sYmd = String(req.approved_start_date || req.start_date || '').slice(0, 10);
       const eYmd = String(req.approved_end_date || req.end_date || sYmd).slice(0, 10);
       const overlapsRange = (!periodStart || eYmd >= periodStart) && (!periodEnd || sYmd <= periodEnd);
       if (!overlapsRange) return;
 
-      if (req.category === 'EARLY_DEPARTURE' || req.category === 'IZIN_PULANG_AWAL' || req.type === 'PULANG_AWAL' || req.type === 'TELAT') return;
       const days = Number(req.approved_days ?? req.requested_days ?? req.days ?? 1);
-      const kind = req.category === 'SAKIT' ? 'Sakit' : req.type === 'CUTI' ? 'Cuti' : 'Izin';
+      const kind = getLeaveKindLabel(req);
 
       totalIzinDays += days;
       const dateLabel = eYmd && eYmd !== sYmd
@@ -364,8 +363,8 @@ function buildVenuePayrollSheet({
     // 5. Total Points (0 if none) & Service Charge / Late Deductions
     const ptEntry = (staffPointTotals || []).find((p) => matchesStaff(p));
     const totalPoints = Number(ptEntry?.total_points ?? 0);
-    const serviceChargeDeduction = totalPoints < 0 ? totalPoints * 5000 : totalPoints > 0 ? totalPoints * 10000 : 0;
-    const lateDeduction = Math.floor(totalLateMinutes / 10) * -50000;
+    const serviceChargeDeduction = computePointAdjustment(totalPoints);
+    const lateDeduction = computeLateDeduction(totalLateMinutes, { negative: true });
     const totalDeduction = serviceChargeDeduction + lateDeduction;
 
     let statusLabel = totalDeduction < 0 ? 'Ada Potongan' : totalDeduction > 0 ? 'Ada Tambahan' : 'Normal';

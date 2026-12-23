@@ -1,5 +1,6 @@
 import { resolveShift, computeShiftLateMinutes } from './shiftResolver';
 import { formatWitaTimeOnly, formatDuration } from './time';
+import { isUnpaidLeaveRequest, computeEffectiveWorkDays, computeLateDeduction, computePointAdjustment } from './payrollRules';
 
 function pdfEscape(str) {
   return String(str ?? '')
@@ -147,7 +148,7 @@ export async function exportAttendancePdfReport({
       const stShifts = (shifts || []).filter(matchRec);
       const uniqueDates = new Set(stShifts.map((s) => s.shift_date || s.date).filter(Boolean));
       const adj = adjMap.get(sid) || adjMap.get(sleg) || 0;
-      const workDays = Math.max(0, uniqueDates.size + adj);
+      const workDays = computeEffectiveWorkDays(uniqueDates.size, adj);
       const lateMins = stShifts.reduce((acc, s) => acc + getEffectiveShiftLate(s, schedules), 0);
 
       const otMins = (overtimeLogs || [])
@@ -159,18 +160,16 @@ export async function exportAttendancePdfReport({
 
       const leaveDays = (leaveRequests || [])
         .filter((lr) => {
-          const cat = String(lr.category || '').toUpperCase();
-          const typ = String(lr.type || '').toUpperCase();
-          if (cat === 'EARLY_DEPARTURE' || cat === 'IZIN_PULANG_AWAL' || typ === 'PULANG_AWAL' || typ === 'TELAT') return false;
+          if (!isUnpaidLeaveRequest(lr)) return false;
           const sd = String(lr.approved_start_date || lr.start_date || '').slice(0, 10);
           const ed = String(lr.approved_end_date || lr.end_date || sd).slice(0, 10);
-          return matchRec(lr) && lr.status === 'APPROVED' && (!periodStart || ed >= periodStart) && (!periodEnd || sd <= periodEnd);
+          return matchRec(lr) && (!periodStart || ed >= periodStart) && (!periodEnd || sd <= periodEnd);
         })
         .reduce((acc, lr) => acc + Number(lr.approved_days ?? lr.total_days ?? 1), 0);
 
       const pts = ptMap.get(sid) ?? ptMap.get(sleg) ?? ptMap.get(sname) ?? 0;
-      const lateDed = Math.floor(lateMins / 10) * 50000;
-      const ptDed = pts < 0 ? Math.abs(pts) * 5000 : pts > 0 ? -(pts * 10000) : 0;
+      const lateDed = computeLateDeduction(lateMins);
+      const ptDed = -computePointAdjustment(pts);
       const totalDed = lateDed + ptDed;
 
       return {

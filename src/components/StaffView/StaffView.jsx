@@ -1,7 +1,6 @@
 import React, { useState, useEffect, Suspense } from 'react';
 import { lazyWithRetry } from '../../utils/lazyWithRetry';
 import KioskLoginScreen from './KioskLoginScreen';
-import KioskPortalScreen from './KioskPortalScreen';
 import KioskPortalFigmaV2, { isTestThemeStaff } from './KioskPortalFigmaV2';
 import KioskActionScreen from './KioskActionScreen';
 import KioskCameraModal from './KioskCameraModal';

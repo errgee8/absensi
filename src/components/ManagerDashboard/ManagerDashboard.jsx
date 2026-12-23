@@ -20,7 +20,6 @@ const StaffReportsTab = lazyWithRetry(() => import('./StaffReportsTab'));
 const QuizLeaderboardTab = lazyWithRetry(() => import('./QuizLeaderboardTab'));
 const OvertimeManagementTab = lazyWithRetry(() => import('./OvertimeManagementTab'));
 import StaffPublicProfileModal from '../StaffView/StaffPublicProfileModal';
-import HodAuditSummaryTable from './HodAuditSummaryTable';
 import { EditShiftModal, ManualShiftModal } from './ShiftEditModals';
 const LatenessReviewTab = lazyWithRetry(() => import('./LatenessReviewTab'));
 const StaffAuditTab = lazyWithRetry(() => import('./StaffAuditTab'));
@@ -28,7 +27,6 @@ const RosterAuditTab = lazyWithRetry(() => import('./RosterAuditTab'));
 const ExecutiveAnalyticsTab = lazyWithRetry(() => import('./ExecutiveAnalyticsTab'));
 const MasterSettingsTab = lazyWithRetry(() => import('./MasterSettingsTab'));
 const FloorPlanTab = lazyWithRetry(() => import('./FloorPlanTab'));
-import ManagerOverviewView from './ManagerOverviewView';
 const ManagerStaffDirectoryView = lazyWithRetry(() => import('./ManagerStaffDirectoryView'));
 import '../../styles/managerMockup.css';
 import { getShifts, getShiftSchedules, getStaffList, getLeaveRequests, getAnnouncements, getAnnouncementReaders, getPoints, getStaffDayAdjustments, subscribeRealtimeEvents, sendPresenceHeartbeat, authorizeEarlyCheckout, getManagerOvertimeLogs, createManagerOvertimeLog, getRosterSwaps, getPendingRosterApprovals, getFloorPlanPendingCount, getManagerAlertsSummary, getRosterAudit, getStaffReports, getAdminStaffSuggestions, getManagerStaffBiodata, getSettings, getMasterSettings, getRosterWeek, getAdminStaffList, getStaffAuditTrail, getBreakAuthCode, triggerShiftReminders } from '../../utils/api';
@@ -37,7 +35,7 @@ import { resolveShift, computeShiftLateMinutes, computeEffectiveLateMinutes } fr
 import { readManagerCache, writeManagerCache, getManagerCacheStats } from '../../utils/managerLocalCache';
 import { subscribeDataMutated } from '../../utils/dataSync';
 import { showToast } from '../Common/Toast';
-import { LayoutDashboard, Users, Clock, Radio, Building2, Sparkles, Eye, ShieldAlert, Trophy, FileText, Megaphone, Activity, Award, Unlock, AlertCircle, Star, RefreshCw, Timer, FileSpreadsheet, X, Calendar, ArrowLeftRight, TrendingUp, ChevronDown, ChevronUp, Sliders, Menu, HardDriveDownload, Printer, Bell, MoreHorizontal, Map as MapIcon } from 'lucide-react';
+import { Users, Clock, Radio, Building2, Sparkles, Eye, ShieldAlert, Trophy, FileText, Megaphone, Activity, Award, Unlock, AlertCircle, Star, RefreshCw, Timer, FileSpreadsheet, X, Calendar, ArrowLeftRight, TrendingUp, ChevronDown, ChevronUp, Sliders, Menu, HardDriveDownload, Printer, Bell, MoreHorizontal, Map as MapIcon } from 'lucide-react';
 
 const MANAGER_UI_STORAGE_KEY = 'manager_ui_state';
 
@@ -141,7 +139,6 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
   const [mangkirAlerts, setMangkirAlerts] = useState([]);
   const [excusedMangkirAlerts, setExcusedMangkirAlerts] = useState([]);
   const [overtimeSummaryByStaff, setOvertimeSummaryByStaff] = useState({});
-  const [auditViewMode, setAuditViewMode] = useState('SHIFT_LOGS'); // 'SHIFT_LOGS' | 'HOD_SUMMARY'
   const [editingShift, setEditingShift] = useState(null);
   const [manualShiftModalState, setManualShiftModalState] = useState(null);
   const [hodAuditData, setHodAuditData] = useState({
