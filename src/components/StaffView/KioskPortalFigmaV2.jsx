@@ -775,7 +775,7 @@ export default function KioskPortalFigmaV2({
               {pendingPeerSwaps.length > 0 && (
                 <button
                   type="button"
-                  onClick={() => (onOpenRosterModal ? onOpenRosterModal('MY') : setActiveTab('ROSTER'))}
+                  onClick={() => (onOpenRosterModal ? onOpenRosterModal('SWAP_INCOMING') : setActiveTab('ROSTER'))}
                   className="w-full bg-[#30291A] border border-[#D4AF37]/55 rounded-[14px] px-4 py-3 flex items-center justify-between gap-2 text-left cursor-pointer"
                 >
                   <div className="min-w-0">
@@ -1055,7 +1055,7 @@ export default function KioskPortalFigmaV2({
                     <button
                       type="button"
                       data-tour="roster"
-                      onClick={() => (onOpenRosterModal ? onOpenRosterModal(pendingPeerSwaps.length > 0 ? 'MY' : (staff?.is_captain ? 'CAPTAIN' : 'MY')) : setActiveTab('ROSTER'))}
+                      onClick={() => (onOpenRosterModal ? onOpenRosterModal(pendingPeerSwaps.length > 0 ? 'SWAP_INCOMING' : (staff?.is_captain ? 'CAPTAIN' : 'MY')) : setActiveTab('ROSTER'))}
                       className={`relative bg-[#1E1E1E] hover:bg-[#242424] rounded-[16px] px-[14px] py-[13px] min-h-[100px] flex flex-col justify-between gap-[8px] text-left cursor-pointer ${
                         pendingPeerSwaps.length > 0 ? 'border border-[#D4AF37]/60' : ''
                       }`}

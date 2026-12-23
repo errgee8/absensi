@@ -646,6 +646,32 @@ body.figma-dark-portal .fixed.inset-0 img[src*="staff-portal-logo.png"] {
   filter: brightness(0) invert(1) opacity(0.85) !important;
 }
 
+body.dark-gold-scope img.sp-img-broken,
+img.sp-img-broken {
+  opacity: 0.18 !important;
+  background-color: #252525 !important;
+  border: 1px dashed #575752 !important;
+  object-fit: cover;
+  text-indent: -9999px;
+}
+
+.dark-gold-scope main :is(
+  [class*="bg-slate-800/"],
+  [class*="bg-slate-900/"],
+  [class*="bg-slate-950/"]
+) {
+  background-color: #1E1E1E !important;
+  border-color: #484844 !important;
+}
+
+.dark-gold-scope main :is(
+  [class*="border-slate-700/"],
+  [class*="border-slate-800/"],
+  [class*="border-slate-600"]
+) {
+  border-color: #484844 !important;
+}
+
 @keyframes spOrbitSpin {
   from { transform: rotate(0deg); }
   to { transform: rotate(360deg); }

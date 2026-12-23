@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { formatWitaDateTime24 } from '../../utils/time';
 import {
   X,
@@ -91,12 +91,19 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
   const [swapPeerId, setSwapPeerId] = useState('');
   const [swapReason, setSwapReason] = useState('');
   const [swapSubmitting, setSwapSubmitting] = useState(false);
+  const incomingSwapRef = useRef(null);
 
   useEffect(() => {
     if (isOpen) {
       setTab(initialTab === 'CAPTAIN' && isCaptain ? 'CAPTAIN' : 'MY');
     }
   }, [isOpen, initialTab, isCaptain]);
+
+  useEffect(() => {
+    if (isOpen && initialTab === 'SWAP_INCOMING' && !loading && incomingSwapRef.current) {
+      incomingSwapRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }, [isOpen, initialTab, loading]);
 
   const loadData = async () => {
     if (!staff?.id) return;
@@ -680,7 +687,12 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
               )}
               {/* Incoming Peer Swap Requests (Need My ACC First) */}
               {incomingPeerSwaps.length > 0 && (
-                <div className="bg-amber-950/30 border border-amber-500/40 rounded-2xl p-3 space-y-2.5">
+                <div
+                  ref={incomingSwapRef}
+                  className={`bg-amber-950/30 border border-[#D4AF37]/60 rounded-2xl p-3 space-y-2.5 ${
+                    initialTab === 'SWAP_INCOMING' ? 'ring-2 ring-[#D4AF37]/50' : ''
+                  }`}
+                >
                   <div className="text-[11px] font-black text-amber-300 uppercase">
                     🔔 Ajakan Tukar Shift Masuk ({incomingPeerSwaps.length})
                   </div>
