@@ -735,41 +735,67 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
 
   useEffect(() => {
     let shiftDebounceTimer = null;
-    let pendingShiftRefresh = false;
+    let lastRefreshAt = Date.now();
+    const REFRESH_THROTTLE_MS = 10000;
 
-    const triggerShiftRefresh = () => {
-      if (typeof document !== 'undefined' && document.hidden) {
-        pendingShiftRefresh = true;
-        return;
-      }
+    const refreshAllBadges = () => {
+      try { loadPendingLeaveCount(); } catch {}
+      try { loadPendingLateCount(); } catch {}
+      try { loadPendingOvertimeCount(); } catch {}
+      try { loadPendingPointsCount(); } catch {}
+      try { loadPendingReportsAndSuggestionsCount(); } catch {}
+      try { loadActiveAnnouncement(); } catch {}
+    };
+
+    const runLiveRefresh = () => {
+      lastRefreshAt = Date.now();
+      loadData();
+      refreshAllBadges();
+    };
+
+    const triggerShiftRefresh = (immediate = false) => {
+      if (typeof document !== 'undefined' && document.hidden) return;
       if (shiftDebounceTimer) clearTimeout(shiftDebounceTimer);
       shiftDebounceTimer = setTimeout(() => {
-        loadData();
-        loadPendingLeaveCount(); loadPendingLateCount();
-      }, 1500);
+        runLiveRefresh();
+      }, immediate ? 150 : 400);
     };
 
-    const onVisChange = () => {
-      if (typeof document !== 'undefined' && !document.hidden && pendingShiftRefresh) {
-        pendingShiftRefresh = false;
-        loadData();
-        loadPendingLeaveCount(); loadPendingLateCount();
-      }
+    const onFocusOrVisible = () => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      if (Date.now() - lastRefreshAt < REFRESH_THROTTLE_MS) return;
+      runLiveRefresh();
     };
+
     if (typeof document !== 'undefined') {
-      document.addEventListener('visibilitychange', onVisChange);
+      document.addEventListener('visibilitychange', onFocusOrVisible);
+    }
+    if (typeof window !== 'undefined') {
+      window.addEventListener('focus', onFocusOrVisible);
     }
 
+    const livePollTimer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      runLiveRefresh();
+    }, 30000);
+
     const unsubscribe = subscribeRealtimeEvents((eventType) => {
-      if (eventType === 'SHIFT_UPDATE') {
+      if (
+        eventType === 'SHIFT_UPDATE' ||
+        eventType === 'ROSTER_UPDATE' ||
+        eventType === 'ROSTER_SWAP_UPDATE' ||
+        eventType === 'FLOOR_PLAN_UPDATE' ||
+        eventType === 'STAFF_UPDATE'
+      ) {
         triggerShiftRefresh();
       } else if (eventType === 'LEAVE_UPDATE') {
-        loadPendingLeaveCount(); loadPendingLateCount();
+        loadPendingLeaveCount();
+        loadPendingLateCount();
       } else if (eventType === 'OVERTIME_UPDATE') {
         loadPendingOvertimeCount();
       } else if (eventType === 'ANNOUNCEMENT_UPDATE' || eventType === 'ANNOUNCEMENT_READ') {
         loadActiveAnnouncement();
-      } else if (eventType === 'POINT_UPDATE') {
+      } else if (eventType === 'POINT_UPDATE' || eventType === 'POINTS_UPDATE') {
         loadPendingPointsCount();
       } else if (eventType === 'REPORT_SUBMITTED' || eventType === 'REPORT_UPDATED' || eventType === 'SUGGESTION_UPDATE') {
         loadPendingReportsAndSuggestionsCount();
@@ -777,9 +803,13 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
     });
 
     return () => {
+      clearInterval(livePollTimer);
       if (shiftDebounceTimer) clearTimeout(shiftDebounceTimer);
       if (typeof document !== 'undefined') {
-        document.removeEventListener('visibilitychange', onVisChange);
+        document.removeEventListener('visibilitychange', onFocusOrVisible);
+      }
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('focus', onFocusOrVisible);
       }
       unsubscribe();
     };
