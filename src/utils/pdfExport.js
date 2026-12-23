@@ -159,6 +159,9 @@ export async function exportAttendancePdfReport({
 
       const leaveDays = (leaveRequests || [])
         .filter((lr) => {
+          const cat = String(lr.category || '').toUpperCase();
+          const typ = String(lr.type || '').toUpperCase();
+          if (cat === 'EARLY_DEPARTURE' || cat === 'IZIN_PULANG_AWAL' || typ === 'PULANG_AWAL' || typ === 'TELAT') return false;
           const sd = String(lr.approved_start_date || lr.start_date || '').slice(0, 10);
           const ed = String(lr.approved_end_date || lr.end_date || sd).slice(0, 10);
           return matchRec(lr) && lr.status === 'APPROVED' && (!periodStart || ed >= periodStart) && (!periodEnd || sd <= periodEnd);

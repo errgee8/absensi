@@ -400,7 +400,12 @@ export default function StaffAuditTab({
       .filter((lr) => matches(lr) && inRange(lr.start_date || lr.date || lr.created_at))
       .sort((a, b) => String(b.start_date || '').localeCompare(String(a.start_date || '')));
     const approvedLeaveDays = staffLeave
-      .filter((lr) => lr.status === 'APPROVED')
+      .filter((lr) => {
+        const cat = String(lr.category || '').toUpperCase();
+        const typ = String(lr.type || '').toUpperCase();
+        if (cat === 'EARLY_DEPARTURE' || cat === 'IZIN_PULANG_AWAL' || typ === 'PULANG_AWAL' || typ === 'TELAT') return false;
+        return lr.status === 'APPROVED';
+      })
       .reduce((sum, lr) => sum + Number(lr.total_days || lr.days || 1), 0);
 
     // 5. Points (filtered by range + cumulative total)

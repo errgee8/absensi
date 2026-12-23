@@ -329,9 +329,9 @@ function buildVenuePayrollSheet({
       const overlapsRange = (!periodStart || eYmd >= periodStart) && (!periodEnd || sYmd <= periodEnd);
       if (!overlapsRange) return;
 
-      if (req.category === 'EARLY_DEPARTURE' || req.type === 'PULANG_AWAL' || req.type === 'TELAT') return;
+      if (req.category === 'EARLY_DEPARTURE' || req.category === 'IZIN_PULANG_AWAL' || req.type === 'PULANG_AWAL' || req.type === 'TELAT') return;
       const days = Number(req.approved_days ?? req.requested_days ?? req.days ?? 1);
-      const kind = req.category === 'SAKIT' ? 'Sakit' : req.type === 'CUTI' ? 'Cuti' : (req.category === 'IZIN_PULANG_AWAL' ? 'Pulang Awal' : 'Izin');
+      const kind = req.category === 'SAKIT' ? 'Sakit' : req.type === 'CUTI' ? 'Cuti' : 'Izin';
 
       totalIzinDays += days;
       const dateLabel = eYmd && eYmd !== sYmd
