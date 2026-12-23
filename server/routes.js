@@ -303,6 +303,13 @@ router.post('/admin/backups/restore', async (req, res) => {
   }
   try {
     const result = await restoreSystemSnapshot(backupId);
+    await recordAuditLog({
+      actor: auth.reviewerName || 'Manager',
+      role: auth.role || 'MANAGER',
+      action: 'BACKUP_RESTORE',
+      target: String(backupId || 'snapshot'),
+      detail: 'Restore snapshot cadangan sistem.'
+    }).catch(() => {});
     res.json(result);
   } catch (e) {
     res.status(500).json({ error: e.message });
@@ -318,6 +325,13 @@ router.post('/admin/photos/purge', async (req, res) => {
   }
   try {
     const result = await autoPurgeOldAttendancePhotos(Number(retentionDays) || 60, true);
+    await recordAuditLog({
+      actor: auth.reviewerName || 'Manager',
+      role: auth.role || 'MANAGER',
+      action: 'PHOTO_PURGE',
+      target: `>${Number(retentionDays) || 60} hari`,
+      detail: `Manual purge foto absensi lama (${result?.deletedCount ?? 0} foto).`
+    }).catch(() => {});
     res.json(result);
   } catch (e) {
     res.status(500).json({ error: e.message });
@@ -2141,6 +2155,13 @@ router.put('/staff/:id/pin', requireManager, async (req, res) => {
   }
 
   broadcastEvent('STAFF_UPDATE', { action: 'PIN_RESET', staffId: id });
+  await recordAuditLog({
+    actor: req.headers['x-manager-name'] || 'Manager',
+    role: 'MANAGER',
+    action: 'STAFF_PIN_RESET',
+    target: String(id),
+    detail: 'Reset / mengubah PIN login staf.'
+  }).catch(() => {});
   cloudDb.syncStaffToToiletDb(db).catch(() => {});
   res.json({ success: true, message: 'PIN updated successfully.' });
 });
@@ -2167,6 +2188,13 @@ router.put('/staff/:id/status', requireManager, async (req, res) => {
   }
 
   broadcastEvent('STAFF_UPDATE', { action: 'STATUS_TOGGLED', staffId: id, is_active: statusVal });
+  await recordAuditLog({
+    actor: req.headers['x-manager-name'] || 'Manager',
+    role: 'MANAGER',
+    action: 'STAFF_STATUS_TOGGLE',
+    target: String(id),
+    detail: `Mengubah status akun staf menjadi ${statusVal ? 'Aktif' : 'Nonaktif/Suspended'}.`
+  }).catch(() => {});
   cloudDb.syncStaffToToiletDb(db).catch(() => {});
   res.json({ success: true, message: `Staff status changed to ${statusVal ? 'Active' : 'Suspended'}.` });
 });
@@ -2190,6 +2218,13 @@ router.delete('/staff/:id', requireManager, async (req, res) => {
   db.prepare('DELETE FROM staff WHERE id = ?').run(id);
 
   broadcastEvent('STAFF_UPDATE', { action: 'DELETED', staffId: id });
+  await recordAuditLog({
+    actor: req.headers['x-manager-name'] || 'Manager',
+    role: 'MANAGER',
+    action: 'STAFF_DELETE',
+    target: String(id),
+    detail: 'Menghapus data akun staf.'
+  }).catch(() => {});
   cloudDb.syncStaffToToiletDb(db).catch(() => {});
   res.json({ success: true, message: 'Karyawan berhasil dihapus dari sistem.' });
 });
@@ -3532,6 +3567,13 @@ router.put('/admin/break-auth-settings', async (req, res) => {
     await cloudDb.saveSetting(APP_SETTINGS_KEYS.BREAK_AUTH_SETTINGS, next, 'Pengaturan PIN Dinamis Otorisasi Istirahat');
   }
   const { names, authorizerText } = await resolveBreakAuthorizers(next);
+  await recordAuditLog({
+    actor: auth.reviewerName || 'Manager',
+    role: auth.role || 'MANAGER',
+    action: 'BREAK_AUTH_UPDATE',
+    target: 'PIN Istirahat',
+    detail: `Enabled: ${next.enabled ? 'Ya' : 'Tidak'} · Divisi: ${(next.requiredDivisions || []).join(', ') || '-'}`
+  }).catch(() => {});
   res.json({ success: true, ...next, authorizerNames: names, authorizerText });
 });
 
@@ -7168,6 +7210,13 @@ router.post('/admin/staff-day-adjustments', async (req, res) => {
 
     broadcastEvent('SHIFT_UPDATE');
     broadcastEvent('LEADERBOARD_UPDATE');
+    await recordAuditLog({
+      actor: auth.reviewerName || 'Manager',
+      role: auth.role || 'MANAGER',
+      action: 'DAY_ADJUST',
+      target: staffName || String(staffId),
+      detail: `Penyesuaian hari kerja ${adjNum > 0 ? '+' + adjNum : adjNum} hari · ${reason || 'Penyesuaian resmi'}`
+    }).catch(() => {});
     return res.json({
       success: true,
       message: `Hari kerja staf ${staffName} berhasil disesuaikan ${adjNum > 0 ? '+' + adjNum : adjNum} hari.`,
@@ -10655,6 +10704,13 @@ router.put('/roster/swaps/:id/review', requireManager, async (req, res) => {
     }).catch(() => {});
 
     broadcastEvent('ROSTER_SWAP_UPDATE', { action: 'REVIEWED', swap: updated });
+    await recordAuditLog({
+      actor: reviewedBy || req.headers['x-manager-name'] || 'Manager',
+      role: 'MANAGER',
+      action: 'SWAP_REVIEW',
+      target: `${updated.requesterName || '-'} ⇄ ${updated.targetStaffName || '-'}`,
+      detail: `${decision === 'APPROVED' ? 'ACC' : 'Tolak'} tukar shift tgl ${updated.date}${reviewNote ? ` · ${reviewNote}` : ''}`
+    }).catch(() => {});
     if (updated.status === 'APPROVED') {
       await syncSwapOpenShifts(updated);
     }
@@ -11969,6 +12025,13 @@ router.post('/admin/master-settings', async (req, res) => {
         .upsert({ key: 'master_settings', value: JSON.stringify(merged) }, { onConflict: 'key' });
     }
     broadcastEvent('SETTINGS_UPDATE', { source: 'master_settings' });
+    await recordAuditLog({
+      actor: auth.reviewerName || 'Operational Manager',
+      role: auth.role || 'MANAGER',
+      action: 'SETTINGS_UPDATE',
+      target: 'Master Settings',
+      detail: `Mengubah konfigurasi: ${Object.keys(incoming || {}).join(', ') || 'umum'}`
+    }).catch(() => {});
     res.json({ success: true, settings: merged });
   } catch (err) {
     res.status(500).json({ error: 'Gagal menyimpan Master Settings: ' + err.message });

@@ -19,7 +19,16 @@ const ACTION_BADGES = {
   STAFF_BLOCK: { label: 'Blokir Absen', cls: 'bg-rose-100 text-rose-900 border-rose-300' },
   STAFF_UNBLOCK: { label: 'Buka Blokir', cls: 'bg-emerald-100 text-emerald-900 border-emerald-300' },
   OVERTIME_REVIEW: { label: 'Review Lembur', cls: 'bg-amber-100 text-amber-900 border-amber-300' },
-  LATE_REVIEW: { label: 'Review Telat', cls: 'bg-sky-100 text-sky-900 border-sky-300' }
+  LATE_REVIEW: { label: 'Review Telat', cls: 'bg-sky-100 text-sky-900 border-sky-300' },
+  DAY_ADJUST: { label: 'Koreksi Hari', cls: 'bg-amber-100 text-amber-900 border-amber-300' },
+  SWAP_REVIEW: { label: 'ACC Tukar Shift', cls: 'bg-violet-100 text-violet-900 border-violet-300' },
+  SETTINGS_UPDATE: { label: 'Ubah Pengaturan', cls: 'bg-slate-100 text-slate-800 border-slate-300' },
+  BREAK_AUTH_UPDATE: { label: 'PIN Break', cls: 'bg-sky-100 text-sky-900 border-sky-300' },
+  STAFF_PIN_RESET: { label: 'Reset PIN', cls: 'bg-amber-100 text-amber-900 border-amber-300' },
+  STAFF_STATUS_TOGGLE: { label: 'Status Akun', cls: 'bg-slate-100 text-slate-800 border-slate-300' },
+  STAFF_DELETE: { label: 'Hapus Staf', cls: 'bg-rose-100 text-rose-900 border-rose-300' },
+  BACKUP_RESTORE: { label: 'Restore Backup', cls: 'bg-rose-100 text-rose-900 border-rose-300' },
+  PHOTO_PURGE: { label: 'Purge Foto', cls: 'bg-rose-100 text-rose-900 border-rose-300' }
 };
 
 export default function ManagerAuditLogsTab({ isActive = true }) {
@@ -112,6 +121,15 @@ export default function ManagerAuditLogsTab({ isActive = true }) {
             <option value="FLOOR_PLAN_APPROVE">ACC Denah</option>
             <option value="FLOOR_PLAN_OVERRIDE">Override Denah</option>
             <option value="FLOOR_PLAN_DEFAULT">Preset/Default Denah</option>
+            <option value="DAY_ADJUST">Koreksi Hari Kerja</option>
+            <option value="SWAP_REVIEW">ACC Tukar Shift</option>
+            <option value="SETTINGS_UPDATE">Ubah Pengaturan</option>
+            <option value="BREAK_AUTH_UPDATE">PIN Break</option>
+            <option value="STAFF_PIN_RESET">Reset PIN Staf</option>
+            <option value="STAFF_STATUS_TOGGLE">Status Akun Staf</option>
+            <option value="STAFF_DELETE">Hapus Staf</option>
+            <option value="BACKUP_RESTORE">Restore Backup</option>
+            <option value="PHOTO_PURGE">Purge Foto</option>
           </select>
         </div>
       </div>
