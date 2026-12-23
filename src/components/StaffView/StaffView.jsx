@@ -27,7 +27,7 @@ import StaffSuggestionModal from './StaffSuggestionModal';
 import ShiftClearedModal from './ShiftClearedModal';
 const TeamMomentsView = lazyWithRetry(() => import('./TeamMomentsView'));
 import { getNotificationPermission } from '../../utils/pushNotifications';
-import { verifyStaffPin, getAnnouncements, acknowledgeAnnouncement, getLeaveRequests, getPoints, acknowledgeStaffPoint, subscribeRealtimeEvents, sendPresenceHeartbeat, getWeeklyQuiz, getStaffOvertimeLogs, getPortalgramUnreadCount, getMyFloorPlanStation, isLuckyCatServer } from '../../utils/api';
+import { verifyStaffPin, getAnnouncements, acknowledgeAnnouncement, getLeaveRequests, getPoints, acknowledgeStaffPoint, subscribeRealtimeEvents, sendPresenceHeartbeat, getWeeklyQuiz, getStaffOvertimeLogs, getPortalgramUnreadCount, getMyFloorPlanStation, getRosterSwaps, isLuckyCatServer } from '../../utils/api';
 import { getOperationalDateYMD } from '../../utils/time';
 import { RESTROOM_LOCATIONS } from '../../utils/toiletService';
 import { CheckCircle2 } from 'lucide-react';
@@ -83,6 +83,7 @@ export default function StaffView({
 
   // Violation Points state
   const [pendingPoints, setPendingPoints] = useState([]);
+  const [incomingPendingSwaps, setIncomingPendingSwaps] = useState([]);
   const [staffPointTotal, setStaffPointTotal] = useState(0);
   const [staffPointCycleLabel, setStaffPointCycleLabel] = useState('');
   const [pointNoticeModalOpen, setPointNoticeModalOpen] = useState(false);
@@ -153,7 +154,7 @@ export default function StaffView({
   const loadStaffNotifications = async (staff) => {
     if (!staff?.id) return;
     try {
-      const [annData, leaveData, pointsRes, otRes] = await Promise.all([
+      const [annData, leaveData, pointsRes, otRes, swapsList] = await Promise.all([
         getAnnouncements({
           staffId: staff.id,
           staffUuid: staff.uuid || staff.id,
@@ -169,8 +170,24 @@ export default function StaffView({
           staffId: staff.id,
           staffUuid: staff.uuid || '',
           legacyCode: staff.legacy_code || ''
-        }).catch(() => null)
+        }).catch(() => null),
+        getRosterSwaps().catch(() => [])
       ]);
+
+      const myKeys = new Set(
+        [staff.id, staff.uuid, staff.legacy_code]
+          .filter(Boolean)
+          .map((v) => String(v).trim())
+      );
+      const myNameLow = String(staff.name || '').trim().toLowerCase();
+      const pendingSwapsForMe = (Array.isArray(swapsList) ? swapsList : []).filter((sw) => {
+        if (sw?.status !== 'PENDING_PEER') return false;
+        const tId = String(sw.targetStaffId || sw.target_staff_id || '').trim();
+        const tUuid = String(sw.targetStaffUuid || sw.target_staff_uuid || '').trim();
+        const tName = String(sw.targetStaffName || sw.target_staff_name || '').trim().toLowerCase();
+        return (tId && myKeys.has(tId)) || (tUuid && myKeys.has(tUuid)) || (myNameLow && tName === myNameLow);
+      });
+      setIncomingPendingSwaps(pendingSwapsForMe);
 
       if (otRes) {
         setActiveOvertime(otRes.activeOvertime || null);
@@ -264,6 +281,9 @@ export default function StaffView({
     const unsubscribe = subscribeRealtimeEvents((eventType) => {
       if (eventType === 'ANNOUNCEMENT_UPDATE') {
         loadPublicAnnouncements();
+      }
+      if (eventType === 'ROSTER_SWAP_UPDATE' && loggedInStaff?.id) {
+        loadStaffNotifications(loggedInStaff);
       }
       if ((eventType === 'ANNOUNCEMENT_UPDATE' || eventType === 'ANNOUNCEMENT_READ' || eventType === 'LEAVE_UPDATE' || eventType === 'POINT_UPDATE' || eventType === 'DIRECT_MESSAGE_UPDATE' || eventType === 'OVERTIME_UPDATE') && loggedInStaff) {
         loadStaffNotifications(loggedInStaff);
@@ -415,6 +435,7 @@ export default function StaffView({
     setConfirmedShift(null);
     setToiletSuccessAlert(null);
     setPendingPoints([]);
+    setIncomingPendingSwaps([]);
     setStaffPointTotal(0);
     setStaffPointCycleLabel('');
     setOvertimeModalOpen(false);
@@ -548,6 +569,7 @@ export default function StaffView({
               }}
               pointTotal={staffPointTotal}
               pendingPointsCount={pendingPoints.length}
+              pendingPeerSwaps={incomingPendingSwaps}
               onOpenPointHistory={() => setPointHistoryModalOpen(true)}
               onOpenPendingPoints={() => setPointNoticeModalOpen(true)}
               onOpenAttendanceHistory={(tab) => {
@@ -669,7 +691,10 @@ export default function StaffView({
       {rosterModalOpen && loggedInStaff && (
         <StaffRosterModal
           isOpen={rosterModalOpen}
-          onClose={() => setRosterModalOpen(false)}
+          onClose={() => {
+            setRosterModalOpen(false);
+            if (loggedInStaff?.id) loadStaffNotifications(loggedInStaff);
+          }}
           staff={loggedInStaff}
           initialTab={rosterModalInitialTab}
         />

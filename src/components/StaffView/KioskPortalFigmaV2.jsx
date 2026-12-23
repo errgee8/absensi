@@ -124,6 +124,7 @@ export default function KioskPortalFigmaV2({
   onOpenAnnouncements,
   pointTotal = 0,
   pendingPointsCount = 0,
+  pendingPeerSwaps = [],
   onOpenPointHistory,
   onOpenPendingPoints,
   onOpenAttendanceHistory,
@@ -612,7 +613,7 @@ export default function KioskPortalFigmaV2({
   };
 
   const navItems = [
-    { key: 'HOME', label: 'Home', Icon: Home, badge: pendingPointsCount > 0 },
+    { key: 'HOME', label: 'Home', Icon: Home, badge: pendingPointsCount > 0 || pendingPeerSwaps.length > 0 },
     { key: 'ACTIVITY', label: 'Aktivitas', Icon: Clock, badge: unreadAnnouncementsCount > 0 || Boolean(activeOvertime) },
     { key: 'PROFILE', label: 'Profil', Icon: User, badge: false }
   ];
@@ -748,6 +749,25 @@ export default function KioskPortalFigmaV2({
                     <span>{pendingPointsCount} Poin Baru Perlu Dikonfirmasi</span>
                   </span>
                   <span className="text-xs font-semibold text-rose-200">Cek →</span>
+                </button>
+              )}
+
+              {pendingPeerSwaps.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => (onOpenRosterModal ? onOpenRosterModal('MY') : setActiveTab('ROSTER'))}
+                  className="w-full bg-[#30291A] border border-[#D4AF37]/55 rounded-[14px] px-4 py-3 flex items-center justify-between gap-2 text-left cursor-pointer"
+                >
+                  <div className="min-w-0">
+                    <div className="text-[10px] font-bold tracking-[1px] uppercase text-[#D4AF37]">
+                      {pendingPeerSwaps.length} Ajakan Tukar Shift Menunggu ACC
+                    </div>
+                    <div className="text-xs text-[#F6F5F2] truncate mt-0.5">
+                      {pendingPeerSwaps[0]?.requesterName || 'Rekan'} · {pendingPeerSwaps[0]?.date || ''}
+                      {pendingPeerSwaps.length > 1 ? ` (+${pendingPeerSwaps.length - 1} lainnya)` : ''}
+                    </div>
+                  </div>
+                  <span className="text-xs font-bold text-[#D4AF37] shrink-0">Tinjau →</span>
                 </button>
               )}
 
@@ -1015,9 +1035,16 @@ export default function KioskPortalFigmaV2({
                     <button
                       type="button"
                       data-tour="roster"
-                      onClick={() => (onOpenRosterModal ? onOpenRosterModal(staff?.is_captain ? 'CAPTAIN' : 'MY') : setActiveTab('ROSTER'))}
-                      className="bg-[#1E1E1E] hover:bg-[#242424] rounded-[16px] px-[14px] py-[13px] min-h-[100px] flex flex-col justify-between gap-[8px] text-left cursor-pointer"
+                      onClick={() => (onOpenRosterModal ? onOpenRosterModal(pendingPeerSwaps.length > 0 ? 'MY' : (staff?.is_captain ? 'CAPTAIN' : 'MY')) : setActiveTab('ROSTER'))}
+                      className={`relative bg-[#1E1E1E] hover:bg-[#242424] rounded-[16px] px-[14px] py-[13px] min-h-[100px] flex flex-col justify-between gap-[8px] text-left cursor-pointer ${
+                        pendingPeerSwaps.length > 0 ? 'border border-[#D4AF37]/60' : ''
+                      }`}
                     >
+                      {pendingPeerSwaps.length > 0 && (
+                        <span className="absolute top-2.5 right-2.5 min-w-[20px] h-[20px] px-1.5 rounded-full bg-rose-600 text-white text-[10px] font-bold flex items-center justify-center">
+                          {pendingPeerSwaps.length}
+                        </span>
+                      )}
                       <div className="flex items-center justify-between w-full">
                         <span className="bg-[#2C2922] p-[7px] rounded-[9px] inline-flex">
                           <Calendar className="w-[18px] h-[18px] text-[#D4AF37]" />

@@ -10516,8 +10516,27 @@ router.post('/roster/swaps', async (req, res) => {
     }
     const created = await createSwapRequest(body);
     if (created.targetStaffId) {
+      const targetIds = new Set([String(created.targetStaffId)]);
+      try {
+        let allStaff = [];
+        if (isSupabaseConfigured) {
+          allStaff = await cloudDb.getStaff('ALL');
+        } else {
+          allStaff = db.prepare('SELECT id, uuid, code, legacy_code, name FROM staff').all();
+        }
+        const match = (allStaff || []).find((s) =>
+          String(s.id || '') === String(created.targetStaffId) ||
+          String(s.uuid || '') === String(created.targetStaffId) ||
+          String(s.code || '') === String(created.targetStaffId) ||
+          String(s.legacy_code || '') === String(created.targetStaffId) ||
+          (created.targetStaffName && String(s.name || '').toLowerCase() === String(created.targetStaffName).toLowerCase())
+        );
+        if (match) {
+          [match.id, match.uuid, match.code, match.legacy_code].filter(Boolean).forEach((v) => targetIds.add(String(v)));
+        }
+      } catch {}
       await sendPushNotification({
-        staffIds: [created.targetStaffId],
+        staffIds: Array.from(targetIds),
         title: `🔄 Ajakan Tukar Shift dari ${created.requesterName}`,
         body: `${created.requesterName} mengajak tukar shift tgl ${created.date} (${created.fromLabel} ⇄ ${created.toLabel}). Buka Jadwal Saya untuk Setuju/Tolak.`,
         url: '/',
