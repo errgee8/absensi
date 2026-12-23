@@ -1061,10 +1061,10 @@ return (
                   },
                   {
                     key: 'LEAVE',
-                    label: 'Izin / Cuti',
+                    label: 'Unpaid (Izin/Sakit)',
                     value: `${staffData.approvedLeaveDays} hr`,
                     valueCls: 'text-sky-700',
-                    sub: `${staffData.leave.length} pengajuan`
+                    sub: `${staffData.leave.length} pengajuan (tdk dihitung)`
                   },
                   {
                     key: 'POINTS',
@@ -1177,7 +1177,7 @@ return (
                     }
                     if (lv) {
                       leaveCnt++;
-                      return { date: d, status: lv.status === 'APPROVED' ? 'IZIN_ACC' : 'IZIN_PENDING', leave: lv, label: `${lv.category || lv.type} (${lv.status})`, detail: lv.reason || '-' };
+                      return { date: d, status: lv.status === 'APPROVED' ? 'IZIN_ACC' : 'IZIN_PENDING', leave: lv, label: `${lv.category || lv.type} (${lv.status} · Unpaid)`, detail: lv.reason || '-' };
                     }
                     if (staffCreatedYmd && d < staffCreatedYmd) {
                       return { date: d, status: 'PRE_JOIN', label: 'Belum Terdaftar', detail: `Akun dibuat ${staffCreatedYmd}` };

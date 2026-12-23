@@ -199,8 +199,8 @@ export async function exportAttendancePdfReport({
     nextX += 60;
   }
   if (cfg.include_leave) {
-    sumCols.push({ key: 'leave', label: 'Izin/Cuti', x: nextX, w: 55 });
-    nextX += 55;
+    sumCols.push({ key: 'leave', label: 'Unpaid (Izin)', x: nextX, w: 62 });
+    nextX += 62;
   }
   if (cfg.include_points) {
     sumCols.push({ key: 'pts', label: 'Poin', x: nextX, w: 45 });
@@ -222,7 +222,7 @@ export async function exportAttendancePdfReport({
     // Dark header bar
     cmds.push('0.09 0.09 0.11 rg 28 538 786 34 re f');
     cmds.push('1 1 1 rg BT /F2 12 Tf 38 557 Td (' + pdfEscape('JP KARAOKE & LUCKYCAT - REKAP ABSENSI & PERFORMA STAF') + ') Tj ET');
-    cmds.push('0.82 0.84 0.88 rg BT /F1 8 Tf 38 544 Td (' + pdfEscape(`Periode: ${periodStart} s/d ${periodEnd}  |  Outlet: ${venueFilter}  |  Dicetak: ${exportTimestamp}`) + ') Tj ET');
+    cmds.push('0.82 0.84 0.88 rg BT /F1 8 Tf 38 544 Td (' + pdfEscape(`Periode: ${periodStart} s/d ${periodEnd}  |  Outlet: ${venueFilter}  |  Izin/Sakit/Cuti = Unpaid Leave (tidak dihitung Hari Kerja)  |  Dicetak: ${exportTimestamp}`) + ') Tj ET');
     cmds.push('0.1 0.1 0.12 rg BT /F2 10 Tf 32 520 Td (' + pdfEscape(sectionTitle) + ') Tj ET');
     y = 502;
   };

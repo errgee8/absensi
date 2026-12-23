@@ -186,6 +186,10 @@ export default function LeaveManagementTab({ adminAuth, isReadOnly = false, onRe
     <div className="space-y-5 animate-fade-in text-slate-200">
       
       {/* Top Stats Cards */}
+      <div className="px-3.5 py-2.5 rounded-2xl bg-[#30291A] border border-[#D4AF37]/45 text-[11.5px] text-[#E6D18E] leading-relaxed">
+        <strong className="text-[#D4AF37]">Aturan Payroll (Unpaid Leave):</strong> Seluruh izin sakit, izin tidak masuk, maupun cuti — baik yang di-ACC maupun ditolak — tetap dihitung sebagai <strong className="text-[#F6F5F2]">tidak masuk / Unpaid Leave</strong> dan tidak menambah total hari kerja (THP). Persetujuan ACC hanya mencatat alasan absen resmi (tanpa status Alpha).
+      </div>
+
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div className="p-4 bg-[#161b24] border border-slate-800 rounded-2xl shadow-md flex items-center justify-between">
           <div>

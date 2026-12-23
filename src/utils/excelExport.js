@@ -154,11 +154,11 @@ function buildVenuePayrollSheet({
     { key: 'staff_id', header: 'ID Staff', width: 14 },
     { key: 'name', header: 'Nama Staff', width: 24 },
     { key: 'role', header: 'Jabatan / Divisi', width: 22 },
-    { key: 'work_days', header: 'Hari Kerja', width: 15 },
+    { key: 'work_days', header: 'Hari Kerja (Hadir)', width: 17 },
     { key: 'late_mins', header: 'Total Telat (Menit)', width: 17 },
     { key: 'late_detail', header: 'Detail Tanggal & Menit Telat', width: 42 },
-    { key: 'izin_count', header: 'Jml Izin / Cuti', width: 15, show: cfg.include_leave },
-    { key: 'izin_detail', header: 'Detail Tanggal Izin', width: 36, show: cfg.include_leave },
+    { key: 'izin_count', header: 'Unpaid Leave (Izin/Sakit)', width: 20, show: cfg.include_leave },
+    { key: 'izin_detail', header: 'Detail Unpaid Leave (Tidak Dihitung Hari Kerja)', width: 42, show: cfg.include_leave },
     { key: 'ot_total', header: 'Total Lembur (ACC)', width: 19, show: cfg.include_overtime },
     { key: 'ot_detail', header: 'Detail Lembur & Alasan Staff', width: 48, show: cfg.include_overtime },
     { key: 'points', header: 'Total Poin', width: 13, show: cfg.include_points },
@@ -315,7 +315,7 @@ function buildVenuePayrollSheet({
       }
     });
 
-    // 3. Approved Leave / Sakit / Cuti
+    // 3. Leave / Sakit / Cuti (Unpaid Leave — TIDAK dihitung Hari Kerja / THP)
     let totalIzinDays = 0;
     const leaveDetails = [];
 
@@ -337,7 +337,7 @@ function buildVenuePayrollSheet({
       const dateLabel = eYmd && eYmd !== sYmd
         ? `${formatWitaDateOnly(sYmd)}–${formatWitaDateOnly(eYmd)}`
         : formatWitaDateOnly(sYmd);
-      leaveDetails.push(`• ${dateLabel}: ${kind} (${days} hr)`);
+      leaveDetails.push(`• ${dateLabel}: ${kind} (${days} hr - Unpaid)`);
     });
 
     // 4. Approved / Partial Overtime Logs (including staff's written reason!)
@@ -449,7 +449,7 @@ function buildVenuePayrollSheet({
 
   if (cfg.include_leave && cfg.include_overtime && columns.length >= 10) {
     worksheet.mergeCells('H4:I4');
-    formatKpiCard(worksheet, 'H4', 'TOTAL IZIN / CUTI', `${venueTotalIzin} Hari`, 'FFE0F2FE', 'FF075985');
+    formatKpiCard(worksheet, 'H4', 'UNPAID LEAVE (IZIN/SAKIT)', `${venueTotalIzin} Hari`, 'FFE0F2FE', 'FF075985');
 
     worksheet.mergeCells(`J4:${lastColLetter}4`);
     formatKpiCard(
@@ -465,7 +465,7 @@ function buildVenuePayrollSheet({
     formatKpiCard(
       worksheet,
       'H4',
-      cfg.include_overtime ? 'TOTAL LEMBUR (ACC)' : 'TOTAL IZIN / CUTI',
+      cfg.include_overtime ? 'TOTAL LEMBUR (ACC)' : 'UNPAID LEAVE (IZIN/SAKIT)',
       cfg.include_overtime
         ? `${formatMinutesShort(venueTotalOvertimeMinutes)} (${venueTotalOvertimeMinutes} mnt)`
         : `${venueTotalIzin} Hari`,
@@ -1284,7 +1284,7 @@ function buildLeaveRequestsDetailSheet({ workbook, leaveRequests = [], exportTim
   worksheet.mergeCells('A2:L2');
   const subCell = worksheet.getCell('A2');
   const cleanExportTime = String(exportTimestamp || '').replace(/\s*WITA\s*$/i, '') + ' WITA';
-  subCell.value = `Exported: ${cleanExportTime}  |  Total Pengajuan: ${list.length} Data  |  Termasuk Cuti, Sakit, Izin Biasa & Izin Pulang Awal`;
+  subCell.value = `Exported: ${cleanExportTime}  |  Total Pengajuan: ${list.length} Data  |  Kebijakan Payroll: Semua Izin/Sakit/Cuti (ACC maupun tidak) = UNPAID LEAVE (tidak dihitung Hari Kerja)`;
   subCell.font = { name: 'Segoe UI', size: 9.5, italic: true, color: { argb: 'FFF3E8FF' } };
   subCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF6B21A8' } };
   subCell.alignment = { horizontal: 'center', vertical: 'middle' };
@@ -1633,7 +1633,7 @@ function buildVisualRosterSheet({
   ws.getRow(curRow).height = 22;
   curRow++;
 
-  const detHeaders = ['No', 'Nama Staff', 'Divisi', 'Expected (Roster)', 'Real (Hadir)', 'Selisih', 'Izin / Cuti', 'Alpa', 'Backup (OFF)', 'Beda Shift', 'Keterangan / Rincian Temuan'];
+  const detHeaders = ['No', 'Nama Staff', 'Divisi', 'Expected (Roster)', 'Real (Hadir)', 'Selisih', 'Unpaid (Izin/Sakit)', 'Alpa', 'Backup (OFF)', 'Beda Shift', 'Keterangan / Rincian Temuan'];
   const hdrRow = ws.getRow(curRow);
   hdrRow.height = 22;
   detHeaders.forEach((h, i) => {
