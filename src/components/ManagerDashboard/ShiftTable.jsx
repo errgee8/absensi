@@ -304,7 +304,7 @@ export default function ShiftTable({
   };
 
   const isCompact = density === 'compact';
-  const cellPy = isCompact ? 'py-2.5' : 'py-3.5';
+  const cellPy = isCompact ? 'py-1.5' : 'py-2';
 
   return (
     <div className="bg-[#101522]/85 backdrop-blur-xl border border-white/[0.08] rounded-2xl overflow-hidden shadow-xl">
@@ -316,9 +316,9 @@ export default function ShiftTable({
               <th className="py-2.5 px-1.5 whitespace-nowrap">Tgl</th>
               <th className="py-2.5 px-1.5">Staff</th>
               <th className="py-2.5 px-1.5">Outlet &amp; Shift</th>
-              <th className="py-2.5 px-1.5">Masuk</th>
-              <th className="py-2.5 px-1.5">Istirahat</th>
-              <th className="py-2.5 px-1.5">Pulang</th>
+              <th className="py-2 px-1.5 whitespace-nowrap">Masuk <span className="opacity-60 font-normal">(WITA)</span></th>
+              <th className="py-2 px-1.5 whitespace-nowrap">Istirahat</th>
+              <th className="py-2 px-1.5 whitespace-nowrap">Pulang <span className="opacity-60 font-normal">(WITA)</span></th>
               <th className="py-2.5 px-1 whitespace-nowrap">Durasi</th>
               <th className="py-2.5 px-1.5">Review &amp; Anomali</th>
             </tr>
@@ -401,7 +401,7 @@ export default function ShiftTable({
                             {actionItems.map((action, aIdx) => (
                               <span
                                 key={aIdx}
-                                className={`inline-flex items-center space-x-0.5 px-1.5 py-0.2 rounded text-[8px] font-black border ${
+                                className={`inline-flex items-center space-x-0.5 px-1.5 py-0.2 rounded text-[8px] font-black border whitespace-nowrap ${
                                   action.severity === 'danger'
                                     ? 'bg-rose-500/20 text-rose-300 border-rose-500/40'
                                     : action.severity === 'warning'
@@ -465,7 +465,7 @@ export default function ShiftTable({
                         )}
                         <div className="flex flex-col gap-0.5 min-w-0">
                           <span className="font-mono text-emerald-400 font-black text-[10.5px] whitespace-nowrap">
-                            {formatWitaTimeOnly(shift.checkin_time)}
+                            {String(formatWitaTimeOnly(shift.checkin_time) || '').replace(/\s*WITA$/i, '')}
                           </span>
                           {renderFaceRecogBadge(shift)}
                         </div>
@@ -475,76 +475,79 @@ export default function ShiftTable({
                     {/* Istirahat */}
                     <td className={`${cellPy} px-1.5 leading-snug`}>
                       {shift.staff_division === 'Management' ? (
-                        <span className="text-[9.5px] text-blue-400 font-bold">Fleksibel</span>
+                        <span className="text-[9.5px] text-blue-400 font-bold whitespace-nowrap">Fleksibel</span>
                       ) : shift.staff_venue === 'JP Karaoke' ? (
-                        <span className="text-[9.5px] text-slate-500">No Break</span>
+                        <span className="text-[9.5px] text-slate-500 whitespace-nowrap">No Break</span>
                       ) : (
                         <div className="space-y-0.5">
-                          {shift.break_status === 'ON_BREAK' ? (
-                            <span className="px-1.5 py-0.5 rounded text-[8.5px] font-black bg-sky-500/15 text-sky-300 border border-sky-500/30 animate-pulse whitespace-nowrap">
-                              Break {formatWitaTimeOnly(shift.break_start_time)}
-                            </span>
-                          ) : shift.break_duration_minutes != null || shift.break_end_time ? (
-                            <div className="leading-tight">
-                              <span className="font-mono text-sky-300 font-black text-[10px]">
-                                {shift.break_duration_minutes != null ? `${shift.break_duration_minutes}m` : 'Selesai'}
+                          <div className="flex items-center gap-1.5 flex-nowrap whitespace-nowrap">
+                            {shift.break_status === 'ON_BREAK' ? (
+                              <span className="px-1.5 py-0.5 rounded text-[8.5px] font-black bg-sky-500/15 text-sky-300 border border-sky-500/30 animate-pulse">
+                                Break {String(formatWitaTimeOnly(shift.break_start_time) || '').replace(/\s*WITA$/i, '')}
                               </span>
-                              {shift.break_end_time && (
-                                <span className="text-[8.5px] font-mono text-slate-400 ml-1">
-                                  ({formatWitaTimeOnly(shift.break_end_time)})
+                            ) : shift.break_duration_minutes != null || shift.break_end_time ? (
+                              <div className="leading-tight">
+                                <span className="font-mono text-sky-300 font-black text-[10px]">
+                                  {shift.break_duration_minutes != null ? `${shift.break_duration_minutes}m` : 'Selesai'}
                                 </span>
-                              )}
-                            </div>
-                          ) : (
-                            <span className="text-[9px] text-slate-500">Belum</span>
-                          )}
-
-                          {(shift.break_start_photo || shift.break_end_photo) && (
-                            <div className="flex items-center gap-1 pt-0.5 shrink-0">
-                              {shift.break_start_photo && (
-                                <button
-                                  type="button"
-                                  onClick={() => onInspectPhoto(shift, 'break_start')}
-                                  className="w-6 h-6 rounded-md overflow-hidden border border-slate-700 hover:border-sky-500 bg-slate-900 cursor-pointer shadow-2xs shrink-0"
-                                  title="Foto Mulai Istirahat"
-                                >
-                                  <img
-                                    src={shift.break_start_photo}
-                                    alt="Before"
-                                    loading="lazy"
-                                    decoding="async"
-                                    className="w-6 h-6 object-cover"
-                                    onError={(e) => { e.currentTarget.style.display = 'none'; }}
-                                  />
-                                </button>
-                              )}
-                              {shift.break_end_photo && (
-                                <button
-                                  type="button"
-                                  onClick={() => onInspectPhoto(shift, 'break_end')}
-                                  className="w-6 h-6 rounded-md overflow-hidden border border-slate-700 hover:border-sky-500 bg-slate-900 cursor-pointer shadow-2xs shrink-0"
-                                  title="Foto Selesai Istirahat"
-                                >
-                                  <img
-                                    src={shift.break_end_photo}
-                                    alt="After"
-                                    loading="lazy"
-                                    decoding="async"
-                                    className="w-6 h-6 object-cover"
-                                    onError={(e) => { e.currentTarget.style.display = 'none'; }}
-                                  />
-                                </button>
-                              )}
-                            </div>
-                          )}
+                                {shift.break_end_time && (
+                                  <span className="text-[8.5px] font-mono text-slate-400 ml-1">
+                                    ({String(formatWitaTimeOnly(shift.break_end_time) || '').replace(/\s*WITA$/i, '')})
+                                  </span>
+                                )}
+                              </div>
+                            ) : (
+                              <span className="text-[9px] text-slate-500">Belum</span>
+                            )}
+                            {(shift.break_start_photo || shift.break_end_photo) && (
+                              <div className="flex items-center gap-0.5 shrink-0">
+                                {shift.break_start_photo && (
+                                  <button
+                                    type="button"
+                                    onClick={() => onInspectPhoto(shift, 'break_start')}
+                                    className="w-5 h-5 rounded overflow-hidden border border-slate-700 hover:border-sky-500 bg-slate-900 cursor-pointer shrink-0"
+                                    title="Foto Mulai Istirahat"
+                                  >
+                                    <img
+                                      src={shift.break_start_photo}
+                                      alt="Before"
+                                      loading="lazy"
+                                      decoding="async"
+                                      className="w-5 h-5 object-cover"
+                                      onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                                    />
+                                  </button>
+                                )}
+                                {shift.break_end_photo && (
+                                  <button
+                                    type="button"
+                                    onClick={() => onInspectPhoto(shift, 'break_end')}
+                                    className="w-5 h-5 rounded overflow-hidden border border-slate-700 hover:border-sky-500 bg-slate-900 cursor-pointer shrink-0"
+                                    title="Foto Selesai Istirahat"
+                                  >
+                                    <img
+                                      src={shift.break_end_photo}
+                                      alt="After"
+                                      loading="lazy"
+                                      decoding="async"
+                                      className="w-5 h-5 object-cover"
+                                      onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                                    />
+                                  </button>
+                                )}
+                              </div>
+                            )}
+                          </div>
                           {(shift.break_start_authorized_by || shift.break_end_authorized_by) && (
-                            <div className="text-[9.5px] text-amber-300/90 font-semibold leading-tight mt-0.5 space-y-0.5">
-                              {shift.break_start_authorized_by && (
-                                <div>Mulai ACC: {shift.break_start_authorized_by}</div>
-                              )}
-                              {shift.break_end_authorized_by && (
-                                <div>Selesai ACC: {shift.break_end_authorized_by}</div>
-                              )}
+                            <div
+                              className="text-[9px] text-amber-300/90 font-semibold leading-none whitespace-nowrap truncate max-w-[140px]"
+                              title={`Mulai ACC: ${shift.break_start_authorized_by || '-'} | Selesai ACC: ${shift.break_end_authorized_by || '-'}`}
+                            >
+                              {shift.break_start_authorized_by && shift.break_end_authorized_by
+                                ? shift.break_start_authorized_by === shift.break_end_authorized_by
+                                  ? `ACC: ${shift.break_start_authorized_by}`
+                                  : `ACC: ${shift.break_start_authorized_by}/${shift.break_end_authorized_by}`
+                                : `ACC: ${shift.break_start_authorized_by || shift.break_end_authorized_by}`}
                             </div>
                           )}
                         </div>
@@ -581,7 +584,7 @@ export default function ShiftTable({
                         <div className="min-w-0">
                           {shift.checkout_time ? (
                             <span className="text-indigo-300 font-mono font-black text-[10.5px] whitespace-nowrap">
-                              {formatWitaTimeOnly(shift.checkout_time)}
+                              {String(formatWitaTimeOnly(shift.checkout_time) || '').replace(/\s*WITA$/i, '')}
                             </span>
                           ) : shift.early_checkout_authorized ? (
                             <span className="inline-block px-1.5 py-0.5 rounded text-[8px] font-black bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 whitespace-nowrap" title="Buka kunci checkout diizinkan oleh Manajer">
@@ -612,7 +615,7 @@ export default function ShiftTable({
 
                     {/* Late Review & Anomali (Combined cleanly) */}
                     <td className={`${cellPy} px-1.5`}>
-                      <div className="flex flex-col gap-1 items-start">
+                      <div className="flex flex-wrap gap-1 items-center">
                         {renderLateReviewBadge(shift)}
                         {renderFlagBadges(shift.flags, shift)}
                       </div>
