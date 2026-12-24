@@ -13241,4 +13241,107 @@ if (!process.env.VERCEL && !globalThis.__pointReminderTimerStarted) {
   }, 60 * 60 * 1000);
 }
 
+const TOILET_INSPECTIONS_KEY = 'toilet_inspections_v2';
+const TOILET_INSPECTIONS_MAX = 250;
+const TOILET_RESET_CUTOFF_ISO = '2026-11-22T16:00:00.000Z';
+
+async function loadToiletInspections() {
+  let list = null;
+  if (isSupabaseConfigured) {
+    try {
+      const cloud = await cloudDb.getSetting(TOILET_INSPECTIONS_KEY);
+      if (Array.isArray(cloud)) list = cloud;
+    } catch {}
+  }
+  if (!Array.isArray(list)) {
+    try {
+      const local = getSetting(TOILET_INSPECTIONS_KEY);
+      if (Array.isArray(local)) list = local;
+    } catch {}
+  }
+  return Array.isArray(list) ? list : [];
+}
+
+async function saveToiletInspections(list) {
+  const safeList = (Array.isArray(list) ? list : []).slice(0, TOILET_INSPECTIONS_MAX);
+  try {
+    setSetting(TOILET_INSPECTIONS_KEY, safeList);
+  } catch {}
+  if (isSupabaseConfigured) {
+    await cloudDb.saveSetting(TOILET_INSPECTIONS_KEY, safeList, 'Checklist Inspeksi Toilet (Synced API + Cloudinary)');
+  }
+  return safeList;
+}
+
+router.get('/toilet/inspections', async (req, res) => {
+  try {
+    const rawLimit = Number(req.query?.limit || 25);
+    const limit = Math.max(1, Math.min(100, Number.isFinite(rawLimit) ? rawLimit : 25));
+    const all = await loadToiletInspections();
+    const filtered = all
+      .filter((item) => item && (!item.created_at || item.created_at >= TOILET_RESET_CUTOFF_ISO))
+      .sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')))
+      .slice(0, limit);
+    return res.json({ success: true, inspections: filtered });
+  } catch (err) {
+    console.error('Error fetching toilet inspections:', err);
+    return res.status(500).json({ error: 'Gagal memuat data inspeksi toilet: ' + err.message });
+  }
+});
+
+router.post('/toilet/upload-photo', async (req, res) => {
+  try {
+    const { base64Data, qrToken = 'QR' } = req.body || {};
+    if (!base64Data || typeof base64Data !== 'string' || !base64Data.startsWith('data:image')) {
+      return res.status(400).json({ error: 'Foto tidak valid.' });
+    }
+    const safePrefix = `toilet_${String(qrToken).replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 40)}`;
+    const url = await savePhoto(base64Data, safePrefix);
+    if (!url) {
+      return res.status(500).json({ error: 'Gagal mengunggah foto toilet.' });
+    }
+    return res.json({ success: true, url });
+  } catch (err) {
+    console.error('Error uploading toilet photo:', err);
+    return res.status(500).json({ error: 'Gagal mengunggah foto toilet: ' + err.message });
+  }
+});
+
+router.post('/toilet/inspections', async (req, res) => {
+  try {
+    const body = req.body || {};
+    if (!body.location_id || !body.staff_name) {
+      return res.status(400).json({ error: 'location_id dan staff_name wajib disertakan.' });
+    }
+    const nowIso = body.created_at || new Date().toISOString();
+    const inspection = {
+      id: body.id || `ins-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      location_id: String(body.location_id),
+      qr_token: String(body.qr_token || ''),
+      staff_id: body.staff_id ? String(body.staff_id) : null,
+      staff_name: String(body.staff_name),
+      overall_status: body.overall_status === 'fail' ? 'fail' : 'pass',
+      photo_url: body.photo_url || null,
+      notes: String(body.notes || ''),
+      task_results: Array.isArray(body.task_results) ? body.task_results : [],
+      upload_attempts: Number(body.upload_attempts || 1),
+      telegram_notified: false,
+      created_at: nowIso
+    };
+
+    const existing = await loadToiletInspections();
+    const nextList = [inspection, ...existing.filter((x) => x && x.id !== inspection.id)];
+    await saveToiletInspections(nextList);
+
+    try {
+      broadcastEvent('TOILET_UPDATE', { inspection });
+    } catch {}
+
+    return res.json({ success: true, inspection });
+  } catch (err) {
+    console.error('Error saving toilet inspection:', err);
+    return res.status(500).json({ error: 'Gagal menyimpan inspeksi toilet: ' + err.message });
+  }
+});
+
 export default router;

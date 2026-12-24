@@ -1,11 +1,4 @@
-import { createClient } from '@supabase/supabase-js';
-
-const TOILET_SUPABASE_URL = 'https://nrrhkylpgitezjocgune.supabase.co';
-const TOILET_SUPABASE_ANON_KEY = 'sb_publishable_GRzOFx-NzqaaBPCl3Oqr2A_1f8xpUNj';
-
-export const toiletClient = createClient(TOILET_SUPABASE_URL, TOILET_SUPABASE_ANON_KEY, {
-  auth: { persistSession: false }
-});
+const API_BASE = '/api';
 
 export const RESTROOM_LOCATIONS = [
   {
@@ -85,69 +78,61 @@ export function getApplicableToiletTasks(location) {
   });
 }
 
-export async function getToiletLocations() {
-  try {
-    const { data, error } = await toiletClient
-      .from('restroom_locations')
-      .select('*')
-      .order('name', { ascending: true });
-    if (error || !data || data.length === 0) return RESTROOM_LOCATIONS;
-    return data;
-  } catch (err) {
-    console.warn('Failed to fetch toilet locations, fallback to defaults:', err);
-    return RESTROOM_LOCATIONS;
-  }
-}
-
 export async function getRecentToiletInspections(limit = 25) {
   try {
-    const { data, error } = await toiletClient
-      .from('inspections')
-      .select('*')
-      .gte('created_at', '2026-11-22T16:00:00.000Z')
-      .order('created_at', { ascending: false })
-      .limit(limit);
-    if (error) throw error;
-    return data || [];
+    const res = await fetch(`${API_BASE}/toilet/inspections?limit=${encodeURIComponent(limit)}`);
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(json?.error || `HTTP ${res.status}`);
+    return Array.isArray(json.inspections) ? json.inspections : [];
   } catch (err) {
     console.warn('Failed to fetch toilet inspections:', err);
     return [];
   }
 }
 
-export async function uploadToiletPhoto(base64Data, qrToken = 'QR') {
-  if (!base64Data || !base64Data.startsWith('data:image')) return null;
+export async function getToiletLocations() {
   try {
-    const matches = base64Data.match(/^data:image\/([a-zA-Z0-9]+);base64,(.+)$/);
-    if (!matches) return null;
-
-    const ext = matches[1] === 'jpeg' ? 'jpg' : matches[1];
-    const byteCharacters = atob(matches[2]);
-    const byteNumbers = new Array(byteCharacters.length);
-    for (let i = 0; i < byteCharacters.length; i++) {
-      byteNumbers[i] = byteCharacters.charCodeAt(i);
+    const inspections = await getRecentToiletInspections(50);
+    const latestByLocation = new Map();
+    for (const ins of inspections) {
+      if (ins?.location_id && !latestByLocation.has(ins.location_id)) {
+        latestByLocation.set(ins.location_id, ins);
+      }
     }
-    const byteArray = new Uint8Array(byteNumbers);
-    const blob = new Blob([byteArray], { type: `image/${matches[1]}` });
+    return RESTROOM_LOCATIONS.map((loc) => {
+      const last = latestByLocation.get(loc.id);
+      if (!last) return loc;
+      return {
+        ...loc,
+        last_inspected_at: last.created_at || null,
+        last_inspected_by: last.staff_name || null,
+        last_status: last.overall_status === 'fail' ? 'needs_attention' : 'clean'
+      };
+    });
+  } catch (err) {
+    console.warn('Failed to enrich toilet locations, fallback to defaults:', err);
+    return RESTROOM_LOCATIONS;
+  }
+}
 
-    const filename = `${qrToken}/${Date.now()}_${Math.random().toString(36).substring(2, 7)}.${ext}`;
-    const { error: uploadErr } = await toiletClient.storage
-      .from('inspection-photos')
-      .upload(filename, blob, {
-        contentType: `image/${matches[1]}`,
-        upsert: true
-      });
-
-    if (uploadErr) {
-      console.warn('Storage upload error:', uploadErr);
+export async function uploadToiletPhoto(base64Data, qrToken = 'QR') {
+  if (!base64Data) return null;
+  if (typeof base64Data === 'string' && (base64Data.startsWith('http://') || base64Data.startsWith('https://'))) {
+    return base64Data;
+  }
+  if (!base64Data.startsWith('data:image')) return null;
+  try {
+    const res = await fetch(`${API_BASE}/toilet/upload-photo`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ base64Data, qrToken })
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      console.warn('Toilet photo upload error:', json?.error || res.status);
       return null;
     }
-
-    const { data: publicData } = toiletClient.storage
-      .from('inspection-photos')
-      .getPublicUrl(filename);
-
-    return publicData.publicUrl;
+    return json?.url || null;
   } catch (e) {
     console.warn('Upload error:', e);
     return null;
@@ -157,8 +142,8 @@ export async function uploadToiletPhoto(base64Data, qrToken = 'QR') {
 export async function submitRestroomInspection({
   location,
   staff,
-  taskStatuses, // { [taskId]: 'pass' | 'fail' }
-  taskPhotos = {}, // { [taskId]: base64DataUrl }
+  taskStatuses,
+  taskPhotos = {},
   photoBase64,
   notes = ''
 }) {
@@ -170,15 +155,22 @@ export async function submitRestroomInspection({
   }
 
   const applicableTasks = getApplicableToiletTasks(location);
+  const uploadedTaskUrls = new Array(applicableTasks.length).fill(null);
 
-  // Upload each checklist item's distinct photo proof in parallel
-  const uploadedTaskUrls = await Promise.all(
-    applicableTasks.map(async (t) => {
-      const b64 = taskPhotos?.[t.id];
-      if (!b64) return t.photo_url || null;
-      return await uploadToiletPhoto(b64, `${location.qr_token}/${t.id}`);
-    })
-  );
+  const concurrency = 4;
+  for (let i = 0; i < applicableTasks.length; i += concurrency) {
+    const batch = applicableTasks.slice(i, i + concurrency);
+    const urls = await Promise.all(
+      batch.map(async (t) => {
+        const b64 = taskPhotos?.[t.id];
+        if (!b64) return t.photo_url || null;
+        return await uploadToiletPhoto(b64, `${location.qr_token}_${t.id}`);
+      })
+    );
+    urls.forEach((url, offset) => {
+      uploadedTaskUrls[i + offset] = url;
+    });
+  }
 
   const taskResults = applicableTasks.map((t, idx) => ({
     taskId: t.id,
@@ -196,56 +188,7 @@ export async function submitRestroomInspection({
   const allPassed = taskResults.every((t) => t.status === 'pass');
   const overallStatus = allPassed ? 'pass' : 'fail';
   const inspectionId = `ins-${Date.now()}`;
-
-  // Resolve or auto-sync staff_id in Toilet Supabase's staff_members table (prevents inspections_staff_id_fkey error)
-  let resolvedStaffId = staff?.id || staff?.legacy_code || staff?.uuid || null;
-  try {
-    const candidateIds = [staff?.id, staff?.legacy_code, staff?.uuid, staff?.id ? `staff-${staff.id}` : null]
-      .filter(Boolean)
-      .map(String);
-
-    let matchedMember = null;
-    if (candidateIds.length > 0) {
-      const { data: byIds } = await toiletClient
-        .from('staff_members')
-        .select('id')
-        .in('id', candidateIds)
-        .limit(1);
-      if (byIds && byIds.length > 0) matchedMember = byIds[0];
-    }
-
-    if (!matchedMember && staff?.name) {
-      const { data: byName } = await toiletClient
-        .from('staff_members')
-        .select('id')
-        .ilike('name', staff.name.trim())
-        .limit(1);
-      if (byName && byName.length > 0) matchedMember = byName[0];
-    }
-
-    if (matchedMember?.id) {
-      resolvedStaffId = matchedMember.id;
-    } else if (resolvedStaffId) {
-      const { error: upsertErr } = await toiletClient
-        .from('staff_members')
-        .upsert(
-          {
-            id: String(resolvedStaffId),
-            name: staff?.name || 'Staff',
-            pin: String(staff?.pin || (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('staff_pin') || '' : '')),
-            role: `${staff?.venue || ''} - ${staff?.division || staff?.role || 'Staff'}`.replace(/^\s*-\s*/, '').trim(),
-            avatar_url: staff?.photo_url || null,
-            is_active: true
-          },
-          { onConflict: 'id' }
-        );
-      if (upsertErr) {
-        console.warn('staff_members auto-sync note:', upsertErr.message);
-      }
-    }
-  } catch (syncErr) {
-    console.warn('staff_members resolve note:', syncErr.message);
-  }
+  const resolvedStaffId = staff?.id || staff?.legacy_code || staff?.uuid || null;
 
   const payload = {
     id: inspectionId,
@@ -262,37 +205,15 @@ export async function submitRestroomInspection({
     created_at: timestamp
   };
 
-  let { data, error } = await toiletClient
-    .from('inspections')
-    .insert(payload)
-    .select()
-    .single();
-
-  // Safety fallback: if FK still rejects staff_id, retry with staff_id: null so inspection is never lost
-  if (error && (error.code === '23503' || String(error.message || '').includes('inspections_staff_id_fkey'))) {
-    const retryRes = await toiletClient
-      .from('inspections')
-      .insert({ ...payload, staff_id: null })
-      .select()
-      .single();
-    data = retryRes.data;
-    error = retryRes.error;
+  const res = await fetch(`${API_BASE}/toilet/inspections`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok || !json?.success) {
+    throw new Error(json?.error || `Gagal menyimpan inspeksi toilet (HTTP ${res.status})`);
   }
 
-  if (error) {
-    console.error('Failed to insert inspection:', error);
-    throw error;
-  }
-
-  // Update restroom_locations status
-  await toiletClient
-    .from('restroom_locations')
-    .update({
-      last_inspected_at: timestamp,
-      last_inspected_by: staff.name,
-      last_status: allPassed ? 'clean' : 'needs_attention'
-    })
-    .eq('id', location.id);
-
-  return { success: true, inspection: data, photoUrl: uploadedPhotoUrl };
+  return { success: true, inspection: json.inspection, photoUrl: uploadedPhotoUrl };
 }
