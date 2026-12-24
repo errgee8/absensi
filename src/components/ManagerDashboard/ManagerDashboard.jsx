@@ -736,7 +736,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
   useEffect(() => {
     let shiftDebounceTimer = null;
     let lastRefreshAt = Date.now();
-    const REFRESH_THROTTLE_MS = 10000;
+    const REFRESH_THROTTLE_MS = 120000;
 
     const refreshAllBadges = () => {
       try { loadPendingLeaveCount(); } catch {}
@@ -753,12 +753,12 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
       refreshAllBadges();
     };
 
-    const triggerShiftRefresh = (immediate = false) => {
+    const triggerShiftRefresh = () => {
       if (typeof document !== 'undefined' && document.hidden) return;
       if (shiftDebounceTimer) clearTimeout(shiftDebounceTimer);
       shiftDebounceTimer = setTimeout(() => {
         runLiveRefresh();
-      }, immediate ? 150 : 400);
+      }, 1500);
     };
 
     const onFocusOrVisible = () => {
@@ -770,14 +770,6 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', onFocusOrVisible);
     }
-    if (typeof window !== 'undefined') {
-      window.addEventListener('focus', onFocusOrVisible);
-    }
-
-    const livePollTimer = setInterval(() => {
-      if (typeof document !== 'undefined' && document.hidden) return;
-      runLiveRefresh();
-    }, 30000);
 
     const unsubscribe = subscribeRealtimeEvents((eventType) => {
       if (
@@ -803,13 +795,9 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
     });
 
     return () => {
-      clearInterval(livePollTimer);
       if (shiftDebounceTimer) clearTimeout(shiftDebounceTimer);
       if (typeof document !== 'undefined') {
         document.removeEventListener('visibilitychange', onFocusOrVisible);
-      }
-      if (typeof window !== 'undefined') {
-        window.removeEventListener('focus', onFocusOrVisible);
       }
       unsubscribe();
     };
