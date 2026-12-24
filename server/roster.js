@@ -942,7 +942,7 @@ export function computeRosterAudit({
           expectedDays++;
           if (isSplitRosterEntry(entry)) {
             let dayShiftCount = 0;
-            for (const ak of staffAliases) {
+            for (const ak of ids) {
               const set = shiftIdsByStaffDate.get(`${ak}:${d}`);
               if (set && set.size > dayShiftCount) dayShiftCount = set.size;
             }
