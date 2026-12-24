@@ -172,10 +172,26 @@ router.post('/push/test', async (req, res) => {
 // 1. Health Check Endpoint
 router.get('/health', async (req, res) => {
   const isSupaAlive = isSupabaseConfigured && Boolean(supabase);
+  let supaCheck = null;
+  if (isSupaAlive) {
+    try {
+      const { data, error, status } = await supabase.from('staff').select('id').eq('is_active', true).limit(1);
+      supaCheck = {
+        ok: !error && Array.isArray(data),
+        status: status ?? null,
+        hasRows: Array.isArray(data) ? data.length > 0 : false,
+        error: error ? error.message : null,
+        keyType: process.env.SUPABASE_SERVICE_ROLE_KEY ? 'service_role' : (process.env.SUPABASE_KEY ? 'supabase_key' : (process.env.SUPABASE_ANON_KEY ? 'anon' : 'none'))
+      };
+    } catch (e) {
+      supaCheck = { ok: false, status: null, hasRows: false, error: e.message };
+    }
+  }
   res.json({
     status: 'healthy',
     timestamp: new Date().toISOString(),
     supabase: isSupaAlive,
+    supaCheck,
     uptime: process.uptime(),
     venueName: getSetting('venue_name') || 'JP Karaoke & LuckyCat Outlets'
   });
