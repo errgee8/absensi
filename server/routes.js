@@ -5078,6 +5078,33 @@ router.post('/shifts/:id/review-late', async (req, res) => {
     broadcastEvent('SHIFT_UPDATE');
     broadcastEvent('LEADERBOARD_UPDATE');
 
+    const lateTargetName =
+      updatedShift?.staff_name ||
+      updatedShift?.staff?.name ||
+      (() => {
+        try {
+          const sr = db.prepare('SELECT s.name FROM shifts sh LEFT JOIN staff s ON s.id = sh.staff_id WHERE sh.id = ? OR sh.supabase_id = ?').get(id, id);
+          return sr?.name || null;
+        } catch {
+          return null;
+        }
+      })() ||
+      String(id);
+    const lateActionLabel =
+      action === 'APPROVE'
+        ? 'ACC penuh keterlambatan (bebas penalti)'
+        : action === 'PARTIAL'
+        ? `ACC sebagian keterlambatan (toleransi ${toleratedMinutes} mnt)`
+        : 'Tolak alasan keterlambatan (penalti berlaku)';
+    const lateDateLabel = updatedShift?.date || updatedShift?.shift_date || '';
+    await recordAuditLog({
+      actor: auth?.reviewerName || 'Manager',
+      role: auth?.role || 'MANAGER',
+      action: 'LATE_REVIEW',
+      target: String(lateTargetName),
+      detail: `${lateActionLabel}${lateDateLabel ? ` · ${lateDateLabel}` : ''}${managerNotes ? ` · Catatan: ${managerNotes}` : ''}`
+    }).catch(() => {});
+
     const msg = action === 'APPROVE'
       ? 'Alasan terlambat berhasil di-ACC (Dimaafkan / Bebas Penalti).'
       : (action === 'PARTIAL'
@@ -5905,6 +5932,38 @@ router.post('/leave-requests/:id/review', async (req, res) => {
     }
 
     broadcastEvent('LEAVE_UPDATE', { action: 'REVIEWED', request: updated });
+
+    const leaveActionCode = action === 'APPROVE' ? 'LEAVE_APPROVE' : action === 'ADJUST' ? 'LEAVE_EDIT' : 'LEAVE_REJECT';
+    const leaveTargetName =
+      updated?.staff_name ||
+      (() => {
+        try {
+          const lr = db.prepare('SELECT staff_name, staff_id FROM leave_requests WHERE id = ?').get(id);
+          return lr?.staff_name || lr?.staff_id || null;
+        } catch {
+          return null;
+        }
+      })() ||
+      String(id);
+    const leaveTypeText = updated?.type || updated?.category || 'IZIN';
+    const leaveRangeText = updated?.approved_start_date || updated?.start_date || '';
+    const leaveEndText = updated?.approved_end_date || updated?.end_date || '';
+    const leavePeriod = leaveRangeText
+      ? (leaveEndText && leaveEndText !== leaveRangeText ? `${leaveRangeText} s/d ${leaveEndText}` : leaveRangeText)
+      : '';
+    const leaveActionLabel =
+      action === 'APPROVE'
+        ? `ACC penuh ${leaveTypeText}`
+        : action === 'ADJUST'
+        ? `ACC sebagian ${leaveTypeText} (${approvedDays ?? updated?.approved_days ?? '-'} hari)`
+        : `Tolak ${leaveTypeText}`;
+    await recordAuditLog({
+      actor: auth?.reviewerName || 'Manager',
+      role: auth?.role || 'MANAGER',
+      action: leaveActionCode,
+      target: String(leaveTargetName),
+      detail: `${leaveActionLabel}${leavePeriod ? ` · ${leavePeriod}` : ''}${managerNotes ? ` · Catatan: ${managerNotes}` : ''}`
+    }).catch(() => {});
 
     try {
       const isApprove = action === 'APPROVE';
