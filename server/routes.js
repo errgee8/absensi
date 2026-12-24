@@ -593,6 +593,15 @@ async function savePhoto(dataUrl, prefix = 'photo') {
   if (typeof dataUrl === 'string' && (dataUrl.startsWith('http://') || dataUrl.startsWith('https://'))) {
     return dataUrl;
   }
+  if (isCloudinaryConfigured()) {
+    try {
+      const cloudResult = await uploadMomentPhoto(dataUrl, prefix);
+      const cloudUrl = typeof cloudResult === 'string' ? cloudResult : cloudResult?.url;
+      if (cloudUrl) return cloudUrl;
+    } catch (err) {
+      console.warn('Cloudinary upload fallback:', err.message);
+    }
+  }
   if (isSupabaseConfigured) {
     try {
       const cloudUrl = await uploadPhotoToSupabase(dataUrl, prefix);
@@ -3160,7 +3169,7 @@ router.post('/checkin', async (req, res) => {
   let latePhotoUrl = null;
   if (latePhotoBase64) {
     try {
-      latePhotoUrl = await uploadPhotoToSupabase(latePhotoBase64, 'late_proof');
+      latePhotoUrl = await savePhoto(latePhotoBase64, 'late_proof');
     } catch (e) {
       console.warn('Late proof photo upload note:', e.message);
     }
@@ -5637,12 +5646,12 @@ router.post('/leave-requests', async (req, res) => {
   try {
     let photoUrl = null;
     if (photoBase64) {
-      photoUrl = await uploadPhotoToSupabase(photoBase64, 'leave_selfie');
+      photoUrl = await savePhoto(photoBase64, 'leave_selfie');
     }
 
     let documentUrl = null;
     if (documentBase64) {
-      documentUrl = await uploadPhotoToSupabase(documentBase64, 'leave_doc');
+      documentUrl = await savePhoto(documentBase64, 'leave_doc');
     }
 
     const reqId = `req_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;

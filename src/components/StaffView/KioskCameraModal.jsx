@@ -537,7 +537,7 @@ export default function KioskCameraModal({
         lng: currentLng,
         status: config.watermarkStatus,
         isGpsValid: geoCheck.inside,
-        maxWidth: 960,
+        maxWidth: 640,
         quality: 0.70
       });
 
@@ -582,7 +582,7 @@ export default function KioskCameraModal({
         lng: currentLng,
         status: config.watermarkStatus,
         isGpsValid: geoCheck.inside,
-        maxWidth: 960,
+        maxWidth: 640,
         quality: 0.70
       });
 
@@ -979,7 +979,7 @@ export default function KioskCameraModal({
                                 locationName: staff?.venue || '',
                                 lat: userLocation?.lat,
                                 lng: userLocation?.lng,
-                                maxWidth: 1080,
+                                maxWidth: 720,
                                 quality: 0.8
                               });
                               setLatePhotoBase64(stamped);
