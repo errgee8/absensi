@@ -565,55 +565,8 @@ export default function StaffView({
                 onVisitProfile={(id) => setVisitedProfileId(id)}
               />
             </Suspense>
-          ) : String(loggedInStaff?.name || '').trim().toLowerCase() === 'testt' ? (
-            <KioskPortalNordic
-              staff={loggedInStaff}
-              activeShift={activeShift}
-              hasApprovedEarlyLeaveToday={hasApprovedEarlyLeaveToday}
-              onSelectToilet={() => setToiletScannerOpen(true)}
-              onOpenLeaderboard={onOpenLeaderboard}
-              onOpenStaffLeaveModal={() => {
-                setLeaveModalInitialCategory(null);
-                setLeaveModalOpen(true);
-              }}
-              onOpenRosterModal={(initTab = 'MY') => {
-                setRosterModalInitialTab(initTab);
-                setRosterModalOpen(true);
-              }}
-              onOpenFloorPlan={() => setFloorPlanModalOpen(true)}
-              onOpenShiftDetails={() => setShiftDetailsOpen(true)}
-              onOpenSopModal={() => setSopModalOpen(true)}
-              myStation={myStation}
-              onTriggerCamera={handleTriggerCamera}
-              onLogout={handleResetToLogin}
-              leaveUpdateCount={leaveUpdateCount}
-              announcements={announcements}
-              unreadAnnouncementsCount={unreadAnnouncementsCount}
-              onOpenAnnouncements={() => {
-                setAnnouncementInitialView('LIST');
-                setAnnouncementModalOpen(true);
-              }}
-              pointTotal={staffPointTotal}
-              pendingPointsCount={pendingPoints.length}
-              pendingPeerSwaps={incomingPendingSwaps}
-              onOpenPointHistory={() => setPointHistoryModalOpen(true)}
-              onOpenPendingPoints={() => setPointNoticeModalOpen(true)}
-              onOpenAttendanceHistory={(tab) => {
-                setAttendanceHistoryInitialTab(tab || 'LATE');
-                setAttendanceHistoryModalOpen(true);
-              }}
-              onOpenStaffReportModal={() => setStaffReportModalOpen(true)}
-              onOpenStaffQuizModal={() => setStaffQuizModalOpen(true)}
-              activeOvertime={activeOvertime}
-              onOpenOvertimeModal={() => setOvertimeModalOpen(true)}
-              onOpenKudosModal={() => {
-                setKudosTargetStaff(null);
-                setKudosModalOpen(true);
-              }}
-              onOpenSuggestionModal={() => setSuggestionModalOpen(true)}
-            />
           ) : (
-            <KioskPortalFigmaV2
+            <KioskPortalNordic
               staff={loggedInStaff}
               activeShift={activeShift}
               hasApprovedEarlyLeaveToday={hasApprovedEarlyLeaveToday}

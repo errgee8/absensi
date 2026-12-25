@@ -409,8 +409,18 @@ export default function KioskPortalNordic({
               </div>
             )}
             <div className="min-w-0">
-              <div className="text-[16px] font-bold tracking-[-0.02em] truncate" style={{ color: 'var(--sp-ink)' }}>
-                Halo, {staff?.name || 'Staf'}
+              <div className="flex items-center gap-2 min-w-0">
+                <div className="text-[16px] font-bold tracking-[-0.02em] truncate" style={{ color: 'var(--sp-ink)' }}>
+                  Halo, {staff?.name || 'Staf'}
+                </div>
+                {Boolean(staff?.is_captain) && (
+                  <span
+                    className="px-2 py-0.5 rounded-full font-mono text-[9.5px] font-bold uppercase tracking-[0.06em] shrink-0"
+                    style={{ background: 'var(--sp-soft)', color: 'var(--sp-accent)', border: '1px solid var(--sp-border)' }}
+                  >
+                    Captain
+                  </span>
+                )}
               </div>
               <div className="text-[11.5px] truncate" style={{ color: 'var(--sp-muted)' }}>
                 {divisionLabel}
@@ -633,7 +643,7 @@ export default function KioskPortalNordic({
                 )}
               </div>
 
-              {onOpenFloorPlan && (
+              {showFloorPlanTile && (
                 <button
                   type="button"
                   onClick={onOpenFloorPlan}
