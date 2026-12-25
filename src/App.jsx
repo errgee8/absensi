@@ -191,7 +191,13 @@ export default function App() {
   }, []);
 
   return (
-    <div className="min-h-screen dark-gold-scope bg-[#121212] text-[#F6F5F2] flex flex-col font-sans selection:bg-[#D4AF37] selection:text-[#121212]">
+    <div
+      className={`min-h-screen flex flex-col font-sans ${
+        currentView === 'manager'
+          ? 'bg-[#111312] text-[#eef2ef] selection:bg-[#2563eb] selection:text-white'
+          : 'dark-gold-scope bg-[#121212] text-[#F6F5F2] selection:bg-[#D4AF37] selection:text-[#121212]'
+      }`}
+    >
       {isBooting && (
         <StaffPortalLoader
           isStartup
@@ -199,7 +205,7 @@ export default function App() {
           label={bootProgress < 100 ? 'Menyiapkan data & sinkronisasi waktu...' : 'Siap digunakan'}
         />
       )}
-      {!isInstalled && (
+      {!isInstalled && currentView !== 'manager' && (
         <div className="no-print bg-[#171717] border-b border-[#292929] text-[#D7D3C9] px-4 py-2 flex items-center justify-between text-xs font-medium">
           <div className="flex items-center space-x-2">
             <Smartphone className="w-4 h-4 text-[#D4AF37] shrink-0" />

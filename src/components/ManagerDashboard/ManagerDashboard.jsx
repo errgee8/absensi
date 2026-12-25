@@ -1782,16 +1782,16 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                             </div>
                             <div className="rz-kpi-note truncate">
                               {firstMangkir.division} • {firstMangkir.rosterLabel}
-                              {mangkirAlerts.length > 1 ? ` (+${mangkirAlerts.length - 1})` : ''} ·{' '}
-                              <button
-                                type="button"
-                                onClick={() => handleNavigateTab('ROSTER')}
-                                className="font-semibold cursor-pointer hover:underline"
-                                style={{ color: 'var(--rz-brand)' }}
-                              >
-                                Buka Roster →
-                              </button>
+                              {mangkirAlerts.length > 1 ? ` (+${mangkirAlerts.length - 1})` : ''}
                             </div>
+                            <button
+                              type="button"
+                              onClick={() => handleNavigateTab('ROSTER')}
+                              className="mt-1 text-[11px] font-semibold cursor-pointer hover:underline inline-flex items-center gap-1"
+                              style={{ color: 'var(--rz-brand-light)' }}
+                            >
+                              Buka Roster →
+                            </button>
                           </>
                         ) : (
                           <>
@@ -2080,7 +2080,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                 <button
                   type="button"
                   onClick={() => setManualShiftModalState({ staff: null })}
-                  className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black shadow-md shadow-emerald-600/25 transition flex items-center space-x-1.5 cursor-pointer"
+                  className="rz-btn-primary px-3.5 py-2 text-xs font-bold transition flex items-center space-x-1.5 cursor-pointer"
                 >
                   <span>+ Tambah Shift Manual</span>
                 </button>

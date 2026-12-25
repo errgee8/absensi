@@ -1,12 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { CheckCircle2, AlertCircle, AlertTriangle, Info, X } from 'lucide-react';
 
-/**
- * Global helper to trigger toast from anywhere in the app without prop drilling
- * @param {string} message - Message text
- * @param {'success'|'error'|'warning'|'info'} type - Toast type
- * @param {number} duration - Auto dismiss timeout in ms (default: 3500)
- */
 export function showToast(message, type = 'info', duration = 3500) {
   if (typeof window !== 'undefined') {
     window.dispatchEvent(
@@ -50,7 +44,7 @@ export default function ToastContainer() {
   if (toasts.length === 0) return null;
 
   return (
-    <div className="fixed top-4 right-4 z-[9999] flex flex-col space-y-2 max-w-sm w-full pointer-events-none px-3 sm:px-0">
+    <div className="fixed top-4 right-4 z-[9999] flex flex-col items-end gap-2 max-w-sm w-full pointer-events-none px-3 sm:px-0">
       {toasts.map((toast) => {
         const isSuccess = toast.type === 'success';
         const isError = toast.type === 'error';
@@ -59,34 +53,40 @@ export default function ToastContainer() {
         return (
           <div
             key={toast.id}
-            className={`pointer-events-auto flex items-start space-x-3 p-3.5 rounded-2xl border-2 shadow-xl backdrop-blur-md transition-all duration-300 animate-in slide-in-from-top-3 fade-in ${
+            role="status"
+            style={{
+              fontFamily: '"Figtree", "Plus Jakarta Sans", -apple-system, sans-serif',
+              boxShadow: '0 14px 34px -12px rgba(0,0,0,0.65), 0 2px 8px rgba(0,0,0,0.35)'
+            }}
+            className={`pointer-events-auto inline-flex items-center gap-2.5 pl-3.5 pr-2.5 py-2.5 rounded-full border backdrop-blur-md transition-all duration-200 animate-in slide-in-from-top-2 fade-in max-w-full ${
               isSuccess
-                ? 'bg-emerald-950/95 border-emerald-500 text-white shadow-emerald-950/40'
+                ? 'bg-[#13261d]/95 border-[#3fb950]/45 text-[#e4f9eb]'
                 : isError
-                ? 'bg-rose-950/95 border-rose-500 text-white shadow-rose-950/40'
+                ? 'bg-[#2c1715]/95 border-[#e57a62]/50 text-[#fde8e4]'
                 : isWarning
-                ? 'bg-amber-950/95 border-amber-500 text-white shadow-amber-950/40'
-                : 'bg-slate-900/95 border-blue-500 text-white shadow-slate-950/40'
+                ? 'bg-[#2b2214]/95 border-[#e39452]/50 text-[#fae9d4]'
+                : 'bg-[#14223a]/95 border-[#6ea3ff]/45 text-[#dce9fb]'
             }`}
           >
-            <div className="shrink-0 mt-0.5">
-              {isSuccess && <CheckCircle2 className="w-5 h-5 text-emerald-400 stroke-[2.5]" />}
-              {isError && <AlertCircle className="w-5 h-5 text-rose-400 stroke-[2.5]" />}
-              {isWarning && <AlertTriangle className="w-5 h-5 text-amber-400 stroke-[2.5]" />}
-              {!isSuccess && !isError && !isWarning && <Info className="w-5 h-5 text-blue-400 stroke-[2.5]" />}
+            <div className="shrink-0">
+              {isSuccess && <CheckCircle2 className="w-4 h-4 text-[#6ee7a0] stroke-[2.2]" />}
+              {isError && <AlertCircle className="w-4 h-4 text-[#f3a194] stroke-[2.2]" />}
+              {isWarning && <AlertTriangle className="w-4 h-4 text-[#f0b27d] stroke-[2.2]" />}
+              {!isSuccess && !isError && !isWarning && <Info className="w-4 h-4 text-[#7fa7d6] stroke-[2.2]" />}
             </div>
 
-            <div className="flex-1 min-w-0 pr-1">
-              <p className="text-xs font-black leading-snug whitespace-pre-line">{toast.message}</p>
-            </div>
+            <p className="text-[12.5px] font-semibold leading-snug whitespace-pre-line min-w-0">
+              {toast.message}
+            </p>
 
             <button
               type="button"
               onClick={() => removeToast(toast.id)}
-              className="shrink-0 p-1 text-slate-400 hover:text-white rounded-lg hover:bg-white/10 transition"
+              className="shrink-0 w-6 h-6 rounded-full flex items-center justify-center opacity-70 hover:opacity-100 hover:bg-white/10 transition cursor-pointer"
               title="Tutup"
+              aria-label="Tutup notifikasi"
             >
-              <X className="w-3.5 h-3.5 stroke-[2.5]" />
+              <X className="w-3.5 h-3.5 stroke-[2.2]" />
             </button>
           </div>
         );
