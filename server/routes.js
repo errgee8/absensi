@@ -11008,36 +11008,81 @@ router.get('/manager/executive-analytics', async (req, res) => {
     let shiftsAll = [];
     if (isSupabaseConfigured) {
       try {
-        const { data, error: shErr } = await supabase
-          .from('attendance_logs')
-          .select('id, staff_id, shift_date, check_in_time, check_out_time, duration_minutes, status, flags, notes')
-          .gte('shift_date', prevStart)
-          .lte('shift_date', curEnd);
-        if (shErr) console.warn('analytics attendance_logs err:', shErr.message);
-        if (Array.isArray(data)) {
-          shiftsAll = data.map((s) => {
-            let n = {};
-            try { n = typeof s.notes === 'string' ? JSON.parse(s.notes) : (s.notes || {}); } catch {}
-            return { ...s, date: s.shift_date, scheduled_start: n.scheduled_start || null };
-          });
+        const pageSize = 1000;
+        let offset = 0;
+        const collected = [];
+        for (let page = 0; page < 20; page++) {
+          const { data, error: shErr } = await supabase
+            .from('attendance_logs')
+            .select('id, staff_id, shift_date, check_in_time, check_out_time, duration_minutes, status, flags, notes')
+            .gte('shift_date', prevStart)
+            .lte('shift_date', curEnd)
+            .order('shift_date', { ascending: true })
+            .order('id', { ascending: true })
+            .range(offset, offset + pageSize - 1);
+          if (shErr) {
+            console.warn('analytics attendance_logs err:', shErr.message);
+            break;
+          }
+          if (!Array.isArray(data) || data.length === 0) break;
+          collected.push(...data);
+          if (data.length < pageSize) break;
+          offset += pageSize;
         }
+        shiftsAll = collected.map((s) => {
+          let n = {};
+          try { n = typeof s.notes === 'string' ? JSON.parse(s.notes) : (s.notes || {}); } catch {}
+          return {
+            ...s,
+            date: s.shift_date,
+            scheduled_start: n.scheduled_start || null,
+            break_duration_minutes: n.break_duration_minutes ?? s.break_duration_minutes ?? null,
+            break_start_time: n.break_start_time || s.break_start_time || null,
+            break_end_time: n.break_end_time || s.break_end_time || null
+          };
+        });
       } catch {}
     } else {
-      shiftsAll = db.prepare('SELECT id, staff_id, date, scheduled_start, status, flags, notes FROM shifts WHERE date >= ? AND date <= ?').all(prevStart, curEnd);
+      shiftsAll = db.prepare('SELECT id, staff_id, date, scheduled_start, status, flags, notes, break_duration_minutes, break_start_time, break_end_time FROM shifts WHERE date >= ? AND date <= ?').all(prevStart, curEnd);
     }
 
     let pointsList = [];
     let overtimeLogs = [];
     let toiletInspections = [];
     if (isSupabaseConfigured) {
-      try { pointsList = (await cloudDb.getSetting('staff_points')) || []; } catch {}
+      try {
+        const pageSize = 1000;
+        let offset = 0;
+        const pts = [];
+        for (let page = 0; page < 10; page++) {
+          const { data: pData, error: pErr } = await supabase
+            .from('staff_points')
+            .select('*')
+            .gte('created_at', `${prevStart}T00:00:00Z`)
+            .order('created_at', { ascending: true })
+            .range(offset, offset + pageSize - 1);
+          if (pErr) {
+            console.warn('analytics staff_points err:', pErr.message);
+            break;
+          }
+          if (!Array.isArray(pData) || pData.length === 0) break;
+          pts.push(...pData);
+          if (pData.length < pageSize) break;
+          offset += pageSize;
+        }
+        pointsList = pts;
+      } catch {}
       try { overtimeLogs = (await cloudDb.getSetting('staff_overtime_logs')) || []; } catch {}
       try {
         const { data: tData } = await supabase.from('toilet_inspections').select('id, created_at').gte('created_at', `${monthKey}-01`);
         if (Array.isArray(tData)) toiletInspections = tData;
       } catch {}
     } else {
-      pointsList = getSetting('staff_points') || [];
+      try {
+        pointsList = db.prepare('SELECT * FROM staff_points WHERE created_at >= ?').all(`${prevStart}T00:00:00`);
+      } catch {
+        pointsList = getSetting('staff_points') || [];
+      }
       overtimeLogs = getSetting('staff_overtime_logs') || [];
     }
 

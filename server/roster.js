@@ -1431,9 +1431,17 @@ export function computeExecutiveAnalytics({
       } else {
         onTime++;
       }
-      const breakBad = flags.some((f) => {
+      let breakMins = Number(notes.break_duration_minutes ?? sh.break_duration_minutes ?? 0);
+      if ((!breakMins || breakMins <= 0) && (notes.break_start_time || sh.break_start_time) && (notes.break_end_time || sh.break_end_time)) {
+        const bs = Date.parse(notes.break_start_time || sh.break_start_time);
+        const be = Date.parse(notes.break_end_time || sh.break_end_time);
+        if (Number.isFinite(bs) && Number.isFinite(be) && be > bs) {
+          breakMins = Math.round((be - bs) / 60000);
+        }
+      }
+      const breakBad = breakMins > 60 || flags.some((f) => {
         const fl = String(f).toLowerCase();
-        return fl.includes('break_over') || fl.includes('late_break') || fl.includes('over break');
+        return fl.includes('break_over') || fl.includes('overbreak') || fl.includes('late_break') || fl.includes('over break');
       });
       if (!breakBad) breakOk++;
       const earlyOut = flags.some((f) => String(f).includes('EARLY_CHECKOUT')) && !flags.includes('FLAG_EARLY_CHECKOUT_APPROVED');
@@ -1498,16 +1506,22 @@ export function computeExecutiveAnalytics({
   let curPosPts = 0, curNegPts = 0, prevPosPts = 0, prevNegPts = 0;
   const staffPointsAgg = new Map();
   for (const pt of pointsList || []) {
-    if (!staffById.has(String(pt.staff_id))) continue;
-    const d = String(pt.created_at || pt.date || '').slice(0, 10);
-    const val = Number(pt.points || pt.amount || 0);
+    const ptStatus = String(pt.status || '').toUpperCase();
+    if (ptStatus === 'REJECTED' || ptStatus === 'DELETED' || ptStatus === 'CANCELLED') continue;
+    const ptStaffKey = String(pt.staff_id || pt.staff_uuid || '');
+    if (!staffById.has(ptStaffKey)) continue;
+    const d = String(pt.created_at || pt.date || pt.point_date || '').slice(0, 10);
+    const rawVal = Number(pt.points ?? pt.amount ?? 0);
+    const ptType = String(pt.point_type || pt.type || '').toUpperCase();
+    const isMinusType = ptType.includes('MINUS') || ptType.includes('DEDUCT') || ptType.includes('PENALT') || ptType.includes('NEG') || ptType.includes('VIOLAT');
+    const val = rawVal > 0 && isMinusType ? -rawVal : rawVal;
     if (d >= curStart && d <= curEnd) {
       if (val >= 0) curPosPts += val;
       else curNegPts += val;
-      const cur = staffPointsAgg.get(String(pt.staff_id)) || { pos: 0, neg: 0 };
+      const cur = staffPointsAgg.get(ptStaffKey) || { pos: 0, neg: 0 };
       if (val >= 0) cur.pos += val;
       else cur.neg += val;
-      staffPointsAgg.set(String(pt.staff_id), cur);
+      staffPointsAgg.set(ptStaffKey, cur);
     } else if (d >= prevStart && d <= prevEnd) {
       if (val >= 0) prevPosPts += val;
       else prevNegPts += val;
