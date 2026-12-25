@@ -41,7 +41,7 @@ export default function Navigation({
   }, []);
 
   return (
-    <header className="no-print sticky top-0 z-40 bg-[#171717]/95 backdrop-blur-md border-b border-[#292929]">
+    <header className="sp-nav-header no-print sticky top-0 z-40 bg-[#171717]/95 backdrop-blur-md border-b border-[#292929]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-16">
           <div className="flex items-center space-x-3 min-w-0">
@@ -50,7 +50,7 @@ export default function Navigation({
               viewBox="0 0 120 76"
               fill="none"
               xmlns="http://www.w3.org/2000/svg"
-              className="w-11 h-7 sm:w-12 sm:h-8 shrink-0"
+              className="sp-nav-logo w-11 h-7 sm:w-12 sm:h-8 shrink-0"
             >
               <rect x="61" y="21" width="10.5" height="18.5" rx="0.5" fill="none" stroke="#E8C96A" strokeWidth="2.4" />
               <rect x="61" y="50" width="10.5" height="17.5" rx="0.5" fill="none" stroke="#E8C96A" strokeWidth="2.4" />
@@ -72,15 +72,12 @@ export default function Navigation({
             </svg>
             <div className="min-w-0">
               <div className="flex items-center space-x-2">
-                <span className="font-bold text-base sm:text-lg tracking-tight text-[#F6F5F2] truncate">
+                <span className="sp-nav-title font-bold text-base sm:text-lg tracking-tight text-[#F6F5F2] truncate">
                   Staff Portal
                 </span>
-                <span className="hidden sm:inline-block px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider bg-[#30291A] text-[#D4AF37] border border-[#D4AF37]/30 rounded-full">
-                  Manager
-                </span>
               </div>
-              <p className="text-[11px] text-[#A9A7A0] hidden sm:block font-medium truncate">
-                <span className="text-[#D4AF37]">Made by : Ryan Gerrit</span> · For : Lucky Cat Billiard &amp; JPE Karaoke
+              <p className="sp-nav-sub text-[11px] text-[#A9A7A0] hidden sm:block font-medium truncate">
+                <span className="sp-nav-accent text-[#D4AF37]">Made by : Ryan Gerrit</span> · For : Lucky Cat Billiard &amp; JPE Karaoke
               </p>
             </div>
           </div>
@@ -98,11 +95,11 @@ export default function Navigation({
                 type="button"
                 onClick={handleMasterRefresh}
                 disabled={refreshing}
-                className="flex items-center space-x-1.5 px-2.5 sm:px-3 py-1.5 text-[#D7D3C9] hover:text-[#F6F5F2] bg-[#1E1E1E] hover:bg-[#292929] rounded-xl border border-[#292929] transition active:scale-95 cursor-pointer disabled:opacity-60"
+                className="sp-nav-btn flex items-center space-x-1.5 px-2.5 sm:px-3 py-1.5 text-[#D7D3C9] hover:text-[#F6F5F2] bg-[#1E1E1E] hover:bg-[#292929] rounded-xl border border-[#292929] transition active:scale-95 cursor-pointer disabled:opacity-60"
                 title="Refresh Master (muat ulang aplikasi & data terbaru)"
                 aria-label="Refresh Master"
               >
-                <RefreshCw className={`w-3.5 h-3.5 text-[#D4AF37] ${refreshing ? 'animate-spin' : ''}`} />
+                <RefreshCw className={`sp-nav-accent w-3.5 h-3.5 text-[#D4AF37] ${refreshing ? 'animate-spin' : ''}`} />
                 <span className="hidden sm:inline text-xs font-semibold">Refresh</span>
               </button>
             )}
@@ -127,7 +124,7 @@ export default function Navigation({
               <button
                 type="button"
                 onClick={onOpenAdminAuth}
-                className="flex items-center justify-center w-9 h-9 rounded-full text-[#A9A7A0] hover:text-[#D4AF37] bg-[#1E1E1E] hover:bg-[#292929] border border-[#292929] hover:border-[#D4AF37]/40 transition active:scale-95 cursor-pointer"
+                className="sp-nav-lock flex items-center justify-center w-9 h-9 rounded-full text-[#A9A7A0] hover:text-[#D4AF37] bg-[#1E1E1E] hover:bg-[#292929] border border-[#292929] hover:border-[#D4AF37]/40 transition active:scale-95 cursor-pointer"
                 title="Akses Khusus Manager & Assistant Manager"
                 aria-label="Akses Khusus Manager & Assistant Manager"
               >

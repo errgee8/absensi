@@ -81,7 +81,7 @@ export default function StaffBioModal({ isOpen, staff, currentBio = '', onClose,
                 setBio(e.target.value);
                 if (error) setError(null);
               }}
-              placeholder="Contoh: Selalu berusaha memberikan pelayanan terbaik dengan senyuman hangat 😊 Berkolaborasi ramah dan solid bersama tim!"
+              placeholder="Contoh: Selalu berusaha memberikan pelayanan terbaik dengan senyuman hangat. Berkolaborasi ramah dan solid bersama tim!"
               className={`w-full bg-[#1e2433] border rounded-2xl p-3 text-xs text-white placeholder-slate-500 focus:outline-none transition resize-none ${
                 isOverLimit
                   ? 'border-rose-500/80 focus:border-rose-400'

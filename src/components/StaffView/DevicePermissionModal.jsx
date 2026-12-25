@@ -244,7 +244,7 @@ export default function DevicePermissionModal({ isOpen, onClose, onPermissionsGr
               <span>Jika Notifikasi Tidak Muncul Otomatis:</span>
             </div>
             <ol className="list-decimal list-inside space-y-1 text-slate-300 text-[11px] leading-relaxed">
-              <li>Ketuk ikon <strong>Gembok 🔒</strong> atau <strong>Setelan</strong> di baris URL browser paling atas.</li>
+              <li>Ketuk ikon <strong>Gembok</strong> atau <strong>Setelan</strong> di baris URL browser paling atas.</li>
               <li>Pilih menu <strong>Izin (Permissions)</strong> atau <strong>Setelan Situs</strong>.</li>
               <li>Ubah <strong>Lokasi</strong> dan <strong>Kamera</strong> menjadi <strong>Izinkan (Allow)</strong>.</li>
             </ol>

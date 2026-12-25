@@ -79,7 +79,7 @@ export default function StaffMampirModal({
         <div className="flex items-center justify-between pb-3 border-b border-white/10 shrink-0">
           <div className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-2xl bg-amber-500/20 text-amber-300 border border-amber-400/30 flex items-center justify-center shadow-lg shadow-amber-500/10">
-              <span className="text-lg">🏠</span>
+              <span className="text-lg"></span>
             </div>
             <div>
               <h2 className="text-sm font-black text-white flex items-center gap-1.5">
@@ -174,7 +174,7 @@ export default function StaffMampirModal({
 
           {!loading && filteredStaff.length === 0 && (
             <div className="py-12 text-center text-xs text-slate-400 space-y-1">
-              <p className="text-sm">🔍 Tidak ada staf yang cocok</p>
+              <p className="text-sm">Tidak ada staf yang cocok</p>
               <p className="text-[11px] text-slate-500">
                 Coba gunakan kata kunci nama atau jabatan lain
               </p>

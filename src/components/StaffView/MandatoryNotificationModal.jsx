@@ -100,7 +100,7 @@ export default function MandatoryNotificationModal({
               Untuk membuka blokir di HP Android / Chrome:
             </p>
             <ol className="list-decimal list-inside space-y-1 text-[11px] text-slate-800 font-bold">
-              <li>Klik ikon gembok 🔒 di bilah alamat browser HP Anda.</li>
+              <li>Klik ikon gembok di bilah alamat browser HP Anda.</li>
               <li>Pilih menu <strong>Izin Situs</strong> (Site settings).</li>
               <li>Ubah menu <strong>Notifikasi</strong> menjadi <strong>Izinkan (Allow)</strong>.</li>
               <li>Klik tombol <strong>"Cek Ulang Izin"</strong> di bawah.</li>

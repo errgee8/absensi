@@ -515,14 +515,14 @@ export default function StaffView({
       {step === 'PORTAL' && loggedInStaff && (
         <div className="w-full">
           {/* Isolated Top Segmented Switcher */}
-          <div className="sticky top-0 z-30 py-2.5 px-3 flex justify-center bg-[#121212]/95 backdrop-blur-md border-b border-[#292929]">
-            <div className="inline-flex items-center p-1 rounded-full bg-[#1E1E1E] border border-[#292929]">
+          <div className="sp-mode-bar sticky top-0 z-30 py-2.5 px-3 flex justify-center bg-[#121212]/95 backdrop-blur-md border-b border-[#292929]">
+            <div className="sp-mode-pill inline-flex items-center p-1 rounded-full bg-[#1E1E1E] border border-[#292929]">
               <button
                 type="button"
                 onClick={() => setPortalMode('ABSENSI')}
-                className={`px-4 py-1.5 rounded-full text-xs transition-all cursor-pointer ${
+                className={`sp-mode-btn px-4 py-1.5 rounded-full text-xs transition-all cursor-pointer ${
                   portalMode === 'ABSENSI'
-                    ? 'bg-[#D4AF37] text-[#121212] font-bold shadow-sm'
+                    ? 'is-active bg-[#D4AF37] text-[#121212] font-bold shadow-sm'
                     : 'text-[#A9A7A0] hover:text-[#F6F5F2] font-semibold'
                 }`}
               >
@@ -538,15 +538,15 @@ export default function StaffView({
                     if (sKey) window.localStorage?.setItem(`portalgram_last_seen_${sKey}`, String(Date.now()));
                   } catch {}
                 }}
-                className={`px-4 py-1.5 rounded-full text-xs transition-all cursor-pointer inline-flex items-center gap-1.5 ${
+                className={`sp-mode-btn px-4 py-1.5 rounded-full text-xs transition-all cursor-pointer inline-flex items-center gap-1.5 ${
                   portalMode === 'MOMENTS'
-                    ? 'bg-[#D4AF37] text-[#121212] font-bold shadow-sm'
+                    ? 'is-active bg-[#D4AF37] text-[#121212] font-bold shadow-sm'
                     : 'text-[#A9A7A0] hover:text-[#F6F5F2] font-semibold'
                 }`}
               >
                 <span>Portalgram</span>
                 {portalgramUnread > 0 && portalMode !== 'MOMENTS' && (
-                  <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded-full bg-rose-500 text-white text-[10px] font-semibold">
+                  <span className="sp-mode-badge inline-flex items-center gap-1 px-1.5 py-0.2 rounded-full bg-rose-500 text-white text-[10px] font-semibold">
                     <span>{portalgramUnread}</span>
                   </span>
                 )}
@@ -860,7 +860,7 @@ export default function StaffView({
         <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-fade-in">
           <div className="bg-white border-2 border-rose-300 rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4 text-center">
             <div className="w-14 h-14 rounded-2xl bg-rose-100 text-rose-600 mx-auto flex items-center justify-center text-2xl font-black">
-              ⛔
+              !
             </div>
             <h3 className="text-lg font-black text-rose-900">Akses Absen Diblokir</h3>
             <p className="text-xs sm:text-sm text-[#3F3F3A] font-semibold leading-relaxed bg-rose-50 border border-rose-200 rounded-2xl p-4 text-left">

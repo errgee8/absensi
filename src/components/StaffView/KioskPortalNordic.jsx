@@ -707,7 +707,6 @@ export default function KioskPortalNordic({
 
             <div className="rounded-[22px] overflow-hidden" style={{ background: 'var(--sp-surface)', border: '1px solid var(--sp-border)' }}>
               {[
-                { label: 'Ajukan Izin, Cuti & Sakit', sub: 'Termasuk izin pulang awal', Icon: FileText, onClick: onOpenStaffLeaveModal, badge: leaveUpdateCount },
                 { label: 'Lembur (Overtime)', sub: activeOvertime ? 'Ada sesi lembur aktif' : 'Catat & cek status lembur', Icon: Clock, onClick: onOpenOvertimeModal, badge: activeOvertime ? 1 : 0 },
                 ...(onOpenStaffQuizModal && isLuckyCat ? [{ label: 'Kuis Mingguan', sub: 'Bonus poin · Khusus LuckyCat', Icon: Trophy, onClick: onOpenStaffQuizModal }] : []),
                 ...(onOpenKudosModal ? [{ label: 'Beri Bintang Apresiasi', sub: 'Kirim kudos ke rekan kerja', Icon: Star, onClick: onOpenKudosModal }] : []),
