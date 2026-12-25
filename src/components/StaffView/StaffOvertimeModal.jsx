@@ -291,12 +291,12 @@ export default function StaffOvertimeModal({
                     item.status === 'APPROVED'
                       ? '✓ ACC Penuh'
                       : item.status === 'PARTIAL'
-                      ? `⚡ ACC Partial (${formatMinutesLabel(item.approved_minutes)})`
+                      ? `ACC Partial (${formatMinutesLabel(item.approved_minutes)})`
                       : item.status === 'REJECTED'
                       ? '✕ Ditolak'
                       : item.status === 'IN_PROGRESS'
                       ? '● Sedang Lembur'
-                      : '⏳ Menunggu Manager';
+                      : 'Menunggu Manager';
 
                   return (
                     <div key={item.id} className="bg-[#12161f] border border-slate-800 rounded-2xl p-3.5 space-y-2">
@@ -306,7 +306,7 @@ export default function StaffOvertimeModal({
                             {item.overtime_date} • {item.start_time_hm} - {item.end_time_hm || 'Berjalan'} WITA
                           </div>
                           <div className="text-[10px] text-slate-400 font-bold mt-0.5">
-                            {item.mode === 'RETROACTIVE' ? '📝 Susulan (Tanpa Foto)' : '📸 Live (Foto Datang & Pulang)'}
+                            {item.mode === 'RETROACTIVE' ? 'Susulan (Tanpa Foto)' : 'Live (Foto Datang & Pulang)'}
                             {item.requested_minutes > 0 ? ` • Pengajuan: ${formatMinutesLabel(item.requested_minutes)}` : ''}
                           </div>
                         </div>

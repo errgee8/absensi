@@ -380,7 +380,7 @@ export default function StaffFloorPlanModal({
                   <span className="text-amber-800 font-semibold">· Area: {myTableLabels}</span>
                 )}
               </div>
-              <span className="text-[10.5px] font-bold text-amber-700">Ditandai bintang ★ di denah</span>
+              <span className="text-[10.5px] font-bold text-amber-700">Ditandai bintang di denah</span>
             </div>
           )}
 

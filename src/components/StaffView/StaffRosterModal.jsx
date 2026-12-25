@@ -568,18 +568,18 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
     const venueLower = String(targetStaff?.venue || '').toLowerCase();
     const divLower = getEffectiveRosterDivision(targetStaff).toLowerCase();
     if (divLower.includes('cleaning')) {
-      return [{ label: 'Piket Toilet', icon: '🚽' }];
+      return [{ label: 'Piket Toilet', icon: '' }];
     }
     if (divLower.includes('server') && venueLower.includes('jp')) {
-      return [{ label: 'Piket Bar', icon: '🍸' }];
+      return [{ label: 'Piket Bar', icon: '' }];
     }
     if (divLower.includes('server') && !venueLower.includes('jp')) {
       if (!cell || cell.isOff) return [];
       const startH = cell.startTime ? parseInt(String(cell.startTime).slice(0, 2), 10) : 10;
       const isNight = !Number.isNaN(startH) && startH >= 18;
       const fl = String(cell.floor || (!isNight ? 'Lt. 3' : ''));
-      if (fl.includes('1')) return [{ label: 'Piket Toilet Lt 1', icon: '🚽' }];
-      if (fl.includes('3')) return [{ label: 'Piket Toilet Lt 3', icon: '🚽' }];
+      if (fl.includes('1')) return [{ label: 'Piket Toilet Lt 1', icon: '' }];
+      if (fl.includes('3')) return [{ label: 'Piket Toilet Lt 3', icon: '' }];
       return [];
     }
     return [];
@@ -615,7 +615,7 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                 tab === 'MY' ? 'bg-blue-600 text-white' : 'text-slate-400'
               }`}
             >
-              📅 Jadwal
+              Jadwal
             </button>
             <button
               onClick={() => setTab('SUMMARY')}
@@ -623,7 +623,7 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                 tab === 'SUMMARY' ? 'bg-blue-600 text-white' : 'text-slate-400'
               }`}
             >
-              📊 Rangkuman
+              Rangkuman
             </button>
             {isCaptain && (
               <>
@@ -642,7 +642,7 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                     tab === 'LEAVES' ? 'bg-amber-500 text-slate-950' : 'text-slate-400'
                   }`}
                 >
-                  <span>📋 Izin</span>
+                  <span>Izin</span>
                   {captainLeaves.filter((l) => l.status === 'PENDING').length > 0 && (
                     <span className="px-1.5 py-0.2 rounded-full bg-rose-500 text-white text-[9px] font-black">
                       {captainLeaves.filter((l) => l.status === 'PENDING').length}
@@ -681,7 +681,7 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
             <>
               {myApprovalStatus !== 'PUBLISHED' && (
                 <div className="bg-amber-500/15 border border-amber-500/40 rounded-2xl p-3 text-xs font-bold text-amber-200 flex items-center gap-2">
-                  <span>⏳</span>
+                  <span></span>
                   <span>Jadwal minggu ini sedang disusun / menunggu ACC Manager (belum terpublish).</span>
                 </div>
               )}
@@ -694,7 +694,7 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                   }`}
                 >
                   <div className="text-[11px] font-black text-amber-300 uppercase">
-                    🔔 Ajakan Tukar Shift Masuk ({incomingPeerSwaps.length})
+                    Ajakan Tukar Shift Masuk ({incomingPeerSwaps.length})
                   </div>
                   {incomingPeerSwaps.map((sw) => (
                     <div key={sw.id} className="bg-[#161b24] border border-slate-800 rounded-xl p-2.5 space-y-2">
@@ -765,7 +765,7 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                               ? 'bg-fuchsia-500/20 border-fuchsia-400/50 text-fuchsia-200'
                               : 'bg-amber-500/20 border-amber-400/50 text-amber-200'
                           }`}>
-                            📝 {entry.note}
+                            {entry.note}
                           </div>
                         )}
                       </div>
@@ -838,14 +838,14 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                 if (!cell) return { bg: '#f1f5f9', title: '-', sub: '' };
                 const leaveLbl = cell.leaveType || (['CUTI', 'IZIN', 'SAKIT'].includes(String(cell.label || '').toUpperCase()) ? String(cell.label).toUpperCase() : '');
                 if (leaveLbl) return { bg: '#bae6fd', boxShadow: 'inset 0 0 0 2px #0284c7', title: leaveLbl, sub: 'ACC Manager' };
-                if (cell.lockedByFlexible || cell.startTime === 'FLEXIBLE') return { bg: '#ddd6fe', boxShadow: 'inset 0 0 0 2px #6d28d9', title: 'Fleksibel 9J 🔒', sub: 'Terkunci' };
+                if (cell.lockedByFlexible || cell.startTime === 'FLEXIBLE') return { bg: '#ddd6fe', boxShadow: 'inset 0 0 0 2px #6d28d9', title: 'Fleksibel 9J ', sub: 'Terkunci' };
                 if (cell.isOff) return { bg: '#86efac', title: 'Off', sub: '' };
                 if (cell.isBlocked) {
                   return {
                     bg: '#dc2626',
                     boxShadow: 'inset 0 0 0 2.5px #450a0a',
                     title: 'ALPHA · DIBLOKIR',
-                    sub: cell.blockReason ? `⛔ ${cell.blockReason}` : '⛔ Diblokir Management'
+                    sub: cell.blockReason ? `${cell.blockReason}` : 'Diblokir Management'
                   };
                 }
                 if (cell.isAlpha || String(cell.label || '').toUpperCase() === 'ALPHA') {
@@ -962,7 +962,7 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                   if (isSumPublished) {
                     ctx.fillStyle = '#065f46';
                     ctx.font = 'bold 11px Inter, system-ui, sans-serif';
-                    ctx.fillText(`🔒 Acc by : ${sumAccName}`, pad, pad + 6);
+                    ctx.fillText(`Acc by : ${sumAccName}`, pad, pad + 6);
                   }
                   ctx.fillStyle = '#1e293b';
                   ctx.font = 'bold 13px Inter, system-ui, sans-serif';
@@ -1040,7 +1040,7 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                     ctx.fillStyle = isMe ? '#ffffff' : '#020617';
                     ctx.font = '900 12px Inter, system-ui, sans-serif';
                     ctx.textAlign = 'left';
-                    ctx.fillText((isMe ? '👉 ' : '') + String(st.name || ''), tx + 8, y + 25);
+                    ctx.fillText((isMe ? '' : '') + String(st.name || ''), tx + 8, y + 25);
 
                     dates.forEach((d, cIdx) => {
                       const x = tx + nameColW + cIdx * dayColW;
@@ -1117,7 +1117,7 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                         const sumAccName = (!sumApp?.approvedBy || sumApp.approvedBy === 'Manager') ? 'Operational Manager' : sumApp.approvedBy;
                         return isSumPublished ? (
                           <div className="inline-flex items-center gap-1 px-2 py-0.5 mb-1 rounded-md bg-emerald-100 border border-emerald-400 text-[10px] font-black text-emerald-900">
-                            <span>🔒 Acc by : {sumAccName}</span>
+                            <span>Acc by : {sumAccName}</span>
                           </div>
                         ) : null;
                       })()}
@@ -1166,7 +1166,7 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                               <td className={`sticky left-0 z-10 border border-slate-700 py-1.5 px-2.5 text-left font-black ${
                                 isMe ? 'bg-blue-600 text-white' : 'bg-white text-slate-950'
                               }`}>
-                                {isMe ? '👉 ' : ''}{st.name}
+                                {isMe ? '' : ''}{st.name}
                               </td>
                               {dates.map((d) => {
                                 const cell = entriesByStaff[String(st.id)]?.[d.date] || (st.uuid ? entriesByStaff[String(st.uuid)]?.[d.date] : null);
@@ -1222,7 +1222,7 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
           ) : tab === 'LEAVES' ? (
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="text-xs font-black text-white">📋 Daftar Pengajuan Izin / Cuti / Sakit Staff</div>
+                <div className="text-xs font-black text-white">Daftar Pengajuan Izin / Cuti / Sakit Staff</div>
                 <div className="flex gap-1">
                   {[
                     { id: 'ALL', label: 'Semua' },
@@ -1280,7 +1280,7 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                                   ? 'bg-rose-500/15 text-rose-300 border-rose-500/40'
                                   : 'bg-amber-500/15 text-amber-300 border-amber-500/40'
                             }`}>
-                              {isApp ? '✅ Di-ACC Manager' : isRej ? '❌ Ditolak' : '⏳ Menunggu ACC'}
+                              {isApp ? 'Di-ACC Manager' : isRej ? 'Ditolak' : 'Menunggu ACC'}
                             </span>
                           </div>
                           <div className="flex items-center gap-2 text-[11px] font-bold text-blue-300">
@@ -1327,7 +1327,7 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                         lcCaptainDiv === dv ? 'bg-blue-600 text-white shadow' : 'text-slate-400 hover:text-white'
                       }`}
                     >
-                      {dv === 'Server' ? '🍽️ Server LC' : '💳 Cashier LC'}
+                      {dv === 'Server' ? 'Server LC' : 'Cashier LC'}
                     </button>
                   ))}
                 </div>
@@ -1358,10 +1358,10 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
               }`}>
                 <div>
                   {captainApproval.status === 'PUBLISHED'
-                    ? '✅ Terpublish (ACC Manager) 🔒 — Jadwal terkunci, hanya Manager yang bisa mengubah.'
+                    ? 'Terpublish (ACC Manager) — Jadwal terkunci, hanya Manager yang bisa mengubah.'
                     : captainApproval.status === 'PENDING_MANAGER'
-                      ? '⏳ Menunggu ACC Manager — Belum terpublish ke staff (masih bisa diedit sebelum di-ACC).'
-                      : '📝 Status: Draft — Isi semua jadwal (Shift atau OFF), lalu klik Ajukan ACC Manager.'}
+                      ? 'Menunggu ACC Manager — Belum terpublish ke staff (masih bisa diedit sebelum di-ACC).'
+                      : 'Status: Draft — Isi semua jadwal (Shift atau OFF), lalu klik Ajukan ACC Manager.'}
                 </div>
               </div>
 
@@ -1399,14 +1399,14 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                       disabled={saving}
                       className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-black flex items-center gap-1 cursor-pointer shadow"
                     >
-                      <span>📤 Ajukan ACC Manager</span>
+                      <span>Ajukan ACC Manager</span>
                     </button>
                   )}
                 </div>
               </div>
 
               <div className="text-[11px] text-slate-400 font-semibold flex items-center justify-between px-1">
-                <span>👆 Tap kolom hari mana saja untuk ubah Shift, Lantai, & Piket</span>
+                <span>Tap kolom hari mana saja untuk ubah Shift, Lantai, & Piket</span>
                 <span className="text-[10px] text-slate-500">Divisi: <strong className="text-slate-300">{getEffectiveRosterDivision(staff)}</strong></span>
               </div>
 
@@ -1433,7 +1433,7 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                       return (
                         <tr key={st.id} className="hover:brightness-95">
                           <td className="sticky left-0 z-10 bg-white border border-slate-300 py-2 px-2.5 text-left font-black text-slate-950 text-[11px] sm:text-xs shadow-[2px_0_4px_rgba(0,0,0,0.06)]">
-                            <div>{isMe ? '👉 ' : ''}{st.name}</div>
+                            <div>{isMe ? '' : ''}{st.name}</div>
                             {isCleaningCaptain && (
                               <div className="text-[9px] font-bold text-slate-500">{st.venue}</div>
                             )}
@@ -1458,11 +1458,11 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
 
                             if (leaveLbl) {
                               bg = '#bae6fd';
-                              title = `${leaveLbl} 🔒`;
+                              title = `${leaveLbl} `;
                               sub = 'ACC Manager';
                             } else if (isFlexLocked) {
                               bg = '#ddd6fe';
-                              title = 'Fleksibel 9J 🔒';
+                              title = 'Fleksibel 9J ';
                               sub = 'Terkunci';
                             } else if (cell?.isOff) {
                               bg = '#86efac';
@@ -1470,7 +1470,7 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                             } else if (cell?.isBlocked) {
                               bg = '#dc2626';
                               title = 'ALPHA · DIBLOKIR';
-                              sub = cell.blockReason ? `⛔ ${cell.blockReason}` : '⛔ Diblokir Management';
+                              sub = cell.blockReason ? `${cell.blockReason}` : 'Diblokir Management';
                             } else if (cell?.isAlpha || String(cell?.label || '').toUpperCase() === 'ALPHA') {
                               bg = '#dc2626';
                               title = 'ALPHA';
@@ -1493,7 +1493,7 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                               else if (cell.note) bg = '#fde047';
                               if (missingFloor) bg = '#fecaca';
                               title = missingFloor
-                                ? `${base} ⚠️`
+                                ? `${base} `
                                 : isLt1
                                   ? `${base} (Lt. 1)`
                                   : isLt3
@@ -1701,7 +1701,7 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
                         }}
                         className="px-3 py-2 rounded-xl text-xs font-bold bg-[#11151d] text-slate-300 border border-slate-700 hover:border-slate-500 cursor-pointer"
                       >
-                        ✏️ {cell?.note && !notePresets.some((p) => p.label === cell.note) ? cell.note : 'Catatan Lain'}
+                        {cell?.note && !notePresets.some((p) => p.label === cell.note) ? cell.note : 'Catatan Lain'}
                       </button>
                     </div>
                   </div>
@@ -1842,7 +1842,7 @@ export default function StaffRosterModal({ isOpen, onClose, staff, initialTab = 
           <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
             <form onSubmit={handleSubmitSwap} className="bg-[#161b24] border border-amber-500/40 rounded-3xl w-full max-w-sm p-5 space-y-3 shadow-2xl">
               <div className="flex items-center justify-between">
-                <h4 className="text-sm font-black text-white">🔄 Ajukan Tukar Shift ({swapTargetDate})</h4>
+                <h4 className="text-sm font-black text-white">Ajukan Tukar Shift ({swapTargetDate})</h4>
                 <button type="button" onClick={() => setSwapTargetDate(null)} className="text-slate-400 font-black">✕</button>
               </div>
               <div className="text-[11px] text-amber-300 font-bold">

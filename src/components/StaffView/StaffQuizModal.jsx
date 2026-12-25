@@ -251,7 +251,7 @@ export default function StaffQuizModal({
             </div>
             <div>
               <h3 className="text-sm font-black text-white flex items-center gap-1.5">
-                <span>📝 Kuis Wajib Mingguan</span>
+                <span>Kuis Wajib Mingguan</span>
                 <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-mono font-bold border border-amber-400/30">
                   {weekKey}
                 </span>
@@ -419,7 +419,7 @@ export default function StaffQuizModal({
                                 cardStyle = 'bg-emerald-950/20 border-emerald-500/40 text-emerald-300 font-medium';
                                 badge = (
                                   <span className="ml-auto text-[9px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold border border-emerald-400/20 shrink-0">
-                                    ★ Kunci Jawaban
+                                    Kunci Jawaban
                                   </span>
                                 );
                               }
@@ -493,7 +493,7 @@ export default function StaffQuizModal({
                       </div>
 
                       <p className="text-[10.5px] text-slate-300 leading-relaxed italic bg-[#10141c] p-2 rounded-xl border border-slate-800">
-                        💡 {r.explanation}
+                        {r.explanation}
                       </p>
                     </div>
                   );
@@ -520,7 +520,7 @@ export default function StaffQuizModal({
                 <Clock className="w-8 h-8 animate-pulse text-rose-400" />
               </div>
               <div className="space-y-1.5">
-                <h4 className="text-base font-black text-white">⏱️ Batas Waktu 8 Menit Habis!</h4>
+                <h4 className="text-base font-black text-white">Batas Waktu 8 Menit Habis!</h4>
                 <p className="text-xs text-rose-200 leading-relaxed max-w-sm mx-auto">
                   Kuis ditutup secara otomatis. Seluruh jawaban yang telah Anda pilih sedang dikumpulkan dan skor evaluasi sedang dihitung...
                 </p>
@@ -573,7 +573,7 @@ export default function StaffQuizModal({
                     {currentQ.category}
                   </span>
                   <span className="px-2 py-0.5 rounded-md bg-slate-800 text-amber-400 font-bold border border-amber-500/30 flex items-center gap-1">
-                    🎯 Pilihan Ganda (Pilih A, B, C, atau D)
+                    Pilihan Ganda (Pilih A, B, C, atau D)
                   </span>
                 </div>
                 <h4 className="text-sm font-bold text-white leading-relaxed">

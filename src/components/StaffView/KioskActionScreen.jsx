@@ -331,7 +331,7 @@ export default function KioskActionScreen({
                     onClick={onOpenEarlyDeparture}
                     className="w-full py-3 px-4 bg-purple-500/10 hover:bg-purple-500/20 border border-purple-500/30 rounded-2xl text-xs font-black text-purple-300 flex items-center justify-center space-x-2 transition shadow-sm active:scale-[0.99] cursor-pointer"
                   >
-                    <span className="text-base">🏃</span>
+                    <span className="text-base"></span>
                     <span>Izin Pulang Lebih Awal (Sakit Mendadak / On Duty)</span>
                   </button>
                   <p className="text-[10px] text-slate-500 font-bold text-center mt-1">
@@ -345,7 +345,7 @@ export default function KioskActionScreen({
             <div className="space-y-3">
               {isAttendanceBlocked && (
                 <div className="p-3.5 bg-rose-500/15 border border-rose-500/40 rounded-xl text-xs text-rose-200 font-semibold leading-relaxed">
-                  ⛔ {activeBlock.message}
+                  {activeBlock.message}
                 </div>
               )}
               <button
@@ -425,7 +425,7 @@ export default function KioskActionScreen({
 
               {selectedShift?.start_time === 'FLEXIBLE' ? (
                 <span className="inline-block mt-2 text-[11px] font-black text-blue-300 bg-blue-500/15 px-3 py-1 rounded-full border border-blue-500/30">
-                  ⚡ Bebas Masuk Jam Berapapun (Target 9 Jam)
+                  Bebas Masuk Jam Berapapun (Target 9 Jam)
                 </span>
               ) : selectedShift?.fromRoster ? (
                 <span className="inline-block mt-2 text-[11px] font-black text-emerald-300 bg-emerald-500/15 px-3 py-1 rounded-full border border-emerald-500/30">
@@ -437,7 +437,7 @@ export default function KioskActionScreen({
                 </span>
               ) : (
                 <span className="inline-block mt-2 text-[11px] font-black text-amber-300 bg-amber-500/15 px-3 py-1 rounded-full border border-amber-500/30">
-                  ⚠️ Di Luar Toleransi 30 Menit (Pastikan Shift Sesuai)
+                  Di Luar Toleransi 30 Menit (Pastikan Shift Sesuai)
                 </span>
               )}
             </div>

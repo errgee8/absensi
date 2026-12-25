@@ -618,11 +618,83 @@ body.sp-nordic-active .fixed.inset-0 :is(
   [class*="bg-amber-500/"],
   [class*="bg-amber-400/"],
   [class*="bg-amber-50"],
-  [class*="bg-amber-100"]
+  [class*="bg-amber-100"],
+  [class*="bg-amber-200"],
+  [class*="bg-yellow-50"],
+  [class*="bg-yellow-100"],
+  [class*="bg-yellow-200"]
 ) {
   background-color: var(--sp-m-soft) !important;
   color: var(--sp-m-accent) !important;
   border-color: rgba(127, 167, 214, 0.3) !important;
+}
+
+body.sp-nordic-active .fixed.inset-0 :is(
+  [class*="bg-emerald-500/"],
+  [class*="bg-emerald-100"],
+  [class*="bg-emerald-50"],
+  [class*="bg-green-100"],
+  [class*="bg-green-50"]
+) {
+  background-color: rgba(140, 224, 173, 0.14) !important;
+  color: #8ce0ad !important;
+  border-color: rgba(140, 224, 173, 0.28) !important;
+}
+
+body.sp-nordic-active .fixed.inset-0 :is(
+  [class*="bg-rose-500/"],
+  [class*="bg-rose-100"],
+  [class*="bg-rose-50"],
+  [class*="bg-red-100"],
+  [class*="bg-red-50"]
+) {
+  background-color: rgba(243, 161, 148, 0.14) !important;
+  color: #f3a194 !important;
+  border-color: rgba(243, 161, 148, 0.28) !important;
+}
+
+body.sp-nordic-active[data-sp-theme="dark"] .fixed.inset-0 :is(
+  .bg-white,
+  .bg-slate-50,
+  .bg-slate-100,
+  .bg-gray-50,
+  .bg-gray-100,
+  [class*="bg-[#FAF9F6]"],
+  [class*="bg-[#F5F4F0]"],
+  [class*="bg-[#F4F3EE]"],
+  [class*="bg-[#F3F2ED]"],
+  [class*="bg-[#F0EEE8]"],
+  [class*="bg-gradient-to-r"]
+):not(.sp-keep-white) {
+  background-color: var(--sp-m-muted) !important;
+  background-image: none !important;
+  border-color: var(--sp-m-border) !important;
+}
+
+body.sp-nordic-active[data-sp-theme="dark"] .fixed.inset-0 :is(
+  .text-slate-950,
+  .text-slate-900,
+  .text-slate-800,
+  .text-slate-700,
+  .text-gray-950,
+  .text-gray-900,
+  .text-gray-800,
+  .text-black,
+  [class*="text-[#18181B]"],
+  [class*="text-[#3F3F46]"]
+):not([style*="background"]) {
+  color: var(--sp-m-ink) !important;
+}
+
+body.sp-nordic-active[data-sp-theme="dark"] .fixed.inset-0 :is(
+  .text-slate-600,
+  .text-slate-500,
+  .text-gray-600,
+  .text-gray-500,
+  [class*="text-[#52524B]"],
+  [class*="text-[#71716A]"]
+):not([style*="background"]) {
+  color: var(--sp-m-ink-muted) !important;
 }
 
 body.sp-nordic-active .fixed.inset-0 :is(

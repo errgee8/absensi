@@ -514,12 +514,12 @@ export default function StaffLeaveModal({ isOpen, onClose, staff, onRefreshShift
                                 : 'bg-purple-100 text-purple-900 border border-purple-300'
                             }`}>
                               {isCuti
-                                ? '🌴 CUTI'
+                                ? 'CUTI'
                                 : r.category === 'IZIN_BIASA'
-                                ? '📋 IZIN'
+                                ? 'IZIN'
                                 : r.category === 'IZIN_PULANG_AWAL'
-                                ? '🏃 IZIN PULANG AWAL'
-                                : `🏥 ${r.category === 'SAKIT' ? 'IZIN SAKIT' : (r.category || 'IZIN')}`}
+                                ? 'IZIN PULANG AWAL'
+                                : `${r.category === 'SAKIT' ? 'IZIN SAKIT' : (r.category || 'IZIN')}`}
                             </span>
                             <span className="font-mono text-xs text-slate-900 font-black">
                               {r.category === 'IZIN_PULANG_AWAL' && r.departure_time
@@ -791,7 +791,7 @@ export default function StaffLeaveModal({ isOpen, onClose, staff, onRefreshShift
               {izinCategory === 'IZIN_BIASA' ? (
                 <div className="p-3.5 bg-gradient-to-r from-indigo-50 via-blue-50 to-indigo-50 border-2 border-indigo-300 rounded-2xl text-indigo-950 font-bold space-y-1 shadow-sm">
                   <div className="flex items-center space-x-2 font-black text-xs text-indigo-950">
-                    <span className="text-base">📋</span>
+                    <span className="text-base"></span>
                     <span>Ketentuan Izin:</span>
                   </div>
                   <p className="text-[11px] text-indigo-900 leading-relaxed">
@@ -838,7 +838,7 @@ export default function StaffLeaveModal({ isOpen, onClose, staff, onRefreshShift
                         : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
                     }`}
                   >
-                    <span className="text-base">📋</span>
+                    <span className="text-base"></span>
                     <span>Izin</span>
                   </button>
 
@@ -851,7 +851,7 @@ export default function StaffLeaveModal({ isOpen, onClose, staff, onRefreshShift
                         : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
                     }`}
                   >
-                    <span className="text-base">🏥</span>
+                    <span className="text-base"></span>
                     <span>Izin Sakit</span>
                   </button>
 
@@ -864,7 +864,7 @@ export default function StaffLeaveModal({ isOpen, onClose, staff, onRefreshShift
                         : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
                     }`}
                   >
-                    <span className="text-base">🚨</span>
+                    <span className="text-base"></span>
                     <span>Izin Darurat</span>
                   </button>
 
@@ -894,7 +894,7 @@ export default function StaffLeaveModal({ isOpen, onClose, staff, onRefreshShift
                         : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
                     }`}
                   >
-                    <span className="text-base">🏃</span>
+                    <span className="text-base"></span>
                     <span>Pulang di Shift</span>
                   </button>
                 </div>
@@ -905,7 +905,7 @@ export default function StaffLeaveModal({ isOpen, onClose, staff, onRefreshShift
                 <div className="space-y-3 bg-amber-50/70 border-2 border-amber-300 rounded-2xl p-3.5">
                   <div className="flex items-start space-x-2">
                     <div className="w-7 h-7 rounded-xl bg-amber-200 text-amber-950 flex items-center justify-center font-black text-sm shrink-0">
-                      🏃
+                      
                     </div>
                     <div>
                       <h4 className="text-xs font-black text-amber-950">Izin Pulang di Tengah Shift Berjalan (On Duty)</h4>
@@ -1156,7 +1156,7 @@ export default function StaffLeaveModal({ isOpen, onClose, staff, onRefreshShift
                   ) : (
                     <>
                       {izinCategory === 'IZIN_PULANG_AWAL' ? (
-                        <span>🏃 Ajukan Izin Pulang Ke Management</span>
+                        <span>Ajukan Izin Pulang Ke Management</span>
                       ) : (
                         <>
                           <HeartPulse className="w-4 h-4 text-rose-300" />

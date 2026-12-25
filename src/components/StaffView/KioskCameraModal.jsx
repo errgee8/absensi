@@ -396,11 +396,11 @@ export default function KioskCameraModal({
         const staffDisplayName = staff?.name || 'Tim';
         let reminderMsg = '';
         if (piketClean && stationLabel) {
-          reminderMsg = `Haloo ${staffDisplayName}, kamu hari ini mendapatkan ${piketClean} dan ${stationLabel} ya, selamat bekerja! 😊`;
+          reminderMsg = `Haloo ${staffDisplayName}, kamu hari ini mendapatkan ${piketClean} dan ${stationLabel} ya, selamat bekerja! `;
         } else if (stationLabel) {
-          reminderMsg = `Haloo ${staffDisplayName}, kamu hari ini mendapatkan ${stationLabel} ya, selamat bekerja! 😊`;
+          reminderMsg = `Haloo ${staffDisplayName}, kamu hari ini mendapatkan ${stationLabel} ya, selamat bekerja! `;
         } else {
-          reminderMsg = `Haloo ${staffDisplayName}, kamu hari ini mendapatkan ${piketClean} ya, selamat bekerja! 😊`;
+          reminderMsg = `Haloo ${staffDisplayName}, kamu hari ini mendapatkan ${piketClean} ya, selamat bekerja! `;
         }
         setSuccessMessage(`${res.message || config.successMsg} • ${reminderMsg}`);
         showToast(reminderMsg, 'info');
@@ -468,7 +468,7 @@ export default function KioskCameraModal({
             actionType: config.watermarkStatus
           });
 
-          setSuccessMessage('⚠️ Anda Sedang Offline. Absensi telah diamankan di memori HP dan otomatis terkirim begitu internet pulih!');
+          setSuccessMessage('Anda Sedang Offline. Absensi telah diamankan di memori HP dan otomatis terkirim begitu internet pulih!');
           setFlashing(false);
           setSubmitting(false);
           setSubmitSuccess(true);

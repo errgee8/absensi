@@ -161,7 +161,7 @@ export default function StaffReportModal({ staff, isOpen, onClose, onSuccess }) 
             </div>
             <div>
               <h3 className="text-sm font-black text-white flex items-center gap-1.5">
-                <span>🚨 Pusat Laporan &amp; Aduan Staf</span>
+                <span>Pusat Laporan &amp; Aduan Staf</span>
               </h3>
               <p className="text-[10px] text-rose-300 font-medium">Kerahasiaan Terjamin • Ditinjau Langsung oleh Manajer</p>
             </div>

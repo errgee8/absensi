@@ -81,7 +81,7 @@ export default function StaffSuggestionModal({ staff, isOpen, onClose }) {
     if (st === 'DITINJAU') {
       return (
         <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-blue-500/20 text-blue-300 border border-blue-400/40">
-          👀 Sedang Ditinjau
+          Sedang Ditinjau
         </span>
       );
     }
@@ -94,7 +94,7 @@ export default function StaffSuggestionModal({ staff, isOpen, onClose }) {
     }
     return (
       <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-500/20 text-amber-300 border border-amber-400/40">
-        ⏳ Terkirim
+        Terkirim
       </span>
     );
   };
@@ -276,7 +276,7 @@ export default function StaffSuggestionModal({ staff, isOpen, onClose }) {
                     </div>
                     <p className="text-[11px] text-slate-300 leading-relaxed">{item.description}</p>
                     <div className="flex items-center justify-between text-[10px] text-slate-400 pt-1 border-t border-white/[0.06]">
-                      <span>{item.is_anonymous ? '🔒 Dikirim Anonim' : '👤 Dikirim Terbuka'}</span>
+                      <span>{item.is_anonymous ? 'Dikirim Anonim' : 'Dikirim Terbuka'}</span>
                       <span>{formatWitaDateTime(item.created_at)}</span>
                     </div>
                     {item.reward_points > 0 && (

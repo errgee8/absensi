@@ -737,23 +737,6 @@ export default function KioskPortalNordic({
               ))}
             </div>
 
-            {showFloorPlanTile && (
-              <button
-                type="button"
-                onClick={onSelectToilet}
-                className="w-full px-4 py-3.5 rounded-[20px] flex items-center gap-3 text-left cursor-pointer"
-                style={{ background: 'var(--sp-surface)', border: '1px solid var(--sp-border)' }}
-              >
-                <div className="w-9 h-9 rounded-[12px] flex items-center justify-center shrink-0" style={{ background: 'var(--sp-soft)', color: 'var(--sp-accent)' }}>
-                  <QrCode className="w-4 h-4" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="text-[13.5px] font-semibold" style={{ color: 'var(--sp-ink)' }}>Scan Toilet QR</div>
-                  <div className="text-[11.5px]" style={{ color: 'var(--sp-muted)' }}>Ceklis kebersihan area</div>
-                </div>
-                <ChevronRight className="w-4 h-4 shrink-0" style={{ color: 'var(--sp-muted)' }} />
-              </button>
-            )}
           </div>
         )}
 

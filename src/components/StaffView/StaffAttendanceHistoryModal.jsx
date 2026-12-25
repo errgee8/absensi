@@ -280,7 +280,7 @@ export default function StaffAttendanceHistoryModal({
                             <span>{formatWitaDateFull(item.date || item.shift_date)}</span>
                           </div>
                           <div className="text-xs text-amber-300 font-bold mt-1 flex items-center space-x-2 flex-wrap">
-                            <span>⚠️ Masuk: <strong className="font-mono text-white">{formatWitaTimeOnly(item.checkin_time)} WITA</strong></span>
+                            <span>Masuk: <strong className="font-mono text-white">{formatWitaTimeOnly(item.checkin_time)} WITA</strong></span>
                             <span className="text-slate-400 text-[11px] font-mono">(Jadwal: {item.scheduled_start || '-'})</span>
                             <span className="px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-300 text-[10px] font-black border border-amber-500/40">
                               {isPartial
