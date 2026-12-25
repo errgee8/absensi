@@ -18,11 +18,14 @@ import {
   Map as MapIcon,
   KeyRound,
   Home,
-  User
+  User,
+  Pencil,
+  X
 } from 'lucide-react';
-import { getMyRoster, getBreakAuthCode, isLuckyCatServer } from '../../utils/api';
+import { getMyRoster, getBreakAuthCode, isLuckyCatServer, getStaffBiodata, saveStaffBiodata } from '../../utils/api';
 import { getOperationalDateYMD } from '../../utils/time';
 import LiveWitaClock from '../Common/LiveWitaClock';
+import { showToast } from '../Common/Toast';
 import '../../styles/portalTheme.css';
 
 function getStoredStaffTheme() {
@@ -123,6 +126,31 @@ export default function KioskPortalNordic({
   const [todayRosterEntry, setTodayRosterEntry] = useState(null);
   const [now, setNow] = useState(() => new Date());
 
+  const [biodata, setBiodata] = useState(null);
+  const [biodataLoading, setBiodataLoading] = useState(false);
+  const [biodataEditOpen, setBiodataEditOpen] = useState(false);
+  const [savingBiodata, setSavingBiodata] = useState(false);
+  const [biodataForm, setBiodataForm] = useState({
+    nama_lengkap: '',
+    no_ktp: '',
+    no_whatsapp: '',
+    alamat_sekarang: '',
+    telp_darurat: '',
+    nama_bank: '',
+    nomor_rekening: '',
+    nama_rekening: '',
+    tanggal_bergabung: ''
+  });
+
+  useEffect(() => {
+    document.body.classList.add('sp-nordic-active');
+    document.body.setAttribute('data-sp-theme', theme);
+    return () => {
+      document.body.classList.remove('sp-nordic-active');
+      document.body.removeAttribute('data-sp-theme');
+    };
+  }, [theme]);
+
   const toggleTheme = () => {
     const next = theme === 'dark' ? 'light' : 'dark';
     setTheme(next);
@@ -142,10 +170,55 @@ export default function KioskPortalNordic({
         setTodayRosterEntry(entry ? { ...entry, date: todayYmd } : null);
       })
       .catch(() => {});
-    return () => {
-      alive = false;
-    };
+    return () => { alive = false; };
   }, [staff?.id]);
+
+  useEffect(() => {
+    if (!staff?.id) return;
+    let alive = true;
+    setBiodataLoading(true);
+    getStaffBiodata(staff.id)
+      .then((res) => {
+        if (!alive) return;
+        const b = res?.biodata || res?.data || (res && typeof res === 'object' && res.nama_lengkap ? res : null);
+        setBiodata(b);
+      })
+      .catch(() => {})
+      .finally(() => { if (alive) setBiodataLoading(false); });
+    return () => { alive = false; };
+  }, [staff?.id]);
+
+  const openBiodataEdit = () => {
+    setBiodataForm({
+      nama_lengkap: biodata?.nama_lengkap || staff?.name || '',
+      no_ktp: biodata?.no_ktp || '',
+      no_whatsapp: biodata?.no_whatsapp || '',
+      alamat_sekarang: biodata?.alamat_sekarang || '',
+      telp_darurat: biodata?.telp_darurat || '',
+      nama_bank: biodata?.nama_bank || '',
+      nomor_rekening: biodata?.nomor_rekening || '',
+      nama_rekening: biodata?.nama_rekening || '',
+      tanggal_bergabung: biodata?.tanggal_bergabung || ''
+    });
+    setBiodataEditOpen(true);
+  };
+
+  const handleSaveBiodata = async (e) => {
+    e.preventDefault();
+    if (!staff?.id) return;
+    setSavingBiodata(true);
+    try {
+      const payload = { ...biodataForm, foto_ktp_url: biodata?.foto_ktp_url || '' };
+      const res = await saveStaffBiodata(staff.id, payload);
+      setBiodata(res?.biodata || { ...biodata, ...payload });
+      setBiodataEditOpen(false);
+      showToast('Data profil berhasil diperbarui.', 'success');
+    } catch (err) {
+      showToast(err?.message || 'Gagal menyimpan data profil.', 'error');
+    } finally {
+      setSavingBiodata(false);
+    }
+  };
 
   const breakStatus = activeShift?.break_status || 'NONE';
   const isOnBreak = Boolean(
@@ -182,13 +255,29 @@ export default function KioskPortalNordic({
     (['CUTI', 'IZIN', 'SAKIT', 'ALPHA'].includes(String(todayRosterEntry?.label || '').toUpperCase())
       ? String(todayRosterEntry.label).toUpperCase()
       : '');
-  const shiftStartLabel = todayRosterEntry?.startTime || staff?.shift_start || '10:00';
-  const shiftEndLabel = todayRosterEntry?.endTime || staff?.shift_end || '19:00';
-  const shiftName = isRosterOff
-    ? 'Hari Libur (OFF)'
+  const detectedShift = staff?.detectedShift || null;
+  const shiftStartLabel = todayRosterEntry?.startTime || detectedShift?.start_time || staff?.shift_start || '10:00';
+  const shiftEndLabel = todayRosterEntry?.endTime || detectedShift?.end_time || staff?.shift_end || '19:00';
+  const shiftTypeLabel = isRosterOff
+    ? 'OFF (Libur)'
     : rosterLeaveLabel
-      ? `Status: ${rosterLeaveLabel}`
-      : todayRosterEntry?.label || 'Shift Hari Ini';
+      ? rosterLeaveLabel
+      : todayRosterEntry?.isSplit
+        ? 'SPLIT Shift'
+        : todayRosterEntry?.label || detectedShift?.name || 'Regular Shift';
+  const floorLabel = todayRosterEntry?.floor || myStation?.floor || activeShift?.floor || '-';
+  const stationLabel = (() => {
+    const rName = todayRosterEntry?.stationName || todayRosterEntry?.stationLabel || myStation?.label || '';
+    if (rName) return rName;
+    if (todayRosterEntry?.stationNumber) return `Station ${todayRosterEntry.stationNumber}`;
+    if (todayRosterEntry?.stationId) {
+      const m = String(todayRosterEntry.stationId).match(/\d+/);
+      return m ? `Station ${m[0]}` : String(todayRosterEntry.stationId);
+    }
+    return '-';
+  })();
+  const piketLabel = todayRosterEntry?.piket || todayRosterEntry?.note || '-';
+  const divisionLabel = `${staff?.venue || '-'} · ${staff?.division || staff?.role || 'Staff'}`;
 
   const shiftAllowsBreak = isLuckyCat || staff?.allows_break === 1 || activeShift?.allows_break === 1;
   const canStartBreak = isOnDuty && !hasTakenBreak && shiftAllowsBreak;
@@ -223,9 +312,10 @@ export default function KioskPortalNordic({
     try {
       return new Intl.DateTimeFormat('id-ID', {
         timeZone: 'Asia/Makassar',
-        weekday: 'short',
+        weekday: 'long',
         day: 'numeric',
-        month: 'short'
+        month: 'short',
+        year: 'numeric'
       }).format(now);
     } catch {
       return '';
@@ -234,18 +324,26 @@ export default function KioskPortalNordic({
 
   const showFloorPlanTile = Boolean(onOpenFloorPlan && isLuckyCatServer(staff?.venue, staff?.division));
 
+  const biodataRows = [
+    { label: 'Nama Lengkap', val: biodata?.nama_lengkap || staff?.name || '-' },
+    { label: 'NIK / No. KTP', val: biodata?.no_ktp || '-' },
+    { label: 'No. WhatsApp', val: biodata?.no_whatsapp || '-' },
+    { label: 'Alamat Sekarang', val: biodata?.alamat_sekarang || '-' },
+    { label: 'Kontak Darurat', val: biodata?.telp_darurat || '-' },
+    { label: 'Bank & Rekening', val: biodata?.nomor_rekening ? `${biodata?.nama_bank || ''} ${biodata.nomor_rekening}`.trim() : '-' },
+    { label: 'Atas Nama Rekening', val: biodata?.nama_rekening || '-' },
+    { label: 'Tanggal Bergabung', val: biodata?.tanggal_bergabung || '-' }
+  ];
+
   return (
     <div
       className="sp-nb relative min-h-screen flex flex-col items-center"
       data-theme={theme}
       style={{ fontFamily: 'var(--sp-font-sans)', color: 'var(--sp-ink)' }}
     >
-      <div
-        aria-hidden="true"
-        className="sp-login-backdrop pointer-events-none fixed inset-0 z-0"
-      />
+      <div aria-hidden="true" className="sp-login-backdrop pointer-events-none fixed inset-0 z-0" />
 
-      <div className="relative z-10 w-full max-w-[440px] flex-1 flex flex-col px-4 pt-5 pb-28 gap-3.5">
+      <div className="relative z-10 w-full max-w-[460px] flex-1 flex flex-col px-4 pt-5 pb-28 gap-3.5">
         <header className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             {staff?.photo_url ? (
@@ -268,18 +366,12 @@ export default function KioskPortalNordic({
                 Halo, {staff?.name || 'Staf'}
               </div>
               <div className="text-[11.5px] truncate" style={{ color: 'var(--sp-muted)' }}>
-                {staff?.division || staff?.role || 'Staff'} · {staff?.venue || '-'}
+                {divisionLabel}
               </div>
             </div>
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
-            <span
-              className="font-mono text-[11px] font-semibold px-2.5 py-1.5 rounded-full tabular-nums"
-              style={{ background: 'var(--sp-surface)', border: '1px solid var(--sp-border)', color: 'var(--sp-accent)' }}
-            >
-              <LiveWitaClock separator=":" hideSeconds suffixClassName="hidden" />
-            </span>
             <button
               type="button"
               onClick={toggleTheme}
@@ -305,6 +397,27 @@ export default function KioskPortalNordic({
 
         {activeTab === 'HOME' && (
           <div className="flex flex-col gap-3.5">
+            <div className="flex items-end justify-between gap-2 px-1 pt-0.5">
+              <div>
+                <div
+                  className="font-mono text-[32px] sm:text-[36px] font-semibold leading-none tracking-[-0.03em] tabular-nums"
+                  style={{ color: 'var(--sp-accent)' }}
+                >
+                  <LiveWitaClock separator="." suffixClassName="text-[12px] font-medium tracking-[0.08em] ml-1.5 text-[var(--sp-muted)]" />
+                </div>
+                <div className="text-[12px] font-medium mt-1" style={{ color: 'var(--sp-muted)' }}>
+                  {todayDisplay}
+                </div>
+              </div>
+              <span
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold shrink-0"
+                style={{ background: 'var(--sp-surface)', border: '1px solid var(--sp-border)', color: 'var(--sp-ink)' }}
+              >
+                <span className="w-1.5 h-1.5 rounded-full" style={{ background: heroStatus.dot }} />
+                <span>{heroStatus.label}</span>
+              </span>
+            </div>
+
             {totalAlerts > 0 && (
               <button
                 type="button"
@@ -326,39 +439,66 @@ export default function KioskPortalNordic({
             )}
 
             <section
-              className="rounded-[26px] p-5 text-[#f1f5f9] flex flex-col gap-3.5"
+              className="rounded-[26px] p-5 flex flex-col gap-3.5"
               style={{
-                background: 'linear-gradient(140deg, #274166 0%, #172438 100%)',
+                background: 'linear-gradient(145deg, #274166 0%, #162336 100%)',
                 border: '1px solid rgba(127, 167, 214, 0.28)',
-                boxShadow: '0 14px 36px rgba(20, 40, 72, 0.28)'
+                boxShadow: '0 14px 36px rgba(20, 40, 72, 0.28)',
+                color: '#f1f5f9'
               }}
             >
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-slate-300/80">
-                  Shift Hari Ini · {todayDisplay}
-                </span>
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white/14 text-white">
-                  <span className="w-1.5 h-1.5 rounded-full" style={{ background: heroStatus.dot }} />
-                  <span>{heroStatus.label}</span>
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <div className="font-mono text-[10px] uppercase tracking-[0.08em]" style={{ color: 'rgba(226,236,250,0.7)' }}>
+                    Jadwal Shift Hari Ini
+                  </div>
+                  <div className="text-[28px] font-bold tracking-[-0.03em] leading-tight mt-0.5" style={{ color: '#ffffff' }}>
+                    {isRosterOff ? 'OFF' : `${shiftStartLabel} – ${shiftEndLabel}`}
+                  </div>
+                </div>
+                <span
+                  className="px-2.5 py-1 rounded-full text-[11px] font-semibold shrink-0"
+                  style={{ background: 'rgba(255,255,255,0.14)', color: '#ffffff' }}
+                >
+                  {shiftTypeLabel}
                 </span>
               </div>
 
-              <div>
-                <div className="text-[26px] font-bold tracking-[-0.03em] leading-tight">
-                  {isRosterOff ? 'OFF' : `${shiftStartLabel} – ${shiftEndLabel}`}
-                </div>
-                <div className="text-[12.5px] text-slate-200/80 mt-1">
-                  {shiftName} · {myStation?.label || (isLuckyCat ? 'Grace 10 mnt · Break tersedia' : 'Grace 10 mnt · JP No-Break')}
-                  {hasApprovedEarlyLeaveToday ? ' · Pulang Awal di-ACC' : ''}
-                </div>
+              <div className="grid grid-cols-2 gap-2">
+                {[
+                  { k: 'Divisi', v: staff?.division || staff?.role || '-' },
+                  { k: 'Lantai', v: floorLabel },
+                  { k: 'Station', v: stationLabel },
+                  { k: 'Piket', v: piketLabel }
+                ].map((info) => (
+                  <div
+                    key={info.k}
+                    className="rounded-[13px] px-3 py-2"
+                    style={{ background: 'rgba(255,255,255,0.08)', border: '1px solid rgba(255,255,255,0.10)' }}
+                  >
+                    <div className="font-mono text-[9.5px] uppercase tracking-[0.06em]" style={{ color: 'rgba(226,236,250,0.65)' }}>
+                      {info.k}
+                    </div>
+                    <div className="text-[12.5px] font-semibold truncate mt-0.5" style={{ color: '#ffffff' }}>
+                      {info.v}
+                    </div>
+                  </div>
+                ))}
               </div>
+
+              {hasApprovedEarlyLeaveToday && (
+                <div className="text-[11px] font-semibold px-3 py-1.5 rounded-[10px]" style={{ background: 'rgba(140,224,173,0.16)', color: '#8ce0ad' }}>
+                  Pulang awal hari ini sudah disetujui
+                </div>
+              )}
 
               <div className="grid grid-cols-2 gap-2.5 pt-0.5">
                 {isOnBreak ? (
                   <button
                     type="button"
                     onClick={() => onTriggerCamera?.('BREAK_END')}
-                    className="col-span-2 py-3 rounded-[15px] bg-white text-[#162e4d] text-[13px] font-bold cursor-pointer active:scale-[0.98] transition"
+                    className="col-span-2 py-3 rounded-[15px] text-[13px] font-bold cursor-pointer active:scale-[0.98] transition"
+                    style={{ background: '#ffffff', color: '#162e4d', border: 'none' }}
                   >
                     Selesai Istirahat
                   </button>
@@ -367,7 +507,8 @@ export default function KioskPortalNordic({
                     <button
                       type="button"
                       onClick={() => onTriggerCamera?.('OUT')}
-                      className="py-3 rounded-[15px] bg-white text-[#162e4d] text-[13px] font-bold cursor-pointer active:scale-[0.98] transition"
+                      className="py-3 rounded-[15px] text-[13px] font-bold cursor-pointer active:scale-[0.98] transition"
+                      style={{ background: '#ffffff', color: '#162e4d', border: 'none' }}
                     >
                       Check-Out
                     </button>
@@ -375,7 +516,8 @@ export default function KioskPortalNordic({
                       <button
                         type="button"
                         onClick={() => onTriggerCamera?.('BREAK_START')}
-                        className="py-3 rounded-[15px] border border-white/25 bg-white/10 text-white text-[13px] font-semibold cursor-pointer active:scale-[0.98] transition"
+                        className="py-3 rounded-[15px] text-[13px] font-semibold cursor-pointer active:scale-[0.98] transition"
+                        style={{ background: 'rgba(255,255,255,0.12)', color: '#ffffff', border: '1px solid rgba(255,255,255,0.24)' }}
                       >
                         Mulai Istirahat
                       </button>
@@ -383,7 +525,8 @@ export default function KioskPortalNordic({
                       <button
                         type="button"
                         onClick={() => onOpenShiftDetails?.()}
-                        className="py-3 rounded-[15px] border border-white/25 bg-white/10 text-white text-[13px] font-semibold cursor-pointer active:scale-[0.98] transition"
+                        className="py-3 rounded-[15px] text-[13px] font-semibold cursor-pointer active:scale-[0.98] transition"
+                        style={{ background: 'rgba(255,255,255,0.12)', color: '#ffffff', border: '1px solid rgba(255,255,255,0.24)' }}
                       >
                         Detail Shift
                       </button>
@@ -394,14 +537,16 @@ export default function KioskPortalNordic({
                     <button
                       type="button"
                       onClick={() => onTriggerCamera?.('IN')}
-                      className="py-3 rounded-[15px] bg-white text-[#162e4d] text-[13px] font-bold cursor-pointer active:scale-[0.98] transition"
+                      className="py-3 rounded-[15px] text-[13px] font-bold cursor-pointer active:scale-[0.98] transition"
+                      style={{ background: '#ffffff', color: '#162e4d', border: 'none' }}
                     >
                       Check-In
                     </button>
                     <button
                       type="button"
                       onClick={() => onOpenShiftDetails?.()}
-                      className="py-3 rounded-[15px] border border-white/25 bg-white/10 text-white text-[13px] font-semibold cursor-pointer active:scale-[0.98] transition"
+                      className="py-3 rounded-[15px] text-[13px] font-semibold cursor-pointer active:scale-[0.98] transition"
+                      style={{ background: 'rgba(255,255,255,0.12)', color: '#ffffff', border: '1px solid rgba(255,255,255,0.24)' }}
                     >
                       Detail Shift
                     </button>
@@ -412,9 +557,10 @@ export default function KioskPortalNordic({
               <button
                 type="button"
                 onClick={() => onOpenShiftDetails?.()}
-                className="w-full pt-2.5 border-t border-white/12 flex items-center justify-between text-[11.5px] text-slate-200/80 cursor-pointer"
+                className="w-full pt-2.5 flex items-center justify-between text-[11.5px] cursor-pointer"
+                style={{ borderTop: '1px solid rgba(255,255,255,0.12)', color: 'rgba(226,236,250,0.8)', background: 'transparent' }}
               >
-                <span>Lihat detail &amp; aturan shift</span>
+                <span>{isLuckyCat ? 'Grace 10 menit · Break tersedia' : 'Grace 10 menit · JP No-Break'}</span>
                 <ChevronRight className="w-3.5 h-3.5" />
               </button>
             </section>
@@ -478,7 +624,7 @@ export default function KioskPortalNordic({
                     <MapIcon className="w-4 h-4" />
                   </div>
                   <div className="text-[13.5px] font-bold" style={{ color: 'var(--sp-ink)' }}>Denah Floor</div>
-                  <div className="text-[11px] -mt-1.5" style={{ color: 'var(--sp-muted)' }}>{myStation?.label || 'Posisi jaga hari ini'}</div>
+                  <div className="text-[11px] -mt-1.5" style={{ color: 'var(--sp-muted)' }}>{stationLabel !== '-' ? stationLabel : 'Posisi jaga hari ini'}</div>
                 </button>
               ) : (
                 <button
@@ -611,16 +757,38 @@ export default function KioskPortalNordic({
               )}
               <div className="flex-1 min-w-0">
                 <div className="text-[17px] font-bold truncate" style={{ color: 'var(--sp-ink)' }}>{staff?.name || 'Staf'}</div>
-                <div className="text-[12px] truncate" style={{ color: 'var(--sp-muted)' }}>
-                  {staff?.division || staff?.role || 'Staff'} · {staff?.venue || '-'}
-                </div>
+                <div className="text-[12px] truncate" style={{ color: 'var(--sp-muted)' }}>{divisionLabel}</div>
               </div>
-              <span
-                className="font-mono text-[10px] font-semibold px-2.5 py-1 rounded-full shrink-0"
+              <button
+                type="button"
+                onClick={openBiodataEdit}
+                className="px-3 py-1.5 rounded-full text-[11.5px] font-semibold flex items-center gap-1.5 cursor-pointer shrink-0"
                 style={{ background: 'var(--sp-soft)', color: 'var(--sp-accent)' }}
               >
-                Preview
-              </span>
+                <Pencil className="w-3 h-3" />
+                <span>Edit</span>
+              </button>
+            </div>
+
+            <div className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.06em] px-1" style={{ color: 'var(--sp-muted)' }}>
+              Data Diri &amp; Biodata
+            </div>
+
+            <div className="rounded-[22px] p-4 space-y-2.5" style={{ background: 'var(--sp-surface)', border: '1px solid var(--sp-border)' }}>
+              {biodataLoading ? (
+                <div className="text-xs py-3 text-center" style={{ color: 'var(--sp-muted)' }}>Memuat data diri…</div>
+              ) : (
+                biodataRows.map((row, idx) => (
+                  <div
+                    key={row.label}
+                    className={`flex items-start justify-between gap-3 text-[12.5px] ${idx > 0 ? 'pt-2.5' : ''}`}
+                    style={idx > 0 ? { borderTop: '1px solid var(--sp-border)' } : undefined}
+                  >
+                    <span className="shrink-0" style={{ color: 'var(--sp-muted)' }}>{row.label}</span>
+                    <span className="font-semibold text-right break-words" style={{ color: 'var(--sp-ink)' }}>{row.val}</span>
+                  </div>
+                ))
+              )}
             </div>
 
             <div className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.06em] px-1" style={{ color: 'var(--sp-muted)' }}>
@@ -671,7 +839,77 @@ export default function KioskPortalNordic({
         )}
       </div>
 
-      <nav className="fixed left-1/2 -translate-x-1/2 bottom-4 z-30 w-[calc(100%-28px)] max-w-[412px]">
+      {biodataEditOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setBiodataEditOpen(false)}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm sp-loader-root"
+        >
+          <form
+            onClick={(e) => e.stopPropagation()}
+            onSubmit={handleSaveBiodata}
+            className="w-full max-w-[440px] max-h-[88vh] rounded-[24px] overflow-hidden flex flex-col shadow-2xl"
+            style={{ background: 'var(--sp-surface)', border: '1px solid var(--sp-border)', color: 'var(--sp-ink)' }}
+          >
+            <div className="flex items-center justify-between px-5 py-4" style={{ borderBottom: '1px solid var(--sp-border)' }}>
+              <h3 className="text-[15.5px] font-bold">Edit Data Diri</h3>
+              <button
+                type="button"
+                onClick={() => setBiodataEditOpen(false)}
+                className="w-8 h-8 rounded-full flex items-center justify-center cursor-pointer"
+                style={{ background: 'var(--sp-surface-muted)', color: 'var(--sp-muted)' }}
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-5 overflow-y-auto space-y-3">
+              {[
+                { key: 'nama_lengkap', label: 'Nama Lengkap' },
+                { key: 'no_ktp', label: 'NIK / No. KTP' },
+                { key: 'no_whatsapp', label: 'No. WhatsApp' },
+                { key: 'alamat_sekarang', label: 'Alamat Sekarang' },
+                { key: 'telp_darurat', label: 'Kontak Darurat' },
+                { key: 'nama_bank', label: 'Nama Bank' },
+                { key: 'nomor_rekening', label: 'Nomor Rekening' },
+                { key: 'nama_rekening', label: 'Atas Nama Rekening' },
+                { key: 'tanggal_bergabung', label: 'Tanggal Bergabung (YYYY-MM-DD)' }
+              ].map((f) => (
+                <div key={f.key} className="space-y-1">
+                  <label className="text-[11.5px] font-semibold block" style={{ color: 'var(--sp-muted)' }}>{f.label}</label>
+                  <input
+                    type="text"
+                    value={biodataForm[f.key] || ''}
+                    onChange={(e) => setBiodataForm((prev) => ({ ...prev, [f.key]: e.target.value }))}
+                    className="w-full px-3.5 py-2.5 rounded-[12px] text-[13px] focus:outline-none"
+                    style={{ background: 'var(--sp-surface-muted)', border: '1px solid var(--sp-border)', color: 'var(--sp-ink)' }}
+                  />
+                </div>
+              ))}
+            </div>
+            <div className="flex gap-2.5 px-5 py-3.5" style={{ borderTop: '1px solid var(--sp-border)', background: 'var(--sp-surface-muted)' }}>
+              <button
+                type="button"
+                onClick={() => setBiodataEditOpen(false)}
+                className="flex-1 py-2.5 rounded-[12px] text-xs font-semibold cursor-pointer"
+                style={{ background: 'var(--sp-surface)', border: '1px solid var(--sp-border)', color: 'var(--sp-ink)' }}
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                disabled={savingBiodata}
+                className="flex-1 py-2.5 rounded-[12px] text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
+                style={{ background: 'linear-gradient(135deg, #4f739e 0%, #2c4a70 100%)' }}
+              >
+                {savingBiodata ? 'Menyimpan…' : 'Simpan'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      <nav className="fixed left-1/2 -translate-x-1/2 bottom-4 z-30 w-[calc(100%-28px)] max-w-[428px]">
         <div
           className="p-1.5 rounded-full grid grid-cols-3 gap-1 shadow-2xl"
           style={{ background: 'var(--sp-surface)', border: '1px solid var(--sp-border)' }}

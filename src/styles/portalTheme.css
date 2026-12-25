@@ -503,3 +503,145 @@
     animation: none !important;
   }
 }
+
+/* =====================================================================
+   SCOPED NORDIC BLUE THEME FOR ALL STAFF MODALS (active only for testt)
+   Overrides dark-gold-scope / figma-dark-portal cleanly without touching
+   any other staff account.
+   ===================================================================== */
+body.sp-nordic-active,
+body.sp-nordic-active[data-sp-theme="dark"] {
+  --sp-m-page: #0c1017;
+  --sp-m-surface: #161c25;
+  --sp-m-muted: #11161f;
+  --sp-m-border: rgba(255, 255, 255, 0.10);
+  --sp-m-ink: #f1f5f9;
+  --sp-m-ink-muted: #8b96a6;
+  --sp-m-soft: #1a273b;
+  --sp-m-accent: #7fa7d6;
+  --sp-m-cta: linear-gradient(135deg, #4f739e 0%, #2c4a70 100%);
+}
+
+body.sp-nordic-active[data-sp-theme="light"] {
+  --sp-m-page: #e9eef5;
+  --sp-m-surface: #ffffff;
+  --sp-m-muted: #f4f7fb;
+  --sp-m-border: rgba(15, 23, 42, 0.11);
+  --sp-m-ink: #0f172a;
+  --sp-m-ink-muted: #5b6b82;
+  --sp-m-soft: #dce6f3;
+  --sp-m-accent: #365c8d;
+  --sp-m-cta: linear-gradient(135deg, #4f739e 0%, #2c4a70 100%);
+}
+
+body.sp-nordic-active .fixed.inset-0:not(.sp-portal-entry):not(.sp-loader-root):not(.sp-tour-root) > div {
+  background: var(--sp-m-surface) !important;
+  background-image: none !important;
+  color: var(--sp-m-ink) !important;
+  border: 1px solid var(--sp-m-border) !important;
+  font-family: var(--sp-font-sans) !important;
+}
+
+body.sp-nordic-active .fixed.inset-0 :is(
+  [class*="bg-[#1E1E1E]"],
+  [class*="bg-[#18181B]"],
+  [class*="bg-[#171717]"],
+  [class*="bg-[#121212]"],
+  [class*="bg-[#12161f]"],
+  [class*="bg-[#161b24]"],
+  [class*="bg-[#0e121a]"],
+  [class*="bg-[#141822]"],
+  [class*="bg-slate-900"],
+  [class*="bg-slate-950"],
+  [class*="bg-zinc-900"],
+  [class*="bg-[#30291A]"],
+  [class*="bg-[#2C2922]"],
+  [class*="bg-[#242424]"],
+  [class*="bg-amber-950"]
+) {
+  background-color: var(--sp-m-muted) !important;
+  background-image: none !important;
+  border-color: var(--sp-m-border) !important;
+}
+
+body.sp-nordic-active .fixed.inset-0 :is(
+  [class*="bg-[#D4AF37]"],
+  [class*="bg-[#E8C96A]"],
+  [class*="bg-amber-400"],
+  [class*="bg-amber-500"],
+  [class*="bg-amber-600"],
+  [class*="bg-yellow-400"],
+  [class*="bg-yellow-500"]
+) {
+  background: var(--sp-m-cta) !important;
+  color: #ffffff !important;
+  border-color: transparent !important;
+}
+
+body.sp-nordic-active .fixed.inset-0 :is(
+  [class*="bg-[#D4AF37]/"],
+  [class*="bg-amber-500/"],
+  [class*="bg-amber-400/"],
+  [class*="bg-amber-50"],
+  [class*="bg-amber-100"]
+) {
+  background-color: var(--sp-m-soft) !important;
+  color: var(--sp-m-accent) !important;
+  border-color: rgba(127, 167, 214, 0.3) !important;
+}
+
+body.sp-nordic-active .fixed.inset-0 :is(
+  [class*="text-[#D4AF37]"],
+  [class*="text-[#E8C96A]"],
+  [class*="text-amber-300"],
+  [class*="text-amber-400"],
+  [class*="text-amber-500"],
+  [class*="text-yellow-300"],
+  [class*="text-yellow-400"]
+) {
+  color: var(--sp-m-accent) !important;
+}
+
+body.sp-nordic-active .fixed.inset-0 :is(
+  [class*="border-[#D4AF37]"],
+  [class*="border-amber-"],
+  [class*="border-yellow-"],
+  [class*="border-[#484844]"],
+  [class*="border-[#292929]"],
+  [class*="border-slate-700"],
+  [class*="border-slate-800"]
+) {
+  border-color: var(--sp-m-border) !important;
+}
+
+body.sp-nordic-active[data-sp-theme="light"] .fixed.inset-0 :is(
+  .text-white,
+  [class*="text-[#F6F5F2]"],
+  [class*="text-[#E5E3DC]"],
+  [class*="text-[#D7D3C9]"],
+  [class*="text-slate-100"],
+  [class*="text-slate-200"]
+):not([class*="bg-[#D4AF37]"]):not([class*="bg-amber-"]):not([class*="bg-emerald-600"]):not([class*="bg-rose-600"]):not([class*="bg-blue-600"]) {
+  color: var(--sp-m-ink) !important;
+}
+
+body.sp-nordic-active[data-sp-theme="light"] .fixed.inset-0 :is(
+  [class*="text-slate-300"],
+  [class*="text-slate-400"],
+  [class*="text-[#A9A7A0]"],
+  [class*="text-[#8E8C84]"]
+) {
+  color: var(--sp-m-ink-muted) !important;
+}
+
+body.sp-nordic-active .fixed.inset-0 :is(input, select, textarea) {
+  background-color: var(--sp-m-muted) !important;
+  color: var(--sp-m-ink) !important;
+  border-color: var(--sp-m-border) !important;
+}
+
+body.sp-nordic-active .fixed.inset-0 [class*="bg-rose-950"],
+body.sp-nordic-active .fixed.inset-0 [class*="bg-rose-900"] {
+  background-color: var(--sp-m-muted) !important;
+  border-color: rgba(244, 63, 94, 0.35) !important;
+}
