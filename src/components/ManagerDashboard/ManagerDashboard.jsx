@@ -1682,18 +1682,18 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
         {/* Tab: AUDIT hub (Log Shift | Review Keterlambatan) */}
         {visitedTabs.has('AUDIT') && (
         <div className={activeTab === 'AUDIT' ? 'space-y-4 block' : 'hidden'}>
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 flex-nowrap sm:flex-wrap" style={{ WebkitOverflowScrolling: 'touch' }}>
+          <div className="rz-subtab-wrap">
             <button
               type="button"
               onClick={() => setAuditHubTab('LOG')}
-              className={`rz-subtab px-3.5 py-2 text-xs transition cursor-pointer ${auditHubTab === 'LOG' ? 'active' : ''}`}
+              className={`rz-subtab whitespace-nowrap shrink-0 cursor-pointer ${auditHubTab === 'LOG' ? 'active' : ''}`}
             >
               Log Shift
             </button>
             <button
               type="button"
               onClick={() => setAuditHubTab('LATE')}
-              className={`rz-subtab px-3.5 py-2 text-xs transition cursor-pointer flex items-center gap-1.5 ${auditHubTab === 'LATE' ? 'active' : ''}`}
+              className={`rz-subtab whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-1.5 ${auditHubTab === 'LATE' ? 'active' : ''}`}
             >
               Review Keterlambatan
               {pendingLateCount > 0 && <span className="mc-bdg">{pendingLateCount}</span>}
@@ -1701,7 +1701,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
             <button
               type="button"
               onClick={() => setAuditHubTab('LOGS')}
-              className={`rz-subtab px-3.5 py-2 text-xs transition cursor-pointer whitespace-nowrap shrink-0 ${auditHubTab === 'LOGS' ? 'active' : ''}`}
+              className={`rz-subtab whitespace-nowrap shrink-0 cursor-pointer ${auditHubTab === 'LOGS' ? 'active' : ''}`}
             >
               Audit Log Manager
             </button>
@@ -1721,10 +1721,10 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
               return (
                 <div className="space-y-3 animate-fade-in">
                   <section className="rz-bento-kpis">
-                    <div className="rz-kpi-card">
+                    <div className="rz-kpi-card rz-kpi-card--featured">
                       <div className="min-w-0">
-                        <div className="rz-kpi-label">Real On Duty</div>
-                        <div className="rz-kpi-val">{onDutyShifts.length}</div>
+                        <div className="rz-kpi-label">Live on duty</div>
+                        <div className="rz-kpi-val">{onDutyShifts.length} online</div>
                         <div className="rz-kpi-note">
                           Exp: {expActiveNow} · Selesai: {completedTodayShifts.length} · Total: {todayRosterExpected.length}
                         </div>
@@ -1732,81 +1732,88 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                       <button
                         type="button"
                         onClick={() => setOnDutyExpanded((v) => !v)}
-                        className="rz-badge rz-badge-ok cursor-pointer hover:opacity-85 transition"
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-[11px] font-semibold cursor-pointer transition hover:opacity-90 shrink-0"
+                        style={{ background: 'rgba(255,255,255,0.18)', color: '#ffffff' }}
                         title="Tampilkan / sembunyikan Rincian Divisi & Piket Aktif"
                       >
                         <span>Rincian</span>
-                        {onDutyExpanded ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+                        {onDutyExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
                       </button>
                     </div>
 
                     <div className="rz-kpi-card">
-                      <div className="min-w-0">
-                        <div className="rz-kpi-label">JP Karaoke</div>
-                        <div className="rz-kpi-val">
-                          {jpOnDuty.length}<span style={{ opacity: 0.45, fontSize: '1.1rem' }}>/{jpExpTotal}</span>
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="rz-kpi-circle">
+                          <Building2 className="w-5 h-5" />
                         </div>
-                        <div className="rz-kpi-note">Orang aktif di lantai</div>
+                        <div className="min-w-0">
+                          <div className="rz-kpi-label">JP Karaoke</div>
+                          <div className="rz-kpi-val">
+                            {jpOnDuty.length}<span style={{ opacity: 0.45, fontSize: '1.1rem' }}>/{jpExpTotal}</span>
+                          </div>
+                          <div className="rz-kpi-note">{jpPct}% hadir</div>
+                        </div>
                       </div>
-                      <span className="rz-badge rz-badge-info font-mono">{jpPct}%</span>
                     </div>
 
                     <div className="rz-kpi-card">
-                      <div className="min-w-0">
-                        <div className="rz-kpi-label">LuckyCat</div>
-                        <div className="rz-kpi-val">
-                          {lcOnDuty.length}<span style={{ opacity: 0.45, fontSize: '1.1rem' }}>/{lcExpTotal}</span>
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="rz-kpi-circle rz-kpi-circle--sand">
+                          <Users className="w-5 h-5" />
                         </div>
-                        <div className="rz-kpi-note">
-                          {lcOnBreakCount > 0 ? `${lcOnBreakCount} sedang istirahat` : 'Orang aktif di lantai'}
+                        <div className="min-w-0">
+                          <div className="rz-kpi-label">LuckyCat</div>
+                          <div className="rz-kpi-val">
+                            {lcOnDuty.length}<span style={{ opacity: 0.45, fontSize: '1.1rem' }}>/{lcExpTotal}</span>
+                          </div>
+                          <div className="rz-kpi-note">
+                            {lcOnBreakCount > 0 ? `${lcOnBreakCount} sedang istirahat` : `${lcPct}% hadir`}
+                          </div>
                         </div>
                       </div>
-                      <span className="rz-badge rz-badge-info font-mono">{lcPct}%</span>
                     </div>
 
                     <div className={`rz-kpi-card ${mangkirAlerts.length > 0 ? 'alert' : 'ok'}`}>
-                      <div className="min-w-0">
-                        <div
-                          className="rz-kpi-label"
-                          style={{ color: mangkirAlerts.length > 0 ? 'var(--rz-coral-fg)' : 'var(--rz-ok-fg)' }}
-                        >
-                          {mangkirAlerts.length > 0 ? `Flag Mangkir / Alpa (${mangkirAlerts.length})` : 'Flag Mangkir / Alpa (0)'}
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className={`rz-kpi-circle ${mangkirAlerts.length > 0 ? 'rz-kpi-circle--coral' : 'rz-kpi-circle--ok'}`}>
+                          <AlertCircle className="w-5 h-5" />
                         </div>
-                        {firstMangkir ? (
-                          <>
-                            <div className="text-sm font-bold truncate" style={{ color: 'var(--rz-ink)' }}>
-                              {firstMangkir.name}{' '}
-                              <span className="font-mono text-[10px]" style={{ color: 'var(--rz-ink-muted)' }}>
-                                {firstMangkir.staffId}
-                              </span>
-                            </div>
-                            <div className="rz-kpi-note truncate">
-                              {firstMangkir.division} • {firstMangkir.rosterLabel}
-                              {mangkirAlerts.length > 1 ? ` (+${mangkirAlerts.length - 1})` : ''}
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => handleNavigateTab('ROSTER')}
-                              className="mt-1 text-[11px] font-semibold cursor-pointer hover:underline inline-flex items-center gap-1"
-                              style={{ color: 'var(--rz-brand-light)' }}
-                            >
-                              Buka Roster →
-                            </button>
-                          </>
-                        ) : (
-                          <>
-                            <div className="text-sm font-bold" style={{ color: 'var(--rz-ok-fg)' }}>Tidak Ada Mangkir</div>
-                            <div className="rz-kpi-note">
-                              {excusedMangkirAlerts.length > 0
-                                ? `${excusedMangkirAlerts.length} izin sudah di-ACC`
-                                : 'Seluruh roster terkendali'}
-                            </div>
-                          </>
-                        )}
+                        <div className="min-w-0">
+                          <div
+                            className="rz-kpi-label"
+                            style={{ color: mangkirAlerts.length > 0 ? 'var(--rz-coral-fg)' : 'var(--rz-ok-fg)' }}
+                          >
+                            {mangkirAlerts.length > 0 ? `Flag mangkir (${mangkirAlerts.length})` : 'Flag mangkir'}
+                          </div>
+                          {firstMangkir ? (
+                            <>
+                              <div className="text-sm font-bold truncate" style={{ color: 'var(--rz-ink)' }}>
+                                {firstMangkir.name}{' '}
+                                <span className="font-mono text-[10px]" style={{ color: 'var(--rz-ink-muted)' }}>
+                                  {firstMangkir.staffId}
+                                </span>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => handleNavigateTab('ROSTER')}
+                                className="mt-0.5 text-[11px] font-semibold cursor-pointer hover:underline inline-flex items-center gap-1"
+                                style={{ color: 'var(--rz-brand-light)' }}
+                              >
+                                Buka Roster →
+                              </button>
+                            </>
+                          ) : (
+                            <>
+                              <div className="text-sm font-bold" style={{ color: 'var(--rz-ok-fg)' }}>0 Mangkir</div>
+                              <div className="rz-kpi-note">
+                                {excusedMangkirAlerts.length > 0
+                                  ? `${excusedMangkirAlerts.length} izin di-ACC`
+                                  : 'Semua terkendali'}
+                              </div>
+                            </>
+                          )}
+                        </div>
                       </div>
-                      <span className={`rz-badge ${mangkirAlerts.length > 0 ? 'rz-badge-late' : 'rz-badge-ok'}`}>
-                        {mangkirAlerts.length > 0 ? 'MANGKIR' : 'AMAN'}
-                      </span>
                     </div>
                   </section>
 

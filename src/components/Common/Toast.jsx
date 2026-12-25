@@ -58,14 +58,14 @@ export default function ToastContainer() {
               fontFamily: '"Figtree", "Plus Jakarta Sans", -apple-system, sans-serif',
               boxShadow: '0 14px 34px -12px rgba(0,0,0,0.65), 0 2px 8px rgba(0,0,0,0.35)'
             }}
-            className={`pointer-events-auto inline-flex items-center gap-2.5 pl-3.5 pr-2.5 py-2.5 rounded-full border backdrop-blur-md transition-all duration-200 animate-in slide-in-from-top-2 fade-in max-w-full ${
+            className={`pointer-events-auto flex items-center gap-3 w-[340px] max-w-full px-4 py-3 rounded-[16px] text-white transition-all duration-200 animate-in slide-in-from-top-2 fade-in ${
               isSuccess
-                ? 'bg-[#13261d]/95 border-[#3fb950]/45 text-[#e4f9eb]'
+                ? 'bg-[#36547a]'
                 : isError
-                ? 'bg-[#2c1715]/95 border-[#e57a62]/50 text-[#fde8e4]'
+                ? 'bg-[#b8483c]'
                 : isWarning
-                ? 'bg-[#2b2214]/95 border-[#e39452]/50 text-[#fae9d4]'
-                : 'bg-[#14223a]/95 border-[#6ea3ff]/45 text-[#dce9fb]'
+                ? 'bg-[#b57322]'
+                : 'bg-[#252b28]'
             }`}
           >
             <div className="shrink-0">
