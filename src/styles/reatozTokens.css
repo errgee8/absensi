@@ -52,12 +52,19 @@
   --mc-mono: var(--rz-font-mono);
 
   font-family: var(--rz-font-sans);
-  background: var(--rz-page) !important;
+  background:
+    radial-gradient(760px 520px at 18% 12%, rgba(59, 99, 150, 0.22), transparent 70%),
+    radial-gradient(640px 480px at 84% 78%, rgba(30, 58, 95, 0.20), transparent 72%),
+    var(--rz-page) !important;
   color: var(--rz-ink) !important;
   transition: background 0.18s ease, color 0.18s ease;
 }
 
 .mc-root.rz-manager[data-rz-theme="light"] {
+  background:
+    radial-gradient(760px 520px at 18% 12%, rgba(147, 184, 224, 0.30), transparent 70%),
+    radial-gradient(640px 480px at 84% 78%, rgba(203, 219, 238, 0.42), transparent 72%),
+    var(--rz-page) !important;
   --rz-page: #e8ebee;
   --rz-surface: #ffffff;
   --rz-surface-muted: #f4f6f8;

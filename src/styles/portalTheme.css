@@ -1,0 +1,486 @@
+:root {
+  --sp-font-sans: 'Figtree', system-ui, -apple-system, sans-serif;
+  --sp-font-mono: 'JetBrains Mono', ui-monospace, monospace;
+}
+
+.sp-nb,
+.sp-nb[data-theme="dark"] {
+  --sp-page: #0c1017;
+  --sp-bg: #0e131b;
+  --sp-surface: #161c25;
+  --sp-surface-muted: #11161f;
+  --sp-surface-hover: #1d2532;
+  --sp-border: rgba(255, 255, 255, 0.09);
+  --sp-ink: #f1f5f9;
+  --sp-muted: #8b96a6;
+  --sp-soft: #1a273b;
+  --sp-accent: #7fa7d6;
+  --sp-strong: #4f739e;
+  --sp-glow: rgba(127, 167, 214, 0.32);
+  --sp-orbit-back: rgba(148, 180, 218, 0.16);
+  --sp-orbit-front: rgba(186, 212, 240, 0.28);
+  --sp-mesh-1: rgba(59, 99, 150, 0.24);
+  --sp-mesh-2: rgba(30, 58, 95, 0.20);
+  --sp-portal-flash: rgba(186, 218, 255, 0.24);
+  --sp-portal-ring: rgba(147, 197, 253, 0.72);
+  --sp-shimmer-a: rgba(255, 255, 255, 0.04);
+  --sp-shimmer-b: rgba(127, 167, 214, 0.14);
+}
+
+.sp-nb[data-theme="light"] {
+  --sp-page: #e9eef5;
+  --sp-bg: #eef2f7;
+  --sp-surface: #ffffff;
+  --sp-surface-muted: #f4f7fb;
+  --sp-surface-hover: #e9eff7;
+  --sp-border: rgba(15, 23, 42, 0.10);
+  --sp-ink: #0f172a;
+  --sp-muted: #5b6b82;
+  --sp-soft: #dce6f3;
+  --sp-accent: #365c8d;
+  --sp-strong: #2c4f7a;
+  --sp-glow: rgba(54, 92, 141, 0.24);
+  --sp-orbit-back: rgba(67, 105, 150, 0.16);
+  --sp-orbit-front: rgba(67, 105, 150, 0.28);
+  --sp-mesh-1: rgba(147, 184, 224, 0.30);
+  --sp-mesh-2: rgba(203, 219, 238, 0.40);
+  --sp-portal-flash: rgba(255, 255, 255, 0.62);
+  --sp-portal-ring: rgba(59, 99, 148, 0.55);
+  --sp-shimmer-a: rgba(15, 23, 42, 0.05);
+  --sp-shimmer-b: rgba(67, 105, 150, 0.14);
+}
+
+.sp-portal-entry {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: var(--sp-page);
+  color: var(--sp-ink);
+  font-family: var(--sp-font-sans);
+  will-change: opacity, transform;
+  transform: translate3d(0, 0, 0);
+  transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1) 0.42s;
+  overflow: hidden;
+  user-select: none;
+}
+
+.sp-portal-entry.is-warping {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.sp-portal-mesh {
+  position: absolute;
+  inset: -18%;
+  background:
+    radial-gradient(42% 38% at 28% 34%, var(--sp-mesh-1), transparent 70%),
+    radial-gradient(40% 36% at 72% 66%, var(--sp-mesh-2), transparent 70%);
+  will-change: transform;
+  animation: spMeshDrift 12s ease-in-out infinite alternate;
+  pointer-events: none;
+  z-index: 0;
+}
+
+@keyframes spMeshDrift {
+  0% { transform: translate3d(-3%, -2%, 0) scale3d(1, 1, 1); }
+  100% { transform: translate3d(3%, 2%, 0) scale3d(1.06, 1.06, 1); }
+}
+
+.sp-portal-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.sp-portal-flash {
+  position: fixed;
+  inset: 0;
+  z-index: 98;
+  pointer-events: none;
+  opacity: 0;
+  will-change: transform, opacity;
+  background: radial-gradient(circle at 50% 48%, var(--sp-portal-flash) 0%, transparent 58%);
+}
+
+.sp-portal-flash.is-warping {
+  animation: spFlashPulse 0.9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes spFlashPulse {
+  0% { opacity: 0; transform: translate3d(0, 0, 0) scale3d(0.6, 0.6, 1); }
+  35% { opacity: 1; transform: translate3d(0, 0, 0) scale3d(1.08, 1.08, 1); }
+  100% { opacity: 0; transform: translate3d(0, 0, 0) scale3d(1.5, 1.5, 1); }
+}
+
+.sp-portal-ring {
+  position: fixed;
+  left: 50%;
+  top: 48%;
+  width: 160px;
+  height: 160px;
+  margin-left: -80px;
+  margin-top: -80px;
+  border-radius: 999px;
+  border: 2px solid var(--sp-portal-ring);
+  opacity: 0;
+  transform: translate3d(0, 0, 0) scale3d(0.3, 0.3, 1);
+  will-change: transform, opacity;
+  pointer-events: none;
+  z-index: 97;
+}
+
+.sp-portal-ring.is-warping.r1 { animation: spRingWarp 0.88s cubic-bezier(0.22, 1, 0.36, 1) 0s forwards; }
+.sp-portal-ring.is-warping.r2 { animation: spRingWarp 0.88s cubic-bezier(0.22, 1, 0.36, 1) 0.11s forwards; }
+.sp-portal-ring.is-warping.r3 { animation: spRingWarp 0.88s cubic-bezier(0.22, 1, 0.36, 1) 0.22s forwards; }
+
+@keyframes spRingWarp {
+  0% { opacity: 0; transform: translate3d(0, 0, 0) scale3d(0.3, 0.3, 1); }
+  20% { opacity: 0.9; }
+  100% { opacity: 0; transform: translate3d(0, 0, 0) scale3d(11.5, 11.5, 1); }
+}
+
+.sp-portal-stage {
+  position: relative;
+  width: 440px;
+  max-width: 92vw;
+  height: 220px;
+  display: grid;
+  place-items: center;
+  margin-bottom: 18px;
+  z-index: 4;
+  will-change: transform, opacity;
+  transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
+}
+
+.sp-portal-entry.is-warping .sp-portal-stage {
+  animation: spStageWarp 0.82s cubic-bezier(0.55, 0, 0.2, 1) forwards;
+}
+
+@keyframes spStageWarp {
+  0% { transform: translate3d(0, 0, 0) scale3d(1, 1, 1); opacity: 1; }
+  18% { transform: translate3d(0, 0, 0) scale3d(0.92, 0.92, 1); opacity: 1; }
+  100% { transform: translate3d(0, 0, 0) scale3d(4.4, 4.4, 1); opacity: 0; }
+}
+
+.sp-orbit-back,
+.sp-orbit-front {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.sp-orbit-back { z-index: 1; }
+.sp-orbit-front { z-index: 5; }
+
+.sp-logo-float {
+  position: relative;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  will-change: transform, opacity;
+  animation: spFloat 4s ease-in-out infinite, spBlurFadeCenter 1.1s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.sp-logo-draw {
+  stroke-dasharray: 340;
+  animation: spDraw 1.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes spDraw {
+  0% { stroke-dashoffset: 340; opacity: 0.2; }
+  100% { stroke-dashoffset: 0; opacity: 1; }
+}
+
+@keyframes spFloat {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(0, -6px, 0); }
+}
+
+.sp-orbit-flow {
+  stroke-dasharray: 110 520;
+  animation: spOrbitFlow 6.5s linear infinite;
+}
+
+.sp-orbit-flow-2 {
+  stroke-dasharray: 80 540;
+  animation: spOrbitFlow 8.2s linear infinite reverse;
+}
+
+@keyframes spOrbitFlow {
+  from { stroke-dashoffset: 630; }
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes spBlurFadeCenter {
+  0% { opacity: 0; filter: blur(14px); transform: scale3d(0.96, 0.96, 1); }
+  100% { opacity: 1; filter: blur(0px); transform: scale3d(1, 1, 1); }
+}
+
+.sp-portal-headline {
+  position: relative;
+  z-index: 4;
+  font-size: clamp(26px, 3.6vw, 36px);
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+  color: var(--sp-ink);
+  text-align: center;
+  opacity: 0;
+  will-change: transform, opacity;
+  animation: spBlurFadeCenter 1.2s cubic-bezier(0.22, 1, 0.36, 1) 0.45s forwards;
+}
+
+.sp-portal-sub {
+  position: relative;
+  z-index: 4;
+  margin-top: 8px;
+  font-size: 13.5px;
+  font-weight: 400;
+  color: var(--sp-muted);
+  text-align: center;
+  opacity: 0;
+  will-change: transform, opacity;
+  animation: spBlurFadeCenter 1.05s cubic-bezier(0.22, 1, 0.36, 1) 0.85s forwards;
+}
+
+.sp-portal-progress {
+  position: relative;
+  z-index: 4;
+  margin-top: 34px;
+  width: min(260px, 72vw);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  opacity: 0;
+  will-change: transform, opacity;
+  animation: spBlurFadeCenter 0.85s ease 0.95s forwards;
+}
+
+.sp-portal-entry.is-warping .sp-portal-headline,
+.sp-portal-entry.is-warping .sp-portal-sub,
+.sp-portal-entry.is-warping .sp-portal-progress {
+  animation: spTextWarpOut 0.45s cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
+@keyframes spTextWarpOut {
+  0% { opacity: 1; transform: translate3d(0, 0, 0) scale3d(1, 1, 1); }
+  100% { opacity: 0; transform: translate3d(0, 0, 0) scale3d(1.18, 1.18, 1); }
+}
+
+.sp-portal-track {
+  height: 2.5px;
+  border-radius: 999px;
+  background: var(--sp-soft);
+  overflow: hidden;
+}
+
+.sp-portal-fill {
+  height: 100%;
+  width: 100%;
+  border-radius: 999px;
+  background: var(--sp-accent);
+  transform-origin: left center;
+  transform: scaleX(0);
+  will-change: transform;
+  animation: spFill3s 3s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes spFill3s {
+  0% { transform: scaleX(0); }
+  40% { transform: scaleX(0.42); }
+  78% { transform: scaleX(0.82); }
+  100% { transform: scaleX(1); }
+}
+
+.sp-portal-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: var(--sp-font-mono);
+  font-size: 10.5px;
+  color: var(--sp-muted);
+}
+
+.sp-portal-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--sp-accent);
+  display: inline-block;
+  margin-right: 6px;
+  animation: spDotPulse 1.6s ease-in-out infinite;
+}
+
+@keyframes spDotPulse {
+  0%, 100% { opacity: 0.4; }
+  50% { opacity: 1; }
+}
+
+/* Tactile Login PIN Animations */
+.sp-pin-slot {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  position: relative;
+}
+
+.sp-pin-slot::before {
+  content: '';
+  width: 11px;
+  height: 11px;
+  border-radius: 999px;
+  border: 1.6px solid var(--sp-muted);
+  background: transparent;
+  opacity: 0.55;
+  transition: all 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.sp-pin-slot.filled::before {
+  width: 12px;
+  height: 12px;
+  border-color: var(--sp-accent);
+  background: var(--sp-accent);
+  opacity: 1;
+  box-shadow: 0 0 12px var(--sp-glow);
+}
+
+.sp-pin-slot.peeking::before {
+  width: 0;
+  height: 0;
+  opacity: 0;
+  border-width: 0;
+}
+
+.sp-pin-peek {
+  position: absolute;
+  font-family: var(--sp-font-mono);
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--sp-accent);
+  pointer-events: none;
+  animation: spPeekPop 0.24s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+
+@keyframes spPeekPop {
+  0% { opacity: 0; transform: scale(0.45); }
+  100% { opacity: 1; transform: scale(1.1); }
+}
+
+.sp-pin-slot.pop {
+  animation: spDotPop 0.34s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes spDotPop {
+  0% { transform: scale(0.75); }
+  45% { transform: scale(1.32); }
+  100% { transform: scale(1); }
+}
+
+.sp-pin-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  border: 1.5px solid var(--sp-accent);
+  opacity: 0;
+  pointer-events: none;
+  animation: spDotRingBurst 0.4s ease-out forwards;
+}
+
+@keyframes spDotRingBurst {
+  0% { opacity: 0.75; transform: scale(0.55); }
+  100% { opacity: 0; transform: scale(1.65); }
+}
+
+.sp-pin-slots.complete .sp-pin-slot {
+  animation: spWaveDot 0.48s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+.sp-pin-slots.complete .sp-pin-slot:nth-child(2) { animation-delay: 0.05s; }
+.sp-pin-slots.complete .sp-pin-slot:nth-child(3) { animation-delay: 0.10s; }
+.sp-pin-slots.complete .sp-pin-slot:nth-child(4) { animation-delay: 0.15s; }
+
+@keyframes spWaveDot {
+  0%, 100% { transform: translateY(0); }
+  45% { transform: translateY(-7px); }
+}
+
+.sp-key-btn {
+  position: relative;
+  overflow: hidden;
+  transition: border-color 0.16s ease, background 0.16s ease, transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.sp-key-btn:hover {
+  border-color: rgba(127, 167, 214, 0.45);
+  background: var(--sp-surface-hover);
+}
+
+.sp-key-btn:active,
+.sp-key-btn.pressed {
+  transform: scale(0.90);
+  border-color: var(--sp-accent);
+  background: var(--sp-soft);
+  color: var(--sp-accent);
+}
+
+.sp-key-ripple {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  margin-left: -12px;
+  margin-top: -12px;
+  border-radius: 999px;
+  background: var(--sp-glow);
+  pointer-events: none;
+  animation: spKeyRipple 0.48s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes spKeyRipple {
+  0% { transform: scale(0.2); opacity: 0.85; }
+  100% { transform: scale(4.8); opacity: 0; }
+}
+
+/* Login shell with shared ambient Nordic Blue gradient */
+.sp-login-bg {
+  min-height: 100vh;
+  background:
+    radial-gradient(700px 460px at 24% 40%, var(--sp-mesh-1), transparent 72%),
+    radial-gradient(540px 400px at 78% 62%, var(--sp-mesh-2), transparent 72%),
+    var(--sp-bg);
+  color: var(--sp-ink);
+  font-family: var(--sp-font-sans);
+}
+
+/* Module Skeleton (Approved Opsi 3) */
+@keyframes spSkelShimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+.sp-skel {
+  background: linear-gradient(90deg, var(--sp-shimmer-a) 25%, var(--sp-shimmer-b) 50%, var(--sp-shimmer-a) 75%);
+  background-size: 200% 100%;
+  animation: spSkelShimmer 1.65s ease-in-out infinite;
+  border-radius: 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sp-portal-mesh,
+  .sp-logo-float,
+  .sp-orbit-flow,
+  .sp-orbit-flow-2,
+  .sp-skel {
+    animation: none !important;
+  }
+}

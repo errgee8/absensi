@@ -1,25 +1,45 @@
-import React, { useState, useEffect } from 'react';
-import { Lock, Delete, AlertCircle, Loader2, Trophy, Clock, QrCode, Megaphone, BookOpen, Smartphone, X, ShieldAlert, CheckCircle2, Coffee, FileText, Star, ChevronRight } from 'lucide-react';
-import StaffPortalLoader from '../Common/StaffPortalLoader';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { Lock, Delete, AlertCircle, QrCode, Megaphone, BookOpen, X } from 'lucide-react';
 import LiveWitaClock from '../Common/LiveWitaClock';
+import '../../styles/portalTheme.css';
+
+function getStoredTheme() {
+  if (typeof window === 'undefined') return 'dark';
+  return window.localStorage.getItem('rz_manager_theme') || 'dark';
+}
+
+function SpMonogram({ className = 'w-16 h-auto' }) {
+  return (
+    <svg viewBox="0 0 120 84" fill="none" className={className} aria-label="Staff Portal Logo">
+      <rect x="61" y="21" width="10.5" height="18.5" rx="0.5" stroke="var(--sp-accent)" strokeWidth="2.2" />
+      <rect x="61" y="50" width="10.5" height="17.5" rx="0.5" stroke="var(--sp-accent)" strokeWidth="2.2" />
+      <path d="M52 44.5C50 40 44.5 38.5 38.5 37.5C29.5 36 22 33 22 23.5C22 13.5 30 7.5 44 7.5H77C92 7.5 101 15 101 26.5C101 38 92 45 77 45H66C60.5 45 57.5 47 54 51.5C49 58 43 62 33.5 62C25 62 18.5 58.5 14 54" stroke="var(--sp-accent)" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M56 36.5C51.5 32.5 45.5 30.8 40 30C33.5 29 30 27 30 22.8C30 18.2 34 15.5 43.5 15.5H76.5C86 15.5 92.5 19.5 92.5 26.5C92.5 33.5 86 37 76.5 37H65C58 37 52.5 39.5 47.5 46C43 51.8 39 54 33.5 54C28 54 23 51.8 19.5 48.2" stroke="var(--sp-accent)" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M14 54L19.5 48.2" stroke="var(--sp-accent)" strokeWidth="2.3" strokeLinecap="round" />
+    </svg>
+  );
+}
 
 export default function KioskLoginScreen({
   pin,
   setPin,
   onLogin,
   onOpenAdminAuth,
-  onOpenLeaderboard,
   loading,
   error,
   directToiletLocation,
   publicAnnouncements = [],
   onOpenAnnouncement
 }) {
+  const theme = getStoredTheme();
   const [liveTime, setLiveTime] = useState(() => new Date());
   const [guideModalOpen, setGuideModalOpen] = useState(false);
-  const [guideTab, setGuideTab] = useState('guide'); // 'guide' | 'install'
+  const [guideTab, setGuideTab] = useState('install');
+  const [peeking, setPeeking] = useState({ idx: -1, digit: '', nonce: 0 });
+  const [pressedKey, setPressedKey] = useState(null);
+  const peekTimerRef = useRef(null);
+  const pressTimerRef = useRef(null);
 
-  // Real-time live WITA clock ticking every second
   useEffect(() => {
     const timer = setInterval(() => {
       if (!document.hidden) setLiveTime(new Date());
@@ -27,13 +47,12 @@ export default function KioskLoginScreen({
     return () => clearInterval(timer);
   }, []);
 
-  const timeStr = new Intl.DateTimeFormat('id-ID', {
-    timeZone: 'Asia/Makassar',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hour12: false
-  }).format(liveTime);
+  useEffect(() => {
+    return () => {
+      clearTimeout(peekTimerRef.current);
+      clearTimeout(pressTimerRef.current);
+    };
+  }, []);
 
   const dateStr = new Intl.DateTimeFormat('id-ID', {
     timeZone: 'Asia/Makassar',
@@ -43,326 +62,286 @@ export default function KioskLoginScreen({
     year: 'numeric'
   }).format(liveTime);
 
-  // Keyboard navigation for physical numpad / keyboard typing
+  const spawnRipple = (btnEl, clientX, clientY) => {
+    if (!btnEl) return;
+    const rect = btnEl.getBoundingClientRect();
+    const r = document.createElement('span');
+    r.className = 'sp-key-ripple';
+    r.style.left = `${clientX !== undefined ? clientX - rect.left : rect.width / 2}px`;
+    r.style.top = `${clientY !== undefined ? clientY - rect.top : rect.height / 2}px`;
+    btnEl.appendChild(r);
+    setTimeout(() => r.remove(), 500);
+  };
+
+  const triggerKeyFeedback = useCallback((k) => {
+    setPressedKey(k);
+    clearTimeout(pressTimerRef.current);
+    pressTimerRef.current = setTimeout(() => setPressedKey(null), 150);
+  }, []);
+
+  const handleDigitInput = useCallback((val, btnEl = null, ev = null) => {
+    if (loading) return;
+    triggerKeyFeedback(val);
+    if (btnEl) spawnRipple(btnEl, ev?.clientX, ev?.clientY);
+    if (pin.length >= 4) return;
+
+    const idx = pin.length;
+    const nextPin = pin + val;
+    setPin(nextPin);
+    setPeeking({ idx, digit: val, nonce: Date.now() });
+    clearTimeout(peekTimerRef.current);
+    peekTimerRef.current = setTimeout(() => {
+      setPeeking((prev) => (prev.idx === idx ? { idx: -1, digit: '', nonce: prev.nonce } : prev));
+    }, 220);
+
+    if (nextPin.length === 4) {
+      onLogin(nextPin);
+    }
+  }, [loading, pin, setPin, onLogin, triggerKeyFeedback]);
+
+  const handleBackspace = useCallback((btnEl = null, ev = null) => {
+    if (loading) return;
+    triggerKeyFeedback('B');
+    if (btnEl) spawnRipple(btnEl, ev?.clientX, ev?.clientY);
+    setPeeking({ idx: -1, digit: '', nonce: Date.now() });
+    setPin((prev) => prev.slice(0, -1));
+  }, [loading, setPin, triggerKeyFeedback]);
+
+  const handleClear = useCallback((btnEl = null, ev = null) => {
+    if (loading) return;
+    triggerKeyFeedback('C');
+    if (btnEl) spawnRipple(btnEl, ev?.clientX, ev?.clientY);
+    setPeeking({ idx: -1, digit: '', nonce: Date.now() });
+    setPin('');
+  }, [loading, setPin, triggerKeyFeedback]);
+
   useEffect(() => {
     const handleKeyDown = (e) => {
-      if (loading || guideModalOpen) return;
+      if (guideModalOpen) {
+        if (e.key === 'Escape') setGuideModalOpen(false);
+        return;
+      }
+      if (loading) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
-      const target = e.target;
-      const active = document.activeElement;
       const isEditable = (el) => {
         if (!el || !el.tagName) return false;
         const tag = el.tagName.toUpperCase();
         return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable;
       };
-      if (isEditable(target) || isEditable(active)) return;
+      if (isEditable(e.target) || isEditable(document.activeElement)) return;
       if (document.querySelector('[aria-modal="true"], [role="dialog"]')) return;
       if (e.key >= '0' && e.key <= '9') {
-        if (pin.length < 4) {
-          const nextPin = pin + e.key;
-          setPin(nextPin);
-          if (nextPin.length === 4) {
-            onLogin(nextPin);
-          }
-        }
+        handleDigitInput(e.key);
       } else if (e.key === 'Backspace') {
-        setPin((prev) => prev.slice(0, -1));
+        handleBackspace();
       } else if (e.key === 'Escape') {
-        setPin('');
+        handleClear();
       }
     };
-
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [pin, loading, guideModalOpen, onLogin, setPin]);
+  }, [loading, guideModalOpen, handleDigitInput, handleBackspace, handleClear]);
 
-  // Numpad click
-  const handleNumClick = (val) => {
-    if (loading) return;
-    if (pin.length < 4) {
-      const nextPin = pin + val;
-      setPin(nextPin);
-      // Auto submit immediately on 4 digits
-      if (nextPin.length === 4) {
-        onLogin(nextPin);
-      }
-    }
-  };
-
-  const handleBackspace = () => {
-    if (loading) return;
-    setPin((prev) => prev.slice(0, -1));
-  };
-
-  const handleClear = () => {
-    if (loading) return;
-    setPin('');
-  };
+  const latestAnn = publicAnnouncements?.[0] || null;
 
   return (
-    <div className="relative max-w-5xl mx-auto px-4 pt-3 sm:pt-8 pb-10 text-[#F6F5F2] overflow-x-hidden">
-      <style>{`
-        @keyframes ag-login-orb-a {
-          0%, 100% { transform: translate(-22%, -18%) scale(1); opacity: 0.45; }
-          50% { transform: translate(14%, 10%) scale(1.18); opacity: 0.65; }
-        }
-        @keyframes ag-login-orb-b {
-          0%, 100% { transform: translate(22%, 18%) scale(1.06); opacity: 0.28; }
-          50% { transform: translate(-14%, -12%) scale(0.94); opacity: 0.48; }
-        }
-        @keyframes ag-login-dust {
-          0% { transform: translateY(0px) scale(0.8); opacity: 0; }
-          25% { opacity: 0.6; }
-          75% { opacity: 0.3; }
-          100% { transform: translateY(-140px) scale(1.1); opacity: 0; }
-        }
-        @keyframes ag-login-draw {
-          0% { stroke-dashoffset: 340; opacity: 0.3; }
-          100% { stroke-dashoffset: 0; opacity: 1; }
-        }
-        @keyframes ag-login-float {
-          0%, 100% { transform: translateY(0px); filter: drop-shadow(0 0 12px rgba(212, 175, 55, 0.20)); }
-          50% { transform: translateY(-3px); filter: drop-shadow(0 0 22px rgba(212, 175, 55, 0.38)); }
-        }
-        @keyframes ag-login-reveal {
-          0% { opacity: 0; transform: translateY(14px); }
-          100% { opacity: 1; transform: translateY(0); }
-        }
-        .ag-login-orb-a { animation: ag-login-orb-a 12s ease-in-out infinite; will-change: transform, opacity; }
-        .ag-login-orb-b { animation: ag-login-orb-b 15s ease-in-out infinite; will-change: transform, opacity; }
-        .ag-login-draw { stroke-dasharray: 340; animation: ag-login-draw 1.5s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
-        .ag-login-float { animation: ag-login-float 4s ease-in-out infinite; will-change: transform; }
-        .ag-login-in { animation: ag-login-reveal 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
-        .ag-login-in-delay { opacity: 0; animation: ag-login-reveal 0.85s cubic-bezier(0.16, 1, 0.3, 1) 0.16s forwards; }
-        body.jplc-lite-mode .ag-login-orb-a,
-        body.jplc-lite-mode .ag-login-orb-b,
-        body.jplc-lite-mode .ag-login-float,
-        body.jplc-lite-mode .ag-login-dust { animation: none !important; }
-      `}</style>
+    <div className="sp-nb sp-login-bg relative flex items-center justify-center px-5 sm:px-8 py-14 sm:py-10 overflow-x-hidden" data-theme={theme}>
+      {onOpenAdminAuth && (
+        <button
+          type="button"
+          onClick={onOpenAdminAuth}
+          aria-label="Akses terkunci"
+          title="Akses Manager"
+          className="fixed top-4 right-4 z-30 w-10 h-10 rounded-full flex items-center justify-center transition cursor-pointer hover:scale-105 active:scale-95"
+          style={{
+            background: 'var(--sp-surface)',
+            border: '1px solid var(--sp-border)',
+            color: 'var(--sp-muted)'
+          }}
+        >
+          <Lock className="w-4 h-4" />
+        </button>
+      )}
 
-      <div aria-hidden="true" className="pointer-events-none fixed inset-0 overflow-hidden z-0">
-        <div
-          className="absolute top-[6%] left-[4%] w-[560px] h-[560px] rounded-full ag-login-orb-a"
-          style={{ background: 'radial-gradient(circle, rgba(212,175,55,0.22) 0%, rgba(212,175,55,0.08) 38%, rgba(18,18,18,0) 70%)' }}
-        />
-        <div
-          className="absolute bottom-[4%] right-[2%] w-[520px] h-[520px] rounded-full ag-login-orb-b"
-          style={{ background: 'radial-gradient(circle, rgba(232,201,106,0.16) 0%, rgba(90,90,104,0.10) 42%, rgba(18,18,18,0) 72%)' }}
-        />
-        {[
-          { left: '10%', top: '82%', size: 3, dur: '6.5s', delay: '0s' },
-          { left: '24%', top: '74%', size: 3.5, dur: '8.2s', delay: '1.1s' },
-          { left: '42%', top: '88%', size: 2.5, dur: '7.1s', delay: '0.4s' },
-          { left: '58%', top: '78%', size: 3, dur: '7.8s', delay: '1.9s' },
-          { left: '74%', top: '86%', size: 3.5, dur: '8.5s', delay: '0.7s' },
-          { left: '88%', top: '72%', size: 2.5, dur: '7.4s', delay: '1.5s' },
-          { left: '16%', top: '52%', size: 2, dur: '9s', delay: '2.2s' },
-          { left: '82%', top: '46%', size: 2.5, dur: '8.4s', delay: '0.2s' }
-        ].map((p, i) => (
-          <span
-            key={i}
-            className="ag-login-dust absolute rounded-full bg-[#E8C96A] shadow-[0_0_8px_rgba(232,201,106,0.85)]"
-            style={{
-              left: p.left,
-              top: p.top,
-              width: `${p.size}px`,
-              height: `${p.size}px`,
-              animation: `ag-login-dust ${p.dur} ease-in-out ${p.delay} infinite`
-            }}
-          />
-        ))}
-      </div>
-
-      <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-7 lg:gap-10 items-center min-h-[calc(100vh-8rem)]">
-        {onOpenAdminAuth && (
-          <button
-            type="button"
-            onClick={onOpenAdminAuth}
-            aria-label="Akses terkunci"
-            className="fixed top-4 right-4 z-30 w-9 h-9 rounded-full bg-[#1E1E1E]/80 hover:bg-[#292929] border border-[#292929] hover:border-[#D4AF37]/40 text-[#5C5A54] hover:text-[#D4AF37] flex items-center justify-center transition cursor-pointer backdrop-blur-sm"
-          >
-            <Lock className="w-3.5 h-3.5" />
-          </button>
-        )}
-        <div className="lg:col-span-6 flex flex-col items-center lg:items-start text-center lg:text-left space-y-4 ag-login-in">
-          <div className="flex items-center gap-3.5">
-            <svg
-              aria-label="SP Staff Portal"
-              viewBox="0 0 120 76"
-              fill="none"
-              xmlns="http://www.w3.org/2000/svg"
-              className="w-14 h-9 sm:w-16 sm:h-11 shrink-0 ag-login-float"
-            >
-              <rect className="ag-login-draw" x="61" y="21" width="10.5" height="18.5" rx="0.5" fill="none" stroke="#E8C96A" strokeWidth="2.2" />
-              <rect className="ag-login-draw" x="61" y="50" width="10.5" height="17.5" rx="0.5" fill="none" stroke="#E8C96A" strokeWidth="2.2" />
-              <path
-                className="ag-login-draw"
-                d="M52 44.5C50 40 44.5 38.5 38.5 37.5C29.5 36 22 33 22 23.5C22 13.5 30 7.5 44 7.5H77C92 7.5 101 15 101 26.5C101 38 92 45 77 45H66C60.5 45 57.5 47 54 51.5C49 58 43 62 33.5 62C25 62 18.5 58.5 14 54"
-                stroke="#D4AF37"
-                strokeWidth="2.7"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-              <path
-                className="ag-login-draw"
-                d="M56 36.5C51.5 32.5 45.5 30.8 40 30C33.5 29 30 27 30 22.8C30 18.2 34 15.5 43.5 15.5H76.5C86 15.5 92.5 19.5 92.5 26.5C92.5 33.5 86 37 76.5 37H65C58 37 52.5 39.5 47.5 46C43 51.8 39 54 33.5 54C28 54 23 51.8 19.5 48.2"
-                stroke="#D4AF37"
-                strokeWidth="2.4"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-              <path className="ag-login-draw" d="M14 54L19.5 48.2" stroke="#D4AF37" strokeWidth="2.4" strokeLinecap="round" />
-            </svg>
-            <div className="text-left space-y-0.5">
-              <h1 className="text-[20px] sm:text-[22px] font-bold tracking-[-0.4px] text-[#F6F5F2] leading-tight">
+      <div className="w-full max-w-[1000px] grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center relative z-10">
+        <section className="lg:col-span-7 flex flex-col items-center lg:items-start text-center lg:text-left gap-6">
+          <div className="flex items-center gap-4">
+            <SpMonogram className="w-[68px] h-auto shrink-0" />
+            <div className="text-left">
+              <h1 className="text-[28px] sm:text-[30px] font-extrabold tracking-[-0.03em] leading-[1.08]" style={{ color: 'var(--sp-ink)' }}>
                 Staff Portal
               </h1>
-              <p className="text-[11px] text-[#D4AF37] font-medium leading-tight">
+              <p className="text-[13px] font-semibold mt-0.5" style={{ color: 'var(--sp-accent)' }}>
                 Made by : Ryan Gerrit
               </p>
-              <p className="text-[10.5px] text-[#A9A7A0] leading-tight">
+              <p className="text-[12.5px]" style={{ color: 'var(--sp-muted)' }}>
                 For : Lucky Cat Billiard &amp; JPE Karaoke
               </p>
             </div>
           </div>
 
-          <div className="py-1">
-            <div className="font-mono text-4xl sm:text-5xl font-bold tracking-tight text-[#D4AF37] tabular-nums flex items-baseline justify-center lg:justify-start gap-2">
-              <LiveWitaClock separator=":" suffixClassName="text-sm sm:text-base font-semibold tracking-widest text-[#A9A7A0]" />
+          <div>
+            <div
+              className="font-mono text-[42px] sm:text-[54px] font-semibold tracking-[-0.03em] leading-none tabular-nums flex items-baseline justify-center lg:justify-start"
+              style={{ color: 'var(--sp-accent)' }}
+            >
+              <LiveWitaClock separator="." suffixClassName="text-[14px] font-medium tracking-[0.08em] ml-2 text-[var(--sp-muted)]" />
             </div>
-            <p className="text-xs sm:text-sm text-[#D7D3C9] font-medium mt-1">
+            <p className="text-[15px] font-semibold mt-2" style={{ color: 'var(--sp-ink)' }}>
               {dateStr}
             </p>
           </div>
 
-          {publicAnnouncements && publicAnnouncements.length > 0 && (
-            <button
-              type="button"
-              onClick={() => onOpenAnnouncement && onOpenAnnouncement(publicAnnouncements[0])}
-              className="w-full max-w-md p-3.5 rounded-[16px] bg-[#1E1E1E] hover:bg-[#242424] border border-[#292929] hover:border-[#D4AF37]/40 transition-all active:scale-[0.99] flex items-center justify-between gap-3 text-left cursor-pointer"
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="w-9 h-9 rounded-[10px] bg-[#30291A] text-[#D4AF37] flex items-center justify-center shrink-0">
-                  <Megaphone className="w-4 h-4 stroke-[2]" />
+          <div className="w-full max-w-[490px] flex flex-col gap-3">
+            {latestAnn && (
+              <button
+                type="button"
+                onClick={() => onOpenAnnouncement && onOpenAnnouncement(latestAnn)}
+                className="w-full flex items-center gap-3.5 p-4 rounded-[20px] text-left cursor-pointer transition-all hover:-translate-y-[1px] active:scale-[0.99]"
+                style={{ background: 'var(--sp-surface)', border: '1px solid var(--sp-border)' }}
+              >
+                <div
+                  className="w-11 h-11 rounded-[14px] flex items-center justify-center shrink-0"
+                  style={{ background: 'var(--sp-soft)', color: 'var(--sp-accent)' }}
+                >
+                  <Megaphone className="w-5 h-5 stroke-[2]" />
                 </div>
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5 flex-wrap">
-                    <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider ${
-                      publicAnnouncements[0].urgency === 'URGENT'
-                        ? 'bg-rose-500/20 text-rose-300 border border-rose-500/35'
-                        : 'bg-[#30291A] text-[#D4AF37]'
-                    }`}>
-                      {publicAnnouncements[0].urgency === 'URGENT' ? 'URGENT' : 'PENGUMUMAN'}
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2 mb-0.5 flex-wrap">
+                    <span
+                      className="font-mono text-[10px] font-semibold uppercase tracking-[0.06em] px-2 py-0.5 rounded-full"
+                      style={latestAnn.urgency === 'URGENT'
+                        ? { background: 'rgba(225,29,72,0.16)', color: '#fb7185' }
+                        : { background: 'var(--sp-soft)', color: 'var(--sp-accent)' }}
+                    >
+                      {latestAnn.urgency === 'URGENT' ? 'URGENT' : 'PENGUMUMAN'}
                     </span>
                     {publicAnnouncements.length > 1 && (
-                      <span className="text-[10px] text-[#8E8C84] font-semibold">
+                      <span className="text-[11px]" style={{ color: 'var(--sp-muted)' }}>
                         +{publicAnnouncements.length - 1} lainnya
                       </span>
                     )}
                   </div>
-                  <div className="text-xs sm:text-sm font-semibold text-[#F6F5F2] truncate mt-0.5">
-                    {publicAnnouncements[0].title}
+                  <div className="text-[14px] font-semibold truncate" style={{ color: 'var(--sp-ink)' }}>
+                    {latestAnn.title}
                   </div>
                 </div>
-              </div>
-              <span className="px-3 py-1 rounded-[8px] bg-[#2C2922] text-[#D4AF37] text-[11px] font-semibold shrink-0">
-                Baca →
-              </span>
-            </button>
-          )}
+                <span
+                  className="px-3.5 py-1.5 rounded-full text-[12px] font-semibold shrink-0"
+                  style={{ background: 'var(--sp-soft)', color: 'var(--sp-accent)' }}
+                >
+                  Baca →
+                </span>
+              </button>
+            )}
 
-          {onOpenLeaderboard && (
             <button
               type="button"
-              onClick={onOpenLeaderboard}
-              className="w-full max-w-md p-3.5 rounded-[16px] bg-[#1E1E1E] hover:bg-[#242424] border border-[#292929] hover:border-[#D4AF37]/40 transition-all active:scale-[0.99] flex items-center justify-between gap-3 text-left cursor-pointer"
+              onClick={() => {
+                setGuideTab('install');
+                setGuideModalOpen(true);
+              }}
+              className="w-full flex items-center gap-3.5 p-4 rounded-[20px] text-left cursor-pointer transition-all hover:-translate-y-[1px] active:scale-[0.99]"
+              style={{ background: 'var(--sp-surface)', border: '1px solid var(--sp-border)' }}
             >
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="w-9 h-9 rounded-[10px] bg-[#30291A] text-[#D4AF37] flex items-center justify-center shrink-0">
-                  <Trophy className="w-4 h-4 stroke-[2]" />
+              <div
+                className="w-11 h-11 rounded-[14px] flex items-center justify-center shrink-0"
+                style={{ background: 'var(--sp-soft)', color: 'var(--sp-accent)' }}
+              >
+                <BookOpen className="w-5 h-5 stroke-[2]" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <div className="text-[14px] font-semibold truncate" style={{ color: 'var(--sp-ink)' }}>
+                  Panduan Penggunaan &amp; Install PWA
                 </div>
-                <div className="min-w-0">
-                  <span className="text-xs sm:text-sm font-semibold text-[#F6F5F2] block truncate">
-                    Leaderboard Staf Terajin
-                  </span>
-                  <span className="text-[11px] text-[#A9A7A0] block">
-                    Papan peringkat &amp; bonus bulanan
-                  </span>
+                <div className="text-[12px] mt-0.5 truncate" style={{ color: 'var(--sp-muted)' }}>
+                  Cara pasang aplikasi di HP &amp; aturan absen shift
                 </div>
               </div>
-              <span className="px-2.5 py-1 rounded-[8px] bg-[#2C2922] text-[#D4AF37] text-[11px] font-semibold shrink-0">
-                Live Top 5 →
+              <span
+                className="px-3.5 py-1.5 rounded-full text-[12px] font-semibold shrink-0"
+                style={{ background: 'var(--sp-soft)', color: 'var(--sp-accent)' }}
+              >
+                Buka →
               </span>
             </button>
-          )}
+          </div>
+        </section>
 
-          <button
-            type="button"
-            onClick={() => {
-              setGuideTab('guide');
-              setGuideModalOpen(true);
-            }}
-            className="inline-flex items-center gap-2 text-xs font-medium text-[#A9A7A0] hover:text-[#D4AF37] transition cursor-pointer pt-1"
+        <section className="lg:col-span-5 flex justify-center lg:justify-end">
+          <div
+            className="w-full max-w-[388px] rounded-[28px] p-7 shadow-2xl flex flex-col items-center gap-4"
+            style={{ background: 'var(--sp-surface)', border: '1px solid var(--sp-border)' }}
           >
-            <BookOpen className="w-3.5 h-3.5" />
-            <span>Panduan Penggunaan &amp; Install PWA</span>
-            <ChevronRight className="w-3.5 h-3.5 opacity-70" />
-          </button>
-        </div>
-
-        <div className="lg:col-span-6 flex justify-center lg:justify-end ag-login-in-delay">
-          <div className="keep-rounded w-full max-w-[356px] sm:max-w-[384px] min-w-[280px] bg-[#1E1E1E]/90 backdrop-blur-md border border-[#292929] rounded-[24px] p-6 sm:p-7 shadow-2xl space-y-5 relative overflow-hidden">
             {directToiletLocation && (
-              <div className="p-3 bg-[#30291A] border border-[#D4AF37]/35 rounded-[14px] flex items-center space-x-3 text-xs animate-fade-in">
-                <div className="w-8 h-8 rounded-[10px] bg-[#D4AF37]/15 text-[#D4AF37] flex items-center justify-center shrink-0">
-                  <QrCode className="w-4 h-4" />
-                </div>
+              <div
+                className="w-full p-3 rounded-[14px] flex items-center gap-3 text-xs"
+                style={{ background: 'var(--sp-soft)', border: '1px solid rgba(127,167,214,0.3)' }}
+              >
+                <QrCode className="w-4 h-4 shrink-0" style={{ color: 'var(--sp-accent)' }} />
                 <div className="min-w-0">
-                  <div className="text-[#D4AF37] font-bold">Checklist {directToiletLocation.name}</div>
-                  <div className="text-[#D7D3C9] text-[11px] truncate">
+                  <div className="font-bold truncate" style={{ color: 'var(--sp-accent)' }}>
+                    Checklist {directToiletLocation.name}
+                  </div>
+                  <div className="text-[11px] truncate" style={{ color: 'var(--sp-muted)' }}>
                     Ketik PIN untuk mengisi checklist otomatis
                   </div>
                 </div>
               </div>
             )}
 
-            <div className="text-center space-y-3">
-              <label className="text-[11px] font-semibold text-[#A9A7A0] uppercase tracking-[0.18em] block">
-                Masukkan PIN Staf (4 Digit)
-              </label>
+            <div className="text-center">
+              <h2 className="text-[19px] font-bold tracking-[-0.02em]" style={{ color: 'var(--sp-ink)' }}>
+                Masukkan PIN Anda
+              </h2>
+              <p className="text-[12px] mt-0.5" style={{ color: 'var(--sp-muted)' }}>
+                Otomatis masuk setelah 4 digit
+              </p>
+            </div>
 
-              <div className="flex justify-center items-center space-x-4 py-1.5">
-                {[0, 1, 2, 3].map((idx) => {
-                  const isFilled = pin.length > idx;
-                  return (
-                    <div
-                      key={idx}
-                      className={`w-3.5 h-3.5 rounded-full transition-all duration-200 border ${
-                        isFilled
-                          ? 'bg-[#D4AF37] border-[#D4AF37] scale-125 shadow-[0_0_12px_rgba(212,175,55,0.65)]'
-                          : 'bg-[#171717] border-[#3A3A3A]'
-                      }`}
-                    />
-                  );
-                })}
-              </div>
+            <div className={`sp-pin-slots flex items-center justify-center gap-3 h-9 ${pin.length === 4 ? 'complete' : ''}`}>
+              {[0, 1, 2, 3].map((idx) => {
+                const isFilled = pin.length > idx;
+                const isPeek = peeking.idx === idx;
+                return (
+                  <div
+                    key={`${idx}-${isPeek ? peeking.nonce : 's'}`}
+                    className={`sp-pin-slot ${isFilled ? 'filled' : ''} ${isPeek ? 'peeking pop' : ''}`}
+                  >
+                    {isPeek && <span className="sp-pin-ring" />}
+                    {isPeek && <span className="sp-pin-peek">{peeking.digit}</span>}
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="w-[160px] h-[2px] rounded-full overflow-hidden -mt-2" style={{ background: 'var(--sp-soft)' }}>
+              <div
+                className="h-full w-full transition-transform duration-200"
+                style={{
+                  background: 'var(--sp-accent)',
+                  transformOrigin: 'left center',
+                  transform: `scaleX(${pin.length / 4})`
+                }}
+              />
             </div>
 
             {error && (
-              <div className="bg-rose-500/15 border border-rose-500/40 rounded-[12px] p-3 text-rose-200 text-xs flex items-center space-x-2 animate-shake">
+              <div className="w-full rounded-[12px] p-3 text-xs flex items-center gap-2 bg-rose-500/15 border border-rose-500/35 text-rose-300 animate-shake">
                 <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
                 <span className="font-semibold">{error}</span>
               </div>
             )}
 
-            <div className="grid grid-cols-3 gap-3.5 justify-items-center pt-1">
-              {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((num) => (
+            <div className="w-full grid grid-cols-3 gap-2.5 pt-1">
+              {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((num) => (
                 <button
                   key={num}
                   type="button"
                   disabled={loading}
-                  onClick={() => handleNumClick(String(num))}
-                  className="w-16 h-16 sm:w-[4.4rem] sm:h-[4.4rem] rounded-full bg-[#171717] hover:bg-[#292929] border border-[#2F2F2F] hover:border-[#D4AF37]/50 text-2xl font-medium text-[#F6F5F2] tabular-nums transition-all duration-150 flex items-center justify-center active:scale-90 active:bg-[#D4AF37] active:text-[#121212] focus:outline-none cursor-pointer select-none"
+                  onClick={(e) => handleDigitInput(num, e.currentTarget, e)}
+                  className={`sp-key-btn h-[54px] rounded-[16px] font-mono text-[18px] font-medium cursor-pointer select-none disabled:opacity-50 ${pressedKey === num ? 'pressed' : ''}`}
+                  style={{ background: 'var(--sp-surface-muted)', border: '1px solid var(--sp-border)', color: 'var(--sp-ink)' }}
                 >
                   {num}
                 </button>
@@ -371,8 +350,9 @@ export default function KioskLoginScreen({
               <button
                 type="button"
                 disabled={loading}
-                onClick={handleClear}
-                className="w-16 h-16 sm:w-[4.4rem] sm:h-[4.4rem] rounded-full bg-[#171717] hover:bg-[#292929] border border-[#292929] text-[#A9A7A0] hover:text-[#F6F5F2] active:scale-90 transition-all duration-150 flex items-center justify-center text-[11px] font-semibold tracking-wider cursor-pointer select-none"
+                onClick={(e) => handleClear(e.currentTarget, e)}
+                className={`sp-key-btn h-[54px] rounded-[16px] text-[12.5px] font-medium cursor-pointer select-none disabled:opacity-50 ${pressedKey === 'C' ? 'pressed' : ''}`}
+                style={{ background: 'transparent', border: '1px solid transparent', color: 'var(--sp-muted)' }}
               >
                 Hapus
               </button>
@@ -380,8 +360,9 @@ export default function KioskLoginScreen({
               <button
                 type="button"
                 disabled={loading}
-                onClick={() => handleNumClick('0')}
-                className="w-16 h-16 sm:w-[4.4rem] sm:h-[4.4rem] rounded-full bg-[#171717] hover:bg-[#292929] border border-[#2F2F2F] hover:border-[#D4AF37]/50 text-2xl font-medium text-[#F6F5F2] tabular-nums transition-all duration-150 flex items-center justify-center active:scale-90 active:bg-[#D4AF37] active:text-[#121212] focus:outline-none cursor-pointer select-none"
+                onClick={(e) => handleDigitInput('0', e.currentTarget, e)}
+                className={`sp-key-btn h-[54px] rounded-[16px] font-mono text-[18px] font-medium cursor-pointer select-none disabled:opacity-50 ${pressedKey === '0' ? 'pressed' : ''}`}
+                style={{ background: 'var(--sp-surface-muted)', border: '1px solid var(--sp-border)', color: 'var(--sp-ink)' }}
               >
                 0
               </button>
@@ -389,214 +370,200 @@ export default function KioskLoginScreen({
               <button
                 type="button"
                 disabled={loading}
-                onClick={handleBackspace}
-                className="w-16 h-16 sm:w-[4.4rem] sm:h-[4.4rem] rounded-full bg-[#171717] hover:bg-[#292929] border border-[#292929] text-[#A9A7A0] hover:text-[#F6F5F2] active:scale-90 transition-all duration-150 flex items-center justify-center cursor-pointer select-none"
+                onClick={(e) => handleBackspace(e.currentTarget, e)}
+                className={`sp-key-btn h-[54px] rounded-[16px] flex items-center justify-center cursor-pointer select-none disabled:opacity-50 ${pressedKey === 'B' ? 'pressed' : ''}`}
+                style={{ background: 'transparent', border: '1px solid transparent', color: 'var(--sp-muted)' }}
                 title="Hapus Satu Angka"
               >
                 <Delete className="w-5 h-5 stroke-[1.8]" />
               </button>
             </div>
 
-            <p className="text-center text-[11px] text-[#8E8C84] font-medium pt-0.5">
-              Otomatis masuk setelah 4 digit
-            </p>
+            <div className="font-mono text-[11px] pt-1" style={{ color: 'var(--sp-muted)' }}>
+              {loading ? 'Memverifikasi PIN…' : `${pin.length} / 4 digit`}
+            </div>
           </div>
-        </div>
+        </section>
       </div>
 
       {loading && (
-        <div className="sp-loader-root fixed inset-0 z-50 bg-[#121212]/90 backdrop-blur-md flex flex-col items-center justify-center p-6 pointer-events-auto">
-          <StaffPortalLoader label="Memverifikasi PIN..." />
+        <div
+          className="fixed inset-0 z-50 flex flex-col items-center justify-center p-6 backdrop-blur-md"
+          style={{ background: 'rgba(12, 16, 23, 0.72)' }}
+        >
+          <div className="flex flex-col items-center gap-4">
+            <SpMonogram className="w-20 h-auto animate-pulse" />
+            <div className="w-40 h-[2.5px] rounded-full overflow-hidden" style={{ background: 'var(--sp-soft)' }}>
+              <div className="h-full w-1/2 rounded-full animate-pulse" style={{ background: 'var(--sp-accent)' }} />
+            </div>
+            <p className="font-mono text-xs" style={{ color: 'var(--sp-muted)' }}>
+              Memverifikasi PIN…
+            </p>
+          </div>
         </div>
       )}
 
-      {/* Panduan Penggunaan & Download Aplikasi Modal */}
       {guideModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/85 backdrop-blur-md animate-fade-in text-slate-100">
-          <div className="bg-[#12161f] border-2 border-slate-700/80 rounded-3xl max-w-lg w-full overflow-hidden shadow-2xl flex flex-col max-h-[90vh] animate-scale-up">
-            
-            {/* Header */}
-            <div className="p-4 sm:p-5 bg-gradient-to-r from-blue-900 via-indigo-900 to-slate-900 border-b border-slate-800 flex items-center justify-between shrink-0">
-              <div className="flex items-center space-x-3">
-                <div className="w-10 h-10 rounded-2xl bg-blue-500/20 border border-blue-400/30 flex items-center justify-center text-blue-300 shadow-sm">
-                  <BookOpen className="w-5 h-5 stroke-[2.5]" />
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Panduan Penggunaan dan Install PWA"
+          onClick={() => setGuideModalOpen(false)}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm animate-fade-in"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-[620px] max-h-[88vh] rounded-[26px] overflow-hidden shadow-2xl flex flex-col"
+            style={{ background: 'var(--sp-surface)', border: '1px solid var(--sp-border)', color: 'var(--sp-ink)' }}
+          >
+            <div className="flex items-center justify-between gap-3 px-5 py-4" style={{ borderBottom: '1px solid var(--sp-border)' }}>
+              <div className="flex items-center gap-3">
+                <div
+                  className="w-10 h-10 rounded-[12px] flex items-center justify-center shrink-0"
+                  style={{ background: 'var(--sp-soft)', color: 'var(--sp-accent)' }}
+                >
+                  <BookOpen className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="text-base font-black text-white">Panduan Staff Portal</h3>
-                  <p className="text-xs text-blue-300 font-bold">Lucky Cat Billiard &amp; JP Executive Karaoke</p>
+                  <h3 className="text-[16px] font-bold tracking-[-0.02em]">Panduan Penggunaan &amp; Install PWA</h3>
+                  <p className="text-[12px]" style={{ color: 'var(--sp-muted)' }}>
+                    Pasang di layar utama HP agar akses absen lebih cepat
+                  </p>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setGuideModalOpen(false)}
-                className="p-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-slate-300 hover:text-white transition cursor-pointer"
+                className="w-9 h-9 rounded-full flex items-center justify-center cursor-pointer transition hover:opacity-80"
+                style={{ background: 'var(--sp-surface-muted)', border: '1px solid var(--sp-border)', color: 'var(--sp-muted)' }}
+                aria-label="Tutup panduan"
               >
-                <X className="w-5 h-5 stroke-[2.5]" />
+                <X className="w-4 h-4" />
               </button>
             </div>
 
-            {/* Tab Switcher */}
-            <div className="p-2.5 bg-[#0e121a] border-b border-slate-800 flex space-x-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => setGuideTab('guide')}
-                className={`flex-1 py-2 px-3 rounded-xl text-xs font-black transition flex items-center justify-center space-x-2 cursor-pointer ${
-                  guideTab === 'guide'
-                    ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
-                    : 'bg-[#161b24] text-slate-400 hover:text-white border border-slate-800'
-                }`}
-              >
-                <BookOpen className="w-3.5 h-3.5" />
-                <span>Tata Cara &amp; Fitur</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setGuideTab('install')}
-                className={`flex-1 py-2 px-3 rounded-xl text-xs font-black transition flex items-center justify-center space-x-2 cursor-pointer ${
-                  guideTab === 'install'
-                    ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
-                    : 'bg-[#161b24] text-slate-400 hover:text-white border border-slate-800'
-                }`}
-              >
-                <Smartphone className="w-3.5 h-3.5" />
-                <span>Cara Download di HP</span>
-              </button>
+            <div className="flex flex-wrap gap-2 px-5 pt-4">
+              {[
+                { id: 'install', label: 'Install di HP' },
+                { id: 'rules', label: 'Aturan Absen' },
+                { id: 'tips', label: 'Tips & Kendala' }
+              ].map((t) => {
+                const isAct = guideTab === t.id;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setGuideTab(t.id)}
+                    className="px-4 py-1.5 rounded-full text-[12.5px] font-semibold cursor-pointer transition-colors"
+                    style={isAct
+                      ? { background: 'var(--sp-ink)', color: 'var(--sp-bg)', border: '1px solid var(--sp-ink)' }
+                      : { background: 'var(--sp-surface-muted)', color: 'var(--sp-muted)', border: '1px solid var(--sp-border)' }}
+                  >
+                    {t.label}
+                  </button>
+                );
+              })}
             </div>
 
-            {/* Modal Body */}
-            <div className="p-4 sm:p-5 overflow-y-auto space-y-4 text-xs text-slate-300 leading-relaxed">
-              
-              {/* TAB 1: PANDUAN PENGGUNAAN */}
-              {guideTab === 'guide' && (
-                <div className="space-y-3.5 animate-fade-in">
-                  
-                  {/* Section 1: Login */}
-                  <div className="p-3.5 rounded-2xl bg-[#161b24] border border-slate-800 space-y-1.5">
-                    <div className="flex items-center space-x-2 text-blue-400 font-black text-xs">
-                      <Lock className="w-4 h-4 shrink-0" />
-                      <span>1. Login &amp; Keamanan PIN</span>
-                    </div>
-                    <p className="text-slate-300">
-                      Masukkan <strong>4-Digit PIN pribadi</strong> yang diberikan Manajer. Jaga kerahasiaan PIN Anda dan dilarang membagikan PIN kepada siapa pun.
-                    </p>
-                  </div>
-
-                  {/* Section 2: Absensi */}
-                  <div className="p-3.5 rounded-2xl bg-[#161b24] border border-slate-800 space-y-1.5">
-                    <div className="flex items-center space-x-2 text-emerald-400 font-black text-xs">
-                      <CheckCircle2 className="w-4 h-4 shrink-0" />
-                      <span>2. Absensi Masuk &amp; Pulang (Check-In / Out)</span>
-                    </div>
-                    <ul className="space-y-1 text-slate-300 list-disc pl-4">
-                      <li><strong>Foto Selfie Wajib</strong>: Foto langsung di outlet dengan pencahayaan cukup dan wajah terlihat jelas tanpa masker.</li>
-                      <li><strong>GPS &amp; WiFi</strong>: Wajib mengaktifkan GPS dan terhubung ke jaringan outlet.</li>
-                      <li><strong>Toleransi Keterlambatan (Grace Period 10 Menit)</strong>: Sistem memberikan toleransi 10 menit dari jam shift Anda. Jika lewat dari 10 menit, wajib mengisi form alasan telat dan foto bukti.</li>
-                      <li><strong>Absen Pulang</strong>: Tombol check-out otomatis terbuka <strong>tepat pada jam pulang shift Anda berakhir</strong>. Jangan lupa check-out sebelum pulang.</li>
-                    </ul>
-                  </div>
-
-                  {/* Section 3: Istirahat & Toilet */}
-                  <div className="p-3.5 rounded-2xl bg-[#161b24] border border-slate-800 space-y-1.5">
-                    <div className="flex items-center space-x-2 text-amber-400 font-black text-xs">
-                      <Coffee className="w-4 h-4 shrink-0" />
-                      <span>3. Istirahat &amp; Checklist Toilet (Per 2 Jam)</span>
-                    </div>
-                    <ul className="space-y-1 text-slate-300 list-disc pl-4">
-                      <li><strong>Istirahat</strong>: Bagi shift yang memiliki jam istirahat, tekan tombol <em>Mulai Istirahat</em> saat keluar dan <em>Selesai Istirahat</em> saat kembali bertugas.</li>
-                      <li><strong>Scan QR Toilet</strong>: Petugas kebersihan/staf bertugas wajib scan QR di masing-masing toilet <strong>tiap 2 jam sekali</strong> untuk verifikasi kebersihan berkala.</li>
-                    </ul>
-                  </div>
-
-                  {/* Section 4: Pengajuan & Poin */}
-                  <div className="p-3.5 rounded-2xl bg-[#161b24] border border-slate-800 space-y-1.5">
-                    <div className="flex items-center space-x-2 text-rose-400 font-black text-xs">
-                      <FileText className="w-4 h-4 shrink-0" />
-                      <span>4. Pengajuan Izin/Cuti &amp; Sistem Poin</span>
-                    </div>
-                    <ul className="space-y-1 text-slate-300 list-disc pl-4">
-                      <li><strong>Pengajuan</strong>: Izin, Cuti, Sakit (wajib surat dokter), dan Pulang Awal diajukan via tombol <em>Pengajuan</em> untuk ditinjau oleh Manajer.</li>
-                      <li><strong>Siklus Poin (Cut-off Tgl 16)</strong>: Poin pelanggaran dan poin plus dihitung dari <strong>tanggal 16 s/d tanggal 15 bulan berikutnya</strong>, dan reset otomatis ke 0 setiap tanggal 16.</li>
-                    </ul>
-                  </div>
-
-                  {/* Section 5: Peraturan Tegas */}
-                  <div className="p-3.5 rounded-2xl bg-rose-950/40 border border-rose-500/40 space-y-1.5 text-rose-200">
-                    <div className="flex items-center space-x-2 font-black text-xs text-rose-300">
-                      <ShieldAlert className="w-4 h-4 shrink-0" />
-                      <span>5. Peraturan &amp; Sanksi Tegas</span>
-                    </div>
-                    <p className="text-[11px] leading-relaxed">
-                      • <strong>Dilarang keras titip absen</strong> atau memalsukan lokasi/foto (dikenakan sanksi Surat Peringatan / SP).<br />
-                      • Jika lupa check-out, sistem otomatis menutup sesi pada <strong>cut-off pukul 07:00 WITA</strong> dengan status pelanggaran lupa absen pulang.
-                    </p>
-                  </div>
-
-                </div>
-              )}
-
-              {/* TAB 2: CARA DOWNLOAD PWA */}
+            <div className="p-5 overflow-y-auto space-y-3">
               {guideTab === 'install' && (
-                <div className="space-y-4 animate-fade-in">
-                  
-                  {/* Android Chrome */}
-                  <div className="p-4 rounded-2xl bg-[#161b24] border border-slate-800 space-y-2.5">
-                    <div className="flex items-center justify-between">
-                      <span className="font-black text-xs text-emerald-400 flex items-center gap-1.5">
-                        🤖 Pengguna Android (Google Chrome)
-                      </span>
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-500/30">
-                        Rekomendasi
-                      </span>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="p-4 rounded-[18px] space-y-3" style={{ background: 'var(--sp-surface-muted)', border: '1px solid var(--sp-border)' }}>
+                    <div className="flex items-center justify-between text-[13.5px] font-bold">
+                      <span>Android</span>
+                      <span className="font-mono text-[10px] px-2 py-0.5 rounded-full" style={{ background: 'var(--sp-soft)', color: 'var(--sp-accent)' }}>Chrome</span>
                     </div>
-                    <ol className="space-y-2 text-slate-300 list-decimal pl-4">
-                      <li>Buka link Staff Portal menggunakan browser <strong>Google Chrome</strong>.</li>
-                      <li>Di pojok kanan atas, tekan icon <strong>Titik Tiga ( ⋮ )</strong>.</li>
-                      <li>Pilih menu <strong>"Instal Aplikasi"</strong> atau <strong>"Tambahkan ke Layar Utama" (Add to Home screen)</strong>.</li>
-                      <li>Tekan <strong>"Instal" / "Tambah"</strong> pada kotak konfirmasi.</li>
-                      <li>Icon aplikasi Staff Portal akan langsung muncul di menu utama HP Anda seperti aplikasi biasa.</li>
-                    </ol>
+                    {[
+                      'Buka Staff Portal lewat Google Chrome.',
+                      'Ketuk menu titik tiga (⋮) di kanan atas browser.',
+                      'Pilih Tambahkan ke layar utama / Install aplikasi.',
+                      'Buka ikon SP langsung dari layar utama HP.'
+                    ].map((txt, i) => (
+                      <div key={i} className="flex items-start gap-2.5 text-[12.5px] leading-relaxed">
+                        <span className="w-5 h-5 rounded-full font-mono text-[11px] font-semibold flex items-center justify-center shrink-0 mt-0.5" style={{ background: 'var(--sp-soft)', color: 'var(--sp-accent)' }}>
+                          {i + 1}
+                        </span>
+                        <span>{txt}</span>
+                      </div>
+                    ))}
                   </div>
 
-                  {/* iPhone Safari */}
-                  <div className="p-4 rounded-2xl bg-[#161b24] border border-slate-800 space-y-2.5">
-                    <div className="flex items-center justify-between">
-                      <span className="font-black text-xs text-blue-400 flex items-center gap-1.5">
-                        🍎 Pengguna iPhone / iPad (Safari)
-                      </span>
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-950 text-blue-300 border border-blue-500/30">
-                        Wajib Safari
-                      </span>
+                  <div className="p-4 rounded-[18px] space-y-3" style={{ background: 'var(--sp-surface-muted)', border: '1px solid var(--sp-border)' }}>
+                    <div className="flex items-center justify-between text-[13.5px] font-bold">
+                      <span>iPhone</span>
+                      <span className="font-mono text-[10px] px-2 py-0.5 rounded-full" style={{ background: 'var(--sp-soft)', color: 'var(--sp-accent)' }}>Safari</span>
                     </div>
-                    <ol className="space-y-2 text-slate-300 list-decimal pl-4">
-                      <li>Buka link Staff Portal <strong>wajib menggunakan browser Safari</strong> (bukan dari Chrome atau browser dalam WhatsApp).</li>
-                      <li>Di bagian bawah tengah layar, tekan tombol <strong>Share</strong> (icon kotak dengan panah ke atas <span className="font-mono">[↑]</span>).</li>
-                      <li>Gulir ke bawah dan pilih menu <strong>"Add to Home Screen" (Tambahkan ke Layar Utama / icon ⊞)</strong>.</li>
-                      <li>Di pojok kanan atas layar, tekan tombol <strong>"Add" (Tambah)</strong>.</li>
-                      <li>Aplikasi siap dibuka langsung dari layar depan iPhone Anda.</li>
-                    </ol>
+                    {[
+                      'Wajib buka lewat Safari (bukan WhatsApp/IG).',
+                      'Ketuk ikon Bagikan (Share) di bar bawah.',
+                      'Gulir lalu pilih Add to Home Screen.',
+                      'Ketuk Add — ikon aplikasi langsung terpasang.'
+                    ].map((txt, i) => (
+                      <div key={i} className="flex items-start gap-2.5 text-[12.5px] leading-relaxed">
+                        <span className="w-5 h-5 rounded-full font-mono text-[11px] font-semibold flex items-center justify-center shrink-0 mt-0.5" style={{ background: 'var(--sp-soft)', color: 'var(--sp-accent)' }}>
+                          {i + 1}
+                        </span>
+                        <span>{txt}</span>
+                      </div>
+                    ))}
                   </div>
-
-                  {/* Izin Akses */}
-                  <div className="p-3 rounded-2xl bg-amber-950/40 border border-amber-500/40 text-amber-200 text-[11px] leading-relaxed">
-                    <strong>PENTING:</strong> Saat pertama kali membuka aplikasi, pastikan memilih <strong>"Izinkan"</strong> saat browser meminta izin <strong>Kamera</strong> dan <strong>Lokasi (GPS)</strong> agar absensi selfie dan scan QR berjalan lancar.
-                  </div>
-
                 </div>
               )}
 
+              {guideTab === 'rules' && (
+                <div className="space-y-3">
+                  {[
+                    { num: '1', title: 'Check-In & Grace Period 10 Menit', desc: 'Toleransi keterlambatan dan pulang awal adalah 10 menit dari jadwal shift. Lewat dari itu tercatat untuk ditinjau Manager.' },
+                    { num: '2', title: 'Aturan Istirahat (LuckyCat vs JP Karaoke)', desc: 'LuckyCat: wajib input kode izin break saat mulai & selesai istirahat. JP Karaoke: kebijakan tanpa break aktif selama shift.' },
+                    { num: '3', title: 'Izin, Sakit & Tukar Shift', desc: 'Ajukan langsung dari dalam dashboard setelah login menggunakan 4-digit PIN. Lampirkan bukti/surat agar cepat di-ACC Captain/Manager.' }
+                  ].map((item) => (
+                    <div key={item.num} className="flex items-start gap-3 p-4 rounded-[18px]" style={{ background: 'var(--sp-surface-muted)', border: '1px solid var(--sp-border)' }}>
+                      <span className="w-6 h-6 rounded-full font-mono text-[11px] font-semibold flex items-center justify-center shrink-0 mt-0.5" style={{ background: 'var(--sp-soft)', color: 'var(--sp-accent)' }}>
+                        {item.num}
+                      </span>
+                      <div>
+                        <div className="text-[13.5px] font-bold mb-0.5">{item.title}</div>
+                        <div className="text-[12.5px] leading-relaxed" style={{ color: 'var(--sp-muted)' }}>{item.desc}</div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {guideTab === 'tips' && (
+                <div className="space-y-3">
+                  {[
+                    { num: '!', title: 'PIN Ditolak / Lupa PIN', desc: 'Pastikan mengetik 4 digit PIN pribadi dengan benar. Jika lupa atau akun belum aktif, hubungi Captain atau Operational Manager.' },
+                    { num: '↻', title: 'Tampilan Lama Belum Berubah', desc: 'Tutup aplikasi sepenuhnya lalu buka kembali, atau tarik layar ke bawah untuk refresh agar versi terbaru otomatis termuat.' },
+                    { num: '✓', title: 'Aktifkan Notifikasi & Izin Kamera/Lokasi', desc: 'Izinkan akses kamera, lokasi, dan notifikasi saat pertama kali check-in agar pengingat shift dan validasi absen berjalan lancar.' }
+                  ].map((item) => (
+                    <div key={item.title} className="flex items-start gap-3 p-4 rounded-[18px]" style={{ background: 'var(--sp-surface-muted)', border: '1px solid var(--sp-border)' }}>
+                      <span className="w-6 h-6 rounded-full font-mono text-[11px] font-semibold flex items-center justify-center shrink-0 mt-0.5" style={{ background: 'var(--sp-soft)', color: 'var(--sp-accent)' }}>
+                        {item.num}
+                      </span>
+                      <div>
+                        <div className="text-[13.5px] font-bold mb-0.5">{item.title}</div>
+                        <div className="text-[12.5px] leading-relaxed" style={{ color: 'var(--sp-muted)' }}>{item.desc}</div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
 
-            {/* Footer */}
-            <div className="p-3 bg-[#0e121a] border-t border-slate-800 flex justify-end shrink-0">
+            <div className="flex items-center justify-between gap-3 px-5 py-3.5" style={{ borderTop: '1px solid var(--sp-border)', background: 'var(--sp-surface-muted)' }}>
+              <span className="text-[12px]" style={{ color: 'var(--sp-muted)' }}>
+                Notifikasi shift &amp; roster dikirim otomatis
+              </span>
               <button
                 type="button"
                 onClick={() => setGuideModalOpen(false)}
-                className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-black text-xs transition cursor-pointer shadow-md shadow-blue-600/30"
+                className="px-4 py-2 rounded-full text-[12.5px] font-semibold text-white cursor-pointer"
+                style={{ background: 'linear-gradient(135deg, #4f739e 0%, #2c4a70 100%)' }}
               >
-                Tutup Panduan
+                Mengerti
               </button>
             </div>
-
           </div>
         </div>
       )}

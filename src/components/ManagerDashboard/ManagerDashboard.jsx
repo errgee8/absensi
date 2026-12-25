@@ -29,6 +29,7 @@ const MasterSettingsTab = lazyWithRetry(() => import('./MasterSettingsTab'));
 const FloorPlanTab = lazyWithRetry(() => import('./FloorPlanTab'));
 const ManagerStaffDirectoryView = lazyWithRetry(() => import('./ManagerStaffDirectoryView'));
 import ManagerCommandPalette from './ManagerCommandPalette';
+import { ManagerModuleSkeleton } from '../Common/PortalWelcomeScreen';
 import '../../styles/managerMockup.css';
 import '../../styles/reatozTokens.css';
 import { getShifts, getShiftSchedules, getStaffList, getLeaveRequests, getAnnouncements, getAnnouncementReaders, getPoints, getStaffDayAdjustments, subscribeRealtimeEvents, sendPresenceHeartbeat, authorizeEarlyCheckout, getManagerOvertimeLogs, createManagerOvertimeLog, getRosterSwaps, getPendingRosterApprovals, getFloorPlanPendingCount, getManagerAlertsSummary, getRosterAudit, getStaffReports, getAdminStaffSuggestions, getManagerStaffBiodata, getSettings, getMasterSettings, getRosterWeek, getAdminStaffList, getStaffAuditTrail, getBreakAuthCode, triggerShiftReminders } from '../../utils/api';
@@ -1761,7 +1762,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                 </div>
 
                 <div className="mc-content space-y-6">
-                  <Suspense fallback={<div className="p-8 text-center text-xs text-[#7A828E]">Memuat modul…</div>}>
+                  <Suspense fallback={<ManagerModuleSkeleton label="Memuat modul…" />}>
                   {/* Tab: STAFF hub (Direktori | Kelola Staf | Jejak & Audit) */}
                   {visitedTabs.has('STAFF') && (
                     <div className={activeTab === 'STAFF' ? 'block' : 'hidden'}>

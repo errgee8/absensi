@@ -6,7 +6,7 @@ import AdminPinModal from './components/ManagerDashboard/AdminPinModal';
 import ToastContainer, { showToast } from './components/Common/Toast';
 const StaffPublicProfileModal = lazyWithRetry(() => import('./components/StaffView/StaffPublicProfileModal'));
 import ErrorBoundary from './components/Common/ErrorBoundary';
-import StaffPortalLoader from './components/Common/StaffPortalLoader';
+import PortalWelcomeScreen, { ManagerModuleSkeleton } from './components/Common/PortalWelcomeScreen';
 import { getNetworkStatus, getStaffList, getSettings, getServerTime, verifyAdminPin } from './utils/api';
 import { Smartphone, Download } from 'lucide-react';
 
@@ -21,6 +21,7 @@ export default function App() {
   const [isInstalled, setIsInstalled] = useState(false);
   const [isBooting, setIsBooting] = useState(true);
   const [bootProgress, setBootProgress] = useState(25);
+  const [showPortalIntro, setShowPortalIntro] = useState(true);
 
   // Admin PIN Protection State
   const [adminModalOpen, setAdminModalOpen] = useState(false);
@@ -198,11 +199,10 @@ export default function App() {
           : 'dark-gold-scope bg-[#121212] text-[#F6F5F2] selection:bg-[#D4AF37] selection:text-[#121212]'
       }`}
     >
-      {isBooting && (
-        <StaffPortalLoader
-          isStartup
-          progress={bootProgress}
-          label={bootProgress < 100 ? 'Menyiapkan data & sinkronisasi waktu...' : 'Siap digunakan'}
+      {showPortalIntro && (
+        <PortalWelcomeScreen
+          isReady={!isBooting}
+          onComplete={() => setShowPortalIntro(false)}
         />
       )}
       {!isInstalled && currentView !== 'manager' && (
@@ -251,9 +251,7 @@ export default function App() {
             />
           ) : (
             <Suspense fallback={
-              <div className="min-h-screen bg-[#121212] flex flex-col items-center justify-center">
-                <StaffPortalLoader label="Memuat Dashboard Manager..." />
-              </div>
+              <ManagerModuleSkeleton fullScreen label="Memuat Dashboard Manager…" />
             }>
               <ManagerDashboard
                 venueSettings={venueSettings}
