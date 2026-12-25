@@ -268,20 +268,18 @@ export default function StaffReportsTab({ adminAuth, isReadOnly = false, onCount
   return (
     <div className="space-y-6 animate-fade-in text-slate-100">
       {/* Subtab Navigation Switcher */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-slate-800 pb-3">
+      <div className="flex flex-wrap items-center gap-2 pb-2">
         <button
           type="button"
           onClick={() => setActiveSection('REPORTS')}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl text-xs font-black transition cursor-pointer ${
-            activeSection === 'REPORTS'
-              ? 'bg-rose-600 text-white shadow-lg shadow-rose-900/40'
-              : 'bg-[#181d26] text-slate-400 hover:text-white border border-slate-800'
+          className={`rz-subtab flex items-center gap-2 px-4 py-2 text-xs transition cursor-pointer ${
+            activeSection === 'REPORTS' ? 'active' : ''
           }`}
         >
           <ShieldAlert className="w-4 h-4" />
           <span>Laporan Integritas ({reports.length})</span>
           {reports.filter((r) => !r.status || r.status === 'PENDING').length > 0 && (
-            <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-400 text-slate-950 animate-pulse">
+            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#e5534b] text-white">
               {reports.filter((r) => !r.status || r.status === 'PENDING').length} Pending
             </span>
           )}
@@ -293,16 +291,14 @@ export default function StaffReportsTab({ adminAuth, isReadOnly = false, onCount
             setActiveSection('SUGGESTIONS');
             fetchSuggestions();
           }}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl text-xs font-black transition cursor-pointer ${
-            activeSection === 'SUGGESTIONS'
-              ? 'bg-gradient-to-r from-indigo-600 to-blue-600 text-white shadow-lg shadow-indigo-900/40'
-              : 'bg-[#181d26] text-indigo-300 hover:text-white border border-indigo-500/25'
+          className={`rz-subtab flex items-center gap-2 px-4 py-2 text-xs transition cursor-pointer ${
+            activeSection === 'SUGGESTIONS' ? 'active' : ''
           }`}
         >
           <Lightbulb className="w-4 h-4" />
           <span>Inbox Saran &amp; Ide ({suggestions.length})</span>
           {suggestions.filter((s) => s.status === 'BARU').length > 0 && (
-            <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-500 text-white animate-pulse">
+            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#2563eb] text-white">
               {suggestions.filter((s) => s.status === 'BARU').length} Baru
             </span>
           )}
@@ -314,17 +310,13 @@ export default function StaffReportsTab({ adminAuth, isReadOnly = false, onCount
             setActiveSection('KUDOS');
             fetchKudos();
           }}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl text-xs font-black transition cursor-pointer ${
-            activeSection === 'KUDOS'
-              ? 'bg-gradient-to-r from-amber-400 to-yellow-500 text-slate-950 shadow-lg shadow-amber-500/30 font-black'
-              : 'bg-[#181d26] text-amber-300 hover:text-amber-200 border border-amber-500/20'
+          className={`rz-subtab flex items-center gap-2 px-4 py-2 text-xs transition cursor-pointer ${
+            activeSection === 'KUDOS' ? 'active' : ''
           }`}
         >
-          <Star className="w-4 h-4 fill-amber-400" />
+          <Star className="w-4 h-4" />
           <span>Log Riwayat Bintang Apresiasi (Kudos)</span>
-          <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
-            activeSection === 'KUDOS' ? 'bg-slate-950 text-amber-300' : 'bg-amber-500/20 text-amber-300'
-          }`}>
+          <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-white/10">
             {kudosLogs.length}
           </span>
         </button>

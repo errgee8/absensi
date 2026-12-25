@@ -125,13 +125,13 @@
 .mc-root.rz-manager .rz-rail {
   background: var(--rz-rail);
   border-radius: 26px;
-  padding: 0.4rem;
+  padding: 0.35rem;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.14rem;
+  gap: 0.1rem;
   box-shadow: 0 14px 30px -12px rgba(15, 22, 18, 0.36), var(--rz-shadow-raised);
-  max-height: calc(100vh - 9.5rem);
+  max-height: calc(100vh - 8.5rem);
   overflow-y: auto;
   scrollbar-width: none;
 }
@@ -141,22 +141,22 @@
 }
 
 .mc-root.rz-manager .rz-rail-brand {
-  width: 36px;
-  height: 36px;
-  border-radius: 12px;
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
   background: var(--rz-rail-brand-bg);
   color: #ffffff;
   display: grid;
   place-items: center;
-  margin-bottom: 0.18rem;
+  margin-bottom: 0.12rem;
   flex-shrink: 0;
   box-shadow: 0 8px 18px rgba(37, 99, 235, 0.35);
 }
 
 .mc-root.rz-manager .rz-rail-item {
-  width: 36px;
-  height: 36px;
-  border-radius: 11px;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
   border: 0;
   background: transparent;
   color: var(--rz-rail-icon);
@@ -169,8 +169,8 @@
 }
 
 .mc-root.rz-manager .rz-rail-item svg {
-  width: 17px;
-  height: 17px;
+  width: 16px;
+  height: 16px;
 }
 
 .mc-root.rz-manager .rz-rail-item:hover {
@@ -384,7 +384,17 @@
 .mc-root.rz-manager[data-rz-theme="dark"] [class*="bg-[#1E1E1E]"],
 .mc-root.rz-manager[data-rz-theme="dark"] [class*="bg-[#18181B]"],
 .mc-root.rz-manager[data-rz-theme="dark"] [class*="bg-[#161b24]"],
-.mc-root.rz-manager[data-rz-theme="dark"] [class*="bg-[#121212]"] {
+.mc-root.rz-manager[data-rz-theme="dark"] [class*="bg-[#161a24]"],
+.mc-root.rz-manager[data-rz-theme="dark"] [class*="bg-[#141822]"],
+.mc-root.rz-manager[data-rz-theme="dark"] [class*="bg-[#141926]"],
+.mc-root.rz-manager[data-rz-theme="dark"] [class*="bg-[#181d26]"],
+.mc-root.rz-manager[data-rz-theme="dark"] [class*="bg-[#181d28]"],
+.mc-root.rz-manager[data-rz-theme="dark"] [class*="bg-[#181e2b]"],
+.mc-root.rz-manager[data-rz-theme="dark"] [class*="bg-[#121212]"],
+.mc-root.rz-manager[data-rz-theme="dark"] [class*="bg-[#1a202d]"],
+.mc-root.rz-manager[data-rz-theme="dark"] [class*="bg-[#1b2230]"],
+.mc-root.rz-manager[data-rz-theme="dark"] [class*="bg-[#1c2330]"],
+.mc-root.rz-manager[data-rz-theme="dark"] [class*="bg-[#1f2533]"] {
   background-color: var(--rz-surface) !important;
 }
 
@@ -413,9 +423,70 @@
 }
 
 .mc-root.rz-manager[data-rz-theme="dark"] [class*="bg-[#FAF9F6]"],
+.mc-root.rz-manager[data-rz-theme="dark"] [class*="bg-[#FAFBFC]"],
 .mc-root.rz-manager[data-rz-theme="dark"] [class*="bg-[#F4F5F7]"],
-.mc-root.rz-manager[data-rz-theme="dark"] [class*="bg-[#F4F3EE]"] {
+.mc-root.rz-manager[data-rz-theme="dark"] [class*="bg-[#F4F3EE]"],
+.mc-root.rz-manager[data-rz-theme="dark"] [class*="bg-[#F4F2EC]"],
+.mc-root.rz-manager[data-rz-theme="dark"] [class*="bg-[#F5F4F0]"],
+.mc-root.rz-manager[data-rz-theme="dark"] [class*="bg-[#F0EFE9]"],
+.mc-root.rz-manager[data-rz-theme="dark"] [class*="bg-[#F0EEE8]"],
+.mc-root.rz-manager[data-rz-theme="dark"] [class*="bg-slate-50"],
+.mc-root.rz-manager[data-rz-theme="dark"] [class*="bg-gray-50"],
+.mc-root.rz-manager[data-rz-theme="dark"] [class*="bg-[#090d16]"],
+.mc-root.rz-manager[data-rz-theme="dark"] [class*="bg-[#0b0f19]"],
+.mc-root.rz-manager[data-rz-theme="dark"] [class*="bg-[#0e121a]"],
+.mc-root.rz-manager[data-rz-theme="dark"] [class*="bg-[#10141c]"],
+.mc-root.rz-manager[data-rz-theme="dark"] [class*="bg-[#10141d]"],
+.mc-root.rz-manager[data-rz-theme="dark"] [class*="bg-[#101522]"],
+.mc-root.rz-manager[data-rz-theme="dark"] [class*="bg-[#11141c]"],
+.mc-root.rz-manager[data-rz-theme="dark"] [class*="bg-[#11151d]"],
+.mc-root.rz-manager[data-rz-theme="dark"] [class*="bg-[#111622]"],
+.mc-root.rz-manager[data-rz-theme="dark"] [class*="bg-[#12151d]"],
+.mc-root.rz-manager[data-rz-theme="dark"] [class*="bg-[#12151f]"],
+.mc-root.rz-manager[data-rz-theme="dark"] [class*="bg-[#121620]"],
+.mc-root.rz-manager[data-rz-theme="dark"] [class*="bg-[#131720]"],
+.mc-root.rz-manager[data-rz-theme="dark"] [class*="bg-[#151a24]"] {
   background-color: var(--rz-surface-muted) !important;
+}
+
+.mc-root.rz-manager[data-rz-theme="dark"] [class*="bg-amber-50"],
+.mc-root.rz-manager[data-rz-theme="dark"] [class*="bg-amber-100"],
+.mc-root.rz-manager[data-rz-theme="dark"] [class*="bg-orange-50"],
+.mc-root.rz-manager[data-rz-theme="dark"] [class*="bg-blue-50"],
+.mc-root.rz-manager[data-rz-theme="dark"] [class*="bg-sky-50"],
+.mc-root.rz-manager[data-rz-theme="dark"] [class*="bg-indigo-50"],
+.mc-root.rz-manager[data-rz-theme="dark"] [class*="bg-violet-50"],
+.mc-root.rz-manager[data-rz-theme="dark"] [class*="bg-purple-50"] {
+  background-color: var(--rz-soft) !important;
+  color: var(--rz-soft-fg) !important;
+  border-color: rgba(110, 163, 255, 0.24) !important;
+}
+
+.mc-root.rz-manager[data-rz-theme="dark"] [class*="bg-emerald-50"],
+.mc-root.rz-manager[data-rz-theme="dark"] [class*="bg-emerald-100"] {
+  background-color: var(--rz-ok-bg) !important;
+  color: var(--rz-ok-fg) !important;
+  border-color: rgba(63, 185, 80, 0.26) !important;
+}
+
+.mc-root.rz-manager[data-rz-theme="dark"] [class*="bg-rose-50"],
+.mc-root.rz-manager[data-rz-theme="dark"] [class*="bg-rose-100"] {
+  background-color: var(--rz-coral-bg) !important;
+  color: var(--rz-coral-fg) !important;
+  border-color: rgba(229, 122, 98, 0.28) !important;
+}
+
+.mc-root.rz-manager[data-rz-theme="dark"] .bg-gradient-to-r,
+.mc-root.rz-manager[data-rz-theme="dark"] .bg-gradient-to-br,
+.mc-root.rz-manager[data-rz-theme="dark"] .bg-gradient-to-b {
+  background-image: none !important;
+  background-color: var(--rz-surface) !important;
+}
+
+.mc-root.rz-manager[data-rz-theme="dark"] .bg-rose-600 {
+  background-color: #2563eb !important;
+  border-color: transparent !important;
+  color: #ffffff !important;
 }
 
 .mc-root.rz-manager[data-rz-theme="dark"] [class*="border-[#E7E5DE]"],
@@ -454,12 +525,74 @@
   border-radius: 22px !important;
 }
 
+.mc-root.rz-manager[data-rz-theme="light"] [class*="bg-[#090d16]"],
+.mc-root.rz-manager[data-rz-theme="light"] [class*="bg-[#0b0f19]"],
+.mc-root.rz-manager[data-rz-theme="light"] [class*="bg-[#0e121a]"],
+.mc-root.rz-manager[data-rz-theme="light"] [class*="bg-[#10141c]"],
+.mc-root.rz-manager[data-rz-theme="light"] [class*="bg-[#10141d]"],
+.mc-root.rz-manager[data-rz-theme="light"] [class*="bg-[#101522]"],
+.mc-root.rz-manager[data-rz-theme="light"] [class*="bg-[#11141c]"],
+.mc-root.rz-manager[data-rz-theme="light"] [class*="bg-[#11151d]"],
+.mc-root.rz-manager[data-rz-theme="light"] [class*="bg-[#111622]"],
+.mc-root.rz-manager[data-rz-theme="light"] [class*="bg-[#12151d]"],
+.mc-root.rz-manager[data-rz-theme="light"] [class*="bg-[#12151f]"],
+.mc-root.rz-manager[data-rz-theme="light"] [class*="bg-[#121620]"],
+.mc-root.rz-manager[data-rz-theme="light"] [class*="bg-[#131720]"],
+.mc-root.rz-manager[data-rz-theme="light"] [class*="bg-[#141822]"],
+.mc-root.rz-manager[data-rz-theme="light"] [class*="bg-[#141926]"],
+.mc-root.rz-manager[data-rz-theme="light"] [class*="bg-[#151a24]"],
+.mc-root.rz-manager[data-rz-theme="light"] [class*="bg-[#161a24]"],
+.mc-root.rz-manager[data-rz-theme="light"] [class*="bg-[#161b24]"],
+.mc-root.rz-manager[data-rz-theme="light"] [class*="bg-[#181d26]"],
+.mc-root.rz-manager[data-rz-theme="light"] [class*="bg-[#181d28]"],
+.mc-root.rz-manager[data-rz-theme="light"] [class*="bg-[#181e2b]"],
+.mc-root.rz-manager[data-rz-theme="light"] [class*="bg-[#1a202d]"],
+.mc-root.rz-manager[data-rz-theme="light"] [class*="bg-[#1b2230]"],
+.mc-root.rz-manager[data-rz-theme="light"] [class*="bg-[#1c2330]"],
+.mc-root.rz-manager[data-rz-theme="light"] [class*="bg-[#1f2533]"],
 .mc-root.rz-manager[data-rz-theme="light"] [class*="bg-[#1E1E1E]"],
 .mc-root.rz-manager[data-rz-theme="light"] [class*="bg-[#121212]"],
 .mc-root.rz-manager[data-rz-theme="light"] [class*="bg-[#252525]"],
-.mc-root.rz-manager[data-rz-theme="light"] [class*="bg-[#18181B]"] {
+.mc-root.rz-manager[data-rz-theme="light"] [class*="bg-[#18181B]"],
+.mc-root.rz-manager[data-rz-theme="light"] .bg-slate-800,
+.mc-root.rz-manager[data-rz-theme="light"] .bg-slate-900,
+.mc-root.rz-manager[data-rz-theme="light"] .bg-slate-950 {
   background-color: var(--rz-surface) !important;
   color: var(--rz-ink) !important;
+  border-color: var(--rz-border) !important;
+}
+
+.mc-root.rz-manager[data-rz-theme="light"] .bg-gradient-to-r,
+.mc-root.rz-manager[data-rz-theme="light"] .bg-gradient-to-br,
+.mc-root.rz-manager[data-rz-theme="light"] .bg-gradient-to-b {
+  background-image: none !important;
+  background-color: var(--rz-surface) !important;
+  color: var(--rz-ink) !important;
+}
+
+.mc-root.rz-manager[data-rz-theme="light"] .text-slate-100,
+.mc-root.rz-manager[data-rz-theme="light"] .text-slate-200,
+.mc-root.rz-manager[data-rz-theme="light"] .text-slate-300,
+.mc-root.rz-manager[data-rz-theme="light"] .text-gray-100,
+.mc-root.rz-manager[data-rz-theme="light"] .text-gray-200,
+.mc-root.rz-manager[data-rz-theme="light"] .text-zinc-100 {
+  color: var(--rz-ink) !important;
+}
+
+.mc-root.rz-manager[data-rz-theme="light"] .text-slate-400,
+.mc-root.rz-manager[data-rz-theme="light"] .text-slate-500,
+.mc-root.rz-manager[data-rz-theme="light"] .text-gray-400 {
+  color: var(--rz-ink-muted) !important;
+}
+
+.mc-root.rz-manager[data-rz-theme="light"] .text-emerald-300,
+.mc-root.rz-manager[data-rz-theme="light"] .text-emerald-400 {
+  color: var(--rz-ok-fg) !important;
+}
+
+.mc-root.rz-manager[data-rz-theme="light"] .text-rose-300,
+.mc-root.rz-manager[data-rz-theme="light"] .text-rose-400 {
+  color: var(--rz-coral-fg) !important;
 }
 
 .mc-root.rz-manager[data-rz-theme="light"] [class*="text-[#F6F5F2]"],
