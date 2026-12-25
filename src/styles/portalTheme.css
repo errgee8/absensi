@@ -953,3 +953,45 @@ body.sp-nordic-active .fixed.inset-0 :is(input, select, textarea) {
   color: var(--sp-m-ink) !important;
   border-color: var(--sp-m-border) !important;
 }
+
+/* Onboarding Walkthrough Tour (Nordic Blue scoped to testt) */
+body.sp-nordic-active .sp-tour-card {
+  background-color: var(--sp-m-surface) !important;
+  border: 1px solid var(--sp-m-badge-border) !important;
+  color: var(--sp-m-ink) !important;
+  font-family: var(--sp-font-sans) !important;
+}
+
+body.sp-nordic-active .sp-tour-card :is(h3, h4) {
+  color: var(--sp-m-ink) !important;
+}
+
+body.sp-nordic-active .sp-tour-card p {
+  color: var(--sp-m-ink-soft) !important;
+}
+
+body.sp-nordic-active .sp-tour-card span[style*="#30291A"],
+body.sp-nordic-active .sp-tour-card span[style*="#2C2922"] {
+  background-color: var(--sp-m-soft) !important;
+  color: var(--sp-m-accent) !important;
+}
+
+body.sp-nordic-active .sp-tour-card svg[style*="#D4AF37"] {
+  color: var(--sp-m-accent) !important;
+}
+
+body.sp-nordic-active .sp-tour-card button[style*="#D4AF37"] {
+  background: var(--sp-m-cta) !important;
+  color: #ffffff !important;
+}
+
+body.sp-nordic-active .sp-tour-card button[style*="#292929"] {
+  background-color: var(--sp-m-muted) !important;
+  color: var(--sp-m-ink-soft) !important;
+  border: 1px solid var(--sp-m-border) !important;
+}
+
+body.sp-nordic-active .sp-tour-ring {
+  border-color: #7fa7d6 !important;
+  box-shadow: 0 0 0 4px rgba(127, 167, 214, 0.24), 0 0 24px rgba(127, 167, 214, 0.35) !important;
+}

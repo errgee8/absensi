@@ -20,12 +20,14 @@ import {
   Home,
   User,
   Pencil,
-  X
+  X,
+  Compass
 } from 'lucide-react';
 import { getMyRoster, getBreakAuthCode, isLuckyCatServer, getStaffBiodata, saveStaffBiodata } from '../../utils/api';
 import { getOperationalDateYMD } from '../../utils/time';
 import LiveWitaClock from '../Common/LiveWitaClock';
 import { showToast } from '../Common/Toast';
+import StaffOnboardingTour from './StaffOnboardingTour';
 import '../../styles/portalTheme.css';
 
 function getStoredStaffTheme() {
@@ -49,20 +51,33 @@ function formatBreakElapsed(sec) {
 }
 
 function BreakCodeCard({ staffId }) {
-  const [codeObj, setCodeObj] = useState(null);
-  const [loading, setLoading] = useState(false);
+  const [info, setInfo] = useState(null);
 
-  const loadCode = async () => {
-    setLoading(true);
-    try {
-      const res = await getBreakAuthCode({ staffId });
-      setCodeObj(res);
-    } catch {
-      setCodeObj(null);
-    } finally {
-      setLoading(false);
-    }
+  const loadCode = () => {
+    if (!staffId) return;
+    if (typeof document !== 'undefined' && document.hidden) return;
+    getBreakAuthCode({ staffId })
+      .then((res) => {
+        setInfo(res?.authorized ? res : null);
+      })
+      .catch(() => {});
   };
+
+  useEffect(() => {
+    if (!staffId) return;
+    loadCode();
+    const timer = setInterval(loadCode, 20000);
+    const onVis = () => {
+      if (!document.hidden) loadCode();
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVis);
+    };
+  }, [staffId]);
+
+  if (!info?.authorized || !info?.code) return null;
 
   return (
     <button
@@ -70,6 +85,7 @@ function BreakCodeCard({ staffId }) {
       onClick={loadCode}
       className="w-full p-4 rounded-[20px] flex items-center justify-between gap-3 text-left cursor-pointer transition hover:opacity-95 active:scale-[0.99]"
       style={{ background: 'var(--sp-surface)', border: '1px solid var(--sp-border)' }}
+      title="Ketuk untuk cek kode terbaru"
     >
       <div className="flex items-center gap-3 min-w-0">
         <div
@@ -79,15 +95,20 @@ function BreakCodeCard({ staffId }) {
           <KeyRound className="w-4 h-4" />
         </div>
         <div className="min-w-0">
-          <div className="text-[13.5px] font-semibold" style={{ color: 'var(--sp-ink)' }}>
+          <div className="text-[12.5px] font-bold" style={{ color: 'var(--sp-ink)' }}>
             Kode Break (1x Pakai)
           </div>
-          <div className="text-[11.5px] font-mono" style={{ color: 'var(--sp-muted)' }}>
-            {loading ? 'Membuat kode…' : codeObj?.code ? `Kode aktif: ${codeObj.code}` : 'Ketuk untuk buat kode izin break'}
+          <div className="text-[11px] leading-snug" style={{ color: 'var(--sp-muted)' }}>
+            Hangus setelah dipakai · ketuk untuk refresh
           </div>
         </div>
       </div>
-      <ChevronRight className="w-4 h-4 shrink-0" style={{ color: 'var(--sp-muted)' }} />
+      <div
+        className="px-3 py-1.5 rounded-[12px] font-mono text-[19px] font-black tracking-[0.2em] shrink-0"
+        style={{ background: 'var(--sp-soft)', border: '1px solid var(--sp-badge-border, var(--sp-border))', color: 'var(--sp-accent)' }}
+      >
+        {info.code}
+      </div>
     </button>
   );
 }
@@ -123,6 +144,7 @@ export default function KioskPortalNordic({
 }) {
   const [theme, setTheme] = useState(getStoredStaffTheme);
   const [activeTab, setActiveTab] = useState('HOME');
+  const [showTour, setShowTour] = useState(false);
   const [todayRosterEntry, setTodayRosterEntry] = useState(null);
   const [now, setNow] = useState(() => new Date());
 
@@ -281,8 +303,30 @@ export default function KioskPortalNordic({
 
   const shiftAllowsBreak = isLuckyCat || staff?.allows_break === 1 || activeShift?.allows_break === 1;
   const canStartBreak = isOnDuty && !hasTakenBreak && shiftAllowsBreak;
-  const roleLower = String(staff?.role || staff?.division || '').toLowerCase();
-  const showBreakCodeGen = Boolean(staff?.is_captain || roleLower.includes('captain') || roleLower.includes('manager') || roleLower.includes('hod'));
+
+  const countdowns = useMemo(() => {
+    const build = (targetDay) => {
+      try {
+        const ymd = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Makassar' }).format(now);
+        const [y, m, d] = ymd.split('-').map(Number);
+        const today = new Date(y, m - 1, d);
+        let target = new Date(y, m - 1, targetDay);
+        let prev = new Date(y, m - 2, targetDay);
+        if (d > targetDay) {
+          prev = target;
+          target = new Date(y, m, targetDay);
+        }
+        const daysLeft = Math.max(0, Math.round((target - today) / 86400000));
+        const totalSpan = Math.max(1, Math.round((target - prev) / 86400000));
+        const pct = daysLeft === 0 ? 100 : Math.min(98, Math.max(6, Math.round(((totalSpan - daysLeft) / totalSpan) * 100)));
+        const dateLabel = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short' }).format(target);
+        return { daysLeft, pct, dateLabel };
+      } catch {
+        return { daysLeft: 0, pct: 0, dateLabel: '' };
+      }
+    };
+    return { gajian: build(5), sc: build(20) };
+  }, [now]);
 
   const totalAlerts = pendingPointsCount + pendingPeerSwaps.length + unreadAnnouncementsCount + leaveUpdateCount;
   const handleNoticeClick = () => {
@@ -439,6 +483,7 @@ export default function KioskPortalNordic({
             )}
 
             <section
+              data-tour="shift-details"
               className="rounded-[26px] p-5 flex flex-col gap-3.5"
               style={{
                 background: 'linear-gradient(145deg, #274166 0%, #162336 100%)',
@@ -492,7 +537,7 @@ export default function KioskPortalNordic({
                 </div>
               )}
 
-              <div className="grid grid-cols-2 gap-2.5 pt-0.5">
+              <div data-tour="absen" className="grid grid-cols-2 gap-2.5 pt-0.5">
                 {isOnBreak ? (
                   <button
                     type="button"
@@ -554,6 +599,18 @@ export default function KioskPortalNordic({
                 )}
               </div>
 
+              {onOpenFloorPlan && (
+                <button
+                  type="button"
+                  onClick={onOpenFloorPlan}
+                  className="w-full py-2.5 px-3.5 rounded-[13px] flex items-center justify-center gap-2 text-[12.5px] font-semibold cursor-pointer active:scale-[0.98] transition"
+                  style={{ background: 'rgba(255,255,255,0.10)', color: '#ffffff', border: '1px solid rgba(255,255,255,0.18)' }}
+                >
+                  <MapIcon className="w-3.5 h-3.5" />
+                  <span>Denah Saya{stationLabel !== '-' ? ` · ${stationLabel}` : ''}</span>
+                </button>
+              )}
+
               <button
                 type="button"
                 onClick={() => onOpenShiftDetails?.()}
@@ -565,8 +622,42 @@ export default function KioskPortalNordic({
               </button>
             </section>
 
+            <div className="grid grid-cols-2 gap-2.5">
+              {[
+                { key: 'gajian', label: 'Menghitung hari sampai gajian', data: countdowns.gajian },
+                { key: 'sc', label: 'Menghitung hari sampai SC', data: countdowns.sc }
+              ].map((item) => (
+                <div
+                  key={item.key}
+                  className="rounded-[20px] p-3.5 flex flex-col justify-between gap-2.5"
+                  style={{ background: 'var(--sp-surface)', border: '1px solid var(--sp-border)' }}
+                >
+                  <div className="space-y-0.5">
+                    <div className="text-[11px] font-semibold leading-snug" style={{ color: 'var(--sp-accent)' }}>
+                      {item.label}
+                    </div>
+                    <div className="text-[10.5px] font-mono" style={{ color: 'var(--sp-muted)' }}>
+                      {item.data.dateLabel}
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <div className="text-[19px] font-bold tabular-nums leading-tight" style={{ color: 'var(--sp-ink)' }}>
+                      {item.data.daysLeft === 0 ? 'Hari ini!' : `${item.data.daysLeft} hari lagi`}
+                    </div>
+                    <div className="w-full h-1.5 rounded-full overflow-hidden" style={{ background: 'var(--sp-soft)' }}>
+                      <div
+                        className="h-full rounded-full transition-all"
+                        style={{ width: `${item.data.pct}%`, background: 'linear-gradient(90deg, #4f739e 0%, #7fa7d6 100%)' }}
+                      />
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
             <button
               type="button"
+              data-tour="points"
               onClick={() => (pendingPointsCount > 0 && onOpenPendingPoints ? onOpenPendingPoints() : onOpenPointHistory?.())}
               className="w-full flex items-center justify-between px-4 py-3.5 rounded-[20px] text-left cursor-pointer transition hover:opacity-95"
               style={{ background: 'var(--sp-surface)', border: '1px solid var(--sp-border)' }}
@@ -595,6 +686,7 @@ export default function KioskPortalNordic({
             <div className="grid grid-cols-2 gap-2.5">
               <button
                 type="button"
+                data-tour="roster"
                 onClick={() => onOpenRosterModal?.(pendingPeerSwaps.length > 0 ? 'SWAP_INCOMING' : (staff?.is_captain ? 'CAPTAIN' : 'MY'))}
                 className="p-4 rounded-[20px] text-left flex flex-col gap-2 cursor-pointer transition hover:-translate-y-[1px] active:scale-[0.98]"
                 style={{ background: 'var(--sp-surface)', border: '1px solid var(--sp-border)' }}
@@ -616,6 +708,7 @@ export default function KioskPortalNordic({
               {showFloorPlanTile && (
                 <button
                   type="button"
+                  data-tour="floor-plan"
                   onClick={onOpenFloorPlan}
                   className="p-4 rounded-[20px] text-left flex flex-col gap-2 cursor-pointer transition hover:-translate-y-[1px] active:scale-[0.98]"
                   style={{ background: 'var(--sp-surface)', border: '1px solid var(--sp-border)' }}
@@ -630,6 +723,7 @@ export default function KioskPortalNordic({
 
               <button
                 type="button"
+                data-tour="toilet-qr"
                 onClick={onSelectToilet}
                 className="p-4 rounded-[20px] text-left flex flex-col gap-2 cursor-pointer transition hover:-translate-y-[1px] active:scale-[0.98]"
                 style={{ background: 'var(--sp-surface)', border: '1px solid var(--sp-border)' }}
@@ -643,6 +737,7 @@ export default function KioskPortalNordic({
 
               <button
                 type="button"
+                data-tour="leave"
                 onClick={onOpenStaffLeaveModal}
                 className="p-4 rounded-[20px] text-left flex flex-col gap-2 cursor-pointer transition hover:-translate-y-[1px] active:scale-[0.98]"
                 style={{ background: 'var(--sp-surface)', border: '1px solid var(--sp-border)' }}
@@ -683,6 +778,7 @@ export default function KioskPortalNordic({
 
               <button
                 type="button"
+                data-tour="lapor-integritas"
                 onClick={onOpenStaffReportModal}
                 className="p-4 rounded-[20px] text-left flex flex-col gap-2 cursor-pointer transition hover:-translate-y-[1px] active:scale-[0.98]"
                 style={{ background: 'var(--sp-surface)', border: '1px solid var(--sp-border)' }}
@@ -695,7 +791,7 @@ export default function KioskPortalNordic({
               </button>
             </div>
 
-            {showBreakCodeGen && <BreakCodeCard staffId={staff?.id} />}
+            <BreakCodeCard staffId={staff?.id} />
           </div>
         )}
 
@@ -715,6 +811,7 @@ export default function KioskPortalNordic({
                 <button
                   key={row.label}
                   type="button"
+                  data-tour={row.label.startsWith('Lembur') ? 'overtime' : undefined}
                   onClick={row.onClick}
                   className="w-full px-4 py-3.5 flex items-center gap-3 text-left cursor-pointer transition hover:opacity-90"
                   style={idx > 0 ? { borderTop: '1px solid var(--sp-border)' } : undefined}
@@ -776,7 +873,7 @@ export default function KioskPortalNordic({
               Data Diri &amp; Biodata
             </div>
 
-            <div className="rounded-[22px] p-4 space-y-2.5" style={{ background: 'var(--sp-surface)', border: '1px solid var(--sp-border)' }}>
+            <div data-tour="biodata" className="rounded-[22px] p-4 space-y-2.5" style={{ background: 'var(--sp-surface)', border: '1px solid var(--sp-border)' }}>
               {biodataLoading ? (
                 <div className="text-xs py-3 text-center" style={{ color: 'var(--sp-muted)' }}>Memuat data diri…</div>
               ) : (
@@ -799,13 +896,15 @@ export default function KioskPortalNordic({
 
             <div className="rounded-[22px] overflow-hidden" style={{ background: 'var(--sp-surface)', border: '1px solid var(--sp-border)' }}>
               {[
-                ...(onOpenSopModal ? [{ label: 'SOP & Aturan Divisi', sub: 'Panduan kerja terbaru', Icon: BookOpen, onClick: onOpenSopModal }] : []),
+                ...(onOpenSopModal ? [{ label: 'SOP & Aturan Divisi', sub: 'Panduan kerja terbaru', Icon: BookOpen, onClick: onOpenSopModal, tour: 'sop' }] : []),
+                { label: 'Panduan & Walkthrough', sub: 'Tur fitur aplikasi', Icon: Compass, onClick: () => { setActiveTab('HOME'); setTimeout(() => setShowTour(true), 120); } },
                 { label: 'Riwayat Kehadiran', sub: 'Absen, telat & alpa', Icon: Clock, onClick: () => onOpenAttendanceHistory?.('LATE') },
                 { label: 'Riwayat Poin', sub: 'Bonus & sanggahan poin', Icon: Award, onClick: onOpenPointHistory }
               ].map((row, idx) => (
                 <button
                   key={row.label}
                   type="button"
+                  data-tour={row.tour}
                   onClick={row.onClick}
                   className="w-full px-4 py-3.5 flex items-center gap-3 text-left cursor-pointer transition hover:opacity-90"
                   style={idx > 0 ? { borderTop: '1px solid var(--sp-border)' } : undefined}
@@ -942,6 +1041,13 @@ export default function KioskPortalNordic({
           })}
         </div>
       </nav>
+      <StaffOnboardingTour
+        staff={staff}
+        isOpen={showTour}
+        isLuckyCatServer={showFloorPlanTile}
+        onSwitchTab={(t) => setActiveTab(t)}
+        onFinish={() => setShowTour(false)}
+      />
     </div>
   );
 }
