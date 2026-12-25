@@ -2130,8 +2130,7 @@ router.post('/staff', requireManager, async (req, res) => {
     broadcastEvent('STAFF_UPDATE', { action: 'CREATED', staffId: assignedId });
 
     staffPinCache.clear();
-    cloudDb.syncStaffToToiletDb(db).catch(() => {});
-    res.json({
+      res.json({
       success: true,
       message: 'Staff member provisioned successfully',
       id: assignedId,
@@ -2176,7 +2175,6 @@ router.put('/staff/:id/pin', requireManager, async (req, res) => {
     target: String(id),
     detail: 'Reset / mengubah PIN login staf.'
   }).catch(() => {});
-  cloudDb.syncStaffToToiletDb(db).catch(() => {});
   res.json({ success: true, message: 'PIN updated successfully.' });
 });
 
@@ -2209,7 +2207,6 @@ router.put('/staff/:id/status', requireManager, async (req, res) => {
     target: String(id),
     detail: `Mengubah status akun staf menjadi ${statusVal ? 'Aktif' : 'Nonaktif/Suspended'}.`
   }).catch(() => {});
-  cloudDb.syncStaffToToiletDb(db).catch(() => {});
   res.json({ success: true, message: `Staff status changed to ${statusVal ? 'Active' : 'Suspended'}.` });
 });
 
@@ -2239,7 +2236,6 @@ router.delete('/staff/:id', requireManager, async (req, res) => {
     target: String(id),
     detail: 'Menghapus data akun staf.'
   }).catch(() => {});
-  cloudDb.syncStaffToToiletDb(db).catch(() => {});
   res.json({ success: true, message: 'Karyawan berhasil dihapus dari sistem.' });
 });
 
@@ -13804,6 +13800,45 @@ router.post('/payroll/my-payslips', async (req, res) => {
     return res.json({ success: true, payslips: mine });
   } catch (err) {
     return res.status(500).json({ error: 'Gagal memuat slip gaji pribadi: ' + err.message });
+  }
+});
+
+router.get('/admin/system-health', requireManager, async (req, res) => {
+  try {
+    const supaUrl = process.env.SUPABASE_URL || '';
+    const refMatch = supaUrl.match(/https?:\/\/([a-z0-9-]+)\.supabase\.co/i);
+    const supabaseRef = refMatch ? refMatch[1] : null;
+    const cloudinaryActive = Boolean(isCloudinaryConfigured());
+
+    let topSettings = [];
+    let totalSettingsKB = 0;
+    let settingsCount = 0;
+    if (isSupabaseConfigured && supabase) {
+      const { data } = await supabase.from('app_settings').select('key, value');
+      if (Array.isArray(data)) {
+        settingsCount = data.length;
+        const sizes = data.map((row) => {
+          const bytes = Buffer.byteLength(JSON.stringify(row.value ?? ''), 'utf8');
+          totalSettingsKB += bytes / 1024;
+          return { key: row.key, kb: Number((bytes / 1024).toFixed(1)) };
+        });
+        sizes.sort((a, b) => b.kb - a.kb);
+        topSettings = sizes.slice(0, 5);
+      }
+    }
+
+    return res.json({
+      success: true,
+      supabaseConfigured: isSupabaseConfigured,
+      supabaseRef,
+      cloudinaryActive,
+      settingsCount,
+      totalSettingsKB: Number(totalSettingsKB.toFixed(1)),
+      topSettings,
+      checkedAt: new Date().toISOString()
+    });
+  } catch (err) {
+    return res.status(500).json({ error: 'Gagal mengecek kesehatan sistem: ' + err.message });
   }
 });
 

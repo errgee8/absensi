@@ -1203,34 +1203,14 @@ export const cloudDb = {
     // 2. Wipe Toilet Inspections if scope is 'toilet' or 'all' or 'master_reset'
     if (scope === 'toilet' || scope === 'all' || scope === 'master_reset') {
       try {
-        const TOILET_SUPABASE_URL = 'https://nrrhkylpgitezjocgune.supabase.co';
-        const TOILET_SUPABASE_ANON_KEY = 'sb_publishable_GRzOFx-NzqaaBPCl3Oqr2A_1f8xpUNj';
-        const toiletClient = createClient(TOILET_SUPABASE_URL, TOILET_SUPABASE_ANON_KEY, {
-          auth: { persistSession: false }
-        });
-
-        let toiletQuery = toiletClient.from('inspections').delete();
+        const existing = await this.getSetting('toilet_inspections_v2');
+        const arr = Array.isArray(existing) ? existing : [];
+        let next = [];
         if (targetMonth && /^\d{4}-\d{2}$/.test(targetMonth)) {
-          toiletQuery = toiletQuery.gte('created_at', `${targetMonth}-01T00:00:00Z`).lte('created_at', `${targetMonth}-31T23:59:59Z`);
-        } else {
-          toiletQuery = toiletQuery.not('id', 'is', null);
+          next = arr.filter((ins) => !String(ins?.created_at || '').startsWith(targetMonth));
         }
-        const { error: tErr } = await toiletQuery;
-        if (tErr) {
-          console.warn('Toilet inspection wipe note:', tErr.message);
-        } else {
-          toiletDeleted = 1;
-        }
-
-        // Reset last_inspected status on restroom_locations
-        try {
-          await toiletClient
-            .from('restroom_locations')
-            .update({ last_inspected_at: null, last_inspected_by: null, last_status: null })
-            .not('id', 'is', null);
-        } catch (locErr) {
-          console.warn('Toilet locations status reset note:', locErr.message);
-        }
+        await this.saveSetting('toilet_inspections_v2', next, 'Checklist Inspeksi Toilet (Synced API + Cloudinary)');
+        toiletDeleted = 1;
       } catch (err) {
         console.warn('Error wiping toilet inspections:', err.message);
       }
@@ -2210,8 +2190,6 @@ export const cloudDb = {
           s.id
         );
       }
-      // Keep toilet database in sync automatically
-      this.syncStaffToToiletDb(localDb).catch((e) => console.warn('Background toilet staff sync note:', e.message));
       return true;
     } catch (e) {
       console.warn('syncStaffToSqlite note:', e.message);
@@ -2314,64 +2292,9 @@ export const cloudDb = {
     }
   },
 
-  // 17. Sync Staff Roster to Toilet Inspection Database
-  async syncStaffToToiletDb(localDb = null) {
-    try {
-      const TOILET_SUPABASE_URL = 'https://nrrhkylpgitezjocgune.supabase.co';
-      const TOILET_SUPABASE_ANON_KEY = 'sb_publishable_GRzOFx-NzqaaBPCl3Oqr2A_1f8xpUNj';
-      const toiletClient = createClient(TOILET_SUPABASE_URL, TOILET_SUPABASE_ANON_KEY, {
-        auth: { persistSession: false }
-      });
-
-      let mainStaff = [];
-      if (supabase) {
-        const { data, error: mainErr } = await supabase
-          .from('staff')
-          .select('*')
-          .order('name', { ascending: true });
-        if (!mainErr && data && data.length > 0) {
-          mainStaff = data;
-        }
-      }
-
-      if (mainStaff.length === 0 && localDb) {
-        try {
-          mainStaff = localDb.prepare('SELECT * FROM staff ORDER BY name ASC').all();
-        } catch {}
-      }
-
-      if (mainStaff.length === 0) return false;
-
-      const { data: toiletStaff } = await toiletClient
-        .from('staff_members')
-        .select('*');
-
-      const existingByName = new Map();
-      for (const ts of (toiletStaff || [])) {
-        existingByName.set(ts.name.trim().toLowerCase(), ts);
-      }
-
-      const upserts = [];
-      for (const ms of mainStaff) {
-        const key = ms.name.trim().toLowerCase();
-        const existing = existingByName.get(key);
-        const id = existing ? existing.id : `staff-${ms.legacy_code || ms.id}`;
-        const roleStr = `${ms.venue || ''} - ${ms.role || ms.division || 'Server'}`.trim();
-        upserts.push({
-          id,
-          name: ms.name.trim(),
-          pin: ms.pin || '',
-          role: roleStr,
-          is_active: ms.is_active !== false && ms.is_active !== 0
-        });
-      }
-
-      await toiletClient.from('staff_members').upsert(upserts, { onConflict: 'id' });
-      return true;
-    } catch (err) {
-      console.warn('Auto toilet staff sync error:', err.message);
-      return false;
-    }
+  // 17. Deprecated no-op (toilet data now resides in primary Supabase app_settings.toilet_inspections_v2)
+  async syncStaffToToiletDb() {
+    return true;
   },
 
   // 18. Manual Working Day Adjustments (Manager Override)

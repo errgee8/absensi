@@ -82,9 +82,4 @@ app.listen(PORT, '0.0.0.0', () => {
   console.log(`JP Check-in Server running on http://localhost:${PORT}`);
   console.log(`API endpoints active at http://localhost:${PORT}/api/`);
   console.log(`===============================================`);
-
-  // Sync staff roster to toilet inspection database in background
-  cloudDb.syncStaffToToiletDb().catch((err) => {
-    console.warn('Initial toilet staff sync note:', err.message);
-  });
 });

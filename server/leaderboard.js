@@ -1,12 +1,6 @@
 import { supabase, resolveAttendancePhotoUrls } from './supabase.js';
 import { isPointPlus } from './metricsHelper.js';
-import { createClient } from '@supabase/supabase-js';
-
-const TOILET_SUPABASE_URL = 'https://nrrhkylpgitezjocgune.supabase.co';
-const TOILET_SUPABASE_ANON_KEY = 'sb_publishable_GRzOFx-NzqaaBPCl3Oqr2A_1f8xpUNj';
-const toiletClient = createClient(TOILET_SUPABASE_URL, TOILET_SUPABASE_ANON_KEY, {
-  auth: { persistSession: false }
-});
+import { getSetting } from './db.js';
 
 const MONTH_NAMES_ID = [
   'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
@@ -387,18 +381,33 @@ export async function computeLeaderboard(targetMonthStr) {
     item.rank = idx + 1;
   });
 
-  // 2. Toilet Inspection Data (Fair 2-hour interval check)
-  const { data: inspections, error: toiletErr } = await toiletClient
-    .from('inspections')
-    .select('id, staff_name, created_at, overall_status, photo_url, location_id')
-    .gte('created_at', `${startDate}T00:00:00Z`)
-    .lte('created_at', `${endDate}T23:59:59Z`)
-    .order('created_at', { ascending: true })
-    .limit(1000);
-
-  if (toiletErr) {
-    console.warn('Toilet leaderboard query error, continuing with empty:', toiletErr.message);
+  // 2. Toilet Inspection Data (Fair 2-hour interval check, sourced from app_settings.toilet_inspections_v2)
+  let rawInspections = [];
+  try {
+    const { data: toiletSetting, error: toiletErr } = await supabase
+      .from('app_settings')
+      .select('value')
+      .eq('key', 'toilet_inspections_v2')
+      .maybeSingle();
+    if (toiletErr) {
+      console.warn('Toilet leaderboard query error, continuing with empty:', toiletErr.message);
+    } else if (Array.isArray(toiletSetting?.value)) {
+      rawInspections = toiletSetting.value;
+    }
+  } catch (err) {
+    console.warn('Toilet leaderboard fallback error:', err.message);
   }
+  if (rawInspections.length === 0) {
+    try {
+      const local = getSetting('toilet_inspections_v2');
+      if (Array.isArray(local)) rawInspections = local;
+    } catch {}
+  }
+  const rangeStartIso = `${startDate}T00:00:00Z`;
+  const rangeEndIso = `${endDate}T23:59:59Z`;
+  const inspections = rawInspections
+    .filter((ins) => ins && ins.created_at && ins.created_at >= rangeStartIso && ins.created_at <= rangeEndIso)
+    .sort((a, b) => String(a.created_at || '').localeCompare(String(b.created_at || '')));
 
   const toiletStats = {};
   const lastInspectedByLoc = {}; // location_id -> Date of last inspection

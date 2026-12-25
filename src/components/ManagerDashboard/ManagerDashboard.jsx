@@ -19,7 +19,7 @@ const PointManagementTab = lazyWithRetry(() => import('./PointManagementTab'));
 const StaffReportsTab = lazyWithRetry(() => import('./StaffReportsTab'));
 const QuizLeaderboardTab = lazyWithRetry(() => import('./QuizLeaderboardTab'));
 const OvertimeManagementTab = lazyWithRetry(() => import('./OvertimeManagementTab'));
-import StaffPublicProfileModal from '../StaffView/StaffPublicProfileModal';
+const StaffPublicProfileModal = lazyWithRetry(() => import('../StaffView/StaffPublicProfileModal'));
 import { EditShiftModal, ManualShiftModal } from './ShiftEditModals';
 const LatenessReviewTab = lazyWithRetry(() => import('./LatenessReviewTab'));
 const StaffAuditTab = lazyWithRetry(() => import('./StaffAuditTab'));
@@ -500,13 +500,17 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
         const h = Number(m.hour === '24' ? 0 : m.hour);
         return { ymd: `${m.year}-${m.month}-${m.day}`, mins: h * 60 + Number(m.minute) };
       })();
+      let cachedMasterForMangkir = null;
+      try { cachedMasterForMangkir = JSON.parse(localStorage.getItem('master_settings_cache') || 'null'); } catch {}
+      const mangkirGraceMinsRaw = Number(cachedMasterForMangkir?.mangkir_grace_minutes ?? venueSettings?.mangkir_grace_minutes ?? 30);
+      const mangkirGraceMins = Number.isFinite(mangkirGraceMinsRaw) && mangkirGraceMinsRaw >= 0 ? mangkirGraceMinsRaw : 30;
       const isAlpaPastGrace = (dateYmd, startTimeStr) => {
         if (!dateYmd) return false;
         if (dateYmd < nowWitaParts.ymd) return true;
         if (dateYmd > nowWitaParts.ymd) return false;
         if (!startTimeStr || !/^\d{1,2}:\d{2}/.test(String(startTimeStr))) return false;
         const [hh, mm] = String(startTimeStr).split(':').map(Number);
-        return nowWitaParts.mins >= (hh * 60 + mm + 30);
+        return nowWitaParts.mins >= (hh * 60 + mm + mangkirGraceMins);
       };
       const rawLeave = Array.isArray(leaveData) ? leaveData : [];
       const cleanLeave = rawLeave.filter((lr) => {
@@ -2411,12 +2415,16 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
           </div>
         )}
         {/* Staff Public Profile Modal (Manager Visit View) */}
-        <StaffPublicProfileModal
-          isOpen={Boolean(visitedStaffId)}
-          staffId={visitedStaffId}
-          isManager={true}
-          onClose={() => setVisitedStaffId(null)}
-        />
+        {visitedStaffId && (
+          <Suspense fallback={null}>
+            <StaffPublicProfileModal
+              isOpen={Boolean(visitedStaffId)}
+              staffId={visitedStaffId}
+              isManager={true}
+              onClose={() => setVisitedStaffId(null)}
+            />
+          </Suspense>
+        )}
 
         {/* Grant Overtime ("Memberi Lembur") Modal */}
         {giveOvertimeShift && (

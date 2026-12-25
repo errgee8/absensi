@@ -28,7 +28,10 @@ const ACTION_BADGES = {
   STAFF_STATUS_TOGGLE: { label: 'Status Akun', cls: 'bg-slate-100 text-slate-800 border-slate-300' },
   STAFF_DELETE: { label: 'Hapus Staf', cls: 'bg-rose-100 text-rose-900 border-rose-300' },
   BACKUP_RESTORE: { label: 'Restore Backup', cls: 'bg-rose-100 text-rose-900 border-rose-300' },
-  PHOTO_PURGE: { label: 'Purge Foto', cls: 'bg-rose-100 text-rose-900 border-rose-300' }
+  PHOTO_PURGE: { label: 'Purge Foto', cls: 'bg-rose-100 text-rose-900 border-rose-300' },
+  PAYROLL_UPDATE: { label: 'Update Gaji', cls: 'bg-amber-100 text-amber-900 border-amber-300' },
+  PAYROLL_PUBLISH: { label: 'Publish Slip Gaji', cls: 'bg-emerald-100 text-emerald-900 border-emerald-300' },
+  PAYROLL_PUBLISH_ALL: { label: 'Publish Massal Gaji', cls: 'bg-emerald-100 text-emerald-900 border-emerald-300' }
 };
 
 export default function ManagerAuditLogsTab({ isActive = true }) {
@@ -36,6 +39,7 @@ export default function ManagerAuditLogsTab({ isActive = true }) {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [actionFilter, setActionFilter] = useState('ALL');
+  const [dateFilter, setDateFilter] = useState('ALL');
 
   const loadLogs = useCallback(async () => {
     setLoading(true);
@@ -55,15 +59,34 @@ export default function ManagerAuditLogsTab({ isActive = true }) {
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
+    const todayYmd = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Makassar',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit'
+    }).format(new Date());
+    const sevenDaysAgoMs = Date.now() - 7 * 24 * 60 * 60 * 1000;
+
     return logs.filter((l) => {
       if (actionFilter !== 'ALL' && l.action !== actionFilter) return false;
+      if (dateFilter === 'TODAY' && l.at) {
+        const logYmd = new Intl.DateTimeFormat('en-CA', {
+          timeZone: 'Asia/Makassar',
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit'
+        }).format(new Date(l.at));
+        if (logYmd !== todayYmd) return false;
+      } else if (dateFilter === '7D' && l.at) {
+        if (Date.parse(l.at) < sevenDaysAgoMs) return false;
+      }
       if (q) {
         const hay = `${l.actor} ${l.target} ${l.detail} ${l.action}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
-  }, [logs, search, actionFilter]);
+  }, [logs, search, actionFilter, dateFilter]);
 
   return (
     <div className="space-y-3.5 animate-fade-in">
@@ -130,7 +153,30 @@ export default function ManagerAuditLogsTab({ isActive = true }) {
             <option value="STAFF_DELETE">Hapus Staf</option>
             <option value="BACKUP_RESTORE">Restore Backup</option>
             <option value="PHOTO_PURGE">Purge Foto</option>
+            <option value="PAYROLL_UPDATE">Update Gaji</option>
+            <option value="PAYROLL_PUBLISH">Publish Slip Gaji</option>
+            <option value="PAYROLL_PUBLISH_ALL">Publish Massal Gaji</option>
           </select>
+          <div className="flex items-center gap-1">
+            {[
+              { key: 'ALL', label: 'Semua' },
+              { key: 'TODAY', label: 'Hari Ini' },
+              { key: '7D', label: '7 Hari' }
+            ].map((opt) => (
+              <button
+                key={opt.key}
+                type="button"
+                onClick={() => setDateFilter(opt.key)}
+                className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold border cursor-pointer transition ${
+                  dateFilter === opt.key
+                    ? 'bg-[#18181B] text-[#ebd17a] border-[#c9a23b]/60'
+                    : 'bg-[#FAF9F6] text-[#52524B] border-[#E7E5DE]'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 

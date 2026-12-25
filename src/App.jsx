@@ -3,8 +3,8 @@ import { lazyWithRetry } from './utils/lazyWithRetry';
 import Navigation from './components/Navigation';
 import StaffView from './components/StaffView/StaffView';
 import AdminPinModal from './components/ManagerDashboard/AdminPinModal';
-import StaffPublicProfileModal from './components/StaffView/StaffPublicProfileModal';
 import ToastContainer, { showToast } from './components/Common/Toast';
+const StaffPublicProfileModal = lazyWithRetry(() => import('./components/StaffView/StaffPublicProfileModal'));
 import ErrorBoundary from './components/Common/ErrorBoundary';
 import StaffPortalLoader from './components/Common/StaffPortalLoader';
 import { getNetworkStatus, getStaffList, getSettings, getServerTime, verifyAdminPin } from './utils/api';
@@ -285,13 +285,17 @@ export default function App() {
       )}
 
       {/* Staff Public Profile Modal (from Leaderboard / General Visit) */}
-      <StaffPublicProfileModal
-        isOpen={Boolean(visitedStaffId)}
-        staffId={visitedStaffId}
-        visitorStaff={null}
-        isManager={Boolean(adminAuth)}
-        onClose={() => setVisitedStaffId(null)}
-      />
+      {visitedStaffId && (
+        <Suspense fallback={null}>
+          <StaffPublicProfileModal
+            isOpen={Boolean(visitedStaffId)}
+            staffId={visitedStaffId}
+            visitorStaff={null}
+            isManager={Boolean(adminAuth)}
+            onClose={() => setVisitedStaffId(null)}
+          />
+        </Suspense>
+      )}
 
       {/* Global Toast Notification System */}
       <ToastContainer />
