@@ -21,7 +21,13 @@ export default function App() {
   const [isInstalled, setIsInstalled] = useState(false);
   const [isBooting, setIsBooting] = useState(true);
   const [bootProgress, setBootProgress] = useState(25);
-  const [showPortalIntro, setShowPortalIntro] = useState(true);
+  const [showPortalIntro, setShowPortalIntro] = useState(() => {
+    try {
+      return sessionStorage.getItem('sp_welcome_shown') !== '1';
+    } catch {
+      return true;
+    }
+  });
 
   // Admin PIN Protection State
   const [adminModalOpen, setAdminModalOpen] = useState(false);
@@ -202,7 +208,10 @@ export default function App() {
       {showPortalIntro && (
         <PortalWelcomeScreen
           isReady={!isBooting}
-          onComplete={() => setShowPortalIntro(false)}
+          onComplete={() => {
+            try { sessionStorage.setItem('sp_welcome_shown', '1'); } catch {}
+            setShowPortalIntro(false);
+          }}
         />
       )}
       {!isInstalled && currentView !== 'manager' && (

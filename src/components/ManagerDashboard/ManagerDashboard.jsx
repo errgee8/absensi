@@ -1818,8 +1818,8 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
               const lcExpTotal = todayRosterExpected.filter((e) => e.venue !== 'JP Karaoke').length;
               const jpDoneCount = completedTodayShifts.filter((s) => s.staff_venue === 'JP Karaoke').length;
               const lcDoneCount = completedTodayShifts.filter((s) => s.staff_venue !== 'JP Karaoke').length;
-              const jpExpActive = Math.max(jpOnDuty.length, jpExpTotal - jpDoneCount);
-              const lcExpActive = Math.max(lcOnDuty.length, lcExpTotal - lcDoneCount);
+              const jpRealTotal = jpOnDuty.length + jpDoneCount;
+              const lcRealTotal = lcOnDuty.length + lcDoneCount;
               const lcOnBreakCount = lcOnDuty.filter((s) => s.break_status === 'ON_BREAK').length;
               const expActiveNow = Math.max(0, todayRosterExpected.length - completedTodayShifts.length);
               const firstMangkir = mangkirAlerts[0];
@@ -1840,7 +1840,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                         onClick={() => setOnDutyExpanded((v) => !v)}
                         className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-[11px] font-semibold cursor-pointer transition hover:opacity-90 shrink-0"
                         style={{ background: 'rgba(255,255,255,0.18)', color: '#ffffff' }}
-                        title="Tampilkan / sembunyikan Rincian Divisi & Piket Aktif"
+                        title="Tampilkan / sembunyikan Rincian Expected vs Real"
                       >
                         <span>Rincian</span>
                         {onDutyExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
@@ -1853,12 +1853,12 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                           <Building2 className="w-5 h-5" />
                         </div>
                         <div className="min-w-0">
-                          <div className="rz-kpi-label">JP Karaoke · On Duty</div>
+                          <div className="rz-kpi-label">JP Karaoke</div>
                           <div className="rz-kpi-val">
-                            {jpOnDuty.length}<span style={{ opacity: 0.45, fontSize: '0.95rem' }}>/{jpExpActive} exp</span>
+                            {jpRealTotal}<span style={{ opacity: 0.45, fontSize: '1.05rem' }}>/{jpExpTotal}</span>
                           </div>
                           <div className="rz-kpi-note">
-                            {jpDoneCount > 0 ? `${jpDoneCount} selesai · ` : ''}Total {jpExpTotal} jadwal
+                            {jpOnDuty.length} aktif · {jpDoneCount} selesai
                           </div>
                         </div>
                       </div>
@@ -1870,12 +1870,12 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                           <Users className="w-5 h-5" />
                         </div>
                         <div className="min-w-0">
-                          <div className="rz-kpi-label">LuckyCat · On Duty</div>
+                          <div className="rz-kpi-label">LuckyCat</div>
                           <div className="rz-kpi-val">
-                            {lcOnDuty.length}<span style={{ opacity: 0.45, fontSize: '0.95rem' }}>/{lcExpActive} exp</span>
+                            {lcRealTotal}<span style={{ opacity: 0.45, fontSize: '1.05rem' }}>/{lcExpTotal}</span>
                           </div>
                           <div className="rz-kpi-note">
-                            {lcOnBreakCount > 0 ? `${lcOnBreakCount} break · ` : ''}{lcDoneCount > 0 ? `${lcDoneCount} selesai · ` : ''}Total {lcExpTotal} jadwal
+                            {lcOnDuty.length} aktif · {lcDoneCount} selesai{lcOnBreakCount > 0 ? ` · ${lcOnBreakCount} break` : ''}
                           </div>
                         </div>
                       </div>
@@ -2066,149 +2066,131 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                   })
                   .filter(Boolean);
 
-                const renderDivTiles = (realList, expList, compact = false) => {
-                  const realMap = Object.fromEntries(countByDivision(realList));
-                  const expMap = Object.fromEntries(countByDivision(expList || []));
-                  const allDivs = Array.from(new Set([...Object.keys(realMap), ...Object.keys(expMap)]));
-                  if (allDivs.length === 0) {
-                    return <span className="text-[11px]" style={{ color: 'var(--rz-ink-muted)' }}>Tidak ada jadwal aktif</span>;
-                  }
-                  if (compact) {
-                    return (
-                      <div className="flex flex-wrap gap-1.5">
-                        {allDivs.map((div) => {
-                          const real = realMap[div] || 0;
-                          const exp = expMap[div] || 0;
-                          const short = real < exp;
-                          return (
-                            <span
-                              key={div}
-                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-medium"
-                              style={{
-                                background: 'var(--rz-surface-muted)',
-                                border: short ? '1px solid rgba(235, 118, 99, 0.5)' : '1px solid var(--rz-border)',
-                                color: 'var(--rz-ink)'
-                              }}
-                            >
-                              <span style={{ color: 'var(--rz-ink-muted)' }}>{div}</span>
-                              <strong className="font-mono tabular-nums" style={{ color: short ? '#eb7663' : 'var(--rz-brand)' }}>
-                                {real}/{exp}
-                              </strong>
-                            </span>
-                          );
-                        })}
-                      </div>
-                    );
-                  }
+                const jpAllExp = todayRosterExpected.filter((e) => e.venue === 'JP Karaoke');
+                const lcAllExp = todayRosterExpected.filter((e) => e.venue !== 'JP Karaoke');
+                const jpAllReal = [...jpOnDuty, ...jpDone];
+                const lcAllReal = [...lcOnDuty, ...lcDone];
+
+                const renderExpectedVsRealCard = (title, expItems, realItems, activeCount, doneCount) => {
+                  const expMap = Object.fromEntries(countByDivision(expItems));
+                  const realMap = Object.fromEntries(countByDivision(realItems));
+                  const allDivs = Array.from(new Set([...Object.keys(expMap), ...Object.keys(realMap)]));
+                  const shortDivs = allDivs
+                    .map((div) => ({ div, diff: (realMap[div] || 0) - (expMap[div] || 0) }))
+                    .filter((x) => x.diff < 0);
+                  const isShort = realItems.length < expItems.length;
+
                   return (
-                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                      {allDivs.map((div) => {
-                        const real = realMap[div] || 0;
-                        const exp = expMap[div] || 0;
-                        const pct = exp > 0 ? Math.min(100, Math.round((real / exp) * 100)) : 100;
-                        const short = real < exp;
-                        return (
-                          <div
-                            key={div}
-                            className="p-3 rounded-[14px] flex flex-col gap-2"
-                            style={{
-                              background: 'var(--rz-surface-muted)',
-                              border: short ? '1px solid rgba(235, 118, 99, 0.45)' : '1px solid var(--rz-border)'
-                            }}
-                          >
-                            <div className="text-[11px] font-medium truncate" style={{ color: 'var(--rz-ink-muted)' }}>
-                              {div}
-                            </div>
-                            <div className="font-mono text-[16px] font-bold tabular-nums leading-none" style={{ color: short ? '#eb7663' : 'var(--rz-ink)' }}>
-                              {real}<span className="text-[12px] font-medium" style={{ color: 'var(--rz-ink-muted)' }}>/{exp}</span>
-                            </div>
-                            <div className="w-full h-1 rounded-full overflow-hidden" style={{ background: 'var(--rz-soft)' }}>
-                              <div
-                                className="h-full rounded-full"
-                                style={{ width: `${pct}%`, background: short ? '#eb7663' : 'var(--rz-brand)' }}
-                              />
-                            </div>
+                    <div
+                      className="rounded-[20px] p-4 flex flex-col gap-3"
+                      style={{ background: 'var(--rz-surface)', border: '1px solid var(--rz-border)' }}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <div className="text-[14px] font-bold" style={{ color: 'var(--rz-ink)' }}>{title}</div>
+                          <div className="text-[11px]" style={{ color: 'var(--rz-ink-muted)' }}>
+                            {activeCount} aktif · {doneCount} selesai · Total {expItems.length} jadwal
                           </div>
-                        );
-                      })}
+                        </div>
+                        <span
+                          className="font-mono text-[11.5px] font-bold px-2.5 py-1 rounded-full shrink-0 tabular-nums"
+                          style={isShort
+                            ? { border: '1px solid rgba(235, 118, 99, 0.55)', color: '#eb7663' }
+                            : { background: 'var(--rz-soft)', color: 'var(--rz-brand)' }}
+                        >
+                          {realItems.length}/{expItems.length} Hadir
+                        </span>
+                      </div>
+
+                      <div className="space-y-2">
+                        <div
+                          className="p-3 rounded-[14px] space-y-2"
+                          style={{ background: 'var(--rz-surface-muted)', border: '1px solid var(--rz-border)' }}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.06em]" style={{ color: 'var(--rz-ink-muted)' }}>
+                              Expected
+                            </span>
+                            <strong className="font-mono text-[12px] tabular-nums" style={{ color: 'var(--rz-ink)' }}>
+                              {expItems.length} orang
+                            </strong>
+                          </div>
+                          <div className="flex flex-wrap gap-1.5">
+                            {allDivs.length === 0 ? (
+                              <span className="text-[11px]" style={{ color: 'var(--rz-ink-muted)' }}>Tidak ada jadwal</span>
+                            ) : allDivs.filter((d) => (expMap[d] || 0) > 0).map((div) => (
+                              <span
+                                key={`exp-${div}`}
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px]"
+                                style={{ background: 'var(--rz-surface)', border: '1px solid var(--rz-border)', color: 'var(--rz-ink-muted)' }}
+                              >
+                                <span>{div}</span>
+                                <strong className="font-mono tabular-nums" style={{ color: 'var(--rz-ink)' }}>{expMap[div] || 0}</strong>
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div
+                          className="p-3 rounded-[14px] space-y-2"
+                          style={{ background: 'var(--rz-surface-muted)', border: '1px solid var(--rz-border)' }}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.06em]" style={{ color: 'var(--rz-brand)' }}>
+                              Real (Absen Masuk)
+                            </span>
+                            <strong className="font-mono text-[12px] tabular-nums" style={{ color: isShort ? '#eb7663' : 'var(--rz-brand)' }}>
+                              {realItems.length} orang
+                            </strong>
+                          </div>
+                          <div className="flex flex-wrap gap-1.5">
+                            {allDivs.length === 0 ? (
+                              <span className="text-[11px]" style={{ color: 'var(--rz-ink-muted)' }}>Belum ada absensi</span>
+                            ) : allDivs.map((div) => {
+                              const rCnt = realMap[div] || 0;
+                              const eCnt = expMap[div] || 0;
+                              const divShort = rCnt < eCnt;
+                              return (
+                                <span
+                                  key={`real-${div}`}
+                                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px]"
+                                  style={{
+                                    background: 'var(--rz-surface)',
+                                    border: divShort ? '1px solid rgba(235, 118, 99, 0.5)' : '1px solid var(--rz-border)',
+                                    color: 'var(--rz-ink-muted)'
+                                  }}
+                                >
+                                  <span>{div}</span>
+                                  <strong className="font-mono tabular-nums" style={{ color: divShort ? '#eb7663' : 'var(--rz-brand)' }}>
+                                    {rCnt}
+                                  </strong>
+                                </span>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        {shortDivs.length > 0 && (
+                          <div
+                            className="px-3 py-2 rounded-xl flex flex-wrap items-center gap-1.5 text-[11px]"
+                            style={{ border: '1px solid rgba(235, 118, 99, 0.45)', color: '#eb7663' }}
+                          >
+                            <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.05em]">Belum Absen:</span>
+                            {shortDivs.map((s) => (
+                              <strong key={s.div} className="font-mono">{s.div} {s.diff}</strong>
+                            ))}
+                          </div>
+                        )}
+                      </div>
                     </div>
                   );
                 };
 
-                const jpShort = jpOnDuty.length < jpExpected.length;
-                const lcShort = lcOnDuty.length < lcExpected.length;
-
                 return (
                   <div className="pt-3 space-y-3 animate-fade-in" style={{ borderTop: '1px solid var(--rz-border)' }}>
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5 items-stretch">
-                      <div
-                        className="rounded-[20px] p-4 flex flex-col gap-3"
-                        style={{ background: 'var(--rz-surface)', border: '1px solid var(--rz-border)' }}
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <div>
-                            <div className="text-[13.5px] font-bold" style={{ color: 'var(--rz-ink)' }}>JP Karaoke</div>
-                            <div className="text-[11px]" style={{ color: 'var(--rz-ink-muted)' }}>On Duty dibanding expected aktif</div>
-                          </div>
-                          <span
-                            className="font-mono text-[11px] font-bold px-2.5 py-1 rounded-full shrink-0 tabular-nums"
-                            style={jpShort
-                              ? { border: '1px solid rgba(235, 118, 99, 0.55)', color: '#eb7663' }
-                              : { background: 'var(--rz-soft)', color: 'var(--rz-brand)' }}
-                          >
-                            {jpOnDuty.length}/{jpExpected.length} Orang
-                          </span>
-                        </div>
-                        {renderDivTiles(jpOnDuty, jpExpected)}
-                      </div>
-
-                      <div
-                        className="rounded-[20px] p-4 flex flex-col gap-3"
-                        style={{ background: 'var(--rz-surface)', border: '1px solid var(--rz-border)' }}
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <div>
-                            <div className="text-[13.5px] font-bold" style={{ color: 'var(--rz-ink)' }}>LuckyCat Billiard</div>
-                            <div className="text-[11px]" style={{ color: 'var(--rz-ink-muted)' }}>Sebaran lantai &amp; divisi aktif</div>
-                          </div>
-                          <span
-                            className="font-mono text-[11px] font-bold px-2.5 py-1 rounded-full shrink-0 tabular-nums"
-                            style={lcShort
-                              ? { border: '1px solid rgba(235, 118, 99, 0.55)', color: '#eb7663' }
-                              : { background: 'var(--rz-soft)', color: 'var(--rz-brand)' }}
-                          >
-                            {lcOnDuty.length}/{lcExpected.length} Orang
-                          </span>
-                        </div>
-                        <div className="space-y-2.5">
-                          {[
-                            { label: 'Lantai 1', real: lcLt1, exp: lcLt1Exp },
-                            { label: 'Lantai 3', real: lcLt3, exp: lcLt3Exp },
-                            ...((lcOther.length > 0 || lcOtherExp.length > 0)
-                              ? [{ label: 'Bar / Kit / Umum', real: lcOther, exp: lcOtherExp }]
-                              : [])
-                          ].map((fl) => (
-                            <div
-                              key={fl.label}
-                              className="p-2.5 rounded-[14px] flex flex-col sm:flex-row sm:items-center justify-between gap-2"
-                              style={{ background: 'var(--rz-surface-muted)', border: '1px solid var(--rz-border)' }}
-                            >
-                              <div className="flex items-center gap-2 shrink-0">
-                                <span className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.05em]" style={{ color: 'var(--rz-ink)' }}>
-                                  {fl.label}
-                                </span>
-                                <span
-                                  className="font-mono text-[10px] font-bold px-2 py-0.5 rounded-full tabular-nums"
-                                  style={{ background: 'var(--rz-soft)', color: 'var(--rz-brand)' }}
-                                >
-                                  {fl.real.length}/{fl.exp.length}
-                                </span>
-                              </div>
-                              {renderDivTiles(fl.real, fl.exp, true)}
-                            </div>
-                          ))}
-                        </div>
-                      </div>
+                      {renderExpectedVsRealCard('JP Karaoke', jpAllExp, jpAllReal, jpOnDuty.length, jpDone.length)}
+                      {renderExpectedVsRealCard('LuckyCat Billiard', lcAllExp, lcAllReal, lcOnDuty.length, lcDone.length)}
                     </div>
 
                     {piketDutyList.length > 0 && (
