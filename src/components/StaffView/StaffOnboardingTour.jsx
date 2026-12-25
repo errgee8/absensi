@@ -110,7 +110,7 @@ export default function StaffOnboardingTour({
         selector: '[data-tour="biodata"]',
         tab: 'PROFILE',
         title: 'Wajib: Lengkapi Data Diri',
-        text: 'Klik Edit untuk melengkapi No. WhatsApp, No. KTP, Foto KTP, kontak darurat, dan rekening payroll kamu.'
+        text: 'Klik Edit untuk melengkapi No. WhatsApp, No. KTP, Foto KTP, No Wa Darurat, hubungan dengan kontak darurat, dan rekening payroll kamu.'
       },
       {
         selector: '[data-tour="sop"]',

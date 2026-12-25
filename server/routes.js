@@ -2350,6 +2350,7 @@ router.put('/staff/:id/biodata', async (req, res) => {
       alamat_sekarang,
       no_whatsapp,
       telp_darurat,
+      hubungan_darurat,
       nama_rekening,
       nomor_rekening,
       nama_bank,
@@ -2359,7 +2360,7 @@ router.put('/staff/:id/biodata', async (req, res) => {
     } = req.body || {};
 
     if (!no_ktp || !nama_lengkap || !alamat_sekarang || !telp_darurat || !nama_rekening || !nomor_rekening || !nama_bank || !tanggal_bergabung || !outlet) {
-      return res.status(400).json({ error: 'Semua kolom data diri (No. KTP, Nama Lengkap, Alamat, Telp Darurat, Nama Bank, Rekening, Tanggal Bergabung, Outlet) wajib diisi.' });
+      return res.status(400).json({ error: 'Semua kolom data diri (No. KTP, Nama Lengkap, Alamat, No Wa Darurat, Nama Bank, Rekening, Tanggal Bergabung, Outlet) wajib diisi.' });
     }
 
     let staff = null;
@@ -2392,6 +2393,7 @@ router.put('/staff/:id/biodata', async (req, res) => {
       alamat_sekarang: String(alamat_sekarang).trim(),
       no_whatsapp: String(no_whatsapp || '').trim(),
       telp_darurat: String(telp_darurat).trim(),
+      hubungan_darurat: String(hubungan_darurat || '').trim(),
       nama_rekening: String(nama_rekening).trim(),
       nomor_rekening: String(nomor_rekening).trim(),
       nama_bank: String(nama_bank).trim(),

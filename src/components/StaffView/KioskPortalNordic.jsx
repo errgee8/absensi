@@ -158,6 +158,7 @@ export default function KioskPortalNordic({
     no_whatsapp: '',
     alamat_sekarang: '',
     telp_darurat: '',
+    hubungan_darurat: '',
     nama_bank: '',
     nomor_rekening: '',
     nama_rekening: '',
@@ -217,6 +218,7 @@ export default function KioskPortalNordic({
       no_whatsapp: biodata?.no_whatsapp || '',
       alamat_sekarang: biodata?.alamat_sekarang || '',
       telp_darurat: biodata?.telp_darurat || '',
+      hubungan_darurat: biodata?.hubungan_darurat || '',
       nama_bank: biodata?.nama_bank || '',
       nomor_rekening: biodata?.nomor_rekening || '',
       nama_rekening: biodata?.nama_rekening || '',
@@ -373,7 +375,8 @@ export default function KioskPortalNordic({
     { label: 'NIK / No. KTP', val: biodata?.no_ktp || '-' },
     { label: 'No. WhatsApp', val: biodata?.no_whatsapp || '-' },
     { label: 'Alamat Sekarang', val: biodata?.alamat_sekarang || '-' },
-    { label: 'Kontak Darurat', val: biodata?.telp_darurat || '-' },
+    { label: 'No Wa Darurat', val: biodata?.telp_darurat || '-' },
+    { label: 'Hubungan dengan Kontak Darurat', val: biodata?.hubungan_darurat || '-' },
     { label: 'Bank & Rekening', val: biodata?.nomor_rekening ? `${biodata?.nama_bank || ''} ${biodata.nomor_rekening}`.trim() : '-' },
     { label: 'Atas Nama Rekening', val: biodata?.nama_rekening || '-' },
     { label: 'Tanggal Bergabung', val: biodata?.tanggal_bergabung || '-' }
@@ -970,7 +973,8 @@ export default function KioskPortalNordic({
                 { key: 'no_ktp', label: 'NIK / No. KTP' },
                 { key: 'no_whatsapp', label: 'No. WhatsApp' },
                 { key: 'alamat_sekarang', label: 'Alamat Sekarang' },
-                { key: 'telp_darurat', label: 'Kontak Darurat' },
+                { key: 'telp_darurat', label: 'No Wa Darurat' },
+                { key: 'hubungan_darurat', label: 'Hubungan dengan Kontak Darurat', placeholder: 'Cth: Ibu / Kakak / Adek / Suami / Istri / Saudara / dll' },
                 { key: 'nama_bank', label: 'Nama Bank' },
                 { key: 'nomor_rekening', label: 'Nomor Rekening' },
                 { key: 'nama_rekening', label: 'Atas Nama Rekening' },
@@ -980,6 +984,7 @@ export default function KioskPortalNordic({
                   <label className="text-[11.5px] font-semibold block" style={{ color: 'var(--sp-muted)' }}>{f.label}</label>
                   <input
                     type="text"
+                    placeholder={f.placeholder || ''}
                     value={biodataForm[f.key] || ''}
                     onChange={(e) => setBiodataForm((prev) => ({ ...prev, [f.key]: e.target.value }))}
                     className="w-full px-3.5 py-2.5 rounded-[12px] text-[13px] focus:outline-none"

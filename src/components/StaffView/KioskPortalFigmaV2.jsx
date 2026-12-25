@@ -184,6 +184,7 @@ export default function KioskPortalFigmaV2({
     alamat_sekarang: '',
     no_whatsapp: '',
     telp_darurat: '',
+    hubungan_darurat: '',
     nama_rekening: '',
     nomor_rekening: '',
     nama_bank: '',
@@ -274,6 +275,7 @@ export default function KioskPortalFigmaV2({
             alamat_sekarang: b.alamat_sekarang || '',
             no_whatsapp: b.no_whatsapp || '',
             telp_darurat: b.telp_darurat || '',
+            hubungan_darurat: b.hubungan_darurat || '',
             nama_rekening: b.nama_rekening || '',
             nomor_rekening: b.nomor_rekening || '',
             nama_bank: b.nama_bank || '',
@@ -296,6 +298,7 @@ export default function KioskPortalFigmaV2({
       alamat_sekarang: biodata?.alamat_sekarang || '',
       no_whatsapp: biodata?.no_whatsapp || '',
       telp_darurat: biodata?.telp_darurat || '',
+      hubungan_darurat: biodata?.hubungan_darurat || '',
       nama_rekening: biodata?.nama_rekening || '',
       nomor_rekening: biodata?.nomor_rekening || '',
       nama_bank: biodata?.nama_bank || '',
@@ -1367,8 +1370,12 @@ export default function KioskPortalFigmaV2({
                     )}
                   </div>
                   <div className="py-2 flex items-center justify-between gap-3">
-                    <span className="text-[#8E8C84] shrink-0">No. Telp Darurat</span>
+                    <span className="text-[#8E8C84] shrink-0">No Wa Darurat</span>
                     <span className="text-[#F6F5F2] font-mono text-right truncate">{biodata?.telp_darurat || '—'}</span>
+                  </div>
+                  <div className="py-2 flex items-center justify-between gap-3">
+                    <span className="text-[#8E8C84] shrink-0">Hubungan dengan Kontak Darurat</span>
+                    <span className="text-[#F6F5F2] font-medium text-right truncate">{biodata?.hubungan_darurat || '—'}</span>
                   </div>
                   <div className="py-2 flex items-start justify-between gap-3">
                     <span className="text-[#8E8C84] shrink-0">Alamat</span>
@@ -1588,7 +1595,7 @@ export default function KioskPortalFigmaV2({
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] text-[#A9A7A0] mb-1">No. Telp Darurat</label>
+                  <label className="block text-[11px] text-[#A9A7A0] mb-1">No Wa Darurat</label>
                   <input
                     type="tel"
                     required
@@ -1597,6 +1604,16 @@ export default function KioskPortalFigmaV2({
                     className="w-full px-3 py-2 rounded-[10px] bg-[#171717] border border-[#333333] text-[#F6F5F2] font-mono"
                   />
                 </div>
+              </div>
+              <div>
+                <label className="block text-[11px] text-[#A9A7A0] mb-1">Hubungan dengan Kontak Darurat</label>
+                <input
+                  type="text"
+                  placeholder="Cth: Ibu / Kakak / Adek / Suami / Istri / Saudara / dll"
+                  value={biodataForm.hubungan_darurat}
+                  onChange={(e) => setBiodataForm((p) => ({ ...p, hubungan_darurat: e.target.value }))}
+                  className="w-full px-3 py-2 rounded-[10px] bg-[#171717] border border-[#333333] text-[#F6F5F2]"
+                />
               </div>
               <div>
                 <label className="block text-[11px] text-[#A9A7A0] mb-1">Alamat Domisili</label>

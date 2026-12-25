@@ -620,7 +620,7 @@ export default function StaffManagementTab({ onStaffUpdated, adminAuth, globalVe
                   <th className="py-3 px-3">Outlet &amp; Tgl Gabung</th>
                   <th className="py-3 px-3">No. KTP &amp; Nama KTP</th>
                   <th className="py-3 px-3">Alamat Sekarang</th>
-                  <th className="py-3 px-3">WA &amp; Telp Darurat</th>
+                  <th className="py-3 px-3">WA &amp; No Wa Darurat</th>
                   <th className="py-3 px-3">Rekening Aktif</th>
                   <th className="py-3 px-3 text-center">Foto KTP</th>
                   <th className="py-3 px-3 text-center">Status</th>
@@ -649,7 +649,9 @@ export default function StaffManagementTab({ onStaffUpdated, adminAuth, globalVe
                       </td>
                       <td className="py-2.5 px-3 font-mono font-bold">
                         <div className="text-emerald-300 text-[11px]">WA: {bio.no_whatsapp || '-'}</div>
-                        <div className="text-amber-300 text-[10px]">Darurat: {bio.telp_darurat || '-'}</div>
+                        <div className="text-amber-300 text-[10px]">
+                          Darurat: {bio.telp_darurat || '-'}{bio.hubungan_darurat ? ` (${bio.hubungan_darurat})` : ''}
+                        </div>
                       </td>
                       <td className="py-2.5 px-3">
                         <div className="font-bold text-emerald-300">

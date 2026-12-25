@@ -1005,7 +1005,7 @@ export default function MasterSettingsTab({ adminAuth }) {
                             <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
                               {[
                                 { key: 'include_bio_ktp', label: 'NIK (KTP) & Foto KTP' },
-                                { key: 'include_bio_contact', label: 'Alamat & Telp Darurat' },
+                                { key: 'include_bio_contact', label: 'Alamat & No Wa Darurat' },
                                 { key: 'include_bio_bank', label: 'Data Rekening Bank' }
                               ].map((col) => (
                                 <label key={col.key} className={`flex items-center gap-2 p-1.5 rounded border border-[#EFECE4] ${bioActive ? 'cursor-pointer hover:bg-[#FAF9F6]' : 'cursor-not-allowed'}`}>
