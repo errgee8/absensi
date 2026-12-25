@@ -392,12 +392,12 @@ export default function KioskLoginScreen({
 
       {loading && (
         <div
-          className="sp-nb fixed inset-0 z-50 flex flex-col items-center justify-center p-6"
+          className="sp-nb sp-loader-root fixed inset-0 z-50 flex flex-col items-center justify-center p-6"
           data-theme={theme}
-          style={{ background: 'var(--sp-page)' }}
+          style={{ background: 'var(--sp-page)', border: 'none' }}
         >
           <div className="sp-portal-mesh" aria-hidden="true" />
-          <div className="relative z-10 flex flex-col items-center">
+          <div className="relative z-10 flex flex-col items-center" style={{ background: 'transparent', border: 'none' }}>
             <div className="relative w-[320px] max-w-[88vw] h-[160px] flex items-center justify-center mb-3">
               <svg className="sp-orbit-back" viewBox="0 0 320 160" fill="none" aria-hidden="true">
                 <g transform="rotate(-11 160 80)">
@@ -405,7 +405,7 @@ export default function KioskLoginScreen({
                   <path className="sp-orbit-flow" d="M 18 80 A 142 44 0 0 1 302 80" stroke="var(--sp-accent)" strokeWidth="1.4" strokeLinecap="round" opacity="0.55" />
                 </g>
               </svg>
-              <div className="sp-logo-float">
+              <div className="sp-logo-float-crisp">
                 <svg viewBox="0 0 120 84" fill="none" className="w-[104px] h-auto overflow-visible" aria-label="Staff Portal Logo">
                   <defs>
                     <linearGradient id="spVerifyGrad" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="120" y2="84">

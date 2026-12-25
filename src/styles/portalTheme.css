@@ -459,6 +459,15 @@
     var(--sp-bg);
 }
 
+.sp-logo-float-crisp {
+  position: relative;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  will-change: transform;
+  animation: spFloat 3.6s ease-in-out infinite;
+}
+
 .sp-verify-glide {
   height: 100%;
   width: 44%;

@@ -228,7 +228,7 @@ export default function PortalWelcomeScreen({ isReady = true, onComplete }) {
       <div className={`sp-portal-ring r2 ${isWarping ? 'is-warping' : ''}`} aria-hidden="true" />
       <div className={`sp-portal-ring r3 ${isWarping ? 'is-warping' : ''}`} aria-hidden="true" />
 
-      <section className={`sp-portal-entry ${isWarping ? 'is-warping' : ''}`} aria-label="Welcome to Staff Portal">
+      <section className={`sp-portal-entry sp-loader-root ${isWarping ? 'is-warping' : ''}`} aria-label="Welcome to Staff Portal">
         <div className="sp-portal-mesh" aria-hidden="true" />
         <canvas className="sp-portal-canvas" ref={canvasRef} aria-hidden="true" />
 
@@ -247,17 +247,17 @@ export default function PortalWelcomeScreen({ isReady = true, onComplete }) {
             <svg viewBox="0 0 120 84" fill="none" className="w-[132px] h-auto overflow-visible" aria-label="Staff Portal Logo">
               <defs>
                 <linearGradient id="spEntryGrad" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="120" y2="84">
-                  <stop offset="0%" stopColor={theme === 'light' ? '#1e3a5f' : '#7fa7d6'} />
-                  <stop offset="50%" stopColor={theme === 'light' ? '#2563eb' : '#dbeafe'} />
-                  <stop offset="100%" stopColor={theme === 'light' ? '#0f295e' : '#4f739e'} />
+                  <stop offset="0%" stopColor={theme === 'light' ? '#0f295e' : '#7fa7d6'} />
+                  <stop offset="50%" stopColor={theme === 'light' ? '#1d4ed8' : '#dbeafe'} />
+                  <stop offset="100%" stopColor={theme === 'light' ? '#0e1e42' : '#4f739e'} />
                   <animateTransform attributeName="gradientTransform" type="translate" values="-36 0; 36 0; -36 0" dur="5.5s" repeatCount="indefinite" />
                 </linearGradient>
               </defs>
-              <rect className="sp-logo-draw" x="61" y="21" width="10.5" height="18.5" rx="0.5" stroke="url(#spEntryGrad)" strokeWidth="2.1" />
-              <rect className="sp-logo-draw" x="61" y="50" width="10.5" height="17.5" rx="0.5" stroke="url(#spEntryGrad)" strokeWidth="2.1" />
-              <path className="sp-logo-draw" d="M52 44.5C50 40 44.5 38.5 38.5 37.5C29.5 36 22 33 22 23.5C22 13.5 30 7.5 44 7.5H77C92 7.5 101 15 101 26.5C101 38 92 45 77 45H66C60.5 45 57.5 47 54 51.5C49 58 43 62 33.5 62C25 62 18.5 58.5 14 54" stroke="url(#spEntryGrad)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-              <path className="sp-logo-draw" d="M56 36.5C51.5 32.5 45.5 30.8 40 30C33.5 29 30 27 30 22.8C30 18.2 34 15.5 43.5 15.5H76.5C86 15.5 92.5 19.5 92.5 26.5C92.5 33.5 86 37 76.5 37H65C58 37 52.5 39.5 47.5 46C43 51.8 39 54 33.5 54C28 54 23 51.8 19.5 48.2" stroke="url(#spEntryGrad)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-              <path className="sp-logo-draw" d="M14 54L19.5 48.2" stroke="url(#spEntryGrad)" strokeWidth="2.2" strokeLinecap="round" />
+              <rect className="sp-logo-draw" x="61" y="21" width="10.5" height="18.5" rx="0.5" stroke="url(#spEntryGrad)" strokeWidth={theme === 'light' ? '2.6' : '2.1'} />
+              <rect className="sp-logo-draw" x="61" y="50" width="10.5" height="17.5" rx="0.5" stroke="url(#spEntryGrad)" strokeWidth={theme === 'light' ? '2.6' : '2.1'} />
+              <path className="sp-logo-draw" d="M52 44.5C50 40 44.5 38.5 38.5 37.5C29.5 36 22 33 22 23.5C22 13.5 30 7.5 44 7.5H77C92 7.5 101 15 101 26.5C101 38 92 45 77 45H66C60.5 45 57.5 47 54 51.5C49 58 43 62 33.5 62C25 62 18.5 58.5 14 54" stroke="url(#spEntryGrad)" strokeWidth={theme === 'light' ? '3.0' : '2.5'} strokeLinecap="round" strokeLinejoin="round" />
+              <path className="sp-logo-draw" d="M56 36.5C51.5 32.5 45.5 30.8 40 30C33.5 29 30 27 30 22.8C30 18.2 34 15.5 43.5 15.5H76.5C86 15.5 92.5 19.5 92.5 26.5C92.5 33.5 86 37 76.5 37H65C58 37 52.5 39.5 47.5 46C43 51.8 39 54 33.5 54C28 54 23 51.8 19.5 48.2" stroke="url(#spEntryGrad)" strokeWidth={theme === 'light' ? '2.7' : '2.2'} strokeLinecap="round" strokeLinejoin="round" />
+              <path className="sp-logo-draw" d="M14 54L19.5 48.2" stroke="url(#spEntryGrad)" strokeWidth={theme === 'light' ? '2.7' : '2.2'} strokeLinecap="round" />
             </svg>
           </div>
 

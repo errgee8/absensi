@@ -371,7 +371,7 @@ body.figma-dark-portal #root > div > footer {
   display: none !important;
 }
 
-body.figma-dark-portal .fixed.inset-0:not(.sp-tour-root):not(.sp-loader-root) > div {
+body.figma-dark-portal .fixed.inset-0:not(.sp-tour-root):not(.sp-loader-root):not(.sp-nb) > div {
   background-color: #1E1E1E !important;
   background-image: none !important;
   color: #F6F5F2 !important;
