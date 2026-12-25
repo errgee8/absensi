@@ -1816,8 +1816,10 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
             {(() => {
               const jpExpTotal = todayRosterExpected.filter((e) => e.venue === 'JP Karaoke').length;
               const lcExpTotal = todayRosterExpected.filter((e) => e.venue !== 'JP Karaoke').length;
-              const jpPct = jpExpTotal > 0 ? Math.round((jpOnDuty.length / jpExpTotal) * 100) : 0;
-              const lcPct = lcExpTotal > 0 ? Math.round((lcOnDuty.length / lcExpTotal) * 100) : 0;
+              const jpDoneCount = completedTodayShifts.filter((s) => s.staff_venue === 'JP Karaoke').length;
+              const lcDoneCount = completedTodayShifts.filter((s) => s.staff_venue !== 'JP Karaoke').length;
+              const jpExpActive = Math.max(jpOnDuty.length, jpExpTotal - jpDoneCount);
+              const lcExpActive = Math.max(lcOnDuty.length, lcExpTotal - lcDoneCount);
               const lcOnBreakCount = lcOnDuty.filter((s) => s.break_status === 'ON_BREAK').length;
               const expActiveNow = Math.max(0, todayRosterExpected.length - completedTodayShifts.length);
               const firstMangkir = mangkirAlerts[0];
@@ -1851,11 +1853,13 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                           <Building2 className="w-5 h-5" />
                         </div>
                         <div className="min-w-0">
-                          <div className="rz-kpi-label">JP Karaoke</div>
+                          <div className="rz-kpi-label">JP Karaoke · On Duty</div>
                           <div className="rz-kpi-val">
-                            {jpOnDuty.length}<span style={{ opacity: 0.45, fontSize: '1.1rem' }}>/{jpExpTotal}</span>
+                            {jpOnDuty.length}<span style={{ opacity: 0.45, fontSize: '0.95rem' }}>/{jpExpActive} exp</span>
                           </div>
-                          <div className="rz-kpi-note">{jpPct}% hadir</div>
+                          <div className="rz-kpi-note">
+                            {jpDoneCount > 0 ? `${jpDoneCount} selesai · ` : ''}Total {jpExpTotal} jadwal
+                          </div>
                         </div>
                       </div>
                     </div>
@@ -1866,12 +1870,12 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                           <Users className="w-5 h-5" />
                         </div>
                         <div className="min-w-0">
-                          <div className="rz-kpi-label">LuckyCat</div>
+                          <div className="rz-kpi-label">LuckyCat · On Duty</div>
                           <div className="rz-kpi-val">
-                            {lcOnDuty.length}<span style={{ opacity: 0.45, fontSize: '1.1rem' }}>/{lcExpTotal}</span>
+                            {lcOnDuty.length}<span style={{ opacity: 0.45, fontSize: '0.95rem' }}>/{lcExpActive} exp</span>
                           </div>
                           <div className="rz-kpi-note">
-                            {lcOnBreakCount > 0 ? `${lcOnBreakCount} sedang istirahat` : `${lcPct}% hadir`}
+                            {lcOnBreakCount > 0 ? `${lcOnBreakCount} break · ` : ''}{lcDoneCount > 0 ? `${lcDoneCount} selesai · ` : ''}Total {lcExpTotal} jadwal
                           </div>
                         </div>
                       </div>
