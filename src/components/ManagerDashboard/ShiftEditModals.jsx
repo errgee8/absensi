@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { X, Clock, Calendar, Check, AlertCircle, Plus, Edit3 } from 'lucide-react';
-import { updateShiftRecord, createManualShift } from '../../utils/api';
+import { X, Clock, Calendar, Check, AlertCircle, Plus, Edit3, Trash2 } from 'lucide-react';
+import { updateShiftRecord, createManualShift, deleteShift } from '../../utils/api';
 import { showToast } from '../Common/Toast';
 import TimeInput24 from '../Common/TimeInput24';
 
@@ -41,6 +41,7 @@ export function EditShiftModal({ shift, adminAuth, onClose, onSuccess }) {
   const [clearLate, setClearLate] = useState(false);
   const [reason, setReason] = useState('Penyesuaian audit bersama HOD');
   const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     if (!shift) return;
@@ -101,6 +102,35 @@ export function EditShiftModal({ shift, adminAuth, onClose, onSuccess }) {
     }
   };
 
+  const handleCloseNow = () => {
+    setCheckoutLocal(toWitaDatetimeLocal(new Date().toISOString()));
+    setStatus('COMPLETED');
+    if (!reason || reason === 'Penyesuaian audit bersama HOD') {
+      setReason('Tutup shift manual oleh Manager');
+    }
+  };
+
+  const handleDelete = async () => {
+    const effectivePin = adminAuth?.pin || sessionStorage.getItem('manager_pin') || '';
+    if (!effectivePin) {
+      showToast('PIN Manajer tidak ditemukan di sesi. Silakan login ulang.', 'error');
+      return;
+    }
+    const ok = window.confirm(`Hapus permanen log shift ${shift.staff_name || 'staff'} ini? Tindakan tercatat di Audit Log.`);
+    if (!ok) return;
+    setDeleting(true);
+    try {
+      await deleteShift(shift.id, effectivePin, reason.trim() || 'Hapus shift salah/duplikat oleh Manager');
+      showToast(`Shift ${shift.staff_name || 'staff'} berhasil dihapus.`, 'success');
+      if (onSuccess) onSuccess();
+      onClose();
+    } catch (err) {
+      showToast('Gagal menghapus shift: ' + err.message, 'error');
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   return (
     <div className="fixed inset-0 z-[130] bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 animate-fade-in">
       <div className="bg-[#161b24] border border-slate-700 rounded-3xl w-full max-w-lg shadow-2xl overflow-hidden text-slate-200">
@@ -141,9 +171,20 @@ export function EditShiftModal({ shift, adminAuth, onClose, onSuccess }) {
             </div>
 
             <div>
-              <label className="block text-[11px] font-black text-slate-400 uppercase mb-1.5">
-                Jam Pulang (WITA)
-              </label>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="block text-[11px] font-black text-slate-400 uppercase">
+                  Jam Pulang (WITA)
+                </label>
+                {!checkoutLocal && (
+                  <button
+                    type="button"
+                    onClick={handleCloseNow}
+                    className="rz-outline-primary px-2 py-0.5 rounded-lg text-[10px] font-semibold cursor-pointer"
+                  >
+                    Tutup Sekarang
+                  </button>
+                )}
+              </div>
               <input
                 type="datetime-local"
                 value={checkoutLocal}
@@ -217,6 +258,8 @@ export function EditShiftModal({ shift, adminAuth, onClose, onSuccess }) {
             />
             <div className="flex flex-wrap gap-1.5 mt-2">
               {[
+                'Duplikat / salah check-in',
+                'Tutup shift manual oleh Manager',
                 'Koreksi jam sesuai laporan HOD',
                 'Lupa checkout — konfirmasi HOD',
                 'Salah pilih shift saat absen'
@@ -233,22 +276,38 @@ export function EditShiftModal({ shift, adminAuth, onClose, onSuccess }) {
             </div>
           </div>
 
-          <div className="pt-2 flex items-center justify-end space-x-2">
+          <div className="pt-2 flex flex-wrap items-center justify-between gap-2">
             <button
               type="button"
-              onClick={onClose}
-              className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-black transition"
+              onClick={handleDelete}
+              disabled={deleting || saving}
+              className="px-3.5 py-2.5 rounded-xl text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition disabled:opacity-50"
+              style={{
+                background: 'transparent',
+                color: '#eb7663',
+                border: '1px solid rgba(235, 118, 99, 0.55)'
+              }}
             >
-              Batal
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>{deleting ? 'Menghapus…' : 'Hapus Shift'}</span>
             </button>
-            <button
-              type="submit"
-              disabled={saving}
-              className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-black shadow-lg shadow-blue-600/30 transition flex items-center space-x-1.5 disabled:opacity-50"
-            >
-              <Check className="w-4 h-4" />
-              <span>{saving ? 'Menyimpan...' : 'Simpan Penyesuaian'}</span>
-            </button>
+            <div className="flex items-center space-x-2">
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-black transition cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                disabled={saving || deleting}
+                className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-black shadow-lg shadow-blue-600/30 transition flex items-center space-x-1.5 disabled:opacity-50 cursor-pointer"
+              >
+                <Check className="w-4 h-4" />
+                <span>{saving ? 'Menyimpan...' : 'Simpan Penyesuaian'}</span>
+              </button>
+            </div>
           </div>
         </form>
       </div>
