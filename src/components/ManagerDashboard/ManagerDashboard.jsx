@@ -28,6 +28,7 @@ const ExecutiveAnalyticsTab = lazyWithRetry(() => import('./ExecutiveAnalyticsTa
 const MasterSettingsTab = lazyWithRetry(() => import('./MasterSettingsTab'));
 const FloorPlanTab = lazyWithRetry(() => import('./FloorPlanTab'));
 const ManagerStaffDirectoryView = lazyWithRetry(() => import('./ManagerStaffDirectoryView'));
+import ManagerCommandPalette from './ManagerCommandPalette';
 import '../../styles/managerMockup.css';
 import '../../styles/reatozTokens.css';
 import { getShifts, getShiftSchedules, getStaffList, getLeaveRequests, getAnnouncements, getAnnouncementReaders, getPoints, getStaffDayAdjustments, subscribeRealtimeEvents, sendPresenceHeartbeat, authorizeEarlyCheckout, getManagerOvertimeLogs, createManagerOvertimeLog, getRosterSwaps, getPendingRosterApprovals, getFloorPlanPendingCount, getManagerAlertsSummary, getRosterAudit, getStaffReports, getAdminStaffSuggestions, getManagerStaffBiodata, getSettings, getMasterSettings, getRosterWeek, getAdminStaffList, getStaffAuditTrail, getBreakAuthCode, triggerShiftReminders } from '../../utils/api';
@@ -36,7 +37,7 @@ import { resolveShift, computeShiftLateMinutes, computeEffectiveLateMinutes } fr
 import { readManagerCache, writeManagerCache, getManagerCacheStats } from '../../utils/managerLocalCache';
 import { subscribeDataMutated } from '../../utils/dataSync';
 import { showToast } from '../Common/Toast';
-import { Users, Clock, Radio, Building2, Sparkles, Eye, ShieldAlert, Trophy, FileText, Megaphone, Activity, Award, Unlock, AlertCircle, Star, RefreshCw, Timer, FileSpreadsheet, X, Calendar, ArrowLeftRight, TrendingUp, ChevronDown, ChevronUp, Sliders, Menu, HardDriveDownload, Printer, Bell, MoreHorizontal, Map as MapIcon, Sun, Moon, LogOut } from 'lucide-react';
+import { Users, Clock, Radio, Building2, Sparkles, Eye, ShieldAlert, Trophy, FileText, Megaphone, Activity, Award, Unlock, AlertCircle, Star, RefreshCw, Timer, FileSpreadsheet, X, Calendar, ArrowLeftRight, TrendingUp, ChevronDown, ChevronUp, Sliders, Menu, HardDriveDownload, Printer, Bell, MoreHorizontal, Map as MapIcon, Sun, Moon, LogOut, Search } from 'lucide-react';
 
 const MANAGER_UI_STORAGE_KEY = 'manager_ui_state';
 
@@ -160,6 +161,17 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
   const [department, setDepartment] = useState('ALL');
   const [flagFilter, setFlagFilter] = useState('ALL');
   const [search, setSearch] = useState('');
+  const [commandOpen, setCommandOpen] = useState(false);
+  useEffect(() => {
+    const onShortcut = (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCommandOpen((v) => !v);
+      }
+    };
+    window.addEventListener('keydown', onShortcut);
+    return () => window.removeEventListener('keydown', onShortcut);
+  }, []);
   const [flyoutState, setFlyoutState] = useState(null);
   const flyoutTimerRef = React.useRef(null);
   const openRailFlyout = (groupKey, el) => {
@@ -1557,6 +1569,22 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                     </div>
                   </div>
                   <div className="mc-top-right relative">
+                    <button
+                      type="button"
+                      onClick={() => setCommandOpen(true)}
+                      className="mc-chip cursor-pointer hover:opacity-90 transition inline-flex items-center gap-2"
+                      title="Cari menu, fitur, atau tombol (Ctrl+K / ⌘K)"
+                      aria-label="Cari fitur Manager Dashboard"
+                    >
+                      <Search className="w-3.5 h-3.5" style={{ color: 'var(--rz-brand)' }} />
+                      <span className="hidden md:inline" style={{ color: 'var(--rz-ink-muted)' }}>Cari fitur…</span>
+                      <span
+                        className="hidden sm:inline px-1.5 py-0.5 rounded font-mono text-[10px]"
+                        style={{ background: 'var(--rz-surface-muted)', color: 'var(--rz-ink-muted)' }}
+                      >
+                        ⌘K
+                      </span>
+                    </button>
                     <span className="mc-chip hidden sm:inline-flex">
                       <span className="dotg" />
                       Live · {shifts.filter((s) => !(s.checkout_time || s.check_out_time)).length} bertugas
@@ -2495,6 +2523,195 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
             venueSettings={venueSettings}
           />
         )}
+
+        <ManagerCommandPalette
+          isOpen={commandOpen}
+          onClose={() => setCommandOpen(false)}
+          items={[
+            ...(onOpenLeaderboard
+              ? [{
+                  id: 'ACTION_LEADERBOARD',
+                  label: 'Leaderboard Staf & Kebersihan Toilet',
+                  group: 'Aksi Cepat',
+                  hint: 'Ranking bulanan',
+                  keywords: 'leaderboard ranking juara peringkat performa toilet bulanan',
+                  icon: Trophy,
+                  action: () => onOpenLeaderboard()
+                }]
+              : []),
+            {
+              id: 'TAB_AUDIT_LOG',
+              label: 'Audit & Telat — Log Shift',
+              group: 'Utama',
+              hint: 'Live on duty & absen',
+              keywords: 'audit telat log shift absen on duty mangkir alpa hadir',
+              icon: ShieldAlert,
+              action: () => { setActiveTab('AUDIT'); setAuditHubTab('LOG'); }
+            },
+            {
+              id: 'TAB_AUDIT_LATE',
+              label: 'Review Keterlambatan (ACC Telat)',
+              group: 'Utama',
+              hint: `${pendingLateCount} menunggu`,
+              keywords: 'review telat keterlambatan acc maafkan alasan terlambat',
+              badge: pendingLateCount,
+              icon: Clock,
+              action: () => { setActiveTab('AUDIT'); setAuditHubTab('LATE'); }
+            },
+            {
+              id: 'TAB_AUDIT_MANAGER',
+              label: 'Audit Log Perubahan Manager / HOD',
+              group: 'Utama',
+              hint: 'Riwayat ACC & edit',
+              keywords: 'audit log manager hod riwayat perubahan acc izin poin',
+              icon: Activity,
+              action: () => { setActiveTab('AUDIT'); setAuditHubTab('LOGS'); }
+            },
+            {
+              id: 'TAB_STAFF',
+              label: 'Staf & Profil 360°',
+              group: 'Utama',
+              hint: 'Data diri, KTP, PIN, jejak',
+              keywords: 'staf staff karyawan 360 biodata ktp wa pin tambah kelola',
+              icon: Users,
+              action: () => setActiveTab('STAFF')
+            },
+            {
+              id: 'TAB_ROSTER',
+              label: 'Roster & Shift',
+              group: 'Utama',
+              hint: 'Jadwal, tukar shift, piket',
+              keywords: 'roster shift jadwal tukar swap piket off cuti png',
+              badge: pendingRosterCount + pendingSwapsCount,
+              icon: Calendar,
+              action: () => setActiveTab('ROSTER')
+            },
+            {
+              id: 'TAB_LEAVE',
+              label: 'Izin & Cuti',
+              group: 'Operasional',
+              hint: 'Sakit, izin, pulang awal',
+              keywords: 'izin cuti sakit unpaid leave pulang awal acc',
+              badge: pendingLeaveCount,
+              icon: FileText,
+              action: () => setActiveTab('LEAVE')
+            },
+            {
+              id: 'TAB_OVERTIME',
+              label: 'Lembur (Overtime)',
+              group: 'Operasional',
+              keywords: 'lembur overtime ot tambahan jam',
+              badge: pendingOvertimeCount,
+              icon: Timer,
+              action: () => setActiveTab('OVERTIME')
+            },
+            {
+              id: 'TAB_POINT',
+              label: 'Poin & Sanksi',
+              group: 'Operasional',
+              keywords: 'poin point sanksi bonus sanggahan minus plus',
+              badge: pendingPointsCount,
+              icon: Award,
+              action: () => setActiveTab('POINT')
+            },
+            {
+              id: 'TAB_REPORTS',
+              label: 'Aduan & Bintang (Saran & Kudos)',
+              group: 'Operasional',
+              keywords: 'aduan whistleblower laporan saran ide bintang kudos',
+              badge: pendingReportsCount,
+              icon: Star,
+              action: () => setActiveTab('REPORTS')
+            },
+            {
+              id: 'TAB_TOILET',
+              label: 'Toilet QR & Kebersihan',
+              group: 'Operasional',
+              keywords: 'toilet qr inspeksi kebersihan generate sticker',
+              icon: Sparkles,
+              action: () => setActiveTab('TOILET')
+            },
+            {
+              id: 'TAB_FLOOR_PLAN',
+              label: 'Denah & Map Floor',
+              group: 'Operasional',
+              keywords: 'denah floor plan meja station map',
+              badge: pendingFloorPlanCount,
+              icon: MapIcon,
+              action: () => setActiveTab('FLOOR_PLAN')
+            },
+            {
+              id: 'TAB_QUIZ',
+              label: 'Kuis Mingguan & Leaderboard Kuis',
+              group: 'Operasional',
+              keywords: 'kuis quiz leaderboard nilai skor luckycat',
+              icon: Trophy,
+              action: () => setActiveTab('QUIZ')
+            },
+            ...(!isReadOnly && !isStrictViewOnly
+              ? [{
+                  id: 'TAB_ANALYTICS',
+                  label: 'Executive Analytics',
+                  group: 'Sistem',
+                  keywords: 'analytics grafik statistik tren executive',
+                  icon: TrendingUp,
+                  action: () => setActiveTab('ANALYTICS')
+                }]
+              : []),
+            ...(!isReadOnly
+              ? [{
+                  id: 'TAB_SETTINGS',
+                  label: 'Pengaturan & Master Settings',
+                  group: 'Sistem',
+                  keywords: 'pengaturan settings master jam shift backup reset',
+                  icon: Sliders,
+                  action: () => setActiveTab('SETTINGS')
+                }]
+              : []),
+            {
+              id: 'ACTION_ANNOUNCEMENT',
+              label: 'Pengumuman Staf',
+              group: 'Aksi Cepat',
+              keywords: 'pengumuman announcement broadcast push notif divisi',
+              icon: Megaphone,
+              action: () => { setAnnouncementInitialTab('LIST'); setAnnouncementsModalOpen(true); }
+            },
+            {
+              id: 'ACTION_EXPORT',
+              label: 'Export Excel / PDF Rekap',
+              group: 'Aksi Cepat',
+              keywords: 'export excel pdf download rekap gaji payroll',
+              icon: FileSpreadsheet,
+              action: () => handleOpenExportModal()
+            },
+            {
+              id: 'ACTION_REFRESH',
+              label: 'Refresh & Sinkron Data',
+              group: 'Aksi Cepat',
+              keywords: 'refresh sinkron sync reload data',
+              icon: RefreshCw,
+              action: () => handleGlobalRefresh()
+            },
+            {
+              id: 'ACTION_THEME',
+              label: rzTheme === 'dark' ? 'Ganti ke Light Mode' : 'Ganti ke Dark Mode',
+              group: 'Aksi Cepat',
+              keywords: 'tema theme light dark terang gelap mode',
+              icon: rzTheme === 'dark' ? Sun : Moon,
+              action: () => toggleRzTheme()
+            },
+            ...(onBackToKiosk
+              ? [{
+                  id: 'ACTION_KIOSK',
+                  label: 'Kembali ke Staff Kiosk',
+                  group: 'Aksi Cepat',
+                  keywords: 'kembali kiosk staff portal home',
+                  icon: Radio,
+                  action: () => onBackToKiosk()
+                }]
+              : [])
+          ]}
+        />
 
         {/* Modal: Quick Early Check-Out Authorization */}
         {earlyCheckoutShift && (
