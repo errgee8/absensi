@@ -1358,7 +1358,7 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
                 const isPublished = appRec?.status === 'PUBLISHED';
                 const accName = (!appRec?.approvedBy || appRec.approvedBy === 'Manager') ? 'Operational Manager' : appRec.approvedBy;
                 return (
-                  <div key={`card-${grp.venue}-${grp.division}`} className="bg-white text-slate-900 rounded-2xl p-3 sm:p-5 shadow-xl border-2 border-slate-300 space-y-3">
+                  <div key={`card-${grp.venue}-${grp.division}`} className="rz-paper-sheet bg-white text-slate-900 rounded-2xl p-3 sm:p-5 shadow-xl border-2 border-slate-300 space-y-3">
                     <div className="flex items-center justify-between gap-2 border-b-2 border-slate-200 pb-2">
                       <div>
                         {isPublished && (
@@ -1476,7 +1476,7 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
             </div>
           </div>
 
-          <div className="bg-white rounded-3xl overflow-hidden shadow-xl border border-slate-700">
+          <div className="rz-paper-sheet bg-white rounded-3xl overflow-hidden shadow-xl border border-slate-700">
             <div className="overflow-x-auto">
               <table className="w-full text-center border-collapse text-xs min-w-[700px]">
                 <thead>

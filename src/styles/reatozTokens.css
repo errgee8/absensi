@@ -749,6 +749,45 @@
   color: var(--rz-brand-dark) !important;
 }
 
+.mc-root.rz-manager .rz-paper-sheet,
+.mc-root.rz-manager[data-rz-theme="dark"] .rz-paper-sheet {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+  border-color: #cbd5e1 !important;
+}
+
+.mc-root.rz-manager[data-rz-theme="dark"] .rz-paper-sheet .bg-white,
+.mc-root.rz-manager[data-rz-theme="dark"] .rz-paper-sheet td.bg-white {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+}
+
+.mc-root.rz-manager[data-rz-theme="dark"] .rz-paper-sheet thead th {
+  color: #ffffff !important;
+}
+
+.mc-root.rz-manager[data-rz-theme="dark"] .rz-paper-sheet .text-slate-950,
+.mc-root.rz-manager[data-rz-theme="dark"] .rz-paper-sheet .text-slate-900,
+.mc-root.rz-manager[data-rz-theme="dark"] .rz-paper-sheet .text-slate-800,
+.mc-root.rz-manager[data-rz-theme="dark"] .rz-paper-sheet h2,
+.mc-root.rz-manager[data-rz-theme="dark"] .rz-paper-sheet h3,
+.mc-root.rz-manager[data-rz-theme="dark"] .rz-paper-sheet h4 {
+  color: #0f172a !important;
+}
+
+.mc-root.rz-manager[data-rz-theme="dark"] .rz-paper-sheet .text-slate-600,
+.mc-root.rz-manager[data-rz-theme="dark"] .rz-paper-sheet .text-slate-500 {
+  color: #475569 !important;
+}
+
+.mc-root.rz-manager[data-rz-theme="dark"] .rz-paper-sheet td[style*="background"] {
+  color: #0f172a !important;
+}
+
+.mc-root.rz-manager[data-rz-theme="dark"] .rz-paper-sheet tbody tr:hover {
+  background-color: transparent !important;
+}
+
 .mc-root.rz-manager[data-rz-theme="dark"] [class*="text-[#D4AF37]"] {
   color: var(--rz-brand-light) !important;
 }
