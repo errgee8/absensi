@@ -82,7 +82,7 @@ export default function ManagerCommandPalette({ isOpen, onClose, items = [] }) {
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Cari menu, fitur, atau aksi (mis. leaderboard, kuis, izin, QR)..."
+            placeholder="Cari menu, tab, atau fitur (mis. roster, izin, kuis, QR)..."
             style={{ background: 'transparent', color: 'var(--rz-ink)', border: 0 }}
             className="flex-1 text-sm font-medium focus:outline-none placeholder:opacity-55"
           />
@@ -106,50 +106,61 @@ export default function ManagerCommandPalette({ isOpen, onClose, items = [] }) {
             filtered.map((item, idx) => {
               const Icon = item.icon;
               const isAct = idx === activeIndex;
+              const prevGroup = idx > 0 ? filtered[idx - 1].group : null;
+              const showGroup = !query.trim() && item.group && item.group !== prevGroup;
               return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onMouseEnter={() => setActiveIndex(idx)}
-                  onClick={() => {
-                    onClose();
-                    item.action?.();
-                  }}
-                  style={
-                    isAct
-                      ? { background: 'var(--rz-soft)', color: 'var(--rz-soft-fg)' }
-                      : { background: 'transparent', color: 'var(--rz-ink)' }
-                  }
-                  className="w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl text-left cursor-pointer transition-colors"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
+                <React.Fragment key={item.id}>
+                  {showGroup && (
                     <div
-                      style={
-                        isAct
-                          ? { background: 'var(--rz-rail-brand-bg)', color: '#ffffff' }
-                          : { background: 'var(--rz-surface-muted)', color: 'var(--rz-ink-muted)' }
-                      }
-                      className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
+                      className="px-3 pt-2.5 pb-1 text-[10px] font-bold uppercase tracking-wider"
+                      style={{ color: 'var(--rz-ink-muted)' }}
                     >
-                      {Icon && <Icon className="w-4 h-4" />}
+                      {item.group}
                     </div>
-                    <div className="min-w-0">
-                      <div className="text-[13px] font-semibold truncate">{item.label}</div>
-                      <div className="text-[10.5px] font-mono opacity-65 truncate">
-                        {item.group}
-                        {item.hint ? ` · ${item.hint}` : ''}
+                  )}
+                  <button
+                    type="button"
+                    onMouseEnter={() => setActiveIndex(idx)}
+                    onClick={() => {
+                      onClose();
+                      item.action?.();
+                    }}
+                    style={
+                      isAct
+                        ? { background: 'var(--rz-soft)', color: 'var(--rz-soft-fg)' }
+                        : { background: 'transparent', color: 'var(--rz-ink)' }
+                    }
+                    className="w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl text-left cursor-pointer transition-colors"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div
+                        style={
+                          isAct
+                            ? { background: 'var(--rz-rail-brand-bg)', color: '#ffffff' }
+                            : { background: 'var(--rz-surface-muted)', color: 'var(--rz-ink-muted)' }
+                        }
+                        className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
+                      >
+                        {Icon && <Icon className="w-4 h-4" />}
+                      </div>
+                      <div className="min-w-0">
+                        <div className="text-[13px] font-semibold truncate">{item.label}</div>
+                        <div className="text-[10.5px] font-mono opacity-65 truncate">
+                          {item.group}
+                          {item.hint ? ` · ${item.hint}` : ''}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    {item.badge > 0 && (
-                      <span className="px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-[#e5534b] text-white">
-                        {item.badge}
-                      </span>
-                    )}
-                    <ArrowRight className="w-3.5 h-3.5 opacity-55" />
-                  </div>
-                </button>
+                    <div className="flex items-center gap-2 shrink-0">
+                      {item.badge > 0 && (
+                        <span className="px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-[#e5534b] text-white">
+                          {item.badge}
+                        </span>
+                      )}
+                      <ArrowRight className="w-3.5 h-3.5 opacity-55" />
+                    </div>
+                  </button>
+                </React.Fragment>
               );
             })
           )}
@@ -164,7 +175,7 @@ export default function ManagerCommandPalette({ isOpen, onClose, items = [] }) {
           }}
         >
           <span>↑↓ pilih · Enter buka · Esc tutup</span>
-          <span>⌘K / Ctrl+K</span>
+          <span>Ctrl+K</span>
         </div>
       </div>
     </div>

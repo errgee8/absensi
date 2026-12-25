@@ -160,10 +160,10 @@ function LeaderboardColumn({
                       streak={top1.streak || 0}
                       size="xl"
                     />
-                    <h4 className="text-xs sm:text-sm font-black text-[#18181B] truncate max-w-full mt-4 sm:mt-5">
+                    <h4 className="text-xs sm:text-sm font-black text-white truncate max-w-full mt-4 sm:mt-5">
                       {top1.name}
                     </h4>
-                    <span className="text-[9px] text-amber-800 font-bold truncate max-w-full">
+                    <span className="text-[9px] text-amber-300 font-bold truncate max-w-full">
                       {top1.role} • {top1.venue}
                     </span>
                     <div className="mt-1.5 w-full py-2 px-1 bg-amber-50 rounded-xl border-2 border-amber-300 shadow-sm text-[10px]">
@@ -467,7 +467,7 @@ function LeaderCongratulationBanner({ monthName, attendanceLeader, toiletLeader,
           <Crown className="w-3.5 h-3.5" />
           <span>Hall of Fame • Juara #1 Setiap Kategori</span>
         </div>
-        <h3 className="text-base sm:text-xl font-black tracking-tight text-[#18181B]">
+        <h3 className="text-base sm:text-xl font-black tracking-tight text-white">
           Congratulation for {monthName || 'This Month'} Leader
         </h3>
       </div>
@@ -499,10 +499,10 @@ function LeaderCongratulationBanner({ monthName, attendanceLeader, toiletLeader,
                 <span className={`text-[10px] font-black uppercase tracking-wider ${cat.accentText} block`}>
                   {cat.categoryLabel}
                 </span>
-                <h4 className="text-base sm:text-lg font-black text-white truncate mt-0.5">
+                <h4 className="text-base sm:text-lg font-black text-slate-900 truncate mt-0.5">
                   {st.name}
                 </h4>
-                <p className="text-[11px] text-slate-300 font-bold truncate">
+                <p className="text-[11px] text-slate-600 font-bold truncate">
                   {st.venue} • {st.division || st.role}
                 </p>
                 <div className="mt-1.5 inline-flex items-center px-2.5 py-0.5 rounded-lg bg-slate-950/80 border border-white/10 text-[11px] font-black text-white">
@@ -538,8 +538,12 @@ function getRecentMonthsOptions(count = 4) {
   return opts;
 }
 
-export default function LeaderboardModal({ isOpen, onClose, onVisitStaff = null }) {
+export default function LeaderboardModal({ isOpen, onClose, onVisitStaff = null, isManager = false }) {
   if (!isOpen) return null;
+
+  const mgrTheme = isManager && typeof window !== 'undefined'
+    ? (window.localStorage.getItem('rz_manager_theme') || 'dark')
+    : null;
 
   const monthOptions = React.useMemo(() => getRecentMonthsOptions(4), []);
   const currentMonthKey = monthOptions[0]?.key || '';
@@ -601,7 +605,10 @@ export default function LeaderboardModal({ isOpen, onClose, onVisitStaff = null 
   const toiletLeader = (bannerSource?.toilet || [])[0] || null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-slate-950/85 backdrop-blur-md animate-fade-in overflow-y-auto">
+    <div
+      className={`fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-slate-950/85 backdrop-blur-md animate-fade-in overflow-y-auto ${isManager ? 'mc-root rz-manager rz-leaderboard-mgr' : ''}`}
+      {...(mgrTheme ? { 'data-rz-theme': mgrTheme } : {})}
+    >
       
       {/* Festive & Zombie CSS Keyframe Styles */}
       <style>{`
@@ -628,10 +635,10 @@ export default function LeaderboardModal({ isOpen, onClose, onVisitStaff = null 
         .anim-zombie { animation: zombie-wobble 4s ease-in-out infinite; }
       `}</style>
 
-      <div className="bg-[#1E1E1E] border border-[#292929] rounded-3xl max-w-5xl w-full overflow-hidden shadow-2xl flex flex-col max-h-[94vh] text-[#F6F5F2] relative">
+      <div className="rz-lb-shell bg-[#1E1E1E] border border-[#292929] rounded-3xl max-w-5xl w-full overflow-hidden shadow-2xl flex flex-col max-h-[94vh] text-[#F6F5F2] relative">
         
         {/* Modal Top Header - Warm Light */}
-        <div className="p-4 sm:p-5 border-b border-[#E7E5DE] bg-white relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="rz-lb-header p-4 sm:p-5 border-b border-[#E7E5DE] bg-white relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           
           <div className="flex items-center space-x-3.5">
             <div className="w-11 h-11 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">

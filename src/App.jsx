@@ -289,6 +289,7 @@ export default function App() {
           <LeaderboardModal
             isOpen={leaderboardOpen}
             onClose={() => setLeaderboardOpen(false)}
+            isManager={currentView === 'manager'}
             onVisitStaff={(staffItem) => setVisitedStaffId(staffItem.staff_id || staffItem.id || staffItem.uuid || staffItem.name)}
           />
         </Suspense>

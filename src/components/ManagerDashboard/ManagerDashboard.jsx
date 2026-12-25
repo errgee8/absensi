@@ -1573,7 +1573,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                       type="button"
                       onClick={() => setCommandOpen(true)}
                       className="mc-chip cursor-pointer hover:opacity-90 transition inline-flex items-center gap-2"
-                      title="Cari menu, fitur, atau tombol (Ctrl+K / ⌘K)"
+                      title="Cari menu, fitur, atau tombol (Ctrl+K)"
                       aria-label="Cari fitur Manager Dashboard"
                     >
                       <Search className="w-3.5 h-3.5" style={{ color: 'var(--rz-brand)' }} />
@@ -1582,7 +1582,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                         className="hidden sm:inline px-1.5 py-0.5 rounded font-mono text-[10px]"
                         style={{ background: 'var(--rz-surface-muted)', color: 'var(--rz-ink-muted)' }}
                       >
-                        ⌘K
+                        Ctrl+K
                       </span>
                     </button>
                     <span className="mc-chip hidden sm:inline-flex">
@@ -2528,17 +2528,6 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
           isOpen={commandOpen}
           onClose={() => setCommandOpen(false)}
           items={[
-            ...(onOpenLeaderboard
-              ? [{
-                  id: 'ACTION_LEADERBOARD',
-                  label: 'Leaderboard Staf & Kebersihan Toilet',
-                  group: 'Aksi Cepat',
-                  hint: 'Ranking bulanan',
-                  keywords: 'leaderboard ranking juara peringkat performa toilet bulanan',
-                  icon: Trophy,
-                  action: () => onOpenLeaderboard()
-                }]
-              : []),
             {
               id: 'TAB_AUDIT_LOG',
               label: 'Audit & Telat — Log Shift',
@@ -2676,6 +2665,17 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
               icon: Megaphone,
               action: () => { setAnnouncementInitialTab('LIST'); setAnnouncementsModalOpen(true); }
             },
+            ...(onOpenLeaderboard
+              ? [{
+                  id: 'ACTION_LEADERBOARD',
+                  label: 'Leaderboard Staf & Kebersihan Toilet',
+                  group: 'Aksi Cepat',
+                  hint: 'Ranking bulanan',
+                  keywords: 'leaderboard ranking juara peringkat performa toilet bulanan',
+                  icon: Trophy,
+                  action: () => onOpenLeaderboard()
+                }]
+              : []),
             {
               id: 'ACTION_EXPORT',
               label: 'Export Excel / PDF Rekap',
