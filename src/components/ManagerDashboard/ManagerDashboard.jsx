@@ -160,6 +160,22 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
   const [department, setDepartment] = useState('ALL');
   const [flagFilter, setFlagFilter] = useState('ALL');
   const [search, setSearch] = useState('');
+  const [flyoutState, setFlyoutState] = useState(null);
+  const flyoutTimerRef = React.useRef(null);
+  const openRailFlyout = (groupKey, el) => {
+    if (flyoutTimerRef.current) clearTimeout(flyoutTimerRef.current);
+    const rect = el?.getBoundingClientRect?.();
+    const top = rect ? Math.max(12, Math.min(rect.top - 8, window.innerHeight - 360)) : 24;
+    const left = rect ? rect.right + 14 : 84;
+    setFlyoutState({ groupKey, top, left });
+  };
+  const scheduleCloseRailFlyout = () => {
+    if (flyoutTimerRef.current) clearTimeout(flyoutTimerRef.current);
+    flyoutTimerRef.current = setTimeout(() => setFlyoutState(null), 130);
+  };
+  const cancelCloseRailFlyout = () => {
+    if (flyoutTimerRef.current) clearTimeout(flyoutTimerRef.current);
+  };
   const [rzTheme, setRzTheme] = useState(() => {
     try {
       const saved = localStorage.getItem('rz_manager_theme');
@@ -1424,24 +1440,70 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                   >
                     <img src="/sp-logo-gold.svg" alt="SP" className="w-5 h-3.5 object-contain brightness-0 invert" />
                   </button>
-                  {allItems.map((tab) => {
-                    const Icon = tab.icon;
-                    const isActive = activeTab === tab.id;
+                  {tabGroups.map((grp) => {
+                    const GroupIcon = grp.key === 'OPS' ? Sparkles : grp.key === 'SISTEM' ? Sliders : ShieldAlert;
+                    const groupBadge = grp.items.reduce((sum, t) => sum + (Number(t.badge) || 0), 0);
+                    const isGroupActive = grp.items.some((t) => t.id === activeTab);
+                    const groupTitle = grp.label || 'Utama';
                     return (
                       <button
-                        key={tab.id}
+                        key={grp.key}
                         type="button"
-                        onClick={() => setActiveTab(tab.id)}
-                        className={`rz-rail-item ${isActive ? 'active' : ''}`}
-                        title={tab.label}
-                        aria-label={tab.label}
+                        onMouseEnter={(e) => openRailFlyout(grp.key, e.currentTarget)}
+                        onMouseLeave={scheduleCloseRailFlyout}
+                        onFocus={(e) => openRailFlyout(grp.key, e.currentTarget)}
+                        onClick={() => {
+                          if (grp.items[0]) setActiveTab(grp.items[0].id);
+                        }}
+                        className={`rz-rail-item ${isGroupActive ? 'active' : ''}`}
+                        aria-label={groupTitle}
                       >
-                        <Icon />
-                        {tab.badge > 0 && <span className="rz-rail-badge">{tab.badge}</span>}
+                        <GroupIcon />
+                        {groupBadge > 0 && <span className="rz-rail-badge">{groupBadge}</span>}
                       </button>
                     );
                   })}
                 </div>
+
+                {flyoutState && (() => {
+                  const activeGrp = tabGroups.find((g) => g.key === flyoutState.groupKey);
+                  if (!activeGrp) return null;
+                  return (
+                    <div
+                      className="rz-rail-flyout"
+                      style={{ top: `${flyoutState.top}px`, left: `${flyoutState.left}px` }}
+                      onMouseEnter={cancelCloseRailFlyout}
+                      onMouseLeave={scheduleCloseRailFlyout}
+                    >
+                      <div className="rz-rail-flyout-title">
+                        {activeGrp.label || 'Utama'}
+                      </div>
+                      <div className="flex flex-col gap-0.5">
+                        {activeGrp.items.map((tab) => {
+                          const Icon = tab.icon;
+                          const isActive = activeTab === tab.id;
+                          return (
+                            <button
+                              key={tab.id}
+                              type="button"
+                              onClick={() => {
+                                setActiveTab(tab.id);
+                                setFlyoutState(null);
+                              }}
+                              className={`rz-rail-flyout-btn ${isActive ? 'active' : ''}`}
+                            >
+                              <Icon className="w-4 h-4 shrink-0" />
+                              <span className="truncate">{tab.label}</span>
+                              {tab.badge > 0 && (
+                                <span className="rz-rail-flyout-badge">{tab.badge}</span>
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })()}
 
                 <div className="rz-meter-rail" title={`Live On Duty: ${railOnDutyCount} / Target Roster: ${todayRosterExpected.length || railOnDutyCount}`}>
                   <div className="rz-meter-bar">
