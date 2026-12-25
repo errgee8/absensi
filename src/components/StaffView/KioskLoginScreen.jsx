@@ -145,7 +145,11 @@ export default function KioskLoginScreen({
   const latestAnn = publicAnnouncements?.[0] || null;
 
   return (
-    <div className="sp-nb sp-login-bg relative flex items-center justify-center px-5 sm:px-8 py-14 sm:py-10 overflow-x-hidden" data-theme={theme}>
+    <div className="sp-nb relative min-h-[calc(100vh-3rem)] flex items-center justify-center px-5 sm:px-8 py-14 sm:py-10" data-theme={theme}>
+      <div
+        aria-hidden="true"
+        className="sp-login-backdrop pointer-events-none fixed inset-0 z-0"
+      />
       {onOpenAdminAuth && (
         <button
           type="button"
@@ -388,16 +392,51 @@ export default function KioskLoginScreen({
 
       {loading && (
         <div
-          className="fixed inset-0 z-50 flex flex-col items-center justify-center p-6 backdrop-blur-md"
-          style={{ background: 'rgba(12, 16, 23, 0.72)' }}
+          className="sp-nb fixed inset-0 z-50 flex flex-col items-center justify-center p-6"
+          data-theme={theme}
+          style={{ background: 'var(--sp-page)' }}
         >
-          <div className="flex flex-col items-center gap-4">
-            <SpMonogram className="w-20 h-auto animate-pulse" />
-            <div className="w-40 h-[2.5px] rounded-full overflow-hidden" style={{ background: 'var(--sp-soft)' }}>
-              <div className="h-full w-1/2 rounded-full animate-pulse" style={{ background: 'var(--sp-accent)' }} />
+          <div className="sp-portal-mesh" aria-hidden="true" />
+          <div className="relative z-10 flex flex-col items-center">
+            <div className="relative w-[320px] max-w-[88vw] h-[160px] flex items-center justify-center mb-3">
+              <svg className="sp-orbit-back" viewBox="0 0 320 160" fill="none" aria-hidden="true">
+                <g transform="rotate(-11 160 80)">
+                  <path d="M 18 80 A 142 44 0 0 1 302 80" stroke="var(--sp-orbit-back)" strokeWidth="1" />
+                  <path className="sp-orbit-flow" d="M 18 80 A 142 44 0 0 1 302 80" stroke="var(--sp-accent)" strokeWidth="1.4" strokeLinecap="round" opacity="0.55" />
+                </g>
+              </svg>
+              <div className="sp-logo-float">
+                <svg viewBox="0 0 120 84" fill="none" className="w-[104px] h-auto overflow-visible" aria-label="Staff Portal Logo">
+                  <defs>
+                    <linearGradient id="spVerifyGrad" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="120" y2="84">
+                      <stop offset="0%" stopColor={theme === 'light' ? '#1e3a5f' : '#7fa7d6'} />
+                      <stop offset="50%" stopColor={theme === 'light' ? '#2563eb' : '#dbeafe'} />
+                      <stop offset="100%" stopColor={theme === 'light' ? '#0f295e' : '#4f739e'} />
+                      <animateTransform attributeName="gradientTransform" type="translate" values="-36 0; 36 0; -36 0" dur="3.6s" repeatCount="indefinite" />
+                    </linearGradient>
+                  </defs>
+                  <rect x="61" y="21" width="10.5" height="18.5" rx="0.5" stroke="url(#spVerifyGrad)" strokeWidth="2.1" />
+                  <rect x="61" y="50" width="10.5" height="17.5" rx="0.5" stroke="url(#spVerifyGrad)" strokeWidth="2.1" />
+                  <path d="M52 44.5C50 40 44.5 38.5 38.5 37.5C29.5 36 22 33 22 23.5C22 13.5 30 7.5 44 7.5H77C92 7.5 101 15 101 26.5C101 38 92 45 77 45H66C60.5 45 57.5 47 54 51.5C49 58 43 62 33.5 62C25 62 18.5 58.5 14 54" stroke="url(#spVerifyGrad)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+                  <path d="M56 36.5C51.5 32.5 45.5 30.8 40 30C33.5 29 30 27 30 22.8C30 18.2 34 15.5 43.5 15.5H76.5C86 15.5 92.5 19.5 92.5 26.5C92.5 33.5 86 37 76.5 37H65C58 37 52.5 39.5 47.5 46C43 51.8 39 54 33.5 54C28 54 23 51.8 19.5 48.2" stroke="url(#spVerifyGrad)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+                  <path d="M14 54L19.5 48.2" stroke="url(#spVerifyGrad)" strokeWidth="2.2" strokeLinecap="round" />
+                </svg>
+              </div>
+              <svg className="sp-orbit-front" viewBox="0 0 320 160" fill="none" aria-hidden="true">
+                <g transform="rotate(-11 160 80)">
+                  <path d="M 302 80 A 142 44 0 0 1 18 80" stroke="var(--sp-orbit-front)" strokeWidth="1" />
+                  <path className="sp-orbit-flow" d="M 302 80 A 142 44 0 0 1 18 80" stroke="var(--sp-accent)" strokeWidth="1.5" strokeLinecap="round" opacity="0.72" />
+                </g>
+              </svg>
             </div>
-            <p className="font-mono text-xs" style={{ color: 'var(--sp-muted)' }}>
-              Memverifikasi PIN…
+
+            <div className="w-[210px] h-[2.5px] rounded-full overflow-hidden mb-3" style={{ background: 'var(--sp-soft)' }}>
+              <div className="sp-verify-glide" />
+            </div>
+
+            <p className="font-mono text-[11.5px] flex items-center" style={{ color: 'var(--sp-muted)' }}>
+              <span className="sp-portal-dot" />
+              <span>Memverifikasi PIN…</span>
             </p>
           </div>
         </div>

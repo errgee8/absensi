@@ -247,9 +247,9 @@ export default function PortalWelcomeScreen({ isReady = true, onComplete }) {
             <svg viewBox="0 0 120 84" fill="none" className="w-[132px] h-auto overflow-visible" aria-label="Staff Portal Logo">
               <defs>
                 <linearGradient id="spEntryGrad" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="120" y2="84">
-                  <stop offset="0%" stopColor="#7fa7d6" />
-                  <stop offset="50%" stopColor="#dbeafe" />
-                  <stop offset="100%" stopColor="#4f739e" />
+                  <stop offset="0%" stopColor={theme === 'light' ? '#1e3a5f' : '#7fa7d6'} />
+                  <stop offset="50%" stopColor={theme === 'light' ? '#2563eb' : '#dbeafe'} />
+                  <stop offset="100%" stopColor={theme === 'light' ? '#0f295e' : '#4f739e'} />
                   <animateTransform attributeName="gradientTransform" type="translate" values="-36 0; 36 0; -36 0" dur="5.5s" repeatCount="indefinite" />
                 </linearGradient>
               </defs>

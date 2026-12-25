@@ -451,15 +451,25 @@
   100% { transform: scale(4.8); opacity: 0; }
 }
 
-/* Login shell with shared ambient Nordic Blue gradient */
-.sp-login-bg {
-  min-height: 100vh;
+/* Login full-viewport backdrop with shared ambient Nordic Blue gradient */
+.sp-login-backdrop {
   background:
-    radial-gradient(700px 460px at 24% 40%, var(--sp-mesh-1), transparent 72%),
-    radial-gradient(540px 400px at 78% 62%, var(--sp-mesh-2), transparent 72%),
+    radial-gradient(880px 560px at 22% 38%, var(--sp-mesh-1), transparent 72%),
+    radial-gradient(680px 500px at 80% 66%, var(--sp-mesh-2), transparent 72%),
     var(--sp-bg);
-  color: var(--sp-ink);
-  font-family: var(--sp-font-sans);
+}
+
+.sp-verify-glide {
+  height: 100%;
+  width: 44%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--sp-strong), var(--sp-accent));
+  animation: spVerifyGlide 1.15s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@keyframes spVerifyGlide {
+  0% { transform: translateX(-110%); }
+  100% { transform: translateX(250%); }
 }
 
 /* Module Skeleton (Approved Opsi 3) */
