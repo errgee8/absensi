@@ -654,7 +654,17 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
           >
             <span>ACC Pengajuan Roster</span>
             {pendingApprovals.length > 0 && (
-              <span className="px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-black animate-pulse">
+              <span
+                className="inline-flex items-center justify-center rounded-full text-[10px] font-mono font-bold tabular-nums leading-none"
+                style={{
+                  minWidth: '18px',
+                  height: '18px',
+                  padding: '0 5px',
+                  background: '#2563eb',
+                  color: '#ffffff',
+                  boxShadow: '0 2px 8px rgba(37, 99, 235, 0.35)'
+                }}
+              >
                 {pendingApprovals.length}
               </span>
             )}
@@ -699,7 +709,17 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
           >
             <span>Tukar Shift Mendadak</span>
             {pendingSwaps.length > 0 && (
-              <span className="px-1.5 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-black">
+              <span
+                className="inline-flex items-center justify-center rounded-full text-[10px] font-mono font-bold tabular-nums leading-none"
+                style={{
+                  minWidth: '18px',
+                  height: '18px',
+                  padding: '0 5px',
+                  background: '#2563eb',
+                  color: '#ffffff',
+                  boxShadow: '0 2px 8px rgba(37, 99, 235, 0.35)'
+                }}
+              >
                 {pendingSwaps.length}
               </span>
             )}
