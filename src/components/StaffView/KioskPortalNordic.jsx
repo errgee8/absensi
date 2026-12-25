@@ -585,7 +585,7 @@ export default function KioskPortalNordic({
                 {isOnBreak ? (
                   <button
                     type="button"
-                    onClick={() => onTriggerCamera?.('BREAK_END')}
+                    onClick={() => onTriggerCamera?.('break_end')}
                     className="col-span-2 py-3 rounded-[15px] text-[13px] font-bold cursor-pointer active:scale-[0.98] transition"
                     style={{ background: '#ffffff', color: '#162e4d', border: 'none' }}
                   >
@@ -595,7 +595,7 @@ export default function KioskPortalNordic({
                   <>
                     <button
                       type="button"
-                      onClick={() => onTriggerCamera?.('OUT')}
+                      onClick={() => onTriggerCamera?.('checkout')}
                       className="py-3 rounded-[15px] text-[13px] font-bold cursor-pointer active:scale-[0.98] transition"
                       style={{ background: '#ffffff', color: '#162e4d', border: 'none' }}
                     >
@@ -604,7 +604,7 @@ export default function KioskPortalNordic({
                     {canStartBreak ? (
                       <button
                         type="button"
-                        onClick={() => onTriggerCamera?.('BREAK_START')}
+                        onClick={() => onTriggerCamera?.('break_start')}
                         className="py-3 rounded-[15px] text-[13px] font-semibold cursor-pointer active:scale-[0.98] transition"
                         style={{ background: 'rgba(255,255,255,0.12)', color: '#ffffff', border: '1px solid rgba(255,255,255,0.24)' }}
                       >
@@ -625,7 +625,11 @@ export default function KioskPortalNordic({
                   <>
                     <button
                       type="button"
-                      onClick={() => onTriggerCamera?.('IN')}
+                      onClick={() => onTriggerCamera?.('checkin', detectedShift || {
+                        shift_name: shiftTypeLabel,
+                        start_time: shiftStartLabel,
+                        end_time: shiftEndLabel
+                      })}
                       className="py-3 rounded-[15px] text-[13px] font-bold cursor-pointer active:scale-[0.98] transition"
                       style={{ background: '#ffffff', color: '#162e4d', border: 'none' }}
                     >
