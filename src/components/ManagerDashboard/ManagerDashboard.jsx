@@ -1428,9 +1428,10 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
             .map((p) => p[0]?.toUpperCase() || '')
             .join('') || 'MG';
 
-          const railOnDutyCount = shifts.filter((s) => !(s.checkout_time || s.check_out_time)).length;
-          const railExpCount = Math.max(railOnDutyCount, todayRosterExpected.length || 1);
-          const railFillPct = Math.min(100, Math.round((railOnDutyCount / railExpCount) * 100));
+          const railOnDutyCount = onDutyShifts.length;
+          const railCompletedCount = completedTodayShifts.length;
+          const railExpActive = Math.max(railOnDutyCount, Math.max(0, todayRosterExpected.length - railCompletedCount));
+          const railFillPct = railExpActive > 0 ? Math.min(100, Math.round((railOnDutyCount / railExpActive) * 100)) : 0;
           const railWitaParts = new Intl.DateTimeFormat('en-GB', {
             timeZone: 'Asia/Makassar',
             hour: '2-digit',
@@ -1517,12 +1518,22 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                   );
                 })()}
 
-                <div className="rz-meter-rail" title={`Live On Duty: ${railOnDutyCount} / Target Roster: ${todayRosterExpected.length || railOnDutyCount}`}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveTab('AUDIT');
+                    setAuditHubTab('LOG');
+                    setOnDutyExpanded(true);
+                  }}
+                  className="rz-meter-rail cursor-pointer transition hover:opacity-90 active:scale-95"
+                  title={`Live On Duty: ${railOnDutyCount} / ${railExpActive} aktif (${railCompletedCount} selesai, total roster ${todayRosterExpected.length}) — Klik untuk buka daftar On Duty`}
+                  aria-label={`Live On Duty ${railOnDutyCount} dari ${railExpActive} aktif. Klik untuk lihat daftar.`}
+                >
                   <div className="rz-meter-bar">
                     <div className="rz-meter-fill" style={{ height: `${railFillPct}%` }} />
                   </div>
-                  <div>{railOnDutyCount}/{todayRosterExpected.length || railOnDutyCount}</div>
-                </div>
+                  <div>{railOnDutyCount}/{railExpActive}</div>
+                </button>
 
                 <div className="rz-clock-rail" title="Waktu Server WITA">
                   <div>{railHH}</div>
