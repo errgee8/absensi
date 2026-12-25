@@ -3025,6 +3025,20 @@ router.post('/checkin', async (req, res) => {
       if (supaActive) {
         return res.status(400).json({ error: 'Anda sudah memiliki shift yang sedang aktif. Silakan lakukan Check-Out terlebih dahulu.' });
       }
+
+      const sixtySecsAgoIso = new Date(Date.now() - 60 * 1000).toISOString();
+      const { data: recentCheckin } = await supabase
+        .from('attendance_logs')
+        .select('id, check_in_time')
+        .eq('staff_id', targetId)
+        .gte('check_in_time', sixtySecsAgoIso)
+        .order('check_in_time', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (recentCheckin) {
+        return res.status(409).json({ error: 'Check-in Anda baru saja tercatat. Mohon tunggu 1 menit lalu refresh halaman.' });
+      }
     } catch {}
   }
 
@@ -3032,6 +3046,14 @@ router.post('/checkin', async (req, res) => {
   if (existingActive) {
     return res.status(400).json({ error: 'Anda sudah memiliki shift yang sedang aktif. Silakan lakukan Check-Out terlebih dahulu.' });
   }
+
+  try {
+    const sixtySecsAgoIso = new Date(Date.now() - 60 * 1000).toISOString();
+    const recentLocal = db.prepare("SELECT id FROM shifts WHERE (staff_id = ? OR staff_id = ?) AND checkin_time >= ? LIMIT 1").get(staff.id, staff.uuid || staff.id, sixtySecsAgoIso);
+    if (recentLocal) {
+      return res.status(409).json({ error: 'Check-in Anda baru saja tercatat. Mohon tunggu 1 menit lalu refresh halaman.' });
+    }
+  } catch {}
 
   // Network info (Informational only - Wi-Fi lock disabled as requested)
   const clientIp = getClientIp(req);
