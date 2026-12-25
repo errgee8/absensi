@@ -29,13 +29,14 @@ const MasterSettingsTab = lazyWithRetry(() => import('./MasterSettingsTab'));
 const FloorPlanTab = lazyWithRetry(() => import('./FloorPlanTab'));
 const ManagerStaffDirectoryView = lazyWithRetry(() => import('./ManagerStaffDirectoryView'));
 import '../../styles/managerMockup.css';
+import '../../styles/reatozTokens.css';
 import { getShifts, getShiftSchedules, getStaffList, getLeaveRequests, getAnnouncements, getAnnouncementReaders, getPoints, getStaffDayAdjustments, subscribeRealtimeEvents, sendPresenceHeartbeat, authorizeEarlyCheckout, getManagerOvertimeLogs, createManagerOvertimeLog, getRosterSwaps, getPendingRosterApprovals, getFloorPlanPendingCount, getManagerAlertsSummary, getRosterAudit, getStaffReports, getAdminStaffSuggestions, getManagerStaffBiodata, getSettings, getMasterSettings, getRosterWeek, getAdminStaffList, getStaffAuditTrail, getBreakAuthCode, triggerShiftReminders } from '../../utils/api';
 import { getOperationalDateYMD, getOperationalYesterdayYMD, getWitaDateYMD, getAppNow, formatWitaDateTime, formatWitaTimeOnly, formatDuration } from '../../utils/time';
 import { resolveShift, computeShiftLateMinutes, computeEffectiveLateMinutes } from '../../utils/shiftResolver';
 import { readManagerCache, writeManagerCache, getManagerCacheStats } from '../../utils/managerLocalCache';
 import { subscribeDataMutated } from '../../utils/dataSync';
 import { showToast } from '../Common/Toast';
-import { Users, Clock, Radio, Building2, Sparkles, Eye, ShieldAlert, Trophy, FileText, Megaphone, Activity, Award, Unlock, AlertCircle, Star, RefreshCw, Timer, FileSpreadsheet, X, Calendar, ArrowLeftRight, TrendingUp, ChevronDown, ChevronUp, Sliders, Menu, HardDriveDownload, Printer, Bell, MoreHorizontal, Map as MapIcon } from 'lucide-react';
+import { Users, Clock, Radio, Building2, Sparkles, Eye, ShieldAlert, Trophy, FileText, Megaphone, Activity, Award, Unlock, AlertCircle, Star, RefreshCw, Timer, FileSpreadsheet, X, Calendar, ArrowLeftRight, TrendingUp, ChevronDown, ChevronUp, Sliders, Menu, HardDriveDownload, Printer, Bell, MoreHorizontal, Map as MapIcon, Sun, Moon } from 'lucide-react';
 
 const MANAGER_UI_STORAGE_KEY = 'manager_ui_state';
 
@@ -159,6 +160,21 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
   const [department, setDepartment] = useState('ALL');
   const [flagFilter, setFlagFilter] = useState('ALL');
   const [search, setSearch] = useState('');
+  const [rzTheme, setRzTheme] = useState(() => {
+    try {
+      const saved = localStorage.getItem('rz_manager_theme');
+      return saved === 'light' ? 'light' : 'dark';
+    } catch {
+      return 'dark';
+    }
+  });
+  const toggleRzTheme = () => {
+    setRzTheme((prev) => {
+      const next = prev === 'dark' ? 'light' : 'dark';
+      try { localStorage.setItem('rz_manager_theme', next); } catch {}
+      return next;
+    });
+  };
 
   // Modals
   const [inspectData, setInspectData] = useState(null);
@@ -1278,7 +1294,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
   };
 
   return (
-    <div className="mc-root min-h-screen px-3 sm:px-6 py-4 sm:py-6">
+    <div className="mc-root rz-manager min-h-screen px-3 sm:px-5 py-3 sm:py-5" data-rz-theme={rzTheme}>
       <div className="no-print max-w-[1280px] mx-auto space-y-4">
         {/* View Only Mode Notification Banner */}
         {isReadOnly && (
@@ -1384,28 +1400,59 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
             .map((p) => p[0]?.toUpperCase() || '')
             .join('') || 'MG';
 
+          const railOnDutyCount = shifts.filter((s) => !(s.checkout_time || s.check_out_time)).length;
+          const railExpCount = Math.max(railOnDutyCount, todayRosterExpected.length || 1);
+          const railFillPct = Math.min(100, Math.round((railOnDutyCount / railExpCount) * 100));
+          const railWitaParts = new Intl.DateTimeFormat('en-GB', {
+            timeZone: 'Asia/Makassar',
+            hour: '2-digit',
+            minute: '2-digit',
+            hour12: false
+          }).format(new Date()).split(':');
+          const railHH = railWitaParts[0] === '24' ? '00' : (railWitaParts[0] || '--');
+          const railMM = railWitaParts[1] || '--';
+
           return (
-            <div className="mc-shell">
-              {/* LEFT SIDEBAR (Desktop) */}
-              <aside className="mc-side">
-                <div className="mc-brand">
-                  <div className="mc-mark" style={{ background: '#30291A', borderColor: 'rgba(212,175,55,0.45)' }}>
-                    <img src="/sp-logo-gold.svg" alt="SP" className="w-6 h-4 object-contain" />
-                  </div>
-                  <div>
-                    <div className="mc-t">Manager Console</div>
-                    <div className="mc-s">LuckyCat · JP Karaoke</div>
-                  </div>
+            <div className="rz-app">
+              <aside className="rz-rail-col" aria-label="Manager Navigation Rail">
+                <div className="rz-rail">
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('AUDIT')}
+                    className="rz-rail-brand cursor-pointer"
+                    title={`${managerName} — ${managerRole}`}
+                  >
+                    <img src="/sp-logo-gold.svg" alt="SP" className="w-5 h-3.5 object-contain brightness-0 invert" />
+                  </button>
+                  {allItems.map((tab) => {
+                    const Icon = tab.icon;
+                    const isActive = activeTab === tab.id;
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => setActiveTab(tab.id)}
+                        className={`rz-rail-item ${isActive ? 'active' : ''}`}
+                        title={tab.label}
+                        aria-label={tab.label}
+                      >
+                        <Icon />
+                        {tab.badge > 0 && <span className="rz-rail-badge">{tab.badge}</span>}
+                      </button>
+                    );
+                  })}
                 </div>
-                {renderNavList()}
-                <div className="mc-side-foot">
-                  <div className="mc-user">
-                    <div className="mc-ava">{managerInitials}</div>
-                    <div className="min-w-0">
-                      <div className="text-[12.5px] font-bold leading-tight truncate">{managerName}</div>
-                      <div className="text-[10.5px] text-[#7A828E] truncate">{managerRole}</div>
-                    </div>
+
+                <div className="rz-meter-rail" title={`Live On Duty: ${railOnDutyCount} / Target Roster: ${todayRosterExpected.length || railOnDutyCount}`}>
+                  <div className="rz-meter-bar">
+                    <div className="rz-meter-fill" style={{ height: `${railFillPct}%` }} />
                   </div>
+                  <div>{railOnDutyCount}/{todayRosterExpected.length || railOnDutyCount}</div>
+                </div>
+
+                <div className="rz-clock-rail" title="Waktu Server WITA">
+                  <div>{railHH}</div>
+                  <div style={{ opacity: 0.72 }}>{railMM}</div>
                 </div>
               </aside>
 
@@ -1457,8 +1504,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                             .then((res) => res?.authorized && setMgrBreakCode(res))
                             .catch(() => {})
                         }
-                        className="mc-chip cursor-pointer"
-                        style={{ background: '#30291A', borderColor: 'rgba(212,175,55,0.45)', color: '#D4AF37' }}
+                        className="mc-chip rz-break-pill cursor-pointer"
                         title="PIN 1x pakai untuk otorisasi istirahat (otomatis ganti baru setelah dipakai, klik untuk refresh)"
                       >
                         PIN Break (1x): <strong className="mc-num text-xs">{mgrBreakCode.code}</strong>
@@ -1500,13 +1546,22 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                       type="button"
                       onClick={handleOpenExportModal}
                       disabled={isExporting}
-                      className="px-3 py-1.5 rounded-[10px] bg-[#D4AF37] hover:bg-[#E8C96A] text-[#121212] text-[12px] font-bold inline-flex items-center gap-1.5 disabled:opacity-60 cursor-pointer transition"
+                      className="rz-export-btn px-3 py-1.5 text-[12px] font-bold inline-flex items-center gap-1.5 disabled:opacity-60 cursor-pointer transition"
                       title="Export Excel"
                     >
-                      <FileSpreadsheet className="w-3.5 h-3.5 text-[#121212]" />
+                      <FileSpreadsheet className="w-3.5 h-3.5" />
                       <span className="hidden sm:inline">{isExporting ? 'Menyiapkan…' : 'Export Excel'}</span>
                     </button>
                     </div>
+                    <button
+                      type="button"
+                      onClick={toggleRzTheme}
+                      className="mc-iconbtn"
+                      title={rzTheme === 'dark' ? 'Ganti ke Light Mode' : 'Ganti ke Dark Mode'}
+                      aria-label="Ganti tema Manager Dashboard"
+                    >
+                      {rzTheme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+                    </button>
                     <button
                       type="button"
                       onClick={handleGlobalRefresh}
@@ -1607,14 +1662,14 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
             <button
               type="button"
               onClick={() => setAuditHubTab('LOG')}
-              className={`px-3.5 py-2 rounded-xl text-xs font-black transition cursor-pointer ${auditHubTab === 'LOG' ? 'bg-[#18181B] text-white shadow-md' : 'bg-white border border-[#E6E8EC] text-[#3D434D] hover:border-[#18181B]/50'}`}
+              className={`rz-subtab px-3.5 py-2 text-xs transition cursor-pointer ${auditHubTab === 'LOG' ? 'active' : ''}`}
             >
               Log Shift
             </button>
             <button
               type="button"
               onClick={() => setAuditHubTab('LATE')}
-              className={`px-3.5 py-2 rounded-xl text-xs font-black transition cursor-pointer flex items-center gap-1.5 ${auditHubTab === 'LATE' ? 'bg-[#18181B] text-white shadow-md' : 'bg-white border border-[#E6E8EC] text-[#3D434D] hover:border-[#18181B]/50'}`}
+              className={`rz-subtab px-3.5 py-2 text-xs transition cursor-pointer flex items-center gap-1.5 ${auditHubTab === 'LATE' ? 'active' : ''}`}
             >
               Review Keterlambatan
               {pendingLateCount > 0 && <span className="mc-bdg">{pendingLateCount}</span>}
@@ -1622,7 +1677,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
             <button
               type="button"
               onClick={() => setAuditHubTab('LOGS')}
-              className={`px-3.5 py-2 rounded-xl text-xs font-black transition cursor-pointer whitespace-nowrap shrink-0 ${auditHubTab === 'LOGS' ? 'bg-[#18181B] text-white shadow-md' : 'bg-white border border-[#E6E8EC] text-[#3D434D] hover:border-[#18181B]/50'}`}
+              className={`rz-subtab px-3.5 py-2 text-xs transition cursor-pointer whitespace-nowrap shrink-0 ${auditHubTab === 'LOGS' ? 'active' : ''}`}
             >
               Audit Log Manager
             </button>
