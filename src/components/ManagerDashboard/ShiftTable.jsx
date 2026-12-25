@@ -135,27 +135,30 @@ export default function ShiftTable({
 
     if (nonLateFlags.length === 0) {
       return (
-        <span className="inline-flex items-center space-x-0.5 px-1.5 py-0.5 rounded text-[9px] font-black bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
-          <CheckCircle className="w-2.5 h-2.5 text-emerald-400 stroke-[2.5]" />
+        <span
+          style={{ background: 'var(--rz-ok-bg)', color: 'var(--rz-ok-fg)' }}
+          className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold whitespace-nowrap"
+        >
+          <span className="w-1.5 h-1.5 rounded-full" style={{ background: 'currentColor' }} />
           <span>Clean</span>
         </span>
       );
     }
 
     const flagLabels = {
-      FLAG_FACE_MISMATCH: { text: 'Beda Wajah', color: 'bg-rose-500/20 text-rose-300 border-rose-500/40' },
-      'FLAG: Late Check-In (>10m Grace)': { text: 'Telat', color: 'bg-rose-500/15 text-rose-300 border-rose-500/30' },
-      FLAG_LATE_EXCUSED: { text: 'ACC Telat', color: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' },
-      'FLAG: Unverified Network': { text: 'Unverified Net', color: 'bg-rose-500/15 text-rose-300 border-rose-500/30' },
-      FLAG_UNVERIFIED_NETWORK: { text: 'Unverified Net', color: 'bg-rose-500/15 text-rose-300 border-rose-500/30' },
-      'FLAG: Break Exceeded 1 Hour': { text: 'Break >1 Jam', color: 'bg-amber-500/15 text-amber-300 border-amber-500/30' },
-      'FLAG: Break Past Allowed Window': { text: 'Late Window', color: 'bg-amber-500/15 text-amber-300 border-amber-500/30' },
-      FLAG_MISSING_CHECKOUT: { text: 'Lupa Checkout', color: 'bg-rose-500/15 text-rose-300 border-rose-500/30' },
-      FLAG_EARLY_CHECKOUT: { text: 'Early Checkout', color: 'bg-amber-500/15 text-amber-300 border-amber-500/30' },
-      FLAG_NETWORK_MISMATCH: { text: 'Net Mismatch', color: 'bg-purple-500/15 text-purple-300 border-purple-500/30' },
-      FLAG_OFF_NETWORK: { text: 'Off-Net', color: 'bg-rose-500/15 text-rose-300 border-rose-500/30' },
-      FLAG_OUTSIDE_GEOFENCE: { text: 'Luar Area', color: 'bg-orange-500/15 text-orange-300 border-orange-500/30' },
-      'FLAG_GPS_IMPRECISE (Perkiraan BTS)': { text: 'Sinyal BTS', color: 'bg-amber-500/15 text-amber-300 border-amber-500/30' }
+      FLAG_FACE_MISMATCH: { text: 'Beda Wajah', style: { background: 'var(--rz-coral-bg)', color: 'var(--rz-coral-fg)' } },
+      'FLAG: Late Check-In (>10m Grace)': { text: 'Telat', style: { background: 'var(--rz-coral-bg)', color: 'var(--rz-coral-fg)' } },
+      FLAG_LATE_EXCUSED: { text: 'ACC Telat', style: { background: 'var(--rz-ok-bg)', color: 'var(--rz-ok-fg)' } },
+      'FLAG: Unverified Network': { text: 'Unverified Net', style: { background: 'var(--rz-coral-bg)', color: 'var(--rz-coral-fg)' } },
+      FLAG_UNVERIFIED_NETWORK: { text: 'Unverified Net', style: { background: 'var(--rz-coral-bg)', color: 'var(--rz-coral-fg)' } },
+      'FLAG: Break Exceeded 1 Hour': { text: 'Break >1 Jam', style: { background: 'var(--rz-soft)', color: 'var(--rz-soft-fg)' } },
+      'FLAG: Break Past Allowed Window': { text: 'Late Window', style: { background: 'var(--rz-soft)', color: 'var(--rz-soft-fg)' } },
+      FLAG_MISSING_CHECKOUT: { text: 'Lupa Checkout', style: { background: 'var(--rz-coral-bg)', color: 'var(--rz-coral-fg)' } },
+      FLAG_EARLY_CHECKOUT: { text: 'Early Checkout', style: { background: 'var(--rz-soft)', color: 'var(--rz-soft-fg)' } },
+      FLAG_NETWORK_MISMATCH: { text: 'Net Mismatch', style: { background: 'var(--rz-soft)', color: 'var(--rz-soft-fg)' } },
+      FLAG_OFF_NETWORK: { text: 'Off-Net', style: { background: 'var(--rz-coral-bg)', color: 'var(--rz-coral-fg)' } },
+      FLAG_OUTSIDE_GEOFENCE: { text: 'Luar Area', style: { background: 'var(--rz-coral-bg)', color: 'var(--rz-coral-fg)' } },
+      'FLAG_GPS_IMPRECISE (Perkiraan BTS)': { text: 'Sinyal BTS', style: { background: 'var(--rz-soft)', color: 'var(--rz-soft-fg)' } }
     };
 
     return (
@@ -163,14 +166,15 @@ export default function ShiftTable({
         {nonLateFlags.map((f, idx) => {
           const conf = flagLabels[f] || {
             text: f.replace('FLAG_', '').replace('FLAG: ', ''),
-            color: 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+            style: { background: 'var(--rz-soft)', color: 'var(--rz-soft-fg)' }
           };
           return (
             <span
               key={idx}
-              className={`inline-flex items-center space-x-0.5 px-1.5 py-0.5 rounded text-[8.5px] font-bold border ${conf.color}`}
+              style={conf.style}
+              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold whitespace-nowrap"
             >
-              <AlertTriangle className="w-2.5 h-2.5 stroke-[2.5]" />
+              <span className="w-1.5 h-1.5 rounded-full" style={{ background: 'currentColor' }} />
               <span>{conf.text}</span>
             </span>
           );
@@ -186,10 +190,11 @@ export default function ShiftTable({
     if (status === 'MATCH') {
       return (
         <span
-          className="inline-flex items-center space-x-0.5 px-1.5 py-0.5 rounded text-[8.5px] font-black bg-emerald-500/15 text-emerald-300 border border-emerald-500/30"
+          style={{ background: 'var(--rz-ok-bg)', color: 'var(--rz-ok-fg)' }}
+          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9.5px] font-semibold whitespace-nowrap"
           title={`Biometrik cocok: ${sim}% kemiripan`}
         >
-          <ShieldCheck className="w-2.5 h-2.5 text-emerald-400 stroke-[2.5]" />
+          <span className="w-1.5 h-1.5 rounded-full" style={{ background: 'currentColor' }} />
           <span>Lolos {sim != null ? `${sim}%` : '✓'}</span>
         </span>
       );
@@ -198,10 +203,11 @@ export default function ShiftTable({
     if (status === 'MISMATCH') {
       return (
         <span
-          className="inline-flex items-center space-x-0.5 px-1.5 py-0.5 rounded text-[8.5px] font-bold bg-rose-500/15 text-rose-300 border border-rose-500/30"
+          style={{ background: 'var(--rz-coral-bg)', color: 'var(--rz-coral-fg)' }}
+          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9.5px] font-semibold whitespace-nowrap"
           title={`Wajah selfie tidak cocok (${sim != null ? `${sim}%` : 'Rendah'})`}
         >
-          <ShieldAlert className="w-2.5 h-2.5 text-rose-400 stroke-[2.5]" />
+          <span className="w-1.5 h-1.5 rounded-full" style={{ background: 'currentColor' }} />
           <span>Beda {sim != null ? `${sim}%` : '✕'}</span>
         </span>
       );
@@ -210,7 +216,8 @@ export default function ShiftTable({
     if (status === 'NO_REFERENCE') {
       return (
         <span
-          className="inline-flex items-center space-x-0.5 px-1.5 py-0.5 rounded text-[8px] font-bold text-slate-400 bg-slate-800/80 border border-slate-700/60"
+          style={{ background: 'var(--rz-surface-muted)', color: 'var(--rz-ink-muted)' }}
+          className="inline-flex items-center px-2 py-0.5 rounded-full text-[9.5px] font-semibold whitespace-nowrap"
           title="Staff belum mendaftarkan biometrik wajah resmi"
         >
           <span>No Ref</span>
@@ -231,8 +238,11 @@ export default function ShiftTable({
 
     if (!isLate && !isLateApproved && !isLatePartial && !isLatePending && !isLateRejected) {
       return (
-        <span className="inline-flex items-center space-x-1 px-1.5 py-0.5 rounded text-[9px] font-bold text-slate-400 bg-slate-800/50 border border-slate-700/50">
-          <CheckCircle className="w-2.5 h-2.5 text-emerald-400" />
+        <span
+          style={{ background: 'var(--rz-soft)', color: 'var(--rz-soft-fg)' }}
+          className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold whitespace-nowrap"
+        >
+          <span className="w-1.5 h-1.5 rounded-full" style={{ background: 'currentColor' }} />
           <span>Tepat</span>
         </span>
       );
