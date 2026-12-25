@@ -390,7 +390,7 @@ export default function KioskPortalNordic({
     >
       <div aria-hidden="true" className="sp-login-backdrop pointer-events-none fixed inset-0 z-0" />
 
-      <div className="relative z-10 w-full max-w-[460px] flex-1 flex flex-col px-4 pt-5 pb-28 gap-3.5">
+      <div className="relative z-10 w-full max-w-[460px] md:max-w-[820px] lg:max-w-[1080px] flex-1 flex flex-col px-4 sm:px-6 lg:px-8 pt-5 pb-28 md:pb-12 gap-4 lg:gap-5">
         <header className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             {staff?.photo_url ? (
@@ -418,6 +418,36 @@ export default function KioskPortalNordic({
             </div>
           </div>
 
+          <div
+            className="hidden md:inline-flex items-center p-1 rounded-full gap-1"
+            style={{ background: 'var(--sp-surface)', border: '1px solid var(--sp-border)' }}
+          >
+            {[
+              { id: 'HOME', label: 'Home', Icon: Home, dot: pendingPointsCount > 0 || pendingPeerSwaps.length > 0 },
+              { id: 'ACTIVITY', label: 'Aktivitas', Icon: Clock, dot: Boolean(activeOvertime) || leaveUpdateCount > 0 },
+              { id: 'PROFILE', label: 'Profil', Icon: User, dot: false }
+            ].map((t) => {
+              const isAct = activeTab === t.id;
+              return (
+                <button
+                  key={`top-${t.id}`}
+                  type="button"
+                  onClick={() => setActiveTab(t.id)}
+                  className="py-1.5 px-4 rounded-full text-[12px] font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
+                  style={isAct
+                    ? { background: 'var(--sp-ink)', color: 'var(--sp-bg)' }
+                    : { background: 'transparent', color: 'var(--sp-muted)' }}
+                >
+                  <t.Icon className="w-3.5 h-3.5" />
+                  <span>{t.label}</span>
+                  {t.dot && !isAct && (
+                    <span className="w-1.5 h-1.5 rounded-full" style={{ background: '#2563eb' }} />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
           <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
@@ -443,7 +473,8 @@ export default function KioskPortalNordic({
         </header>
 
         {activeTab === 'HOME' && (
-          <div className="flex flex-col gap-3.5">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 lg:gap-6 items-start">
+            <div className="lg:col-span-5 flex flex-col gap-3.5">
             <div className="flex items-end justify-between gap-2 px-1 pt-0.5">
               <div>
                 <div
@@ -624,8 +655,10 @@ export default function KioskPortalNordic({
                 <ChevronRight className="w-3.5 h-3.5" />
               </button>
             </section>
+            </div>
 
-            <div className="grid grid-cols-2 gap-2.5">
+            <div className="lg:col-span-7 flex flex-col gap-3.5">
+            <div className="grid grid-cols-2 gap-2.5 lg:gap-3.5">
               {[
                 { key: 'gajian', label: 'Menghitung hari sampai gajian', data: countdowns.gajian },
                 { key: 'sc', label: 'Menghitung hari sampai SC', data: countdowns.sc }
@@ -686,7 +719,7 @@ export default function KioskPortalNordic({
               Akses Cepat
             </div>
 
-            <div className="grid grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3 gap-2.5 lg:gap-3">
               <button
                 type="button"
                 data-tour="roster"
@@ -795,29 +828,30 @@ export default function KioskPortalNordic({
             </div>
 
             <BreakCodeCard staffId={staff?.id} />
+            </div>
           </div>
         )}
 
         {activeTab === 'ACTIVITY' && (
-          <div className="flex flex-col gap-3.5">
+          <div className="flex flex-col gap-3.5 max-w-[760px] w-full mx-auto">
             <div className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.06em] px-1" style={{ color: 'var(--sp-muted)' }}>
               Pengajuan &amp; Fitur
             </div>
 
-            <div className="rounded-[22px] overflow-hidden" style={{ background: 'var(--sp-surface)', border: '1px solid var(--sp-border)' }}>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 lg:gap-3.5">
               {[
                 { label: 'Lembur (Overtime)', sub: activeOvertime ? 'Ada sesi lembur aktif' : 'Catat & cek status lembur', Icon: Clock, onClick: onOpenOvertimeModal, badge: activeOvertime ? 1 : 0 },
                 ...(onOpenStaffQuizModal && isLuckyCat ? [{ label: 'Kuis Mingguan', sub: 'Bonus poin · Khusus LuckyCat', Icon: Trophy, onClick: onOpenStaffQuizModal }] : []),
                 ...(onOpenKudosModal ? [{ label: 'Beri Bintang Apresiasi', sub: 'Kirim kudos ke rekan kerja', Icon: Star, onClick: onOpenKudosModal }] : []),
                 ...(onOpenSuggestionModal ? [{ label: 'Kirim Saran & Ide', sub: 'Masukan langsung ke manajemen', Icon: MessageSquare, onClick: onOpenSuggestionModal }] : [])
-              ].map((row, idx) => (
+              ].map((row) => (
                 <button
                   key={row.label}
                   type="button"
                   data-tour={row.label.startsWith('Lembur') ? 'overtime' : undefined}
                   onClick={row.onClick}
-                  className="w-full px-4 py-3.5 flex items-center gap-3 text-left cursor-pointer transition hover:opacity-90"
-                  style={idx > 0 ? { borderTop: '1px solid var(--sp-border)' } : undefined}
+                  className="w-full p-4 rounded-[20px] flex items-center gap-3 text-left cursor-pointer transition hover:-translate-y-[1px] active:scale-[0.98]"
+                  style={{ background: 'var(--sp-surface)', border: '1px solid var(--sp-border)' }}
                 >
                   <div className="w-9 h-9 rounded-[12px] flex items-center justify-center shrink-0" style={{ background: 'var(--sp-soft)', color: 'var(--sp-accent)' }}>
                     <row.Icon className="w-4 h-4" />
@@ -835,12 +869,12 @@ export default function KioskPortalNordic({
                 </button>
               ))}
             </div>
-
           </div>
         )}
 
         {activeTab === 'PROFILE' && (
-          <div className="flex flex-col gap-3.5">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6 items-start">
+            <div className="lg:col-span-5 flex flex-col gap-3.5">
             <div className="p-5 rounded-[24px] flex items-center gap-3.5" style={{ background: 'var(--sp-surface)', border: '1px solid var(--sp-border)' }}>
               {staff?.photo_url ? (
                 <img
@@ -870,27 +904,6 @@ export default function KioskPortalNordic({
                 <Pencil className="w-3 h-3" />
                 <span>Edit</span>
               </button>
-            </div>
-
-            <div className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.06em] px-1" style={{ color: 'var(--sp-muted)' }}>
-              Data Diri &amp; Biodata
-            </div>
-
-            <div data-tour="biodata" className="rounded-[22px] p-4 space-y-2.5" style={{ background: 'var(--sp-surface)', border: '1px solid var(--sp-border)' }}>
-              {biodataLoading ? (
-                <div className="text-xs py-3 text-center" style={{ color: 'var(--sp-muted)' }}>Memuat data diri…</div>
-              ) : (
-                biodataRows.map((row, idx) => (
-                  <div
-                    key={row.label}
-                    className={`flex items-start justify-between gap-3 text-[12.5px] ${idx > 0 ? 'pt-2.5' : ''}`}
-                    style={idx > 0 ? { borderTop: '1px solid var(--sp-border)' } : undefined}
-                  >
-                    <span className="shrink-0" style={{ color: 'var(--sp-muted)' }}>{row.label}</span>
-                    <span className="font-semibold text-right break-words" style={{ color: 'var(--sp-ink)' }}>{row.val}</span>
-                  </div>
-                ))
-              )}
             </div>
 
             <div className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.06em] px-1" style={{ color: 'var(--sp-muted)' }}>
@@ -939,6 +952,30 @@ export default function KioskPortalNordic({
               <div className="flex-1 text-[13.5px] font-semibold">Keluar Akun</div>
               <ChevronRight className="w-4 h-4 shrink-0" />
             </button>
+            </div>
+
+            <div className="lg:col-span-7 flex flex-col gap-3.5">
+              <div className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.06em] px-1" style={{ color: 'var(--sp-muted)' }}>
+                Data Diri &amp; Biodata
+              </div>
+
+              <div data-tour="biodata" className="rounded-[22px] p-5 space-y-3" style={{ background: 'var(--sp-surface)', border: '1px solid var(--sp-border)' }}>
+                {biodataLoading ? (
+                  <div className="text-xs py-3 text-center" style={{ color: 'var(--sp-muted)' }}>Memuat data diri…</div>
+                ) : (
+                  biodataRows.map((row, idx) => (
+                    <div
+                      key={row.label}
+                      className={`flex items-start justify-between gap-3 text-[12.5px] ${idx > 0 ? 'pt-2.5' : ''}`}
+                      style={idx > 0 ? { borderTop: '1px solid var(--sp-border)' } : undefined}
+                    >
+                      <span className="shrink-0" style={{ color: 'var(--sp-muted)' }}>{row.label}</span>
+                      <span className="font-semibold text-right break-words" style={{ color: 'var(--sp-ink)' }}>{row.val}</span>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
           </div>
         )}
       </div>
@@ -1015,7 +1052,7 @@ export default function KioskPortalNordic({
         </div>
       )}
 
-      <nav className="fixed left-1/2 -translate-x-1/2 bottom-4 z-30 w-[calc(100%-28px)] max-w-[428px]">
+      <nav className="md:hidden fixed left-1/2 -translate-x-1/2 bottom-4 z-30 w-[calc(100%-28px)] max-w-[428px]">
         <div
           className="p-1.5 rounded-full grid grid-cols-3 gap-1 shadow-2xl"
           style={{ background: 'var(--sp-surface)', border: '1px solid var(--sp-border)' }}
