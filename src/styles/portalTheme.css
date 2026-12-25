@@ -567,9 +567,11 @@ body.sp-nordic-active .fixed.inset-0 :is(
 body.sp-nordic-active .fixed.inset-0 :is(
   [class*="bg-[#D4AF37]"],
   [class*="bg-[#E8C96A]"],
+  [class*="bg-amber-300"],
   [class*="bg-amber-400"],
   [class*="bg-amber-500"],
   [class*="bg-amber-600"],
+  [class*="bg-yellow-300"],
   [class*="bg-yellow-400"],
   [class*="bg-yellow-500"],
   .bg-blue-600,
@@ -579,14 +581,17 @@ body.sp-nordic-active .fixed.inset-0 :is(
   background: var(--sp-m-cta) !important;
   color: #ffffff !important;
   border-color: transparent !important;
+  box-shadow: none !important;
 }
 
 body.sp-nordic-active .fixed.inset-0 :is(
   [class*="bg-[#D4AF37]"],
   [class*="bg-[#E8C96A]"],
+  [class*="bg-amber-300"],
   [class*="bg-amber-400"],
   [class*="bg-amber-500"],
   [class*="bg-amber-600"],
+  [class*="bg-yellow-300"],
   [class*="bg-yellow-400"],
   [class*="bg-yellow-500"],
   .bg-blue-600,

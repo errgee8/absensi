@@ -613,7 +613,7 @@ export default function KioskPortalNordic({
                 <div className="text-[11px] -mt-1.5" style={{ color: 'var(--sp-muted)' }}>Jadwal &amp; tukar shift</div>
               </button>
 
-              {showFloorPlanTile ? (
+              {showFloorPlanTile && (
                 <button
                   type="button"
                   onClick={onOpenFloorPlan}
@@ -626,20 +626,40 @@ export default function KioskPortalNordic({
                   <div className="text-[13.5px] font-bold" style={{ color: 'var(--sp-ink)' }}>Denah Floor</div>
                   <div className="text-[11px] -mt-1.5" style={{ color: 'var(--sp-muted)' }}>{stationLabel !== '-' ? stationLabel : 'Posisi jaga hari ini'}</div>
                 </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={onSelectToilet}
-                  className="p-4 rounded-[20px] text-left flex flex-col gap-2 cursor-pointer transition hover:-translate-y-[1px] active:scale-[0.98]"
-                  style={{ background: 'var(--sp-surface)', border: '1px solid var(--sp-border)' }}
-                >
-                  <div className="w-9 h-9 rounded-[12px] flex items-center justify-center" style={{ background: 'var(--sp-soft)', color: 'var(--sp-accent)' }}>
-                    <QrCode className="w-4 h-4" />
-                  </div>
-                  <div className="text-[13.5px] font-bold" style={{ color: 'var(--sp-ink)' }}>Toilet QR</div>
-                  <div className="text-[11px] -mt-1.5" style={{ color: 'var(--sp-muted)' }}>Scan &amp; cek kebersihan</div>
-                </button>
               )}
+
+              <button
+                type="button"
+                onClick={onSelectToilet}
+                className="p-4 rounded-[20px] text-left flex flex-col gap-2 cursor-pointer transition hover:-translate-y-[1px] active:scale-[0.98]"
+                style={{ background: 'var(--sp-surface)', border: '1px solid var(--sp-border)' }}
+              >
+                <div className="w-9 h-9 rounded-[12px] flex items-center justify-center" style={{ background: 'var(--sp-soft)', color: 'var(--sp-accent)' }}>
+                  <QrCode className="w-4 h-4" />
+                </div>
+                <div className="text-[13.5px] font-bold" style={{ color: 'var(--sp-ink)' }}>Scan Toilet QR</div>
+                <div className="text-[11px] -mt-1.5" style={{ color: 'var(--sp-muted)' }}>Scan &amp; cek kebersihan</div>
+              </button>
+
+              <button
+                type="button"
+                onClick={onOpenStaffLeaveModal}
+                className="p-4 rounded-[20px] text-left flex flex-col gap-2 cursor-pointer transition hover:-translate-y-[1px] active:scale-[0.98]"
+                style={{ background: 'var(--sp-surface)', border: '1px solid var(--sp-border)' }}
+              >
+                <div className="flex items-center justify-between w-full">
+                  <div className="w-9 h-9 rounded-[12px] flex items-center justify-center" style={{ background: 'var(--sp-soft)', color: 'var(--sp-accent)' }}>
+                    <FileText className="w-4 h-4" />
+                  </div>
+                  {leaveUpdateCount > 0 && (
+                    <span className="inline-flex items-center justify-center rounded-full font-mono text-[10px] font-bold text-white" style={{ minWidth: '18px', height: '18px', padding: '0 5px', background: '#2563eb' }}>
+                      {leaveUpdateCount}
+                    </span>
+                  )}
+                </div>
+                <div className="text-[13.5px] font-bold" style={{ color: 'var(--sp-ink)' }}>Ajukan Izin</div>
+                <div className="text-[11px] -mt-1.5" style={{ color: 'var(--sp-muted)' }}>Izin, cuti &amp; sakit</div>
+              </button>
 
               <button
                 type="button"
