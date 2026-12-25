@@ -222,6 +222,9 @@ export function aggregatePeriodPayrollMetrics({
   let accumulatedLateMinutes = 0;
   let lateIncidentCount = 0;
   let flexibleIncompleteDays = 0;
+  const lateItems = [];
+  const flexibleIncompleteItems = [];
+  const workDayItems = [];
 
   for (const sh of Array.isArray(shifts) ? shifts : []) {
     if (!matchesStaff(sh, idSet, staffNameLower)) continue;
@@ -232,8 +235,17 @@ export function aggregatePeriodPayrollMetrics({
 
     const lateMins = getShiftEffectiveLateMinutes(sh);
     if (lateMins > 0) {
+      const notes = parseNotesObject(sh.notes);
+      const lateStatus = String(sh.late_status || notes.late_status || '').trim().toUpperCase();
       accumulatedLateMinutes += lateMins;
       lateIncidentCount += 1;
+      lateItems.push({
+        date: d,
+        minutes: lateMins,
+        status: lateStatus === 'PARTIAL_APPROVED' ? 'PARTIAL_APPROVED' : (lateStatus || 'LATE'),
+        reason: String(notes.late_manager_note || notes.late_reason || sh.late_reason || '').trim(),
+        shiftLabel: String(sh.shift_label || sh.scheduled_start || '').trim()
+      });
     }
   }
 
@@ -241,7 +253,7 @@ export function aggregatePeriodPayrollMetrics({
   let splitDays = 0;
   let authorizedEarlyDays = 0;
 
-  for (const [, dayShifts] of shiftsByDate.entries()) {
+  for (const [d, dayShifts] of shiftsByDate.entries()) {
     const isSplitDay = dayShifts.length > 1 || dayShifts.some((sh) => String(sh.shift_label || sh.shift_type || '').toUpperCase().includes('SPLIT'));
     const hasAuthorizedEarly = dayShifts.some((sh) => isAuthorizedEarlyCheckout(sh));
     const isFlexDay = dayShifts.some((sh) => isFlexible9hShift(sh, flexibleStaffIds));
@@ -249,15 +261,28 @@ export function aggregatePeriodPayrollMetrics({
 
     if (isFlexDay && !hasAuthorizedEarly && totalDayDurationMins < FLEXIBLE_9H_MIN_MINUTES) {
       flexibleIncompleteDays += 1;
+      flexibleIncompleteItems.push({
+        date: d,
+        durationMinutes: totalDayDurationMins,
+        requiredMinutes: FLEXIBLE_9H_MIN_MINUTES
+      });
       continue;
     }
 
     qualifiedWorkDays += 1;
     if (isSplitDay) splitDays += 1;
     if (hasAuthorizedEarly) authorizedEarlyDays += 1;
+    workDayItems.push({
+      date: d,
+      isSplit: isSplitDay,
+      isAuthorizedEarly: hasAuthorizedEarly,
+      isFlexible: isFlexDay,
+      durationMinutes: totalDayDurationMins
+    });
   }
 
   let unpaidLeaveDays = 0;
+  const unpaidLeaveItems = [];
   for (const lv of Array.isArray(leaveRequests) ? leaveRequests : []) {
     if (!matchesStaff(lv, idSet, staffNameLower)) continue;
     if (!isUnpaidLeaveRequest(lv, { includeAdjusted: true })) continue;
@@ -270,15 +295,32 @@ export function aggregatePeriodPayrollMetrics({
     const diffMs = Date.parse(`${effEnd}T00:00:00Z`) - Date.parse(`${effStart}T00:00:00Z`);
     const days = Math.max(1, Math.round(diffMs / 86400000) + 1);
     unpaidLeaveDays += days;
+    unpaidLeaveItems.push({
+      startDate: effStart,
+      endDate: effEnd,
+      days,
+      kind: getLeaveKindLabel(lv),
+      status: String(lv.status || 'APPROVED').toUpperCase(),
+      reason: String(lv.reason || lv.manager_notes || '').trim()
+    });
   }
 
   let accumulatedPoints = 0;
+  const pointItems = [];
   for (const pt of Array.isArray(points) ? points : []) {
     if (!matchesStaff(pt, idSet, staffNameLower)) continue;
     const pDate = String(pt.point_date || pt.date || pt.created_at || '').slice(0, 10);
     if (pDate && ((sDate && pDate < sDate) || (eDate && pDate > eDate))) continue;
     const val = Number(pt.points ?? pt.value ?? pt.amount ?? 0);
-    if (Number.isFinite(val)) accumulatedPoints += val;
+    if (Number.isFinite(val)) {
+      accumulatedPoints += val;
+      pointItems.push({
+        date: pDate,
+        points: val,
+        type: val >= 0 ? 'PLUS' : 'MINUS',
+        reason: String(pt.reason || pt.description || pt.category || pt.note || '').trim()
+      });
+    }
   }
 
   const targetMonth = sDate.slice(0, 7);
@@ -293,6 +335,12 @@ export function aggregatePeriodPayrollMetrics({
 
   const effectiveWorkDays = computeEffectiveWorkDays(qualifiedWorkDays, manualAdjSum);
 
+  lateItems.sort((a, b) => a.date.localeCompare(b.date));
+  pointItems.sort((a, b) => a.date.localeCompare(b.date));
+  unpaidLeaveItems.sort((a, b) => a.startDate.localeCompare(b.startDate));
+  flexibleIncompleteItems.sort((a, b) => a.date.localeCompare(b.date));
+  workDayItems.sort((a, b) => a.date.localeCompare(b.date));
+
   return {
     qualifiedWorkDays,
     manualAdjSum,
@@ -303,7 +351,12 @@ export function aggregatePeriodPayrollMetrics({
     unpaidLeaveDays,
     accumulatedLateMinutes,
     lateIncidentCount,
-    accumulatedPoints
+    accumulatedPoints,
+    lateItems,
+    pointItems,
+    unpaidLeaveItems,
+    flexibleIncompleteItems,
+    workDayItems
   };
 }
 

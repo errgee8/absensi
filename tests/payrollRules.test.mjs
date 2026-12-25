@@ -134,6 +134,13 @@ test('aggregatePeriodPayrollMetrics enforces SPLIT=1, early checkout=1, flex 9h>
   assert.equal(metrics.accumulatedLateMinutes, 30);
   assert.equal(metrics.lateIncidentCount, 2);
   assert.equal(metrics.accumulatedPoints, 2);
+  assert.equal(metrics.lateItems.length, 2);
+  assert.equal(metrics.pointItems.length, 3);
+  assert.equal(metrics.unpaidLeaveItems.length, 1);
+  assert.equal(metrics.unpaidLeaveItems[0].kind, 'Sakit');
+  assert.equal(metrics.flexibleIncompleteItems.length, 1);
+  assert.equal(metrics.flexibleIncompleteItems[0].date, '2026-12-05');
+  assert.equal(metrics.workDayItems.length, 4);
 });
 
 test('computePayslipBreakdown calculates dailyRate/26, accumulated late, point bonus/deduction, kasbon, and THP floor', () => {
