@@ -915,6 +915,24 @@
   color: var(--rz-brand-light) !important;
 }
 
+.mc-root.rz-manager .mc-bdg {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  min-width: 18px !important;
+  height: 18px !important;
+  padding: 0 5px !important;
+  border-radius: 999px !important;
+  background: #2563eb !important;
+  color: #ffffff !important;
+  font-family: var(--rz-font-mono) !important;
+  font-size: 10px !important;
+  font-weight: 700 !important;
+  line-height: 1 !important;
+  font-variant-numeric: tabular-nums !important;
+  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.35) !important;
+}
+
 .mc-root.rz-manager .rz-refresh-btn {
   position: relative;
   overflow: visible;
