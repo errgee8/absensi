@@ -571,9 +571,39 @@ body.sp-nordic-active .fixed.inset-0 :is(
   [class*="bg-amber-500"],
   [class*="bg-amber-600"],
   [class*="bg-yellow-400"],
-  [class*="bg-yellow-500"]
+  [class*="bg-yellow-500"],
+  .bg-blue-600,
+  .bg-indigo-600,
+  .bg-violet-600
 ) {
   background: var(--sp-m-cta) !important;
+  color: #ffffff !important;
+  border-color: transparent !important;
+}
+
+body.sp-nordic-active .fixed.inset-0 :is(
+  [class*="bg-[#D4AF37]"],
+  [class*="bg-[#E8C96A]"],
+  [class*="bg-amber-400"],
+  [class*="bg-amber-500"],
+  [class*="bg-amber-600"],
+  [class*="bg-yellow-400"],
+  [class*="bg-yellow-500"],
+  .bg-blue-600,
+  .bg-indigo-600,
+  .bg-violet-600
+) :is(span, svg, strong, div) {
+  color: #ffffff !important;
+}
+
+body.sp-nordic-active .fixed.inset-0 :is(.bg-emerald-600, .bg-emerald-700) {
+  background-color: #1f6f4a !important;
+  color: #ffffff !important;
+  border-color: transparent !important;
+}
+
+body.sp-nordic-active .fixed.inset-0 :is(.bg-rose-600, .bg-rose-700, .bg-red-600) {
+  background-color: #be3a4c !important;
   color: #ffffff !important;
   border-color: transparent !important;
 }

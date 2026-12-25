@@ -356,31 +356,31 @@ body.jplc-lite-mode [class*="bg-black/"][class*="backdrop-blur"] {
   background-color: rgba(0, 0, 0, 0.88) !important;
 }
 
-body.figma-dark-portal {
+body.figma-dark-portal:not(.sp-nordic-active) {
   background-color: #121212 !important;
   color: #F6F5F2 !important;
 }
-body.figma-dark-portal #root > div {
+body.figma-dark-portal:not(.sp-nordic-active) #root > div {
   background: #121212 !important;
   background-image: none !important;
   color: #F6F5F2 !important;
 }
-body.figma-dark-portal #root > div > header,
-body.figma-dark-portal #root > div > div.no-print,
-body.figma-dark-portal #root > div > footer {
+body.figma-dark-portal:not(.sp-nordic-active) #root > div > header,
+body.figma-dark-portal:not(.sp-nordic-active) #root > div > div.no-print,
+body.figma-dark-portal:not(.sp-nordic-active) #root > div > footer {
   display: none !important;
 }
 
-body.figma-dark-portal .fixed.inset-0:not(.sp-tour-root):not(.sp-loader-root):not(.sp-nb) > div {
+body.figma-dark-portal:not(.sp-nordic-active) .fixed.inset-0:not(.sp-tour-root):not(.sp-loader-root):not(.sp-nb) > div {
   background-color: #1E1E1E !important;
   background-image: none !important;
   color: #F6F5F2 !important;
   border: 1px solid #484844 !important;
 }
-body.figma-dark-portal .sp-tour-root > div.sp-tour-ring {
+body.figma-dark-portal:not(.sp-nordic-active) .sp-tour-root > div.sp-tour-ring {
   background-color: transparent !important;
 }
-body.figma-dark-portal .fixed.inset-0 :is(
+body.figma-dark-portal:not(.sp-nordic-active) .fixed.inset-0 :is(
   .bg-white,
   [class*="bg-white/"],
   .bg-\[\#FAF9F6\],
@@ -416,7 +416,7 @@ body.figma-dark-portal .fixed.inset-0 :is(
   color: #F6F5F2 !important;
   border-color: #484844 !important;
 }
-body.figma-dark-portal .fixed.inset-0 :is(
+body.figma-dark-portal:not(.sp-nordic-active) .fixed.inset-0 :is(
   [class*="bg-gradient-to-"],
   .bg-blue-950,
   .bg-blue-900,
@@ -429,7 +429,7 @@ body.figma-dark-portal .fixed.inset-0 :is(
   background-color: #171717 !important;
   border-color: #484844 !important;
 }
-body.figma-dark-portal .fixed.inset-0 :is(
+body.figma-dark-portal:not(.sp-nordic-active) .fixed.inset-0 :is(
   [class*="bg-amber-50"],
   [class*="bg-amber-100"],
   [class*="bg-amber-500/"]
@@ -438,7 +438,7 @@ body.figma-dark-portal .fixed.inset-0 :is(
   color: #D4AF37 !important;
   border-color: rgba(212, 175, 55, 0.58) !important;
 }
-body.figma-dark-portal .fixed.inset-0 :is(
+body.figma-dark-portal:not(.sp-nordic-active) .fixed.inset-0 :is(
   [class*="bg-emerald-50"],
   [class*="bg-emerald-100"],
   [class*="bg-emerald-500/"]
@@ -447,7 +447,7 @@ body.figma-dark-portal .fixed.inset-0 :is(
   color: #86EFAC !important;
   border-color: #437050 !important;
 }
-body.figma-dark-portal .fixed.inset-0 :is(
+body.figma-dark-portal:not(.sp-nordic-active) .fixed.inset-0 :is(
   [class*="bg-rose-50"],
   [class*="bg-rose-100"],
   [class*="bg-rose-500/"],
@@ -459,7 +459,7 @@ body.figma-dark-portal .fixed.inset-0 :is(
   color: #FCA5A5 !important;
   border-color: #824242 !important;
 }
-body.figma-dark-portal .fixed.inset-0 :is(
+body.figma-dark-portal:not(.sp-nordic-active) .fixed.inset-0 :is(
   [class*="bg-rose-50"],
   [class*="bg-rose-100"],
   [class*="bg-rose-500/"],
@@ -467,7 +467,7 @@ body.figma-dark-portal .fixed.inset-0 :is(
 ) :is(span, svg, strong, div) {
   color: #FCA5A5 !important;
 }
-body.figma-dark-portal .fixed.inset-0 :is(
+body.figma-dark-portal:not(.sp-nordic-active) .fixed.inset-0 :is(
   [class*="bg-sky-50"],
   [class*="bg-sky-100"],
   [class*="bg-blue-50"],
@@ -486,7 +486,7 @@ body.figma-dark-portal .fixed.inset-0 :is(
   color: #F6F5F2 !important;
   border-color: #52524D !important;
 }
-body.figma-dark-portal .fixed.inset-0 :is(
+body.figma-dark-portal:not(.sp-nordic-active) .fixed.inset-0 :is(
   .text-\[\#18181B\],
   .text-\[\#3F3F3A\],
   .text-\[\#3F3F46\],
@@ -507,7 +507,7 @@ body.figma-dark-portal .fixed.inset-0 :is(
 ) {
   color: #F6F5F2 !important;
 }
-body.figma-dark-portal .fixed.inset-0 :is(
+body.figma-dark-portal:not(.sp-nordic-active) .fixed.inset-0 :is(
   .text-\[\#52524B\],
   .text-\[\#71716A\],
   .text-\[\#6B6B64\],
@@ -525,13 +525,13 @@ body.figma-dark-portal .fixed.inset-0 :is(
 ) {
   color: #CFCBC2 !important;
 }
-body.figma-dark-portal .fixed.inset-0 :is(li, ul, ol) {
+body.figma-dark-portal:not(.sp-nordic-active) .fixed.inset-0 :is(li, ul, ol) {
   color: #E8E4DC !important;
 }
-body.figma-dark-portal .fixed.inset-0 :is(li, ul, ol) strong {
+body.figma-dark-portal:not(.sp-nordic-active) .fixed.inset-0 :is(li, ul, ol) strong {
   color: #F6F5F2 !important;
 }
-body.figma-dark-portal .fixed.inset-0 :is(
+body.figma-dark-portal:not(.sp-nordic-active) .fixed.inset-0 :is(
   [class*="text-blue-"],
   [class*="text-sky-"],
   [class*="text-indigo-"],
@@ -539,42 +539,42 @@ body.figma-dark-portal .fixed.inset-0 :is(
 ) {
   color: #D4AF37 !important;
 }
-body.figma-dark-portal .fixed.inset-0 :is(
+body.figma-dark-portal:not(.sp-nordic-active) .fixed.inset-0 :is(
   [class*="text-amber-"],
   [class*="text-yellow-"]
 ) {
   color: #D4AF37 !important;
 }
-body.figma-dark-portal .fixed.inset-0 :is(
+body.figma-dark-portal:not(.sp-nordic-active) .fixed.inset-0 :is(
   [class*="text-rose-"],
   [class*="text-red-"]
 ) {
   color: #FCA5A5 !important;
 }
-body.figma-dark-portal .fixed.inset-0 :is(
+body.figma-dark-portal:not(.sp-nordic-active) .fixed.inset-0 :is(
   [class*="text-purple-"],
   [class*="text-violet-"],
   [class*="text-fuchsia-"]
 ) {
   color: #E9D5FF !important;
 }
-body.figma-dark-portal .fixed.inset-0 :is(
+body.figma-dark-portal:not(.sp-nordic-active) .fixed.inset-0 :is(
   [class*="text-orange-"]
 ) {
   color: #FDBA74 !important;
 }
-body.figma-dark-portal .fixed.inset-0 :is(
+body.figma-dark-portal:not(.sp-nordic-active) .fixed.inset-0 :is(
   [class*="text-teal-"],
   [class*="text-emerald-"]
 ) {
   color: #86EFAC !important;
 }
-body.figma-dark-portal .fixed.inset-0 :is(
+body.figma-dark-portal:not(.sp-nordic-active) .fixed.inset-0 :is(
   [class*="text-pink-"]
 ) {
   color: #F9A8D4 !important;
 }
-body.figma-dark-portal .fixed.inset-0 :is(
+body.figma-dark-portal:not(.sp-nordic-active) .fixed.inset-0 :is(
   .border-\[\#E7E5DE\],
   .border-\[\#EFECE4\],
   .border-\[\#DFDDD4\],
@@ -595,12 +595,12 @@ body.figma-dark-portal .fixed.inset-0 :is(
 ) {
   border-color: #484844 !important;
 }
-body.figma-dark-portal .fixed.inset-0 :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+body.figma-dark-portal:not(.sp-nordic-active) .fixed.inset-0 :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
   background-color: #171717 !important;
   color: #F6F5F2 !important;
   border-color: #575752 !important;
 }
-body.figma-dark-portal .fixed.inset-0 :is(
+body.figma-dark-portal:not(.sp-nordic-active) .fixed.inset-0 :is(
   .bg-\[\#18181B\],
   .bg-emerald-600,
   .bg-blue-600,
@@ -613,7 +613,7 @@ body.figma-dark-portal .fixed.inset-0 :is(
   color: #121212 !important;
   border-color: #D4AF37 !important;
 }
-body.figma-dark-portal .fixed.inset-0 :is(
+body.figma-dark-portal:not(.sp-nordic-active) .fixed.inset-0 :is(
   .bg-\[\#18181B\],
   .bg-emerald-600,
   .bg-blue-600,
@@ -624,7 +624,7 @@ body.figma-dark-portal .fixed.inset-0 :is(
 ) :is(span, svg, strong, div) {
   color: #121212 !important;
 }
-body.figma-dark-portal .fixed.inset-0 :is(
+body.figma-dark-portal:not(.sp-nordic-active) .fixed.inset-0 :is(
   .bg-\[\#18181B\],
   .bg-emerald-600,
   .bg-blue-600,
@@ -635,14 +635,14 @@ body.figma-dark-portal .fixed.inset-0 :is(
 ) :is([class*="bg-rose-"], [class*="bg-red-"], .bg-slate-900, .bg-slate-950, .bg-\[\#121212\], .rounded-full[class*="bg-"]) {
   color: #F6F5F2 !important;
 }
-body.figma-dark-portal .fixed.inset-0 table td[style*="background"],
-body.figma-dark-portal .fixed.inset-0 table td[style*="background"] :is(div, span, strong) {
+body.figma-dark-portal:not(.sp-nordic-active) .fixed.inset-0 table td[style*="background"],
+body.figma-dark-portal:not(.sp-nordic-active) .fixed.inset-0 table td[style*="background"] :is(div, span, strong) {
   color: #0F172A !important;
 }
-body.figma-dark-portal .fixed.inset-0 table td[style*="background"] :is([style*="background"] > *, span[style*="background"]) {
+body.figma-dark-portal:not(.sp-nordic-active) .fixed.inset-0 table td[style*="background"] :is([style*="background"] > *, span[style*="background"]) {
   color: inherit !important;
 }
-body.figma-dark-portal .fixed.inset-0 img[src*="staff-portal-logo.png"] {
+body.figma-dark-portal:not(.sp-nordic-active) .fixed.inset-0 img[src*="staff-portal-logo.png"] {
   filter: brightness(0) invert(1) opacity(0.85) !important;
 }
 
@@ -655,7 +655,7 @@ img.sp-img-broken {
   text-indent: -9999px;
 }
 
-.dark-gold-scope main :is(
+body:not(.sp-nordic-active) .dark-gold-scope main :is(
   [class*="bg-slate-800/"],
   [class*="bg-slate-900/"],
   [class*="bg-slate-950/"]
@@ -664,7 +664,7 @@ img.sp-img-broken {
   border-color: #484844 !important;
 }
 
-.dark-gold-scope main :is(
+body:not(.sp-nordic-active) .dark-gold-scope main :is(
   [class*="border-slate-700/"],
   [class*="border-slate-800/"],
   [class*="border-slate-600"]
@@ -695,7 +695,7 @@ body.jplc-lite-mode .sp-orbit-ccw {
   background-color: #121212 !important;
   color: #F6F5F2 !important;
 }
-.dark-gold-scope main :is(
+body:not(.sp-nordic-active) .dark-gold-scope main :is(
   .bg-white,
   [class*="bg-white/"],
   .bg-\[\#FAF9F6\],
@@ -737,12 +737,12 @@ body.jplc-lite-mode .sp-orbit-ccw {
   background-image: none !important;
   border-color: #484844 !important;
 }
-.dark-gold-scope main [class*="bg-gradient-to-"]:not(.sp-loader-root):not(.sp-tour-root) {
+body:not(.sp-nordic-active) .dark-gold-scope main [class*="bg-gradient-to-"]:not(.sp-loader-root):not(.sp-tour-root) {
   background-image: none !important;
   background-color: #171717 !important;
   border-color: #484844 !important;
 }
-.dark-gold-scope main :is(
+body:not(.sp-nordic-active) .dark-gold-scope main :is(
   [class*="bg-amber-50"],
   [class*="bg-amber-100"],
   [class*="bg-amber-500/"]
@@ -751,7 +751,7 @@ body.jplc-lite-mode .sp-orbit-ccw {
   color: #D4AF37 !important;
   border-color: rgba(212, 175, 55, 0.58) !important;
 }
-.dark-gold-scope main :is(
+body:not(.sp-nordic-active) .dark-gold-scope main :is(
   [class*="bg-emerald-50"],
   [class*="bg-emerald-100"],
   [class*="bg-emerald-500/"],
@@ -763,7 +763,7 @@ body.jplc-lite-mode .sp-orbit-ccw {
   color: #86EFAC !important;
   border-color: #437050 !important;
 }
-.dark-gold-scope main :is(
+body:not(.sp-nordic-active) .dark-gold-scope main :is(
   [class*="bg-rose-50"],
   [class*="bg-rose-100"],
   [class*="bg-rose-500/"],
@@ -777,7 +777,7 @@ body.jplc-lite-mode .sp-orbit-ccw {
   color: #FCA5A5 !important;
   border-color: #824242 !important;
 }
-.dark-gold-scope main :is(
+body:not(.sp-nordic-active) .dark-gold-scope main :is(
   [class*="bg-sky-50"],
   [class*="bg-sky-100"],
   [class*="bg-blue-50"],
@@ -796,7 +796,7 @@ body.jplc-lite-mode .sp-orbit-ccw {
   color: #F6F5F2 !important;
   border-color: #52524D !important;
 }
-.dark-gold-scope main :is(
+body:not(.sp-nordic-active) .dark-gold-scope main :is(
   .text-\[\#18181B\],
   .text-\[\#3F3F3A\],
   .text-\[\#3F3F46\],
@@ -817,7 +817,7 @@ body.jplc-lite-mode .sp-orbit-ccw {
 ) {
   color: #F6F5F2 !important;
 }
-.dark-gold-scope main :is(
+body:not(.sp-nordic-active) .dark-gold-scope main :is(
   .text-\[\#52524B\],
   .text-\[\#71716A\],
   .text-\[\#6B6B64\],
@@ -835,7 +835,7 @@ body.jplc-lite-mode .sp-orbit-ccw {
 ) {
   color: #CFCBC2 !important;
 }
-.dark-gold-scope main :is(
+body:not(.sp-nordic-active) .dark-gold-scope main :is(
   [class*="text-blue-"],
   [class*="text-sky-"],
   [class*="text-indigo-"],
@@ -845,32 +845,32 @@ body.jplc-lite-mode .sp-orbit-ccw {
 ) {
   color: #D4AF37 !important;
 }
-.dark-gold-scope main :is(
+body:not(.sp-nordic-active) .dark-gold-scope main :is(
   [class*="text-emerald-"],
   [class*="text-teal-"]
 ) {
   color: #86EFAC !important;
 }
-.dark-gold-scope main :is(
+body:not(.sp-nordic-active) .dark-gold-scope main :is(
   [class*="text-rose-"],
   [class*="text-red-"]
 ) {
   color: #FCA5A5 !important;
 }
-.dark-gold-scope main :is(
+body:not(.sp-nordic-active) .dark-gold-scope main :is(
   [class*="text-purple-"],
   [class*="text-violet-"],
   [class*="text-fuchsia-"]
 ) {
   color: #E9D5FF !important;
 }
-.dark-gold-scope main [class*="text-orange-"] {
+body:not(.sp-nordic-active) .dark-gold-scope main [class*="text-orange-"] {
   color: #FDBA74 !important;
 }
-.dark-gold-scope main [class*="text-pink-"] {
+body:not(.sp-nordic-active) .dark-gold-scope main [class*="text-pink-"] {
   color: #F9A8D4 !important;
 }
-.dark-gold-scope main :is(
+body:not(.sp-nordic-active) .dark-gold-scope main :is(
   .border-\[\#E7E5DE\],
   .border-\[\#EFECE4\],
   .border-\[\#DFDDD4\],
@@ -891,12 +891,12 @@ body.jplc-lite-mode .sp-orbit-ccw {
 ) {
   border-color: #484844 !important;
 }
-.dark-gold-scope main :is(input:not([type="checkbox"]):not([type="radio"]):not([type="color"]), select, textarea) {
+body:not(.sp-nordic-active) .dark-gold-scope main :is(input:not([type="checkbox"]):not([type="radio"]):not([type="color"]), select, textarea) {
   background-color: #171717 !important;
   color: #F6F5F2 !important;
   border-color: #575752 !important;
 }
-.dark-gold-scope main :is(
+body:not(.sp-nordic-active) .dark-gold-scope main :is(
   .bg-\[\#18181B\],
   .bg-emerald-600,
   .bg-blue-600,
@@ -910,7 +910,7 @@ body.jplc-lite-mode .sp-orbit-ccw {
   color: #121212 !important;
   border-color: #D4AF37 !important;
 }
-.dark-gold-scope main :is(
+body:not(.sp-nordic-active) .dark-gold-scope main :is(
   .bg-\[\#18181B\],
   .bg-emerald-600,
   .bg-blue-600,
@@ -922,7 +922,7 @@ body.jplc-lite-mode .sp-orbit-ccw {
 ) :is(span, svg, strong, div) {
   color: #121212 !important;
 }
-.dark-gold-scope main :is(
+body:not(.sp-nordic-active) .dark-gold-scope main :is(
   .bg-\[\#18181B\],
   .bg-emerald-600,
   .bg-blue-600,
@@ -934,8 +934,8 @@ body.jplc-lite-mode .sp-orbit-ccw {
 ) :is([class*="bg-rose-"], [class*="bg-red-"], .bg-slate-900, .bg-slate-950, .bg-\[\#121212\], .rounded-full[class*="bg-"]) {
   color: #F6F5F2 !important;
 }
-.dark-gold-scope main table thead,
-.dark-gold-scope main table th {
+body:not(.sp-nordic-active) .dark-gold-scope main table thead,
+body:not(.sp-nordic-active) .dark-gold-scope main table th {
   background-color: #171717 !important;
   color: #A9A7A0 !important;
   border-color: #484844 !important;
@@ -956,7 +956,7 @@ body.jplc-lite-mode .sp-orbit-ccw {
   .divide-\[\#2F2F2F\] > :not(:first-child),
   hr
 ),
-body.figma-dark-portal :is(
+body.figma-dark-portal:not(.sp-nordic-active) :is(
   .border-\[\#242424\],
   .border-\[\#262626\],
   .border-\[\#292929\],
@@ -981,7 +981,7 @@ body.figma-dark-portal :is(
   .divide-\[\#333333\] > :not(:first-child),
   .divide-\[\#363636\] > :not(:first-child)
 ),
-body.figma-dark-portal :is(
+body.figma-dark-portal:not(.sp-nordic-active) :is(
   .border-\[\#333333\],
   .border-\[\#363636\],
   .border-\[\#383838\],
@@ -990,21 +990,21 @@ body.figma-dark-portal :is(
 ) {
   border-color: #575752 !important;
 }
-.dark-gold-scope main table td[style*="background"],
-.dark-gold-scope main table td[style*="background"] :is(div, span, strong) {
+body:not(.sp-nordic-active) .dark-gold-scope main table td[style*="background"],
+body:not(.sp-nordic-active) .dark-gold-scope main table td[style*="background"] :is(div, span, strong) {
   color: #0F172A !important;
 }
-.dark-gold-scope main table td[style*="background"] :is([style*="background"] > *, span[style*="background"]) {
+body:not(.sp-nordic-active) .dark-gold-scope main table td[style*="background"] :is([style*="background"] > *, span[style*="background"]) {
   color: inherit !important;
 }
-.dark-gold-scope main img[src*="staff-portal-logo.png"] {
+body:not(.sp-nordic-active) .dark-gold-scope main img[src*="staff-portal-logo.png"] {
   filter: brightness(0) invert(1) opacity(0.88) !important;
 }
 
 @media print {
   .dark-gold-scope,
-  .dark-gold-scope main,
-  .dark-gold-scope main * {
+  body:not(.sp-nordic-active) .dark-gold-scope main,
+  body:not(.sp-nordic-active) .dark-gold-scope main * {
     background-color: #FFFFFF !important;
     color: #000000 !important;
     border-color: #CBD5E1 !important;
