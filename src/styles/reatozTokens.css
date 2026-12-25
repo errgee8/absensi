@@ -1247,3 +1247,99 @@
 .mc-root.rz-manager[data-rz-theme="light"] .rounded-\[16px\] {
   border-radius: 22px !important;
 }
+
+/* Reference: Outline Primary pill (for active sub-menu & view toggles) */
+.mc-root.rz-manager .rz-outline-primary,
+.mc-root.rz-manager button.mc-stab.on,
+.mc-root.rz-manager .mc-tabs button.on,
+.mc-root.rz-manager .mc-subnav button.on {
+  background: transparent !important;
+  background-image: none !important;
+  color: var(--rz-brand) !important;
+  border: 1px solid var(--rz-brand) !important;
+  box-shadow: none !important;
+}
+
+.mc-root.rz-manager .rz-outline-primary:hover,
+.mc-root.rz-manager button.mc-stab.on:hover {
+  background: rgba(127, 167, 214, 0.10) !important;
+}
+
+/* Reference: Destructive outline button (for all red/delete/reject buttons) */
+.mc-root.rz-manager button:is(
+  .bg-rose-600,
+  .bg-rose-700,
+  .bg-rose-500,
+  .bg-red-600,
+  .bg-red-700,
+  .bg-red-500,
+  [class*="bg-rose-500/"],
+  [class*="bg-red-500/"],
+  [class*="bg-rose-600/"],
+  [class*="bg-rose-950"],
+  [class*="bg-rose-900"],
+  [class*="bg-red-950"]
+) {
+  background: transparent !important;
+  background-image: none !important;
+  color: #eb7663 !important;
+  border: 1px solid rgba(235, 118, 99, 0.55) !important;
+  box-shadow: none !important;
+}
+
+.mc-root.rz-manager button:is(
+  .bg-rose-600,
+  .bg-rose-700,
+  .bg-rose-500,
+  .bg-red-600,
+  .bg-red-700,
+  .bg-red-500,
+  [class*="bg-rose-500/"],
+  [class*="bg-red-500/"],
+  [class*="bg-rose-600/"],
+  [class*="bg-rose-950"],
+  [class*="bg-rose-900"],
+  [class*="bg-red-950"]
+):hover {
+  background: rgba(235, 118, 99, 0.10) !important;
+  border-color: rgba(235, 118, 99, 0.8) !important;
+}
+
+.mc-root.rz-manager button:is(
+  .bg-rose-600,
+  .bg-rose-700,
+  .bg-rose-500,
+  .bg-red-600,
+  .bg-red-700,
+  .bg-red-500
+) :is(span, svg) {
+  color: #eb7663 !important;
+}
+
+/* Remove stray purple, violet, fuchsia & bright green text across Manager views */
+.mc-root.rz-manager :is(
+  .text-purple-300,
+  .text-purple-400,
+  .text-purple-500,
+  .text-violet-300,
+  .text-violet-400,
+  .text-violet-500,
+  .text-fuchsia-400,
+  .text-emerald-400,
+  .text-emerald-300,
+  .text-green-400,
+  .text-green-300
+):not(button.bg-emerald-600):not(.keep-semantic) {
+  color: var(--rz-brand) !important;
+}
+
+.mc-root.rz-manager :is(
+  [class*="bg-purple-500/"],
+  [class*="bg-violet-500/"],
+  .bg-purple-100,
+  .bg-violet-100
+) {
+  background-color: var(--rz-soft) !important;
+  border-color: var(--rz-border) !important;
+  color: var(--rz-brand) !important;
+}

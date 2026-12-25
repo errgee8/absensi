@@ -18,7 +18,9 @@ import {
   Clock,
   Filter,
   Trash2,
-  AlertCircle
+  AlertCircle,
+  LayoutGrid,
+  FileText
 } from 'lucide-react';
 import { getLeaveRequests, reviewLeaveRequest, deleteLeaveRequest } from '../../utils/api';
 import { formatWitaDateOnly, formatWitaDateTime } from '../../utils/time';
@@ -186,38 +188,71 @@ export default function LeaveManagementTab({ adminAuth, isReadOnly = false, onRe
     <div className="space-y-5 animate-fade-in text-slate-200">
       
       {/* Top Stats Cards */}
-      <div className="px-3.5 py-2.5 rounded-2xl bg-[#30291A] border border-[#D4AF37]/45 text-[11.5px] text-[#E6D18E] leading-relaxed">
-        <strong className="text-[#D4AF37]">Aturan Payroll (Unpaid Leave):</strong> Seluruh izin sakit, izin tidak masuk, maupun cuti — baik yang di-ACC maupun ditolak — tetap dihitung sebagai <strong className="text-[#F6F5F2]">tidak masuk / Unpaid Leave</strong> dan tidak menambah total hari kerja (THP). Persetujuan ACC hanya mencatat alasan absen resmi (tanpa status Alpha).
+      <div
+        className="px-4 py-3 rounded-2xl text-[12px] leading-relaxed"
+        style={{ background: 'var(--rz-soft)', border: '1px solid var(--rz-border)', color: 'var(--rz-ink)' }}
+      >
+        <strong style={{ color: 'var(--rz-brand)' }}>Aturan Payroll (Unpaid Leave):</strong> Seluruh izin sakit, izin tidak masuk, maupun cuti — baik yang di-ACC maupun ditolak — tetap dihitung sebagai <strong>tidak masuk / Unpaid Leave</strong> dan tidak menambah total hari kerja (THP). Persetujuan ACC hanya mencatat alasan absen resmi (tanpa status Alpha).
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <div className="p-4 bg-[#161b24] border border-slate-800 rounded-2xl shadow-md flex items-center justify-between">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+        <div
+          className="p-4 sm:p-5 rounded-[22px] flex items-center justify-between gap-3"
+          style={{ background: 'var(--rz-surface)', border: '1px solid var(--rz-border)' }}
+        >
           <div>
-            <span className="text-[11px] font-black uppercase text-slate-400">Total Menunggu Review</span>
-            <div className="text-2xl font-black text-amber-400 mt-0.5">{pendingCount} Pengajuan</div>
+            <span className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.06em]" style={{ color: 'var(--rz-ink-muted)' }}>
+              Total Menunggu Review
+            </span>
+            <div className="text-[24px] font-bold tracking-[-0.02em] tabular-nums mt-1" style={{ color: 'var(--rz-ink)' }}>
+              {pendingCount} Pengajuan
+            </div>
           </div>
-          <div className="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-400 flex items-center justify-center font-black">
-            
+          <div
+            className="w-10 h-10 rounded-[12px] flex items-center justify-center shrink-0"
+            style={{ background: 'var(--rz-soft)', border: '1px solid var(--rz-border)', color: 'var(--rz-brand)' }}
+          >
+            <Clock className="w-4 h-4" />
           </div>
         </div>
 
-        <div className="p-4 bg-[#161b24] border border-slate-800 rounded-2xl shadow-md flex items-center justify-between">
+        <div
+          className="p-4 sm:p-5 rounded-[22px] flex items-center justify-between gap-3"
+          style={{ background: 'var(--rz-surface)', border: '1px solid var(--rz-border)' }}
+        >
           <div>
-            <span className="text-[11px] font-black uppercase text-slate-400">Cuti Tahunan Pending</span>
-            <div className="text-2xl font-black text-blue-400 mt-0.5">{cutiPendingCount} Staf</div>
+            <span className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.06em]" style={{ color: 'var(--rz-ink-muted)' }}>
+              Cuti Tahunan Pending
+            </span>
+            <div className="text-[24px] font-bold tracking-[-0.02em] tabular-nums mt-1" style={{ color: 'var(--rz-ink)' }}>
+              {cutiPendingCount} Staf
+            </div>
           </div>
-          <div className="w-10 h-10 rounded-xl bg-blue-500/15 border border-blue-500/30 text-blue-400 flex items-center justify-center font-black">
-            
+          <div
+            className="w-10 h-10 rounded-[12px] flex items-center justify-center shrink-0"
+            style={{ background: 'var(--rz-soft)', border: '1px solid var(--rz-border)', color: 'var(--rz-brand)' }}
+          >
+            <Palmtree className="w-4 h-4" />
           </div>
         </div>
 
-        <div className="p-4 bg-[#161b24] border border-slate-800 rounded-2xl shadow-md flex items-center justify-between">
+        <div
+          className="p-4 sm:p-5 rounded-[22px] flex items-center justify-between gap-3"
+          style={{ background: 'var(--rz-surface)', border: '1px solid var(--rz-border)' }}
+        >
           <div>
-            <span className="text-[11px] font-black uppercase text-slate-400">Izin Sakit Pending</span>
-            <div className="text-2xl font-black text-purple-400 mt-0.5">{izinPendingCount} Surat</div>
+            <span className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.06em]" style={{ color: 'var(--rz-ink-muted)' }}>
+              Izin Sakit Pending
+            </span>
+            <div className="text-[24px] font-bold tracking-[-0.02em] tabular-nums mt-1" style={{ color: 'var(--rz-ink)' }}>
+              {izinPendingCount} Surat
+            </div>
           </div>
-          <div className="w-10 h-10 rounded-xl bg-purple-500/15 border border-purple-500/30 text-purple-400 flex items-center justify-center font-black">
-            
+          <div
+            className="w-10 h-10 rounded-[12px] flex items-center justify-center shrink-0"
+            style={{ background: 'var(--rz-soft)', border: '1px solid var(--rz-border)', color: 'var(--rz-brand)' }}
+          >
+            <FileText className="w-4 h-4" />
           </div>
         </div>
       </div>
@@ -269,8 +304,8 @@ export default function LeaveManagementTab({ adminAuth, isReadOnly = false, onRe
               <button
                 type="button"
                 onClick={() => setViewMode('TABLE')}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-black transition cursor-pointer ${
-                  viewMode === 'TABLE' ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-white'
+                className={`px-3 py-1.5 rounded-lg text-[11px] font-semibold transition cursor-pointer ${
+                  viewMode === 'TABLE' ? 'rz-outline-primary' : 'text-slate-400 hover:text-white'
                 }`}
               >
                 Log Minimalis
@@ -278,11 +313,12 @@ export default function LeaveManagementTab({ adminAuth, isReadOnly = false, onRe
               <button
                 type="button"
                 onClick={() => setViewMode('CARDS')}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-black transition cursor-pointer ${
-                  viewMode === 'CARDS' ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-white'
+                className={`px-3 py-1.5 rounded-lg text-[11px] font-semibold transition cursor-pointer inline-flex items-center gap-1.5 ${
+                  viewMode === 'CARDS' ? 'rz-outline-primary' : 'text-slate-400 hover:text-white'
                 }`}
               >
-                🃏 Kartu
+                <LayoutGrid className="w-3.5 h-3.5" />
+                <span>Kartu</span>
               </button>
             </div>
           </div>
@@ -297,8 +333,8 @@ export default function LeaveManagementTab({ adminAuth, isReadOnly = false, onRe
         </div>
       ) : filteredRequests.length === 0 ? (
         <div className="p-12 text-center bg-[#161b24] border border-dashed border-slate-800 rounded-3xl text-slate-400 space-y-1">
-          <CheckCircle className="w-8 h-8 mx-auto text-emerald-400 mb-2" />
-          <p className="font-black text-slate-100 text-sm">Tidak ada pengajuan yang cocok dengan filter.</p>
+          <CheckCircle className="w-8 h-8 mx-auto mb-2" style={{ color: 'var(--rz-brand)' }} />
+          <p className="font-semibold text-slate-100 text-sm">Tidak ada pengajuan yang cocok dengan filter.</p>
           <p className="text-xs">Semua permohonan staf sudah di-review atau belum ada pengajuan baru.</p>
         </div>
       ) : viewMode === 'TABLE' ? (
