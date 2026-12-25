@@ -2340,7 +2340,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
         {/* Tab 1a-analytics: MANAGER-ONLY EXECUTIVE ANALYTICS */}
         {!isReadOnly && !isStrictViewOnly && visitedTabs.has('ANALYTICS') && (
           <div className={activeTab === 'ANALYTICS' ? 'block' : 'hidden'}>
-            <ExecutiveAnalyticsTab globalVenue={venue} />
+            <ExecutiveAnalyticsTab globalVenue={venue} adminAuth={adminAuth} onNavigate={(tab) => setActiveTab(tab)} />
           </div>
         )}
 
