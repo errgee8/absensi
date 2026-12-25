@@ -304,27 +304,42 @@ export default function ShiftTable({
   };
 
   const isCompact = density === 'compact';
-  const cellPy = isCompact ? 'py-1.5' : 'py-2';
+  const cellPy = isCompact ? 'py-2' : 'py-2.5';
 
   return (
-    <div className="bg-[#101522]/85 backdrop-blur-xl border border-white/[0.08] rounded-2xl overflow-hidden shadow-xl">
-      <div className="overflow-x-auto lg:overflow-x-visible">
-        <table className="w-full text-left text-xs text-slate-200 border-collapse table-auto">
-          <thead className="bg-[#0b0f19]/90 text-slate-300 uppercase text-[9.5px] tracking-wider font-black border-b border-white/[0.08]">
+    <div
+      style={{
+        background: 'var(--rz-surface)',
+        border: '1px solid var(--rz-border-subtle)',
+        borderRadius: '22px',
+        boxShadow: 'var(--rz-shadow-panel)'
+      }}
+      className="overflow-hidden"
+    >
+      <div className="overflow-x-auto lg:overflow-x-visible px-2 sm:px-3 pb-2">
+        <table className="w-full text-left text-xs border-collapse table-auto" style={{ color: 'var(--rz-ink)' }}>
+          <thead
+            style={{
+              borderBottom: '1px solid var(--rz-border)',
+              color: 'var(--rz-ink-muted)',
+              fontFamily: 'var(--rz-font-mono)'
+            }}
+            className="uppercase text-[10px] tracking-[0.06em] font-semibold"
+          >
             <tr>
-              <th className="py-2.5 px-1 w-6 text-center"></th>
-              <th className="py-2.5 px-1.5 whitespace-nowrap">Tgl</th>
-              <th className="py-2.5 px-1.5">Staff</th>
-              <th className="py-2.5 px-1.5">Outlet &amp; Shift</th>
-              <th className="py-2 px-1.5 whitespace-nowrap">Masuk <span className="opacity-60 font-normal">(WITA)</span></th>
-              <th className="py-2 px-1.5 whitespace-nowrap">Istirahat</th>
-              <th className="py-2 px-1.5 whitespace-nowrap">Pulang <span className="opacity-60 font-normal">(WITA)</span></th>
-              <th className="py-2.5 px-1 whitespace-nowrap">Durasi</th>
-              <th className="py-2.5 px-1.5">Review &amp; Anomali</th>
+              <th className="py-3 px-1 w-7 text-center"></th>
+              <th className="py-3 px-2 whitespace-nowrap">Tgl</th>
+              <th className="py-3 px-2">Staff</th>
+              <th className="py-3 px-2">Outlet &amp; Shift</th>
+              <th className="py-3 px-2 whitespace-nowrap">Masuk <span style={{ opacity: 0.65 }}>(WITA)</span></th>
+              <th className="py-3 px-2 whitespace-nowrap">Istirahat</th>
+              <th className="py-3 px-2 whitespace-nowrap">Pulang <span style={{ opacity: 0.65 }}>(WITA)</span></th>
+              <th className="py-3 px-2 whitespace-nowrap">Durasi</th>
+              <th className="py-3 px-2">Review &amp; Anomali</th>
             </tr>
           </thead>
 
-          <tbody className="divide-y divide-slate-800/70 font-bold">
+          <tbody>
             {shifts.map((shift) => {
               const hasFlags = Array.isArray(shift.flags) && shift.flags.length > 0;
               const shiftInfo = resolveShift(shift, schedules);
@@ -335,20 +350,27 @@ export default function ShiftTable({
               return (
                 <React.Fragment key={shift.id}>
                   <tr
-                    className={`hover:bg-slate-800/40 transition-colors ${
-                      hasFlags ? 'bg-amber-500/5' : ''
-                    } ${isExpanded ? 'bg-indigo-950/20' : ''}`}
+                    style={{
+                      borderBottom: '1px solid var(--rz-border-subtle)',
+                      background: isExpanded
+                        ? 'var(--rz-soft)'
+                        : hasFlags
+                        ? 'rgba(229, 122, 98, 0.06)'
+                        : 'transparent'
+                    }}
+                    className="transition-colors"
                   >
                     {/* Expand/Collapse Button */}
                     <td className={`${cellPy} px-1 text-center`}>
                       <button
                         type="button"
                         onClick={() => toggleRow(shift.id)}
-                        className={`p-1 rounded-lg transition cursor-pointer ${
+                        style={
                           isExpanded
-                            ? 'bg-indigo-600 text-white'
-                            : 'bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white'
-                        }`}
+                            ? { background: 'var(--rz-rail-brand-bg)', color: '#ffffff' }
+                            : { background: 'var(--rz-surface-muted)', color: 'var(--rz-ink-muted)', border: '1px solid var(--rz-border-subtle)' }
+                        }
+                        className="p-1 rounded-lg transition cursor-pointer"
                         title={isExpanded ? 'Tutup Detail Kartu' : 'Buka Detail Kartu (Poin, Hari Kerja, Aksi)'}
                       >
                         {isExpanded ? (
@@ -360,12 +382,12 @@ export default function ShiftTable({
                     </td>
 
                     {/* Date */}
-                    <td className={`${cellPy} px-1.5 font-mono text-slate-100 font-bold text-[11px] whitespace-nowrap leading-snug`}>
+                    <td className={`${cellPy} px-2 font-mono font-semibold text-[11px] whitespace-nowrap leading-snug`} style={{ color: 'var(--rz-ink-muted)' }}>
                       {formatWitaDateOnly(shift.shift_date || shift.date || shift.checkin_time)}
                     </td>
 
-                    <td className={`${cellPy} px-1.5`}>
-                      <div className="flex items-center space-x-2">
+                    <td className={`${cellPy} px-2`}>
+                      <div className="flex items-center space-x-2.5">
                         {shift.staff_profile_photo_url ? (
                           <img
                             src={shift.staff_profile_photo_url}
@@ -373,13 +395,15 @@ export default function ShiftTable({
                             loading="lazy"
                             decoding="async"
                             onClick={() => onVisitStaffProfile?.(shift.staff_id || shift.staff_uuid || shift.staff_name)}
-                            className="w-8 h-8 rounded-xl object-cover border border-slate-700 shrink-0 shadow-xs cursor-pointer hover:border-amber-400 hover:scale-105 transition"
+                            style={{ border: '1px solid var(--rz-border)' }}
+                            className="w-8 h-8 rounded-full object-cover shrink-0 cursor-pointer hover:scale-105 transition"
                             title="Klik untuk visit dashboard profil staf"
                           />
                         ) : (
                           <div
                             onClick={() => onVisitStaffProfile?.(shift.staff_id || shift.staff_uuid || shift.staff_name)}
-                            className="w-8 h-8 rounded-xl bg-slate-800 border border-slate-700 flex items-center justify-center text-[10px] font-black text-slate-400 shrink-0 cursor-pointer hover:border-amber-400 hover:text-white transition"
+                            style={{ background: 'var(--rz-soft)', color: 'var(--rz-soft-fg)' }}
+                            className="w-8 h-8 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0 cursor-pointer transition"
                             title="Klik untuk visit dashboard profil staf"
                           >
                             {shift.staff_name ? shift.staff_name.slice(0, 2).toUpperCase() : 'ST'}
@@ -389,28 +413,27 @@ export default function ShiftTable({
                           <div className="flex items-center space-x-1 flex-wrap gap-y-0.5">
                             <span
                               onClick={() => onVisitStaffProfile?.(shift.staff_id || shift.staff_uuid || shift.staff_name)}
-                              className="font-black text-slate-100 text-xs truncate max-w-[110px] leading-snug cursor-pointer hover:text-amber-300 transition"
+                              style={{ color: 'var(--rz-ink)' }}
+                              className="font-bold text-[12.5px] truncate max-w-[120px] leading-snug cursor-pointer hover:underline transition"
                               title="Klik untuk visit dashboard profil staf"
                             >
                               {shift.staff_name}
                             </span>
                           </div>
                           
-                          {/* Action badges under name */}
-                          <div className="flex flex-wrap gap-0.5 mt-0.5">
+                          <div className="flex flex-wrap gap-1 mt-0.5">
                             {actionItems.map((action, aIdx) => (
                               <span
                                 key={aIdx}
-                                className={`inline-flex items-center space-x-0.5 px-1.5 py-0.2 rounded text-[8px] font-black border whitespace-nowrap ${
+                                style={
                                   action.severity === 'danger'
-                                    ? 'bg-rose-500/20 text-rose-300 border-rose-500/40'
-                                    : action.severity === 'warning'
-                                      ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
-                                      : 'bg-blue-500/20 text-blue-300 border-blue-500/40'
-                                }`}
+                                    ? { background: 'var(--rz-coral-bg)', color: 'var(--rz-coral-fg)' }
+                                    : { background: 'var(--rz-surface-muted)', color: 'var(--rz-ink-muted)', border: '1px solid var(--rz-border-subtle)' }
+                                }
+                                className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[9px] font-semibold whitespace-nowrap"
                                 title={action.description}
                               >
-                                <span>{action.label}</span>
+                                {action.label}
                               </span>
                             ))}
                           </div>
@@ -418,19 +441,22 @@ export default function ShiftTable({
                       </div>
                     </td>
 
-                    {/* Outlet, Division & Shift (Combined so table fits cleanly without horizontal scroll) */}
-                    <td className={`${cellPy} px-1.5 leading-snug`}>
-                      <div className="font-black text-slate-200 text-[10px] whitespace-nowrap">
-                        {shift.staff_venue === 'JP Karaoke' ? '🎤 JP' : '🐱 LC'}
-                        <span className="text-blue-400 font-bold ml-1 truncate max-w-[80px] inline-block align-bottom" title={shift.staff_division || shift.staff_role}>
+                    {/* Outlet, Division & Shift */}
+                    <td className={`${cellPy} px-2 leading-snug`}>
+                      <div className="font-semibold text-[11.5px] whitespace-nowrap" style={{ color: 'var(--rz-ink)' }}>
+                        {shift.staff_venue === 'JP Karaoke' ? 'JP' : 'LC'}
+                        <span className="font-medium ml-1 truncate max-w-[90px] inline-block align-bottom" style={{ color: 'var(--rz-brand)' }} title={shift.staff_division || shift.staff_role}>
                           • {shift.staff_division || shift.staff_role}
                         </span>
                       </div>
-                      <div className="flex items-center gap-1 mt-0.5 flex-wrap">
-                        <span className={`inline-flex items-center px-1.5 py-0.2 rounded text-[8.5px] font-black border ${shiftInfo.badgeClass}`}>
+                      <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
+                        <span
+                          style={{ background: 'var(--rz-soft)', color: 'var(--rz-soft-fg)' }}
+                          className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[9px] font-semibold"
+                        >
                           {shiftInfo.badgeLabel}
                         </span>
-                        <span className="text-[8.5px] font-mono text-slate-400 whitespace-nowrap">
+                        <span className="text-[9.5px] font-mono whitespace-nowrap" style={{ color: 'var(--rz-ink-muted)' }}>
                           {shiftInfo.timeRange}
                         </span>
                       </div>
@@ -540,13 +566,14 @@ export default function ShiftTable({
                           </div>
                           {(shift.break_start_authorized_by || shift.break_end_authorized_by) && (
                             <div
-                              className="text-[9px] text-amber-300/90 font-semibold leading-none whitespace-nowrap truncate max-w-[140px]"
+                              style={{ color: 'var(--rz-brand)' }}
+                              className="text-[9.5px] font-semibold leading-none whitespace-nowrap truncate max-w-[160px]"
                               title={`Mulai ACC: ${shift.break_start_authorized_by || '-'} | Selesai ACC: ${shift.break_end_authorized_by || '-'}`}
                             >
                               {shift.break_start_authorized_by && shift.break_end_authorized_by
                                 ? shift.break_start_authorized_by === shift.break_end_authorized_by
                                   ? `ACC: ${shift.break_start_authorized_by}`
-                                  : `ACC: ${shift.break_start_authorized_by}/${shift.break_end_authorized_by}`
+                                  : `ACC: ${shift.break_start_authorized_by} / ${shift.break_end_authorized_by}`
                                 : `ACC: ${shift.break_start_authorized_by || shift.break_end_authorized_by}`}
                             </div>
                           )}

@@ -2015,18 +2015,25 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
 
                     {/* Separate Completed Shifts Today (Not mixed with On Duty) */}
                     {completedTodayShifts.length > 0 && (
-                      <div className="px-3 py-2 rounded-lg bg-[#FAFBFC] border border-[#E6E8EC] flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <div
+                        style={{
+                          background: 'var(--rz-surface-muted)',
+                          border: '1px solid var(--rz-border-subtle)',
+                          color: 'var(--rz-ink)'
+                        }}
+                        className="px-3.5 py-2.5 rounded-xl flex flex-wrap items-center justify-between gap-2 text-xs"
+                      >
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className="text-[11px] font-bold uppercase tracking-wider text-[#3D434D]">
+                          <span className="font-mono text-[10.5px] font-semibold uppercase tracking-wider" style={{ color: 'var(--rz-ink-muted)' }}>
                             Selesai Shift Hari Ini ({completedTodayShifts.length}):
                           </span>
-                          <span className="text-[#3D434D]">
-                            JP <strong className="font-mono text-[#171B21]">{jpDone.length}</strong>
-                            <span className="mx-1.5 text-[#D4D1C7]">•</span>
-                            LuckyCat <strong className="font-mono text-[#171B21]">{lcDone.length}</strong>
+                          <span>
+                            JP <strong className="font-mono">{jpDone.length}</strong>
+                            <span className="mx-1.5" style={{ color: 'var(--rz-border)' }}>•</span>
+                            LuckyCat <strong className="font-mono">{lcDone.length}</strong>
                           </span>
                         </div>
-                        <span className="text-[11px] text-[#7A828E]">
+                        <span className="text-[11px]" style={{ color: 'var(--rz-ink-muted)' }}>
                           {completedTodayShifts.map((s) => s.staff_name).join(', ')}
                         </span>
                       </div>
@@ -2034,16 +2041,23 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
 
                     {/* Compact Piket Strip */}
                     {piketDutyList.length > 0 && (
-                      <div className="px-3 py-2 rounded-lg bg-amber-50/70 border border-amber-200 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-                        <span className="text-[11px] font-bold uppercase tracking-wider text-amber-900 shrink-0">
+                      <div
+                        style={{
+                          background: 'var(--rz-soft)',
+                          border: '1px solid rgba(110,163,255,0.28)',
+                          color: 'var(--rz-soft-fg)'
+                        }}
+                        className="px-3.5 py-2.5 rounded-xl flex flex-wrap items-center gap-x-3 gap-y-1 text-xs"
+                      >
+                        <span className="font-mono text-[10.5px] font-semibold uppercase tracking-wider shrink-0" style={{ color: 'var(--rz-brand-light)' }}>
                           Piket Aktif ({piketDutyList.length}):
                         </span>
                         {piketDutyList.map((pk, idx) => (
-                          <span key={pk.id} className="text-[#18181B]">
-                            {idx > 0 && <span className="text-amber-300 mr-3">|</span>}
-                            <strong>{pk.name}</strong>{' '}
-                            <span className="text-[#6B6B64]">({pk.venue})</span>{' '}
-                            <span className="font-semibold text-amber-800">{pk.piketText}</span>
+                          <span key={pk.id}>
+                            {idx > 0 && <span className="opacity-40 mr-3">|</span>}
+                            <strong style={{ color: 'var(--rz-ink)' }}>{pk.name}</strong>{' '}
+                            <span style={{ color: 'var(--rz-ink-muted)' }}>({pk.venue})</span>{' '}
+                            <span className="font-semibold" style={{ color: 'var(--rz-brand)' }}>{pk.piketText}</span>
                           </span>
                         ))}
                       </div>
@@ -2073,19 +2087,18 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
               loading={loading}
               onRefresh={loadData}
               totalResults={displayedShifts.length}
+              rightAction={
+                !isReadOnly ? (
+                  <button
+                    type="button"
+                    onClick={() => setManualShiftModalState({ staff: null })}
+                    className="rz-btn-primary px-3.5 py-2 text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                  >
+                    <span>+ Tambah Shift Manual</span>
+                  </button>
+                ) : null
+              }
             />
-
-            {!isReadOnly && (
-              <div className="flex justify-end">
-                <button
-                  type="button"
-                  onClick={() => setManualShiftModalState({ staff: null })}
-                  className="rz-btn-primary px-3.5 py-2 text-xs font-bold transition flex items-center space-x-1.5 cursor-pointer"
-                >
-                  <span>+ Tambah Shift Manual</span>
-                </button>
-              </div>
-            )}
 
             <ShiftTable
                 shifts={displayedShifts}

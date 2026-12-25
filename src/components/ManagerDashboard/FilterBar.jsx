@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Search, Calendar, RefreshCw, AlertTriangle, Clock, X, CalendarCheck2, Check } from 'lucide-react';
+import { Search, Calendar, RefreshCw, Clock, X, CalendarCheck2, Check } from 'lucide-react';
 import { formatWitaDateFull } from '../../utils/time';
 
 export default function FilterBar({
@@ -20,7 +20,7 @@ export default function FilterBar({
   departments = [],
   loading = false,
   onRefresh,
-  totalResults = 0
+  rightAction = null
 }) {
   const [isSpinning, setIsSpinning] = useState(false);
   const [justRefreshed, setJustRefreshed] = useState(false);
@@ -31,18 +31,11 @@ export default function FilterBar({
     if (!onRefresh || isActuallyRefreshing) return;
     setIsSpinning(true);
     setJustRefreshed(false);
-
-    const minSpinPromise = new Promise((resolve) => setTimeout(resolve, 800));
+    const minSpinPromise = new Promise((resolve) => setTimeout(resolve, 700));
     try {
-      if (typeof onRefresh === 'function') {
-        await Promise.all([Promise.resolve(onRefresh()), minSpinPromise]);
-      } else {
-        await minSpinPromise;
-      }
+      await Promise.all([Promise.resolve(onRefresh()), minSpinPromise]);
       setJustRefreshed(true);
-      setTimeout(() => {
-        setJustRefreshed(false);
-      }, 2000);
+      setTimeout(() => setJustRefreshed(false), 1800);
     } catch (err) {
       console.error('Refresh failed:', err);
     } finally {
@@ -74,205 +67,218 @@ export default function FilterBar({
     setDateRange(range);
   };
 
+  const presets = [
+    { key: 'TODAY', label: 'Hari Ini' },
+    { key: 'YESTERDAY', label: 'Kemarin' },
+    { key: 'LAST_7_DAYS', label: '7 Hari' },
+    { key: 'THIS_MONTH', label: 'Bulan Ini' },
+    { key: 'ALL', label: 'Semua' }
+  ];
+
+  const fieldStyle = {
+    background: 'var(--rz-surface-muted)',
+    border: '1px solid var(--rz-border)',
+    color: 'var(--rz-ink)',
+    borderRadius: '12px'
+  };
+
   return (
-    <div className="bg-[#1E1E1E] border border-[#484844] rounded-[16px] p-3.5 mb-4 space-y-2.5 shadow-sm">
-      {/* Top Filter Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
-        {/* 1. Search */}
-        <div className="relative">
-          <Search className="w-4 h-4 text-[#A9A7A0] absolute left-3 top-1/2 -translate-y-1/2 stroke-[2]" />
+    <div
+      className="p-4 space-y-3"
+      style={{
+        background: 'var(--rz-surface)',
+        border: '1px solid var(--rz-border-subtle)',
+        borderRadius: '22px',
+        boxShadow: 'var(--rz-shadow-panel)'
+      }}
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="relative flex-1 min-w-[180px]">
+          <Search
+            className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 stroke-[2]"
+            style={{ color: 'var(--rz-ink-muted)' }}
+          />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Cari nama / ID staf..."
-            className="w-full bg-[#171717] border border-[#575752] rounded-[10px] pl-9 pr-3 py-1.5 text-xs text-[#F6F5F2] font-medium placeholder-[#8E8C84] focus:outline-none focus:border-[#D4AF37] transition"
+            style={fieldStyle}
+            className="w-full pl-9 pr-3 py-2 text-xs font-medium focus:outline-none transition"
           />
         </div>
 
-        {/* 2. Venue Filter (JP Karaoke vs LuckyCat) */}
-        <div className="relative">
-          <select
-            value={venue}
-            onChange={(e) => setVenue && setVenue(e.target.value)}
-            className="w-full bg-[#171717] border border-[#575752] rounded-[10px] px-3 py-1.5 text-xs text-[#F6F5F2] font-medium focus:outline-none focus:border-[#D4AF37] transition cursor-pointer"
-          >
-            <option value="ALL">Semua Outlet</option>
-            <option value="JP Karaoke">JP Karaoke</option>
-            <option value="LuckyCat">LuckyCat</option>
-          </select>
-        </div>
+        <select
+          value={venue}
+          onChange={(e) => setVenue && setVenue(e.target.value)}
+          style={fieldStyle}
+          className="px-3 py-2 text-xs font-medium cursor-pointer focus:outline-none"
+        >
+          <option value="ALL">Semua Outlet</option>
+          <option value="JP Karaoke">JP Karaoke</option>
+          <option value="LuckyCat">LuckyCat</option>
+        </select>
 
-        {/* 3. Division Filter */}
-        <div className="relative">
-          <select
-            value={department}
-            onChange={(e) => setDepartment(e.target.value)}
-            className="w-full bg-[#171717] border border-[#575752] rounded-[10px] px-3 py-1.5 text-xs text-[#F6F5F2] font-medium focus:outline-none focus:border-[#D4AF37] transition cursor-pointer"
-          >
-            <option value="ALL">Semua Divisi</option>
-            {departments.map((dept) => (
-              <option key={dept} value={dept}>
-                {dept}
-              </option>
-            ))}
-          </select>
-        </div>
+        <select
+          value={department}
+          onChange={(e) => setDepartment(e.target.value)}
+          style={fieldStyle}
+          className="px-3 py-2 text-xs font-medium cursor-pointer focus:outline-none"
+        >
+          <option value="ALL">Semua Divisi</option>
+          {departments.map((dept) => (
+            <option key={dept} value={dept}>
+              {dept}
+            </option>
+          ))}
+        </select>
 
-        {/* 4. Shift Filter */}
-        <div className="relative">
-          <select
-            value={shiftFilter}
-            onChange={(e) => setShiftFilter && setShiftFilter(e.target.value)}
-            className={`w-full border rounded-[10px] px-3 py-1.5 text-xs font-medium focus:outline-none transition cursor-pointer ${
-              shiftFilter !== 'ALL'
-                ? 'bg-[#1a273b] border-[#6ea3ff]/50 text-[#c2daf5]'
-                : 'bg-[#171717] border-[#575752] text-[#F6F5F2] focus:border-[#6ea3ff]'
-            }`}
-          >
-            <option value="ALL">Semua Shift</option>
-            <option value="1">Shift 1 (Pagi / Siang)</option>
-            <option value="2">Shift 2 (Middle / Malam)</option>
-            <option value="3">Shift 3 (Malam / Middle 1)</option>
-            <option value="4">Shift 4 (Middle 2)</option>
-            <option value="FLEX">Shift Fleksibel (Management)</option>
-          </select>
-        </div>
+        <select
+          value={shiftFilter}
+          onChange={(e) => setShiftFilter && setShiftFilter(e.target.value)}
+          style={
+            shiftFilter !== 'ALL'
+              ? {
+                  background: 'var(--rz-soft)',
+                  border: '1px solid rgba(110,163,255,0.45)',
+                  color: 'var(--rz-soft-fg)',
+                  borderRadius: '12px'
+                }
+              : fieldStyle
+          }
+          className="px-3 py-2 text-xs font-medium cursor-pointer focus:outline-none"
+        >
+          <option value="ALL">Semua Shift</option>
+          <option value="1">Shift 1 (Pagi / Siang)</option>
+          <option value="2">Shift 2 (Middle / Malam)</option>
+          <option value="3">Shift 3 (Malam / Middle 1)</option>
+          <option value="4">Shift 4 (Middle 2)</option>
+          <option value="FLEX">Shift Fleksibel (Management)</option>
+        </select>
 
-        {/* 5. Flag Filter */}
-        <div className="relative">
-          <select
-            value={flagFilter}
-            onChange={(e) => setFlagFilter(e.target.value)}
-            className={`w-full border rounded-xl px-3 py-2 text-xs font-medium focus:outline-none transition cursor-pointer ${
-              flagFilter === 'FLAGS_ONLY'
-                ? 'bg-amber-950/80 border-amber-500 text-amber-200'
-                : 'bg-[#12161f] border-slate-700/80 text-white focus:border-blue-500'
-            }`}
-          >
-            <option value="ALL">Semua Status (Normal &amp; Flag)</option>
-            <option value="FLAGS_ONLY">⚠️ Flag Anomali Saja</option>
-            <option value="NORMAL_ONLY">✓ Shift Normal Saja</option>
-          </select>
-        </div>
+        <select
+          value={flagFilter}
+          onChange={(e) => setFlagFilter(e.target.value)}
+          style={
+            flagFilter === 'FLAGS_ONLY'
+              ? {
+                  background: 'var(--rz-coral-bg)',
+                  border: '1px solid rgba(229,122,98,0.45)',
+                  color: 'var(--rz-coral-fg)',
+                  borderRadius: '12px'
+                }
+              : fieldStyle
+          }
+          className="px-3 py-2 text-xs font-medium cursor-pointer focus:outline-none"
+        >
+          <option value="ALL">Semua Status</option>
+          <option value="FLAGS_ONLY">Flag Anomali Saja</option>
+          <option value="NORMAL_ONLY">Shift Normal Saja</option>
+        </select>
+
+        {rightAction && <div className="shrink-0">{rightAction}</div>}
       </div>
 
-      {/* Date Audit Navigation Bar */}
-      <div className="pt-3 border-t border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs">
-        {/* Left: Date picker & quick date chips */}
+      <div
+        className="pt-3 flex flex-wrap items-center justify-between gap-2.5 text-xs"
+        style={{ borderTop: '1px solid var(--rz-border-subtle)' }}
+      >
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center space-x-1.5 text-slate-300 font-bold">
-            <Calendar className="w-4 h-4 text-blue-400 stroke-[2]" />
-            <span>Audit Tanggal:</span>
+          <div className="flex items-center gap-1.5 font-mono text-[10.5px] uppercase tracking-wider" style={{ color: 'var(--rz-ink-muted)' }}>
+            <Calendar className="w-3.5 h-3.5" style={{ color: 'var(--rz-brand)' }} />
+            <span>Audit Tanggal</span>
           </div>
 
-          {/* HTML5 Date Input for Specific Audit */}
-          <div className="relative">
-            <input
-              type="date"
-              min="2026-11-23"
-              value={specificDate || ''}
-              onChange={handlePickDate}
-              title="Pilih tanggal spesifik untuk audit riwayat absensi"
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
-                isCustomDate
-                  ? 'bg-blue-600 text-white border-blue-500 shadow-sm'
-                  : 'bg-[#12161f] border-slate-700/80 text-white hover:border-blue-500 focus:bg-[#151a24] focus:border-blue-500'
-              }`}
-            />
-          </div>
+          <input
+            type="date"
+            min="2026-11-23"
+            value={specificDate || ''}
+            onChange={handlePickDate}
+            title="Pilih tanggal spesifik untuk audit riwayat absensi"
+            style={
+              isCustomDate
+                ? {
+                    background: 'var(--rz-rail-brand-bg)',
+                    border: '1px solid transparent',
+                    color: '#ffffff',
+                    borderRadius: '12px'
+                  }
+                : fieldStyle
+            }
+            className="px-2.5 py-1 text-xs font-mono font-semibold cursor-pointer focus:outline-none"
+          />
 
-          {/* Quick Preset Buttons */}
           <div className="flex items-center flex-wrap gap-1.5">
-            <button
-              type="button"
-              onClick={() => handlePresetDate('TODAY')}
-              className={`px-3 py-1 rounded-full text-[11.5px] font-semibold transition active:scale-95 cursor-pointer ${
-                dateRange === 'TODAY' && !specificDate
-                  ? 'bg-[#2563eb] text-white border border-transparent'
-                  : 'bg-[#232826] text-[#939d97] hover:text-[#eef2ef] border border-white/10'
-              }`}
-            >
-              Hari Ini
-            </button>
-            <button
-              type="button"
-              onClick={() => handlePresetDate('YESTERDAY')}
-              className={`px-3 py-1 rounded-full text-[11.5px] font-semibold transition active:scale-95 cursor-pointer ${
-                dateRange === 'YESTERDAY' && !specificDate
-                  ? 'bg-[#2563eb] text-white border border-transparent'
-                  : 'bg-[#232826] text-[#939d97] hover:text-[#eef2ef] border border-white/10'
-              }`}
-            >
-              Kemarin
-            </button>
-            <button
-              type="button"
-              onClick={() => handlePresetDate('LAST_7_DAYS')}
-              className={`px-3 py-1 rounded-full text-[11.5px] font-semibold transition active:scale-95 cursor-pointer ${
-                dateRange === 'LAST_7_DAYS' && !specificDate
-                  ? 'bg-[#2563eb] text-white border border-transparent'
-                  : 'bg-[#232826] text-[#939d97] hover:text-[#eef2ef] border border-white/10'
-              }`}
-            >
-              7 Hari
-            </button>
-            <button
-              type="button"
-              onClick={() => handlePresetDate('THIS_MONTH')}
-              className={`px-3 py-1 rounded-full text-[11.5px] font-semibold transition active:scale-95 cursor-pointer ${
-                dateRange === 'THIS_MONTH' && !specificDate
-                  ? 'bg-[#2563eb] text-white border border-transparent'
-                  : 'bg-[#232826] text-[#939d97] hover:text-[#eef2ef] border border-white/10'
-              }`}
-            >
-              Bulan Ini
-            </button>
-            <button
-              type="button"
-              onClick={() => handlePresetDate('ALL')}
-              className={`px-3 py-1 rounded-full text-[11.5px] font-semibold transition active:scale-95 cursor-pointer ${
-                dateRange === 'ALL' && !specificDate
-                  ? 'bg-[#2563eb] text-white border border-transparent'
-                  : 'bg-[#232826] text-[#939d97] hover:text-[#eef2ef] border border-white/10'
-              }`}
-            >
-              Semua
-            </button>
+            {presets.map((p) => {
+              const active = dateRange === p.key && !specificDate;
+              return (
+                <button
+                  key={p.key}
+                  type="button"
+                  onClick={() => handlePresetDate(p.key)}
+                  style={
+                    active
+                      ? {
+                          background: 'var(--rz-rail-brand-bg)',
+                          color: '#ffffff',
+                          border: '1px solid transparent'
+                        }
+                      : {
+                          background: 'var(--rz-surface-muted)',
+                          color: 'var(--rz-ink-muted)',
+                          border: '1px solid var(--rz-border)'
+                        }
+                  }
+                  className="px-3 py-1 rounded-full text-[11px] font-semibold transition active:scale-95 cursor-pointer hover:opacity-90"
+                >
+                  {p.label}
+                </button>
+              );
+            })}
 
-            {/* Clear specific date button if active */}
             {isCustomDate && (
               <button
                 type="button"
                 onClick={handleClearDate}
-                className="px-2 py-1.5 rounded-xl text-xs font-bold bg-rose-950/80 text-rose-300 border border-rose-500/40 hover:bg-rose-900 transition flex items-center space-x-1"
-                title="Hapus filter tanggal spesifik"
+                style={{
+                  background: 'var(--rz-coral-bg)',
+                  color: 'var(--rz-coral-fg)',
+                  border: '1px solid rgba(229,122,98,0.35)'
+                }}
+                className="px-2.5 py-1 rounded-full text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
               >
-                <X className="w-3 h-3 stroke-[2.5]" />
-                <span>Reset Tanggal</span>
+                <X className="w-3 h-3" />
+                <span>Reset</span>
               </button>
             )}
           </div>
         </div>
 
-        {/* Right side: Active date info & Refresh */}
-        <div className="flex items-center space-x-3">
-          {/* Active Audit Date Indicator */}
+        <div className="flex items-center gap-2">
           {isCustomDate ? (
-            <div className="flex items-center space-x-1 px-3 py-1 bg-[#121927] border border-blue-500/30 rounded-xl text-blue-300 font-bold text-xs">
-              <CalendarCheck2 className="w-3.5 h-3.5 text-blue-400 stroke-[2]" />
-              <span>Audit: {formatWitaDateFull(specificDate)}</span>
-            </div>
+            <span
+              style={{ background: 'var(--rz-soft)', color: 'var(--rz-soft-fg)' }}
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-mono text-[10.5px] font-semibold"
+            >
+              <CalendarCheck2 className="w-3.5 h-3.5" />
+              <span>{formatWitaDateFull(specificDate)}</span>
+            </span>
           ) : dateRange === 'TODAY' ? (
-            <div className="flex items-center space-x-1.5 px-3 py-1 bg-[#121927] border border-blue-500/30 rounded-xl text-blue-300 font-bold text-xs">
-              <Clock className="w-3.5 h-3.5 text-blue-400 stroke-[2]" />
-              <span>Lembaran Hari Ini (08:00 - 05:00 WITA)</span>
-            </div>
+            <span
+              style={{ background: 'var(--rz-soft)', color: 'var(--rz-soft-fg)' }}
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-mono text-[10.5px] font-semibold"
+            >
+              <Clock className="w-3.5 h-3.5" />
+              <span>08:00 – 05:00 WITA</span>
+            </span>
           ) : dateRange === 'YESTERDAY' ? (
-            <div className="flex items-center space-x-1.5 px-3 py-1 bg-[#181d28] border border-slate-700/80 rounded-xl text-slate-300 font-bold text-xs">
-              <Calendar className="w-3.5 h-3.5 text-slate-400 stroke-[2]" />
-              <span>Lembaran Kemarin (Arsip)</span>
-            </div>
+            <span
+              style={{ background: 'var(--rz-surface-muted)', color: 'var(--rz-ink-muted)', border: '1px solid var(--rz-border)' }}
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-mono text-[10.5px] font-semibold"
+            >
+              <Calendar className="w-3.5 h-3.5" />
+              <span>Arsip Kemarin</span>
+            </span>
           ) : null}
 
           {onRefresh && (
@@ -280,30 +286,23 @@ export default function FilterBar({
               type="button"
               onClick={handleRefreshClick}
               disabled={isActuallyRefreshing}
-              className={`px-3 py-1.5 rounded-xl border font-bold flex items-center space-x-1.5 text-xs transition-all shadow-xs cursor-pointer active:scale-95 ${
-                isActuallyRefreshing
-                  ? 'bg-blue-950/80 border-blue-500/40 text-blue-300 opacity-90 cursor-wait'
-                  : justRefreshed
-                  ? 'bg-emerald-950/80 border-emerald-500/40 text-emerald-300'
-                  : 'bg-[#1c2230] hover:bg-[#252d3f] text-slate-300 hover:text-white border-slate-700/80'
-              }`}
-              title="Perbarui riwayat absensi dan data kehadiran realtime"
+              style={
+                justRefreshed
+                  ? { background: 'var(--rz-ok-bg)', color: 'var(--rz-ok-fg)', border: '1px solid rgba(63,185,80,0.35)' }
+                  : { background: 'var(--rz-surface-muted)', color: 'var(--rz-ink)', border: '1px solid var(--rz-border)' }
+              }
+              className="px-3 py-1 rounded-full font-semibold flex items-center gap-1.5 text-[11px] transition cursor-pointer active:scale-95"
+              title="Perbarui riwayat absensi"
             >
               {justRefreshed ? (
                 <>
-                  <Check className="w-3.5 h-3.5 stroke-[2.5] text-emerald-400 animate-in fade-in" />
-                  <span className="text-emerald-300 font-bold">Terkini ✓</span>
+                  <Check className="w-3.5 h-3.5" />
+                  <span>Terkini</span>
                 </>
               ) : (
                 <>
-                  <RefreshCw
-                    className={`w-3.5 h-3.5 stroke-[2] ${
-                      isActuallyRefreshing
-                        ? 'animate-spin text-blue-400'
-                        : 'text-slate-400'
-                    }`}
-                  />
-                  <span>{isActuallyRefreshing ? 'Memuat...' : 'Refresh'}</span>
+                  <RefreshCw className={`w-3.5 h-3.5 ${isActuallyRefreshing ? 'animate-spin' : ''}`} />
+                  <span>{isActuallyRefreshing ? 'Memuat…' : 'Refresh'}</span>
                 </>
               )}
             </button>
