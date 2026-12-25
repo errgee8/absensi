@@ -25,6 +25,21 @@ const StaffKudosModal = lazyWithRetry(() => import('./StaffKudosModal'));
 const StaffSuggestionModal = lazyWithRetry(() => import('./StaffSuggestionModal'));
 const ShiftClearedModal = lazyWithRetry(() => import('./ShiftClearedModal'));
 const TeamMomentsView = lazyWithRetry(() => import('./TeamMomentsView'));
+const ChristmasGreetingModal = lazyWithRetry(() => import('../Common/ChristmasGreetingModal'));
+
+function isChristmasGreetingActive(now = new Date()) {
+  try {
+    const ymd = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Makassar',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit'
+    }).format(now);
+    return ymd === '2026-12-25' || ymd === '2026-12-26';
+  } catch {
+    return false;
+  }
+}
 import { getNotificationPermission } from '../../utils/pushNotifications';
 import { verifyStaffPin, getAnnouncements, acknowledgeAnnouncement, getLeaveRequests, getPoints, acknowledgeStaffPoint, subscribeRealtimeEvents, sendPresenceHeartbeat, getWeeklyQuiz, getStaffOvertimeLogs, getPortalgramUnreadCount, getMyFloorPlanStation, getRosterSwaps, isLuckyCatServer } from '../../utils/api';
 import { getOperationalDateYMD } from '../../utils/time';
@@ -51,6 +66,7 @@ export default function StaffView({
   const [visitedProfileId, setVisitedProfileId] = useState(null);
   const [portalgramUnread, setPortalgramUnread] = useState(0);
   const [rosterModalInitialTab, setRosterModalInitialTab] = useState('MY');
+  const [showChristmasModal, setShowChristmasModal] = useState(false);
 
   // Staff & PIN state
   const [pin, setPin] = useState('');
@@ -371,6 +387,16 @@ export default function StaffView({
         setToiletChecklistOpen(true);
       }
       setStep('PORTAL');
+
+      if (isChristmasGreetingActive()) {
+        try {
+          const staffKey = String(data.staff?.id || data.staff?.uuid || data.staff?.legacy_code || 'staff');
+          const seenKey = `xmas_2026_seen_${staffKey}`;
+          if (sessionStorage.getItem(seenKey) !== '1') {
+            setShowChristmasModal(true);
+          }
+        } catch {}
+      }
 
       // Load lightweight Portalgram unread badge count
       try {
@@ -738,6 +764,16 @@ export default function StaffView({
               setToiletChecklistOpen(true);
             }
             setStep('PORTAL');
+
+      if (isChristmasGreetingActive()) {
+        try {
+          const staffKey = String(data.staff?.id || data.staff?.uuid || data.staff?.legacy_code || 'staff');
+          const seenKey = `xmas_2026_seen_${staffKey}`;
+          if (sessionStorage.getItem(seenKey) !== '1') {
+            setShowChristmasModal(true);
+          }
+        } catch {}
+      }
           }}
           onLogout={handleResetToLogin}
         />
@@ -889,6 +925,19 @@ export default function StaffView({
             setVisitedProfileId(null);
             setKudosTargetStaff(target);
             setKudosModalOpen(true);
+          }}
+        />
+      )}
+
+      {showChristmasModal && loggedInStaff && (
+        <ChristmasGreetingModal
+          isOpen={showChristmasModal}
+          onClose={() => {
+            try {
+              const staffKey = String(loggedInStaff?.id || loggedInStaff?.uuid || loggedInStaff?.legacy_code || 'staff');
+              sessionStorage.setItem(`xmas_2026_seen_${staffKey}`, '1');
+            } catch {}
+            setShowChristmasModal(false);
           }}
         />
       )}
