@@ -474,13 +474,21 @@
 
 .mc-root.rz-manager[data-rz-theme="dark"] .text-slate-100,
 .mc-root.rz-manager[data-rz-theme="dark"] .text-slate-200,
-.mc-root.rz-manager[data-rz-theme="dark"] .text-white {
+.mc-root.rz-manager[data-rz-theme="dark"] .text-white,
+.mc-root.rz-manager[data-rz-theme="dark"] :is(.text-slate-950, .text-slate-900, .text-slate-800, .text-slate-700, .text-gray-950, .text-gray-900, .text-gray-800, .text-gray-700, .text-zinc-950, .text-zinc-900, .text-zinc-800, .text-black):not(.rz-paper-sheet):not(.rz-paper-sheet *):not([style*="background"]) {
   color: var(--rz-ink) !important;
 }
 
 .mc-root.rz-manager[data-rz-theme="dark"] .text-slate-300,
-.mc-root.rz-manager[data-rz-theme="dark"] .text-slate-400 {
+.mc-root.rz-manager[data-rz-theme="dark"] .text-slate-400,
+.mc-root.rz-manager[data-rz-theme="dark"] :is(.text-slate-600, .text-slate-500, .text-gray-600, .text-gray-500, .text-zinc-600, .text-zinc-500):not(.rz-paper-sheet):not(.rz-paper-sheet *):not([style*="background"]) {
   color: var(--rz-ink-muted) !important;
+}
+
+.mc-root.rz-manager[data-rz-theme="dark"] :is(.bg-slate-100, .bg-slate-200, .bg-gray-100, .bg-gray-200, .bg-zinc-100, [class*="bg-white/"]):not(.rz-paper-sheet):not(.rz-paper-sheet *):not(.rz-kpi-card--featured *) {
+  background-color: var(--rz-surface-muted) !important;
+  color: var(--rz-ink) !important;
+  border-color: var(--rz-border-subtle) !important;
 }
 
 .mc-root.rz-manager[data-rz-theme="dark"] .bg-slate-800,
