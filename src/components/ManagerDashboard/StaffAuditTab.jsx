@@ -1758,7 +1758,7 @@ return (
                                           className="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 border border-indigo-200 text-[10px] font-black"
                                           title={parsedNotes.edit_reason || 'Diedit oleh Manager'}
                                         >
-                                          ✏️ Diedit Manager{parsedNotes.edited_by ? ` (${parsedNotes.edited_by})` : ''}
+                                          Diedit Manager{parsedNotes.edited_by ? ` (${parsedNotes.edited_by})` : ''}
                                         </span>
                                       )}
                                       {(parsedNotes?.manual_entry || s.manual_entry) && (
@@ -1832,7 +1832,7 @@ return (
                                                 {bDur != null ? ` (${bDur} mnt)` : ''}
                                                 {bDur != null && bDur > 60 && (
                                                   <span className="ml-1.5 px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 border border-rose-200 font-sans font-black text-[10px]">
-                                                    ⚠️ Break &gt; 60 mnt
+                                                    Break &gt; 60 mnt
                                                   </span>
                                                 )}
                                               </>
@@ -2032,7 +2032,7 @@ return (
                                       }`}>
                                         {lv.status}
                                       </span>
-                                      {(lv.photo_url || lv.document_url) && <span className="text-[10px]" title="Ada foto/lampiran">📷</span>}
+                                      {(lv.photo_url || lv.document_url) && <span className="text-[10px]" title="Ada foto/lampiran"></span>}
                                     </div>
                                     <div className="text-[10px] text-[#71716A] truncate">{lv.reason || '-'}</div>
                                     {lv.reviewed_by && (

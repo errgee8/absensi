@@ -197,7 +197,7 @@ export default function LeaveManagementTab({ adminAuth, isReadOnly = false, onRe
             <div className="text-2xl font-black text-amber-400 mt-0.5">{pendingCount} Pengajuan</div>
           </div>
           <div className="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-400 flex items-center justify-center font-black">
-            ⏳
+            
           </div>
         </div>
 
@@ -207,7 +207,7 @@ export default function LeaveManagementTab({ adminAuth, isReadOnly = false, onRe
             <div className="text-2xl font-black text-blue-400 mt-0.5">{cutiPendingCount} Staf</div>
           </div>
           <div className="w-10 h-10 rounded-xl bg-blue-500/15 border border-blue-500/30 text-blue-400 flex items-center justify-center font-black">
-            🌴
+            
           </div>
         </div>
 
@@ -217,7 +217,7 @@ export default function LeaveManagementTab({ adminAuth, isReadOnly = false, onRe
             <div className="text-2xl font-black text-purple-400 mt-0.5">{izinPendingCount} Surat</div>
           </div>
           <div className="w-10 h-10 rounded-xl bg-purple-500/15 border border-purple-500/30 text-purple-400 flex items-center justify-center font-black">
-            🏥
+            
           </div>
         </div>
       </div>
@@ -248,8 +248,8 @@ export default function LeaveManagementTab({ adminAuth, isReadOnly = false, onRe
               className="bg-[#12161f] border border-slate-700 rounded-xl px-3 py-2 text-xs font-black text-slate-100 focus:outline-none focus:border-blue-500 transition"
             >
               <option value="ALL">Semua Jenis (Cuti &amp; Izin)</option>
-              <option value="CUTI">🌴 Cuti Tahunan Saja</option>
-              <option value="IZIN">🏥 Izin Sakit / Darurat</option>
+              <option value="CUTI">Cuti Tahunan Saja</option>
+              <option value="IZIN">Izin Sakit / Darurat</option>
             </select>
 
             {/* Status selector */}
@@ -258,10 +258,10 @@ export default function LeaveManagementTab({ adminAuth, isReadOnly = false, onRe
               onChange={(e) => setFilterStatus(e.target.value)}
               className="bg-[#12161f] border border-slate-700 rounded-xl px-3 py-2 text-xs font-black text-slate-100 focus:outline-none focus:border-blue-500 transition"
             >
-              <option value="PENDING">⏳ Menunggu Review Saja</option>
-              <option value="APPROVED">✅ Disetujui Penuh</option>
-              <option value="ADJUSTED">✏️ Disesuaikan</option>
-              <option value="REJECTED">❌ Ditolak</option>
+              <option value="PENDING">Menunggu Review Saja</option>
+              <option value="APPROVED">Disetujui Penuh</option>
+              <option value="ADJUSTED">Disesuaikan</option>
+              <option value="REJECTED">Ditolak</option>
               <option value="ALL">Semua Status</option>
             </select>
 
@@ -273,7 +273,7 @@ export default function LeaveManagementTab({ adminAuth, isReadOnly = false, onRe
                   viewMode === 'TABLE' ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-white'
                 }`}
               >
-                📋 Log Minimalis
+                Log Minimalis
               </button>
               <button
                 type="button"
@@ -434,9 +434,9 @@ export default function LeaveManagementTab({ adminAuth, isReadOnly = false, onRe
                       {isCuti ? (
                         <Palmtree className="w-3 h-3 text-amber-500" />
                       ) : req.category === 'IZIN_BIASA' ? (
-                        <span className="text-xs">📋</span>
+                        <span className="text-xs"></span>
                       ) : req.category === 'IZIN_PULANG_AWAL' ? (
-                        <span className="text-xs">🏃</span>
+                        <span className="text-xs"></span>
                       ) : (
                         <HeartPulse className="w-3 h-3 text-rose-500" />
                       )}
@@ -463,12 +463,12 @@ export default function LeaveManagementTab({ adminAuth, isReadOnly = false, onRe
                         : 'bg-rose-100 text-rose-950 border border-rose-300'
                     }`}>
                       {isPending
-                        ? '⏳ Menunggu Review'
+                        ? 'Menunggu Review'
                         : isApproved
-                        ? '✅ Disetujui Penuh'
+                        ? 'Disetujui Penuh'
                         : isAdjusted
-                        ? `✏️ Disesuaikan (${req.approved_days}h)`
-                        : '❌ Ditolak'}
+                        ? `Disesuaikan (${req.approved_days}h)`
+                        : 'Ditolak'}
                     </span>
                   </div>
 
@@ -681,10 +681,10 @@ export default function LeaveManagementTab({ adminAuth, isReadOnly = false, onRe
                     <div className="text-slate-950 font-black text-sm">{targetRequest.staff_name}</div>
                     <div className="text-slate-600 text-[11px]">
                       {targetRequest.type === 'CUTI'
-                        ? '🌴 Cuti Tahunan'
+                        ? 'Cuti Tahunan'
                         : targetRequest.category === 'IZIN_PULANG_AWAL'
-                        ? '🏃 Izin Pulang Lebih Awal'
-                        : '🏥 Izin Sakit'} •{' '}
+                        ? 'Izin Pulang Lebih Awal'
+                        : 'Izin Sakit'} •{' '}
                       {targetRequest.category === 'IZIN_PULANG_AWAL'
                         ? `${formatWitaDateOnly(targetRequest.start_date)} (Jam ${targetRequest.departure_time || '-'} WITA)`
                         : `${formatWitaDateOnly(targetRequest.start_date)} s/d ${formatWitaDateOnly(targetRequest.end_date)} (${targetRequest.requested_days} Hari)`}

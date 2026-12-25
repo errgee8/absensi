@@ -289,7 +289,7 @@ export default function ShiftTable({
           title="Klik untuk melihat alasan & foto bukti telat, lalu ACC / Tolak"
         >
           <Clock className="w-2.5 h-2.5 stroke-[2.5]" />
-          <span>Review ⏳</span>
+          <span>Review </span>
         </button>
       );
     }

@@ -240,7 +240,7 @@ export default function ToiletInspectionTab({ isReadOnly = false }) {
     if (hasIssue) {
       return {
         statusType: 'ISSUE',
-        badgeLabel: '⚠️ Ada Catatan / Kotor',
+        badgeLabel: 'Ada Catatan / Kotor',
         badgeClass: 'bg-amber-100 text-amber-950 border-amber-400',
         dotClass: 'bg-amber-600 animate-pulse',
         cardClass: 'bg-amber-50/40 border-2 border-amber-400 shadow-sm',
@@ -255,7 +255,7 @@ export default function ToiletInspectionTab({ isReadOnly = false }) {
       const isSevere = overdueMinutes >= 60; // Sudah lewat 1 jam lebih dari jadwal
       return {
         statusType: isSevere ? 'OVERDUE_CRITICAL' : 'OVERDUE_WARNING',
-        badgeLabel: `⚠️ Terlambat ${overdueMinutes} mnt`,
+        badgeLabel: `Terlambat ${overdueMinutes} mnt`,
         badgeClass: isSevere
           ? 'bg-rose-100 text-rose-950 border-rose-400'
           : 'bg-amber-100 text-amber-950 border-amber-400',
@@ -526,7 +526,7 @@ export default function ToiletInspectionTab({ isReadOnly = false }) {
                               : 'bg-amber-100 text-amber-950 border-amber-300'
                           }`}
                         >
-                          <span>{isAllPass ? '✓ Bersih / Lolos' : '⚠️ Perlu Perhatian'}</span>
+                          <span>{isAllPass ? '✓ Bersih / Lolos' : 'Perlu Perhatian'}</span>
                         </span>
                       </td>
 
@@ -553,7 +553,7 @@ export default function ToiletInspectionTab({ isReadOnly = false }) {
                               <Eye className="w-3.5 h-3.5 text-white stroke-[2.5]" />
                             </div>
                             <span className="absolute bottom-0.5 right-0.5 bg-blue-950/90 text-white text-[9px] font-black px-1 rounded shadow">
-                              {getUniqueInspectionPhotos(ins).length || 1} 📷
+                              {getUniqueInspectionPhotos(ins).length || 1} 
                             </span>
                           </button>
                         ) : (
@@ -708,7 +708,7 @@ export default function ToiletInspectionTab({ isReadOnly = false }) {
                         {/* Bottom Overlay Label */}
                         <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-slate-950/90 via-slate-950/60 to-transparent p-3 text-white flex items-center justify-between text-xs">
                           <span className="font-black drop-shadow">
-                            📍 {activeTask?.taskTitle || activeTask?.taskId}
+                            {activeTask?.taskTitle || activeTask?.taskId}
                           </span>
                           <span className="text-[10px] font-mono font-bold text-slate-300 drop-shadow">
                             {selectedTaskIndex + 1} / {tasks.length}
@@ -848,7 +848,7 @@ export default function ToiletInspectionTab({ isReadOnly = false }) {
                                   : 'bg-amber-100 text-amber-950 border border-amber-400'
                               }`}
                             >
-                              {isTaskPass ? '✓ OK' : '⚠️ Cek'}
+                              {isTaskPass ? '✓ OK' : 'Cek'}
                             </span>
                           </div>
                         </button>

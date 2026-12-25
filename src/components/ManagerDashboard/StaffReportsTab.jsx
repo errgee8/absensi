@@ -399,7 +399,7 @@ export default function StaffReportsTab({ adminAuth, isReadOnly = false, onCount
                           <span className="text-slate-400 font-normal">({item.staff_venue} • {item.staff_division})</span>
                           {item.is_anonymous && (
                             <span className="px-1.5 py-0.2 rounded bg-purple-500/20 text-purple-300 border border-purple-400/30 text-[9.5px] font-black">
-                              🔒 Anonim ke Staff
+                              Anonim ke Staff
                             </span>
                           )}
                         </div>
@@ -448,7 +448,7 @@ export default function StaffReportsTab({ adminAuth, isReadOnly = false, onCount
                               }}
                               className="px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 text-[11px] font-bold transition cursor-pointer"
                             >
-                              👀 Tandai Ditinjau
+                              Tandai Ditinjau
                             </button>
                           )}
                           {item.status !== 'DIJALANKAN' && item.status !== 'DITOLAK' && (
@@ -578,7 +578,7 @@ export default function StaffReportsTab({ adminAuth, isReadOnly = false, onCount
               <div>
                 <div className="flex items-center gap-2">
                   <h2 className="text-base font-black text-white">
-                    🚨 Pusat Laporan &amp; Aduan Staf (Whistleblower System)
+                    Pusat Laporan &amp; Aduan Staf (Whistleblower System)
                   </h2>
                   <span className="px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 text-[10px] font-black border border-rose-400/30">
                     Kerahasiaan Manager
@@ -671,7 +671,7 @@ export default function StaffReportsTab({ adminAuth, isReadOnly = false, onCount
                     {report.category || 'Aduan Staf'}
                   </span>
                   <span className="text-xs font-mono text-slate-400">
-                    🕒 {formatWitaDateTime(report.created_at)}
+                    {formatWitaDateTime(report.created_at)}
                   </span>
                   <span className="text-xs text-slate-500">•</span>
                   <span className="text-xs font-semibold text-slate-300">
@@ -776,7 +776,7 @@ export default function StaffReportsTab({ adminAuth, isReadOnly = false, onCount
                     className="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-black text-xs shadow-lg shadow-emerald-950/50 transition cursor-pointer flex items-center gap-1.5"
                   >
                     <Award className="w-4 h-4 text-emerald-200" />
-                    <span>🏆 Berikan Poin Apresiasi (+Reward)</span>
+                    <span>Berikan Poin Apresiasi (+Reward)</span>
                   </button>
                 </div>
               )}
@@ -799,7 +799,7 @@ export default function StaffReportsTab({ adminAuth, isReadOnly = false, onCount
               <div>
                 <div className="flex items-center gap-2">
                   <h2 className="text-base font-black text-white">
-                    ⭐ Log Audit Bintang Apresiasi Karyawan (Peer Kudos)
+                    Log Audit Bintang Apresiasi Karyawan (Peer Kudos)
                   </h2>
                   <span className="px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-300 text-[10px] font-black border border-amber-400/30">
                     Apresiasi Mingguan
@@ -910,7 +910,7 @@ export default function StaffReportsTab({ adminAuth, isReadOnly = false, onCount
                             <span>{kudos.from_staff_name}</span>
                             {Boolean(kudos.is_anonymous) && (
                               <span className="px-1.5 py-0.2 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/40 text-[9px] font-black" title="Pengirim memilih mode anonim (nama disamarkan kepada penerima, namun tetap tercatat untuk manajer)">
-                                Anonim 🎭
+                                Anonim 
                               </span>
                             )}
                           </div>
@@ -920,7 +920,7 @@ export default function StaffReportsTab({ adminAuth, isReadOnly = false, onCount
                         </td>
                         <td className="py-3 px-4 whitespace-nowrap">
                           <div className="font-bold text-amber-300 flex items-center gap-1.5">
-                            <span>⭐</span>
+                            <span></span>
                             <span>{kudos.to_staff_name}</span>
                           </div>
                           <span className="text-[10px] text-slate-400">
@@ -1075,7 +1075,7 @@ export default function StaffReportsTab({ adminAuth, isReadOnly = false, onCount
               </div>
 
               <div className="p-3 rounded-xl bg-emerald-950/40 border border-emerald-500/30 text-[11px] text-emerald-200">
-                💡 Poin ini akan langsung masuk ke total skor leaderboard staf <strong>{targetReport.reporter_name}</strong> dan status laporan otomatis diubah menjadi <strong>Valid &amp; Diberi Reward</strong>.
+                Poin ini akan langsung masuk ke total skor leaderboard staf <strong>{targetReport.reporter_name}</strong> dan status laporan otomatis diubah menjadi <strong>Valid &amp; Diberi Reward</strong>.
               </div>
             </div>
 

@@ -826,7 +826,7 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
         <div className="bg-[#161b24] border border-slate-800 rounded-3xl p-3 sm:p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
             <div>
-              <h3 className="text-sm font-black text-white">📥 Antrean ACC Pengajuan Roster Mingguan ({pendingApprovals.length})</h3>
+              <h3 className="text-sm font-black text-white">Antrean ACC Pengajuan Roster Mingguan ({pendingApprovals.length})</h3>
               <p className="text-xs text-slate-400 mt-0.5">
                 Semua pengajuan roster dari Captain di seluruh minggu terkumpul di sini — tidak perlu scroll tanggal satu per satu.
               </p>
@@ -843,7 +843,7 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
 
           {pendingApprovals.length === 0 ? (
             <div className="py-10 text-center space-y-1">
-              <div className="text-2xl">✅</div>
+              <div className="text-2xl"></div>
               <div className="text-xs font-black text-emerald-300">Semua pengajuan roster sudah di-ACC!</div>
               <div className="text-[11px] text-slate-500">Belum ada roster baru yang menunggu persetujuan Manager.</div>
             </div>
@@ -859,14 +859,14 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
                     <div className="space-y-1">
                       <div className="flex items-center gap-2 flex-wrap">
                         <span className="px-2 py-0.5 rounded-lg bg-amber-500/20 border border-amber-400/40 text-amber-300 text-[10px] font-black">
-                          ⏳ MENUNGGU ACC
+                          MENUNGGU ACC
                         </span>
                         <span className="text-sm font-black text-white">
                           {item.division} • {shortVenue}
                         </span>
                       </div>
                       <div className="text-xs font-bold text-blue-300 font-mono">
-                        📅 Periode: {item.weekStart} s/d {item.weekEnd}
+                        Periode: {item.weekStart} s/d {item.weekEnd}
                       </div>
                       <div className="text-[11px] text-slate-400">
                         Diajukan oleh <strong className="text-slate-200">{item.submittedBy}</strong>
@@ -921,7 +921,7 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
           {/* Controls & KPI Strip */}
           <div className="bg-[#161b24] border border-slate-800 rounded-3xl p-4 flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-black text-white">📅 Tanggal:</span>
+              <span className="text-xs font-black text-white">Tanggal:</span>
               <input
                 type="date"
                 value={briefingDate}
@@ -959,14 +959,14 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
                   Terjadwal: {briefingData.summary.totalScheduled}
                 </span>
                 <span className="px-2.5 py-1 rounded-xl bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
-                  ✅ Hadir: {briefingData.summary.totalPresent}
+                  Hadir: {briefingData.summary.totalPresent}
                 </span>
                 <span className="px-2.5 py-1 rounded-xl bg-rose-500/15 text-rose-300 border border-rose-500/30">
-                  ❌ Belum/Absen: {briefingData.summary.totalAbsent}
+                  Belum/Absen: {briefingData.summary.totalAbsent}
                 </span>
                 {briefingData.summary.totalLeaves > 0 && (
                   <span className="px-2.5 py-1 rounded-xl bg-sky-500/15 text-sky-300 border border-sky-500/30">
-                    🏖️ Izin/Cuti: {briefingData.summary.totalLeaves}
+                    Izin/Cuti: {briefingData.summary.totalLeaves}
                   </span>
                 )}
               </div>
@@ -1056,7 +1056,7 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
                                             : 'bg-rose-500/15 text-rose-200 border-rose-500/40'
                                       }`}
                                     >
-                                      <span>{st.status === 'MATCH' ? '✅' : st.status === 'MISMATCH' ? '⚠️' : '❌'}</span>
+                                      <span>{st.status === 'MATCH' ? '✓' : st.status === 'MISMATCH' ? '!' : '✕'}</span>
                                       <span>{st.name}</span>
                                       {stAssign && (
                                         <span
@@ -1084,7 +1084,7 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
 
                           {sec.pikets.length > 0 && (
                             <div className="bg-amber-500/10 border border-amber-500/30 rounded-2xl p-3 space-y-1.5">
-                              <div className="text-[11px] font-black text-amber-300 uppercase">🚽 Piket Area ({sec.floor})</div>
+                              <div className="text-[11px] font-black text-amber-300 uppercase">Piket Area ({sec.floor})</div>
                               <div className="flex flex-wrap gap-1.5">
                                 {sec.pikets.map((pk, idx) => (
                                   <span
@@ -1095,7 +1095,7 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
                                         : 'bg-rose-500/15 text-rose-200 border-rose-500/40'
                                     }`}
                                   >
-                                    <span>{pk.status !== 'ABSENT' ? '✅' : '❌'}</span>
+                                    <span>{pk.status !== 'ABSENT' ? '✓' : '✕'}</span>
                                     <span>{pk.staffName}</span>
                                     <span className="text-[9px] opacity-80">({pk.label})</span>
                                   </span>
@@ -1113,11 +1113,11 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                     {briefingData.leaves?.length > 0 && (
                       <div className="bg-[#161b24] border border-sky-500/30 rounded-2xl p-3 space-y-1.5">
-                        <div className="text-[11px] font-black text-sky-300 uppercase">🏖️ Izin / Cuti / Sakit ACC</div>
+                        <div className="text-[11px] font-black text-sky-300 uppercase">Izin / Cuti / Sakit ACC</div>
                         <div className="flex flex-wrap gap-1.5">
                           {briefingData.leaves.map((lv) => (
                             <span key={lv.staffName} className="px-2 py-0.5 rounded-lg bg-sky-500/15 border border-sky-500/30 text-[11px] font-bold text-sky-200">
-                              ❌ {lv.staffName} ({lv.leaveType}{lv.checkedIn ? ` • Masuk ${lv.checkInTime}` : ''})
+                              {lv.staffName} ({lv.leaveType}{lv.checkedIn ? ` • Masuk ${lv.checkInTime}` : ''})
                             </span>
                           ))}
                         </div>
@@ -1125,11 +1125,11 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
                     )}
                     {briefingData.backups?.length > 0 && (
                       <div className="bg-[#161b24] border border-emerald-500/30 rounded-2xl p-3 space-y-1.5">
-                        <div className="text-[11px] font-black text-emerald-300 uppercase">🦸 Backup / Masuk Saat OFF</div>
+                        <div className="text-[11px] font-black text-emerald-300 uppercase">Backup / Masuk Saat OFF</div>
                         <div className="flex flex-wrap gap-1.5">
                           {briefingData.backups.map((bk) => (
                             <span key={bk.staffName} className="px-2 py-0.5 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-[11px] font-bold text-emerald-200">
-                              ✅ {bk.staffName} ({bk.division} • {bk.checkInTime})
+                              {bk.staffName} ({bk.division} • {bk.checkInTime})
                             </span>
                           ))}
                         </div>
@@ -1137,11 +1137,11 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
                     )}
                     {briefingData.flexStaff?.length > 0 && (
                       <div className="bg-[#161b24] border border-purple-500/30 rounded-2xl p-3 space-y-1.5">
-                        <div className="text-[11px] font-black text-purple-300 uppercase">⚡ Jadwal Fleksibel 9 Jam</div>
+                        <div className="text-[11px] font-black text-purple-300 uppercase">Jadwal Fleksibel 9 Jam</div>
                         <div className="flex flex-wrap gap-1.5">
                           {briefingData.flexStaff.map((fl) => (
                             <span key={fl.staffName} className="px-2 py-0.5 rounded-lg bg-purple-500/15 border border-purple-500/30 text-[11px] font-bold text-purple-200">
-                              {fl.status === 'MATCH' ? `✅ ${fl.staffName} (${fl.checkInTime})` : `⏳ ${fl.staffName} (Belum Absen)`}
+                              {fl.status === 'MATCH' ? `${fl.staffName} (${fl.checkInTime})` : `${fl.staffName} (Belum Absen)`}
                             </span>
                           ))}
                         </div>
@@ -1185,7 +1185,7 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
           if (!cell) return { bg: '#f1f5f9', title: '-', sub: '', floor: '', isWork: false };
           const leaveLbl = cell.leaveType || (['CUTI', 'IZIN', 'SAKIT'].includes(String(cell.label || '').toUpperCase()) ? String(cell.label).toUpperCase() : '');
           if (leaveLbl) return { bg: '#bae6fd', boxShadow: 'inset 0 0 0 2px #0284c7', title: leaveLbl, sub: 'ACC', floor: '', isWork: false };
-          if (cell.lockedByFlexible || cell.startTime === 'FLEXIBLE') return { bg: '#ddd6fe', boxShadow: 'inset 0 0 0 2px #6d28d9', title: 'Fleksibel 9J 🔒', sub: 'Terkunci', floor: '', isWork: true };
+          if (cell.lockedByFlexible || cell.startTime === 'FLEXIBLE') return { bg: '#ddd6fe', boxShadow: 'inset 0 0 0 2px #6d28d9', title: 'Fleksibel 9J ', sub: 'Terkunci', floor: '', isWork: true };
           if (cell.isOff) return { bg: '#86efac', title: 'Off', sub: '', floor: '', isWork: false };
           const isSplitCell = Boolean(cell.isSplit || cell.scheduleId === 'cs_split' || String(cell.label || '').toUpperCase().startsWith('SPLIT'));
           if (isSplitCell) {
@@ -1333,7 +1333,7 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
             <div className="bg-[#161b24] border border-slate-800 rounded-3xl p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-xs font-black uppercase tracking-wider text-blue-300">
-                  👀 Cek Cepat: Siapa Masuk Tanggal {effectiveFocusDate}
+                  Cek Cepat: Siapa Masuk Tanggal {effectiveFocusDate}
                 </h3>
                 <div className="flex flex-wrap gap-1">
                   {dates.map((d) => (
@@ -1414,7 +1414,7 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
                       <div>
                         {isPublished && (
                           <div className="inline-flex items-center gap-1 px-2 py-0.5 mb-1 rounded-md bg-emerald-100 border border-emerald-400 text-[10px] font-black text-emerald-900">
-                            <span>🔒 Acc by : {accName}</span>
+                            <span>Acc by : {accName}</span>
                           </div>
                         )}
                         <div className="text-[11px] font-black text-slate-800">{grp.venue}</div>
@@ -1496,7 +1496,7 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
           })()}
           <div className="bg-[#161b24] border border-slate-800 rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2">
             <div className="text-xs font-bold text-slate-300">
-              👆 Tap sel jadwal staff mana saja untuk memilih <strong className="text-white">Shift, Lantai, & Piket</strong> lewat dropdown
+              Tap sel jadwal staff mana saja untuk memilih <strong className="text-white">Shift, Lantai, & Piket</strong> lewat dropdown
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <button
@@ -1593,11 +1593,11 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
                               textColor = '#0c4a6e';
                               subColor = '#0369a1';
                               cellBoxShadow = 'inset 0 0 0 2px #0284c7';
-                              title = `${leaveLbl} 🔒`;
+                              title = `${leaveLbl} `;
                               sub = 'ACC Manager';
                             } else if (isFlexLocked) {
                               bg = '#ddd6fe';
-                              title = 'Fleksibel 9J 🔒';
+                              title = 'Fleksibel 9J ';
                               sub = 'Terkunci';
                             } else if (cell?.isOff) {
                               bg = '#86efac';
@@ -1616,7 +1616,7 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
                                 cellBoxShadow = cell?.isBlocked ? 'inset 0 0 0 2.5px #450a0a' : 'inset 0 0 0 2px #7f1d1d';
                                 title = cell?.isBlocked ? 'ALPHA · DIBLOKIR' : (isSplitCell ? 'ALPHA · SPLIT' : 'ALPHA');
                                 sub = cell?.isBlocked
-                                  ? (cell.blockReason ? `⛔ ${cell.blockReason}` : '⛔ Diblokir Management')
+                                  ? (cell.blockReason ? `${cell.blockReason}` : 'Diblokir Management')
                                   : isManualAlpha
                                     ? 'Manual · Tidak Masuk'
                                     : `${base}${effFloor ? ` (${effFloor})` : ''} · Tidak Masuk`;
@@ -1629,7 +1629,7 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
                                 const s1e = cell.splitSessions?.[0]?.end || splitConfig.s1End;
                                 const s2s = cell.splitSessions?.[1]?.start || splitConfig.s2Start;
                                 const s2e = cell.splitSessions?.[1]?.end || splitConfig.s2End;
-                                title = auditSt === 'BEDA_SHIFT' ? 'SPLIT (1/2) ⚠️' : 'SPLIT (2x)';
+                                title = auditSt === 'BEDA_SHIFT' ? 'SPLIT (1/2) ' : 'SPLIT (2x)';
                                 sub = cell.note || `${s1s}-${s1e} · ${s2s}-${s2e}`;
                               } else {
                                 bg = isMorning ? '#7dd3fc' : isLt1 ? '#e9d5ff' : '#fed7aa';
@@ -1656,7 +1656,7 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
                                   bg = '#fef3c7';
                                   cellBoxShadow = 'inset 0 0 0 2px #d97706';
                                   title = missingFloor
-                                    ? 'Custom ⚠️'
+                                    ? 'Custom '
                                     : isLt1
                                       ? 'Custom (Lt. 1)'
                                       : isLt3
@@ -1667,7 +1667,7 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
                                     : `${cell.startTime || ''}${cell.endTime ? `–${cell.endTime}` : ''}\nCustom by Manager`;
                                 } else {
                                   title = missingFloor
-                                    ? `${base} ⚠️`
+                                    ? `${base} `
                                     : isLt1
                                       ? `${base} (Lt. 1)`
                                       : isLt3
@@ -1743,11 +1743,11 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
         const effFloor = !isOff ? String(cell.floor || (lcFloorDiv && !isNight ? 'Lt. 3' : '')) : '';
         const notePresets = [];
         if (!isOff) {
-          if (divLow.includes('cleaning')) notePresets.push({ label: 'Piket Toilet', icon: '🚽' });
-          else if (divLow.includes('server') && venueLow.includes('jp')) notePresets.push({ label: 'Piket Bar', icon: '🍸' });
+          if (divLow.includes('cleaning')) notePresets.push({ label: 'Piket Toilet', icon: '' });
+          else if (divLow.includes('server') && venueLow.includes('jp')) notePresets.push({ label: 'Piket Bar', icon: '' });
           else if (divLow.includes('server') && !venueLow.includes('jp')) {
-            if (effFloor.includes('1')) notePresets.push({ label: 'Piket Toilet Lt 1', icon: '🚽' });
-            else if (effFloor.includes('3')) notePresets.push({ label: 'Piket Toilet Lt 3', icon: '🚽' });
+            if (effFloor.includes('1')) notePresets.push({ label: 'Piket Toilet Lt 1', icon: '' });
+            else if (effFloor.includes('3')) notePresets.push({ label: 'Piket Toilet Lt 3', icon: '' });
           }
         }
         return (
@@ -2055,7 +2055,7 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
                       }}
                       className="px-3 py-2 rounded-xl text-xs font-bold bg-[#11151d] text-slate-300 border border-slate-700 hover:border-slate-500 cursor-pointer"
                     >
-                      ✏️ {cell?.note && !notePresets.some((p) => p.label === cell.note) ? cell.note : 'Catatan Lain'}
+                      {cell?.note && !notePresets.some((p) => p.label === cell.note) ? cell.note : 'Catatan Lain'}
                     </button>
                   </div>
                 </div>
@@ -2247,7 +2247,7 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
                         <td className="py-3 px-4">
                           {r.findings.length === 0 ? (
                             <span className="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-black">
-                              {r.expectedDays > 0 ? '✅ CLEAR' : 'Belum ada roster'}
+                              {r.expectedDays > 0 ? 'CLEAR' : 'Belum ada roster'}
                             </span>
                           ) : (
                             <div className="flex flex-wrap gap-1">
@@ -2299,7 +2299,7 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
       {subTab === 'SWAPS' && (
         <div className="bg-[#161b24] border border-slate-800 rounded-3xl p-4 sm:p-5 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-sm font-black text-white">🔄 Daftar Pengajuan Tukar Shift Antar Teman</h3>
+            <h3 className="text-sm font-black text-white">Daftar Pengajuan Tukar Shift Antar Teman</h3>
             <button onClick={loadRoster} className="px-3 py-1.5 rounded-xl bg-slate-800 text-xs font-bold text-slate-300 hover:text-white cursor-pointer">
               Refresh
             </button>
@@ -2342,17 +2342,17 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10.5px] font-mono text-slate-400 pt-0.5">
                       {sw.createdAt && (
                         <span>
-                          🕒 Diajukan: <strong className="text-slate-200">{formatWitaDateTime24(sw.createdAt)}</strong>
+                          Diajukan: <strong className="text-slate-200">{formatWitaDateTime24(sw.createdAt)}</strong>
                         </span>
                       )}
                       {sw.peerRespondedAt && (
                         <span>
-                          {sw.status === 'REJECTED_PEER' ? '❌ Ditolak' : '✅ ACC'} {sw.targetStaffName || 'Teman'}: <strong className={sw.status === 'REJECTED_PEER' ? 'text-rose-300' : 'text-emerald-300'}>{formatWitaDateTime24(sw.peerRespondedAt)}</strong>
+                          {sw.status === 'REJECTED_PEER' ? 'Ditolak' : 'ACC'} {sw.targetStaffName || 'Teman'}: <strong className={sw.status === 'REJECTED_PEER' ? 'text-rose-300' : 'text-emerald-300'}>{formatWitaDateTime24(sw.peerRespondedAt)}</strong>
                         </span>
                       )}
                       {sw.reviewedAt && sw.reviewedAt !== sw.peerRespondedAt && (
                         <span>
-                          {sw.status === 'REJECTED' ? '❌ Ditolak' : '✅ ACC'} {sw.reviewedBy || 'Management'}: <strong className={sw.status === 'REJECTED' ? 'text-rose-300' : 'text-emerald-300'}>{formatWitaDateTime24(sw.reviewedAt)}</strong>
+                          {sw.status === 'REJECTED' ? 'Ditolak' : 'ACC'} {sw.reviewedBy || 'Management'}: <strong className={sw.status === 'REJECTED' ? 'text-rose-300' : 'text-emerald-300'}>{formatWitaDateTime24(sw.reviewedAt)}</strong>
                         </span>
                       )}
                     </div>
@@ -2367,7 +2367,7 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
                           ✓ ACC Tukar Shift
                         </button>
                       ) : (
-                        <span className="text-[11px] font-bold text-sky-300 px-2">⏳ Tunggu ACC Teman</span>
+                        <span className="text-[11px] font-bold text-sky-300 px-2">Tunggu ACC Teman</span>
                       )}
                       <button
                         onClick={() => handleReviewSwap(sw.id, 'REJECTED')}

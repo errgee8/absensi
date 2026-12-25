@@ -166,7 +166,7 @@ export default function LateReviewModal({ shift, schedules = [], adminAuth, onCl
             </div>
             <div className="flex items-center space-x-1.5">
               <span className="px-2 py-0.5 rounded-lg text-[10px] font-black bg-blue-500/15 text-blue-300 border border-blue-500/30">
-                {shift.staff_venue === 'JP Karaoke' ? '🎤 JP Karaoke' : '🐱 LuckyCat'}
+                {shift.staff_venue === 'JP Karaoke' ? 'JP Karaoke' : 'LuckyCat'}
               </span>
               <span className="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-slate-800 text-slate-300 border border-slate-700">
                 {shift.staff_division || shift.staff_role}

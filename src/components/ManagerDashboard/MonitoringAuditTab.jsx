@@ -173,7 +173,7 @@ export default function MonitoringAuditTab({ adminAuth, isReadOnly = false, glob
               <div>
                 <div className="flex items-center gap-2">
                   <h3 className="text-sm font-black text-white">
-                    ☁️ Supabase Cloud &amp; Egress Bandwidth Monitor
+                    Supabase Cloud &amp; Egress Bandwidth Monitor
                   </h3>
                   <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase border ${
                     cloudHealth.alertLevel === 'green'
@@ -240,7 +240,7 @@ export default function MonitoringAuditTab({ adminAuth, isReadOnly = false, glob
           </div>
 
           <div className="p-2.5 rounded-xl bg-black/40 border border-slate-800/80 text-[11px] text-slate-300 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <span>💡 <strong>Evaluasi:</strong> {cloudHealth.message}</span>
+            <span><strong>Evaluasi:</strong> {cloudHealth.message}</span>
             <span className="text-[10px] text-slate-500 font-mono shrink-0">
               Diperiksa: {formatWitaDateTime(cloudHealth.checkedAt)}
             </span>

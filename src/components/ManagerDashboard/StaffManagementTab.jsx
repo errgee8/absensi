@@ -167,7 +167,7 @@ export default function StaffManagementTab({ onStaffUpdated, adminAuth, globalVe
       {
         role: 'HOD / Fleksibel 9 Jam',
         division: 'Management',
-        label: '⚡ HOD (Shift Fleksibel 9 Jam - Masuk Bebas)',
+        label: 'HOD (Shift Fleksibel 9 Jam - Masuk Bebas)',
         description: 'Bebas masuk jam berapapun tanpa jam masuk dan jam pulang pasti, target kerja 9 jam.',
         start_time: 'FLEXIBLE',
         end_time: 'FLEXIBLE',
@@ -185,7 +185,7 @@ export default function StaffManagementTab({ onStaffUpdated, adminAuth, globalVe
       {
         role: 'Viewer (View Only)',
         division: 'View Only',
-        label: '👁️ Viewer (View Only - Akses Lihat Saja)',
+        label: 'Viewer (View Only - Akses Lihat Saja)',
         description: 'Bisa melihat semua laporan & data dashboard Manager tanpa bisa edit, ACC/tolak, hapus, export Excel, atau masuk pengaturan staff/divisi.',
         start_time: '00:00',
         end_time: '23:59',
@@ -241,7 +241,7 @@ export default function StaffManagementTab({ onStaffUpdated, adminAuth, globalVe
       {
         role: 'HOD / Fleksibel 9 Jam',
         division: 'Management',
-        label: '⚡ HOD (Shift Fleksibel 9 Jam - Masuk Bebas)',
+        label: 'HOD (Shift Fleksibel 9 Jam - Masuk Bebas)',
         description: 'Bebas masuk jam berapapun tanpa jam masuk dan jam pulang pasti, target kerja 9 jam.',
         start_time: 'FLEXIBLE',
         end_time: 'FLEXIBLE',
@@ -259,7 +259,7 @@ export default function StaffManagementTab({ onStaffUpdated, adminAuth, globalVe
       {
         role: 'Viewer (View Only)',
         division: 'View Only',
-        label: '👁️ Viewer (View Only - Akses Lihat Saja)',
+        label: 'Viewer (View Only - Akses Lihat Saja)',
         description: 'Bisa melihat semua laporan & data dashboard Manager tanpa bisa edit, ACC/tolak, hapus, export Excel, atau masuk pengaturan staff/divisi.',
         start_time: '00:00',
         end_time: '23:59',
@@ -454,7 +454,7 @@ export default function StaffManagementTab({ onStaffUpdated, adminAuth, globalVe
               : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
           }`}
         >
-          👥 Daftar Staff &amp; PIN
+          Daftar Staff &amp; PIN
         </button>
         <button
           onClick={() => setStaffSubTab('CAPTAINS')}
@@ -464,7 +464,7 @@ export default function StaffManagementTab({ onStaffUpdated, adminAuth, globalVe
               : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
           }`}
         >
-          <span>⭐ Hak Captain Roster</span>
+          <span>Hak Captain Roster</span>
           <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
             staffSubTab === 'CAPTAINS' ? 'bg-white text-blue-700' : 'bg-amber-500/20 text-amber-300'
           }`}>
@@ -479,7 +479,7 @@ export default function StaffManagementTab({ onStaffUpdated, adminAuth, globalVe
               : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
           }`}
         >
-          <span>🪪 Rangkuman Data Diri</span>
+          <span>Rangkuman Data Diri</span>
           <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
             staffSubTab === 'BIODATA' ? 'bg-white text-emerald-700' : 'bg-emerald-500/20 text-emerald-300'
           }`}>
@@ -539,7 +539,7 @@ export default function StaffManagementTab({ onStaffUpdated, adminAuth, globalVe
         <div className="bg-[#161b24] border border-slate-800 rounded-2xl overflow-hidden shadow-md">
           <div className="p-4 border-b border-slate-800 bg-[#12161f] flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h4 className="text-sm font-black text-white">⭐ Pengaturan Hak Akses Captain Roster</h4>
+              <h4 className="text-sm font-black text-white">Pengaturan Hak Akses Captain Roster</h4>
               <p className="text-xs text-slate-400 mt-0.5">
                 Staff yang diberi hak <strong>Captain</strong> akan memiliki menu <strong>Atur Roster Divisi</strong> di Staff Portal HP mereka.
               </p>
@@ -592,7 +592,7 @@ export default function StaffManagementTab({ onStaffUpdated, adminAuth, globalVe
                               : 'bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700'
                           }`}
                         >
-                          {isCap ? '⭐ Captain Aktif (Klik Cabut)' : '+ Jadikan Captain Roster'}
+                          {isCap ? 'Captain Aktif (Klik Cabut)' : '+ Jadikan Captain Roster'}
                         </button>
                       </td>
                     </tr>
@@ -606,7 +606,7 @@ export default function StaffManagementTab({ onStaffUpdated, adminAuth, globalVe
         <div className="bg-[#161b24] border border-slate-800 rounded-2xl overflow-hidden shadow-md">
           <div className="p-4 border-b border-slate-800 bg-[#12161f] flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h4 className="text-sm font-black text-white">🪪 Rangkuman Data Diri, KTP &amp; Rekening Karyawan</h4>
+              <h4 className="text-sm font-black text-white">Rangkuman Data Diri, KTP &amp; Rekening Karyawan</h4>
               <p className="text-xs text-slate-400 mt-0.5">
                 Rekap lengkap data pribadi yang diisi staff. Gunakan tombol <strong>Export Detail Excel</strong> di atas untuk mengunduh file `.xlsx`.
               </p>
@@ -665,7 +665,7 @@ export default function StaffManagementTab({ onStaffUpdated, adminAuth, globalVe
                             rel="noreferrer"
                             className="inline-block px-2.5 py-1 rounded-lg bg-blue-600/20 border border-blue-500/40 text-blue-300 text-[10px] font-black hover:bg-blue-600/35"
                           >
-                            📷 Lihat KTP
+                            Lihat KTP
                           </a>
                         ) : (
                           <span className="text-[10px] text-slate-500">-</span>
@@ -677,7 +677,7 @@ export default function StaffManagementTab({ onStaffUpdated, adminAuth, globalVe
                             ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
                             : 'bg-amber-500/15 text-amber-300 border-amber-500/40'
                         }`}>
-                          {isComplete ? '✅ Lengkap' : '⏳ Belum'}
+                          {isComplete ? 'Lengkap' : 'Belum'}
                         </span>
                       </td>
                     </tr>
@@ -727,7 +727,7 @@ export default function StaffManagementTab({ onStaffUpdated, adminAuth, globalVe
                         title="Ubah Outlet Staff"
                       >
                         {VENUE_OPTIONS.map((v) => (
-                          <option key={v} value={v}>{v === 'JP Karaoke' ? '🎤 JP Karaoke' : '🐱 LuckyCat'}</option>
+                          <option key={v} value={v}>{v === 'JP Karaoke' ? 'JP Karaoke' : 'LuckyCat'}</option>
                         ))}
                       </select>
                       <select

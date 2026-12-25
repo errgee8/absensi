@@ -1393,7 +1393,7 @@ export default function PointManagementTab({ adminAuth, isReadOnly = false, canD
                               title="Klik untuk melihat bukti foto"
                             >
                               <Camera className="w-3 h-3 text-blue-400" />
-                              <span>Lihat Bukti Foto 📷</span>
+                              <span>Lihat Bukti Foto </span>
                             </button>
                           )}
                         </td>

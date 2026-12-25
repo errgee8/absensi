@@ -387,7 +387,7 @@ export default function ShiftSchedulesTab({ globalVenue = 'ALL' }) {
                 );
                 const displayName = staffObj?.name || sId;
                 const roleLabel = staffObj?.role ? ` (${staffObj.role})` : '';
-                const venueLabel = staffObj?.venue === 'LuckyCat' ? '🐱 LC' : (staffObj?.venue === 'JP Karaoke' ? '🎤 JP' : '');
+                const venueLabel = staffObj?.venue === 'LuckyCat' ? 'LC' : (staffObj?.venue === 'JP Karaoke' ? 'JP' : '');
 
                 return (
                   <div
@@ -1231,7 +1231,7 @@ export default function ShiftSchedulesTab({ globalVenue = 'ALL' }) {
                             ? 'bg-amber-500/10 text-amber-300 border-amber-400/30'
                             : 'bg-indigo-500/10 text-indigo-300 border-indigo-400/30'
                         }`}>
-                          {s.venue === 'LuckyCat' ? '🐱 LuckyCat' : '🎤 JP Karaoke'}
+                          {s.venue === 'LuckyCat' ? 'LuckyCat' : 'JP Karaoke'}
                         </span>
                       </div>
                     </div>

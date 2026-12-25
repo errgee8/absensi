@@ -411,12 +411,12 @@ export default function OvertimeManagementTab({ adminAuth, isReadOnly = false, o
           className="px-3 py-2 bg-[#12161f] border border-slate-700 rounded-xl text-xs text-slate-200 focus:outline-none focus:border-violet-500"
         >
           <option value="ALL">Semua Status</option>
-          <option value="PENDING">⏳ Menunggu Review</option>
+          <option value="PENDING">Menunggu Review</option>
           <option value="IN_PROGRESS">● Sedang Lembur (Live)</option>
           <option value="APPROVED">✓ ACC Penuh</option>
-          <option value="PARTIAL">⚡ ACC Partial</option>
+          <option value="PARTIAL">ACC Partial</option>
           <option value="REJECTED">✕ Ditolak</option>
-          <option value="CANCELLED_SILENT">🔇 ACC Dibatalkan (Silent)</option>
+          <option value="CANCELLED_SILENT">ACC Dibatalkan (Silent)</option>
         </select>
         <input
           type="month"
@@ -435,7 +435,7 @@ export default function OvertimeManagementTab({ adminAuth, isReadOnly = false, o
                 : 'text-slate-400 hover:text-white'
             }`}
           >
-            📋 Log Minimalis
+            Log Minimalis
           </button>
           <button
             type="button"
@@ -590,14 +590,14 @@ export default function OvertimeManagementTab({ adminAuth, isReadOnly = false, o
                 item.status === 'APPROVED'
                   ? `✓ ACC Penuh (${formatMinutesLabel(item.approved_minutes)})`
                   : item.status === 'PARTIAL'
-                  ? `⚡ ACC Partial (${formatMinutesLabel(item.approved_minutes)} / ${formatMinutesLabel(item.requested_minutes)})`
+                  ? `ACC Partial (${formatMinutesLabel(item.approved_minutes)} / ${formatMinutesLabel(item.requested_minutes)})`
                   : item.status === 'CANCELLED_SILENT'
-                  ? '🔇 ACC Dibatalkan (Silent • Payroll 0m)'
+                  ? 'ACC Dibatalkan (Silent • Payroll 0m)'
                   : item.status === 'REJECTED'
                   ? '✕ Ditolak'
                   : item.status === 'IN_PROGRESS'
                   ? '● Sedang Lembur'
-                  : '⏳ Menunggu Manager';
+                  : 'Menunggu Manager';
 
               return (
                 <div key={item.id} className="p-4 sm:p-5 hover:bg-white/[0.015] transition space-y-3">

@@ -434,11 +434,11 @@ export default function AnnouncementManagementModal({
                             ? 'bg-rose-100 text-rose-950 border border-rose-300'
                             : 'bg-blue-100 text-blue-950 border border-blue-300'
                         }`}>
-                          {ann.urgency === 'URGENT' ? '🚨 URGENT' : '📢 INFO'}
+                          {ann.urgency === 'URGENT' ? 'URGENT' : 'INFO'}
                         </span>
 
                         <span className="text-[11px] font-black text-slate-900">
-                          {ann.target_venue === 'ALL' ? '🌐 Semua Outlet' : `📍 ${ann.target_venue}`}
+                          {ann.target_venue === 'ALL' ? 'Semua Outlet' : `${ann.target_venue}`}
                         </span>
 
                         {(() => {
@@ -457,8 +457,8 @@ export default function AnnouncementManagementModal({
                               : 'bg-amber-100 text-amber-900 border border-amber-300'
                           }`}>
                             {new Date() > new Date(ann.expires_at)
-                              ? '⚠️ Telah Kedaluwarsa'
-                              : `⏳ Berlaku s/d: ${formatWitaDateTime(ann.expires_at)}`}
+                              ? 'Telah Kedaluwarsa'
+                              : `Berlaku s/d: ${formatWitaDateTime(ann.expires_at)}`}
                           </span>
                         )}
 
@@ -525,7 +525,7 @@ export default function AnnouncementManagementModal({
                             </button>
                           ))}
                           <span className="text-[10px] text-blue-700 font-bold bg-blue-50 px-2 py-1 rounded-lg border border-blue-200">
-                            📎 {ann.images.length} Flyer / Gambar Promo
+                            {ann.images.length} Flyer / Gambar Promo
                           </span>
                         </div>
                       )}
@@ -633,8 +633,8 @@ export default function AnnouncementManagementModal({
                     onChange={(e) => setUrgency(e.target.value)}
                     className="w-full bg-slate-50 border-2 border-slate-300 rounded-xl px-3 py-2 text-xs font-black text-slate-950 focus:outline-none focus:border-blue-600"
                   >
-                    <option value="NORMAL">📌 Biasa (Tampil di Banner Kiosk)</option>
-                    <option value="URGENT">🚨 PENTING / URGENT (Wajib Pop-Up Langsung Saat Login)</option>
+                    <option value="NORMAL">Biasa (Tampil di Banner Kiosk)</option>
+                    <option value="URGENT">PENTING / URGENT (Wajib Pop-Up Langsung Saat Login)</option>
                   </select>
                 </div>
 
@@ -962,7 +962,7 @@ export default function AnnouncementManagementModal({
                       : 'bg-emerald-50 text-emerald-900 hover:bg-emerald-100'
                   }`}
                 >
-                  🟢 Sudah Membaca ({readersReport?.read_count || 0})
+                  Sudah Membaca ({readersReport?.read_count || 0})
                 </button>
                 <button
                   type="button"
@@ -973,7 +973,7 @@ export default function AnnouncementManagementModal({
                       : 'bg-rose-50 text-rose-900 hover:bg-rose-100'
                   }`}
                 >
-                  🔴 Belum Membaca ({(readersReport?.total_active_staff || 0) - (readersReport?.read_count || 0)})
+                  Belum Membaca ({(readersReport?.total_active_staff || 0) - (readersReport?.read_count || 0)})
                 </button>
               </div>
 

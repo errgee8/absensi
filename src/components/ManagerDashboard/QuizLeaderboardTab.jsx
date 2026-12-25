@@ -102,7 +102,7 @@ export default function QuizLeaderboardTab({ adminAuth, globalVenue = 'ALL' }) {
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-lg font-black text-white tracking-wide">
-                📝 History &amp; Evaluasi Kuis Produk (Product Knowledge)
+                History &amp; Evaluasi Kuis Produk (Product Knowledge)
               </h2>
               <span className="px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-mono text-[11px] font-black border border-amber-400/30">
                 {selectedWeek === 'ALL' ? 'Semua Riwayat' : `Minggu ${selectedWeek || currentWeek || 'Aktif'}`}
@@ -156,7 +156,7 @@ export default function QuizLeaderboardTab({ adminAuth, globalVenue = 'ALL' }) {
               <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Rata-rata Durasi</div>
               <div className="text-lg font-black text-white">{formatDuration(stats.averageDuration)}</div>
               <div className="text-[10px] text-slate-400">
-                {stats.averageDuration <= 180 ? '⚡ Kecepatan Sangat Sigap' : '⏱️ Standar Wajar'}
+                {stats.averageDuration <= 180 ? 'Kecepatan Sangat Sigap' : 'Standar Wajar'}
               </div>
             </div>
           </div>
@@ -229,7 +229,7 @@ export default function QuizLeaderboardTab({ adminAuth, globalVenue = 'ALL' }) {
               <option value="B" className="bg-slate-900 text-blue-300">Grade B (75-89)</option>
               <option value="C" className="bg-slate-900 text-amber-300">Grade C (60-74)</option>
               <option value="D" className="bg-slate-900 text-rose-300">Grade D (&lt;60)</option>
-              <option value="NEEDS_COACHING" className="bg-slate-900 text-rose-400">⚠️ Butuh Bimbingan (&lt;75)</option>
+              <option value="NEEDS_COACHING" className="bg-slate-900 text-rose-400">Butuh Bimbingan (&lt;75)</option>
             </select>
           </div>
         </div>
@@ -316,11 +316,11 @@ export default function QuizLeaderboardTab({ adminAuth, globalVenue = 'ALL' }) {
                       {/* Peringkat */}
                       <td className="py-3.5 px-3 text-center">
                         {isTop1 ? (
-                          <span className="text-xl" title="Peringkat 1">🥇</span>
+                          <span className="text-xl" title="Peringkat 1"></span>
                         ) : isTop2 ? (
-                          <span className="text-xl" title="Peringkat 2">🥈</span>
+                          <span className="text-xl" title="Peringkat 2"></span>
                         ) : isTop3 ? (
-                          <span className="text-xl" title="Peringkat 3">🥉</span>
+                          <span className="text-xl" title="Peringkat 3"></span>
                         ) : (
                           <span className="font-mono font-bold text-slate-400 text-xs">#{rank}</span>
                         )}
@@ -355,7 +355,7 @@ export default function QuizLeaderboardTab({ adminAuth, globalVenue = 'ALL' }) {
                       <td className="py-3.5 px-3 text-center">
                         <div className="inline-flex flex-col items-center">
                           <span className={`px-2 py-0.5 rounded-lg text-[10.5px] font-bold border ${speedBadgeClass}`}>
-                            {diag.speedBadge || '⏱️ Normal'}
+                            {diag.speedBadge || 'Normal'}
                           </span>
                           <span className="text-[10.5px] text-slate-400 font-mono mt-1">
                             {formatDuration(entry.duration_seconds)}
@@ -482,7 +482,7 @@ export default function QuizLeaderboardTab({ adminAuth, globalVenue = 'ALL' }) {
               <div className="p-4 rounded-2xl bg-[#131720] border border-rose-500/30 space-y-2.5">
                 <div className="flex items-center space-x-2 text-rose-400 font-black text-xs uppercase tracking-wide">
                   <AlertTriangle className="w-4 h-4" />
-                  <span>🎯 Analisis Titik Kelemahan Staf:</span>
+                  <span>Analisis Titik Kelemahan Staf:</span>
                 </div>
                 <p className="text-xs text-slate-200 leading-relaxed font-medium">
                   {selectedEntry.diagnostic?.weaknessSummary || 'Pemahaman merata.'}
@@ -507,7 +507,7 @@ export default function QuizLeaderboardTab({ adminAuth, globalVenue = 'ALL' }) {
                             {d.total - d.wrong} / {d.total} Benar
                           </div>
                           {isWeak ? (
-                            <span className="text-[9.5px] text-rose-400 font-extrabold block">⚠️ {d.wrong} Salah</span>
+                            <span className="text-[9.5px] text-rose-400 font-extrabold block">{d.wrong} Salah</span>
                           ) : (
                             <span className="text-[9.5px] text-emerald-400 font-extrabold block">✓ Menguasai</span>
                           )}
@@ -522,7 +522,7 @@ export default function QuizLeaderboardTab({ adminAuth, globalVenue = 'ALL' }) {
               <div className="p-4 rounded-2xl bg-gradient-to-br from-amber-950/40 via-[#1a1712] to-[#12161f] border border-amber-500/40 space-y-2">
                 <div className="flex items-center space-x-2 text-amber-400 font-black text-xs uppercase tracking-wide">
                   <Lightbulb className="w-4 h-4 text-amber-400" />
-                  <span>💡 Rekomendasi Tindakan Coaching Untuk Manager:</span>
+                  <span>Rekomendasi Tindakan Coaching Untuk Manager:</span>
                 </div>
                 <p className="text-xs text-slate-200 leading-relaxed font-medium">
                   {selectedEntry.diagnostic?.managerRecommendation || 'Lakukan evaluasi rutin pada shift berikutnya.'}
@@ -621,7 +621,7 @@ export default function QuizLeaderboardTab({ adminAuth, globalVenue = 'ALL' }) {
                                 cardStyle = 'bg-emerald-950/20 border-emerald-500/40 text-emerald-300 font-medium';
                                 badge = (
                                   <span className="ml-auto text-[9.5px] px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 font-bold border border-emerald-400/20 shrink-0">
-                                    ★ Kunci Jawaban SOP
+                                    Kunci Jawaban SOP
                                   </span>
                                 );
                               }
@@ -698,7 +698,7 @@ export default function QuizLeaderboardTab({ adminAuth, globalVenue = 'ALL' }) {
                       </div>
 
                       <p className="text-[11px] text-slate-300 leading-relaxed italic bg-[#10141c] p-2.5 rounded-xl border border-slate-800/80">
-                        💡 <strong>Standar SOP / Resep:</strong> {r.explanation}
+                        <strong>Standar SOP / Resep:</strong> {r.explanation}
                       </p>
                     </div>
                   );

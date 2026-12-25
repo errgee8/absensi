@@ -166,7 +166,7 @@ export default function PhotoDetailModal({ shift, type = 'in', onClose, onShiftU
               </span>
               <span className="text-xs text-slate-400 font-mono font-bold">Shift #{shift.id}</span>
               <span className="text-xs text-blue-400 font-black">
-                {shift.staff_venue === 'JP Karaoke' ? '🎤 JP Karaoke' : '🐱 LuckyCat'}
+                {shift.staff_venue === 'JP Karaoke' ? 'JP Karaoke' : 'LuckyCat'}
               </span>
             </div>
             <h3 className="text-lg font-black text-slate-100 mt-1 flex items-center space-x-2">
@@ -310,7 +310,7 @@ export default function PhotoDetailModal({ shift, type = 'in', onClose, onShiftU
               )}
               {shift.face_recog_status === 'MISMATCH' && (
                 <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/15 text-rose-300 border border-rose-500/30">
-                  ⚠ WAJAH TIDAK COCOK ({shift.face_recog_similarity}%)
+                  WAJAH TIDAK COCOK ({shift.face_recog_similarity}%)
                 </span>
               )}
               {shift.face_recog_status === 'NO_REFERENCE' && (

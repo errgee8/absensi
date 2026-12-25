@@ -294,7 +294,7 @@ export default function LatenessReviewTab({
                   : 'bg-[#11151d] text-slate-300 border border-slate-800 hover:border-amber-500/40'
               }`}
             >
-              <span>⏳ Butuh Tindakan</span>
+              <span>Butuh Tindakan</span>
               <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-black/20">{counts.needsAction}</span>
             </button>
 
@@ -307,7 +307,7 @@ export default function LatenessReviewTab({
                   : 'bg-[#11151d] text-slate-300 border border-slate-800 hover:border-rose-500/40'
               }`}
             >
-              <span>❌ Ditolak</span>
+              <span>Ditolak</span>
               <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-black/20">{counts.rejected}</span>
             </button>
 
@@ -320,7 +320,7 @@ export default function LatenessReviewTab({
                   : 'bg-[#11151d] text-slate-300 border border-slate-800 hover:border-emerald-500/40'
               }`}
             >
-              <span>✅ Sudah ACC / Sebagian</span>
+              <span>Sudah ACC / Sebagian</span>
               <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-black/20">{counts.approved}</span>
             </button>
 
@@ -386,7 +386,7 @@ export default function LatenessReviewTab({
                   {/* Left Info */}
                   <div className="flex items-start space-x-3 min-w-0">
                     <span className="text-lg mt-0.5 shrink-0">
-                      {s.staff_venue === 'JP Karaoke' ? '🎤' : '🐱'}
+                      {s.staff_venue === 'JP Karaoke' ? 'JP' : 'LC'}
                     </span>
                     <div className="min-w-0 space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
@@ -411,23 +411,23 @@ export default function LatenessReviewTab({
                       <div className="flex flex-wrap items-center gap-2 text-xs">
                         {item.isPendingReview ? (
                           <span className="px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[10px] font-black">
-                            ⏳ Menunggu Review
+                            Menunggu Review
                           </span>
                         ) : item.needsAction ? (
                           <span className="px-2 py-0.5 rounded-md bg-orange-500/20 text-orange-300 border border-orange-500/30 text-[10px] font-black">
-                            ⚠️ Terlewat / Belum Direview
+                            Terlewat / Belum Direview
                           </span>
                         ) : item.isApproved ? (
                           <span className="px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[10px] font-black">
-                            ✅ ACC Penuh / Dihapus
+                            ACC Penuh / Dihapus
                           </span>
                         ) : item.isPartial ? (
                           <span className="px-2 py-0.5 rounded-md bg-sky-500/20 text-sky-300 border border-sky-500/30 text-[10px] font-black">
-                            ⚖️ ACC Sebagian (Toleransi {s.late_excused_minutes || 0}m)
+                            ACC Sebagian (Toleransi {s.late_excused_minutes || 0}m)
                           </span>
                         ) : (
                           <span className="px-2 py-0.5 rounded-md bg-rose-500/20 text-rose-300 border border-rose-500/30 text-[10px] font-black">
-                            ❌ Ditolak
+                            Ditolak
                           </span>
                         )}
 
