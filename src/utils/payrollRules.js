@@ -53,3 +53,297 @@ export function computePointAdjustment(totalPoints) {
   if (pts > 0) return pts * 10000;
   return 0;
 }
+
+export const PAYROLL_DIVISOR_DAYS = 26;
+export const FLEXIBLE_9H_MIN_MINUTES = 540;
+
+export function getMonthPeriodBounds(periodKey) {
+  const clean = String(periodKey || '').trim();
+  const match = clean.match(/^(\d{4})-(\d{2})$/);
+  let year;
+  let month;
+  if (match) {
+    year = Number(match[1]);
+    month = Number(match[2]);
+  } else {
+    const wita = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Makassar',
+      year: 'numeric',
+      month: '2-digit'
+    }).format(new Date());
+    const [y, m] = wita.split('-').map(Number);
+    year = y;
+    month = m;
+  }
+  const mm = String(month).padStart(2, '0');
+  const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  return {
+    periodKey: `${year}-${mm}`,
+    startDate: `${year}-${mm}-01`,
+    endDate: `${year}-${mm}-${String(lastDay).padStart(2, '0')}`
+  };
+}
+
+function parseNotesObject(notes) {
+  if (!notes) return {};
+  if (typeof notes === 'object') return notes;
+  try {
+    const parsed = JSON.parse(String(notes));
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function parseFlagsArray(flags) {
+  if (!flags) return [];
+  if (Array.isArray(flags)) return flags.map((f) => String(f || ''));
+  try {
+    const parsed = JSON.parse(String(flags));
+    return Array.isArray(parsed) ? parsed.map((f) => String(f || '')) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function isLateFullyExcused(shift) {
+  if (!shift) return false;
+  const notes = parseNotesObject(shift.notes);
+  const flags = parseFlagsArray(shift.flags);
+  const lateStatus = String(shift.late_status || notes.late_status || '').trim().toUpperCase();
+  if (lateStatus === 'APPROVED' || lateStatus === 'CLEARED_BY_MANAGER' || lateStatus === 'EXCUSED') {
+    return true;
+  }
+  return flags.some((f) => {
+    const up = f.toUpperCase();
+    return up.includes('FLAG_LATE_EXCUSED') || up.includes('LATE_APPROVED') || up.includes('LATE_CLEARED');
+  });
+}
+
+export function getShiftEffectiveLateMinutes(shift) {
+  if (!shift) return 0;
+  if (isLateFullyExcused(shift)) return 0;
+
+  const notes = parseNotesObject(shift.notes);
+  const flags = parseFlagsArray(shift.flags);
+  const lateStatus = String(shift.late_status || notes.late_status || '').trim().toUpperCase();
+  const isPartial = lateStatus === 'PARTIAL_APPROVED' || flags.some((f) => f.toUpperCase() === 'FLAG_LATE_PARTIAL');
+
+  if (isPartial) {
+    const rem = Number(notes.late_remaining_minutes ?? shift.late_remaining_minutes);
+    if (Number.isFinite(rem) && rem >= 0) return Math.round(rem);
+    const orig = Number(notes.late_original_minutes ?? shift.late_minutes ?? shift.effective_late_minutes ?? 0);
+    const excused = Number(notes.late_excused_minutes ?? 0);
+    return Math.max(0, Math.round(orig - excused));
+  }
+
+  const raw = Number(shift.effective_late_minutes ?? shift.late_minutes ?? notes.late_original_minutes ?? 0);
+  return Number.isFinite(raw) && raw > 0 ? Math.round(raw) : 0;
+}
+
+export function isAuthorizedEarlyCheckout(shift) {
+  if (!shift) return false;
+  const notes = parseNotesObject(shift.notes);
+  const flags = parseFlagsArray(shift.flags);
+  if (notes.early_checkout_authorized || notes.early_departure_approved) return true;
+  const leaveCat = String(notes.leave_category || shift.leave_category || '').toUpperCase();
+  if (leaveCat === 'IZIN_PULANG_AWAL' || leaveCat === 'EARLY_DEPARTURE') return true;
+  return flags.some((f) => {
+    const up = f.toUpperCase();
+    return up.includes('EARLY_CHECKOUT_AUTHORIZED') || up.includes('EARLY_DEPARTURE_APPROVED');
+  });
+}
+
+export function isFlexible9hShift(shift, flexibleStaffIds = []) {
+  if (!shift) return false;
+  const num = Number(shift.shift_number ?? shift.shiftNumber ?? 0);
+  const sched = String(shift.scheduled_start || shift.shift_label || '').toUpperCase();
+  if (num === 99 || sched === 'FLEXIBLE' || sched.includes('FLEX')) return true;
+  if (Array.isArray(flexibleStaffIds) && flexibleStaffIds.length > 0) {
+    const idSet = new Set(flexibleStaffIds.map(String));
+    const candidates = [shift.staff_id, shift.staff_uuid, shift.staff_legacy_code].filter(Boolean).map(String);
+    if (candidates.some((id) => idSet.has(id))) return true;
+  }
+  return false;
+}
+
+export function computeShiftDurationMinutes(shift) {
+  if (!shift) return 0;
+  const explicit = Number(shift.duration_minutes ?? shift.work_minutes);
+  if (Number.isFinite(explicit) && explicit > 0) return Math.round(explicit);
+  const inIso = shift.check_in_time || shift.checkin_time || shift.clock_in;
+  const outIso = shift.check_out_time || shift.checkout_time || shift.clock_out;
+  if (!inIso || !outIso) return 0;
+  const startMs = Date.parse(inIso);
+  const endMs = Date.parse(outIso);
+  if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs <= startMs) return 0;
+  return Math.round((endMs - startMs) / 60000);
+}
+
+function getShiftOperationalDate(shift) {
+  const raw = shift?.shift_date || shift?.date || shift?.check_in_time || shift?.checkin_time || '';
+  return String(raw).slice(0, 10);
+}
+
+function buildStaffIdSet(staff) {
+  return new Set(
+    [staff?.id, staff?.uuid, staff?.legacy_code, staff?.code].filter(Boolean).map(String)
+  );
+}
+
+function matchesStaff(record, idSet, staffNameLower) {
+  const ids = [
+    record?.staff_id,
+    record?.staff_uuid,
+    record?.staff_legacy_code,
+    record?.staffId
+  ].filter(Boolean).map(String);
+  if (ids.some((id) => idSet.has(id))) return true;
+  const rName = String(record?.staff_name || '').trim().toLowerCase();
+  return Boolean(staffNameLower && rName && rName === staffNameLower);
+}
+
+export function aggregatePeriodPayrollMetrics({
+  staff,
+  shifts = [],
+  leaveRequests = [],
+  points = [],
+  dayAdjustments = [],
+  flexibleStaffIds = [],
+  startDate,
+  endDate
+}) {
+  const idSet = buildStaffIdSet(staff);
+  const staffNameLower = String(staff?.name || '').trim().toLowerCase();
+  const sDate = String(startDate || '').slice(0, 10);
+  const eDate = String(endDate || '').slice(0, 10);
+
+  const shiftsByDate = new Map();
+  let accumulatedLateMinutes = 0;
+  let lateIncidentCount = 0;
+  let flexibleIncompleteDays = 0;
+
+  for (const sh of Array.isArray(shifts) ? shifts : []) {
+    if (!matchesStaff(sh, idSet, staffNameLower)) continue;
+    const d = getShiftOperationalDate(sh);
+    if (!d || (sDate && d < sDate) || (eDate && d > eDate)) continue;
+    if (!shiftsByDate.has(d)) shiftsByDate.set(d, []);
+    shiftsByDate.get(d).push(sh);
+
+    const lateMins = getShiftEffectiveLateMinutes(sh);
+    if (lateMins > 0) {
+      accumulatedLateMinutes += lateMins;
+      lateIncidentCount += 1;
+    }
+  }
+
+  let qualifiedWorkDays = 0;
+  let splitDays = 0;
+  let authorizedEarlyDays = 0;
+
+  for (const [, dayShifts] of shiftsByDate.entries()) {
+    const isSplitDay = dayShifts.length > 1 || dayShifts.some((sh) => String(sh.shift_label || sh.shift_type || '').toUpperCase().includes('SPLIT'));
+    const hasAuthorizedEarly = dayShifts.some((sh) => isAuthorizedEarlyCheckout(sh));
+    const isFlexDay = dayShifts.some((sh) => isFlexible9hShift(sh, flexibleStaffIds));
+    const totalDayDurationMins = dayShifts.reduce((sum, sh) => sum + computeShiftDurationMinutes(sh), 0);
+
+    if (isFlexDay && !hasAuthorizedEarly && totalDayDurationMins < FLEXIBLE_9H_MIN_MINUTES) {
+      flexibleIncompleteDays += 1;
+      continue;
+    }
+
+    qualifiedWorkDays += 1;
+    if (isSplitDay) splitDays += 1;
+    if (hasAuthorizedEarly) authorizedEarlyDays += 1;
+  }
+
+  let unpaidLeaveDays = 0;
+  for (const lv of Array.isArray(leaveRequests) ? leaveRequests : []) {
+    if (!matchesStaff(lv, idSet, staffNameLower)) continue;
+    if (!isUnpaidLeaveRequest(lv, { includeAdjusted: true })) continue;
+    const lvStart = String(lv.approved_start_date || lv.start_date || lv.date || '').slice(0, 10);
+    const lvEnd = String(lv.approved_end_date || lv.end_date || lvStart).slice(0, 10);
+    if (!lvStart) continue;
+    const effStart = sDate && lvStart < sDate ? sDate : lvStart;
+    const effEnd = eDate && lvEnd > eDate ? eDate : lvEnd;
+    if (effEnd < effStart) continue;
+    const diffMs = Date.parse(`${effEnd}T00:00:00Z`) - Date.parse(`${effStart}T00:00:00Z`);
+    const days = Math.max(1, Math.round(diffMs / 86400000) + 1);
+    unpaidLeaveDays += days;
+  }
+
+  let accumulatedPoints = 0;
+  for (const pt of Array.isArray(points) ? points : []) {
+    if (!matchesStaff(pt, idSet, staffNameLower)) continue;
+    const pDate = String(pt.point_date || pt.date || pt.created_at || '').slice(0, 10);
+    if (pDate && ((sDate && pDate < sDate) || (eDate && pDate > eDate))) continue;
+    const val = Number(pt.points ?? pt.value ?? pt.amount ?? 0);
+    if (Number.isFinite(val)) accumulatedPoints += val;
+  }
+
+  const targetMonth = sDate.slice(0, 7);
+  let manualAdjSum = 0;
+  for (const adj of Array.isArray(dayAdjustments) ? dayAdjustments : []) {
+    if (!matchesStaff(adj, idSet, staffNameLower)) continue;
+    const adjMonth = String(adj.target_month || adj.month || adj.created_at || '').slice(0, 7);
+    if (targetMonth && adjMonth && adjMonth !== targetMonth) continue;
+    const delta = Number(adj.adjustment_days ?? adj.adjustmentDays ?? 0);
+    if (Number.isFinite(delta)) manualAdjSum += delta;
+  }
+
+  const effectiveWorkDays = computeEffectiveWorkDays(qualifiedWorkDays, manualAdjSum);
+
+  return {
+    qualifiedWorkDays,
+    manualAdjSum,
+    effectiveWorkDays,
+    splitDays,
+    authorizedEarlyDays,
+    flexibleIncompleteDays,
+    unpaidLeaveDays,
+    accumulatedLateMinutes,
+    lateIncidentCount,
+    accumulatedPoints
+  };
+}
+
+export function computePayslipBreakdown({
+  baseSalary = 0,
+  workDays = 0,
+  totalPoints = 0,
+  totalLateMinutes = 0,
+  kasbon = 0,
+  divisorDays = PAYROLL_DIVISOR_DAYS
+} = {}) {
+  const safeBase = Math.max(0, Math.round(Number(baseSalary) || 0));
+  const safeDivisor = Math.max(1, Number(divisorDays) || PAYROLL_DIVISOR_DAYS);
+  const safeWorkDays = Math.max(0, Number(workDays) || 0);
+  const safePoints = Number(totalPoints) || 0;
+  const safeLateMins = Math.max(0, Math.round(Number(totalLateMinutes) || 0));
+  const safeKasbon = Math.max(0, Math.round(Number(kasbon) || 0));
+
+  const dailyRateExact = safeBase / safeDivisor;
+  const grossByWorkDays = Math.round(dailyRateExact * safeWorkDays);
+  const pointAdjustment = computePointAdjustment(safePoints);
+  const pointBonus = pointAdjustment > 0 ? pointAdjustment : 0;
+  const pointDeduction = pointAdjustment < 0 ? pointAdjustment : 0;
+  const lateDeduction = computeLateDeduction(safeLateMins, { negative: true });
+
+  const thp = Math.max(0, grossByWorkDays + pointAdjustment + lateDeduction - safeKasbon);
+
+  return {
+    baseSalary: safeBase,
+    divisorDays: safeDivisor,
+    dailyRate: Math.round(dailyRateExact),
+    workDays: safeWorkDays,
+    grossByWorkDays,
+    totalPoints: safePoints,
+    pointAdjustment,
+    pointBonus,
+    pointDeduction,
+    totalLateMinutes: safeLateMins,
+    lateDeduction,
+    kasbon: safeKasbon,
+    thp
+  };
+}

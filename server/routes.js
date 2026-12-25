@@ -11,6 +11,11 @@ import { isSupabaseConfigured, uploadPhotoToSupabase, resolveAttendancePhotoUrls
 import { detectShiftSchedule, getBreakCutoff, isBreakAllowedNow, getWitaTimeString, getWitaDateYMD, getOperationalDateYMD, getOperationalYesterdayYMD, getPointCycleInfo, getPointCycleFromKey, getRecentPointCycles } from './shifts.js';
 import { computeLeaderboard } from './leaderboard.js';
 import { readAuditLogs, recordAuditLog } from './auditLog.js';
+import {
+  getMonthPeriodBounds,
+  aggregatePeriodPayrollMetrics,
+  computePayslipBreakdown
+} from '../src/utils/payrollRules.js';
 import { isPointPlus } from './metricsHelper.js';
 import { getVapidPublicKey, savePushSubscription, sendPushNotification } from './push.js';
 import { createSystemSnapshot, listSystemBackups, restoreSystemSnapshot } from './backup.js';
@@ -13400,6 +13405,405 @@ router.post('/toilet/inspections', async (req, res) => {
   } catch (err) {
     console.error('Error saving toilet inspection:', err);
     return res.status(500).json({ error: 'Gagal menyimpan inspeksi toilet: ' + err.message });
+  }
+});
+
+const PAYROLL_PROFILES_KEY = 'staff_payroll_profiles_v1';
+const PAYROLL_PAYSLIPS_KEY = 'staff_payslips_v1';
+const PAYROLL_PAYSLIPS_MAX = 400;
+
+async function loadPayrollProfiles() {
+  let map = null;
+  if (isSupabaseConfigured) {
+    try {
+      const cloud = await cloudDb.getSetting(PAYROLL_PROFILES_KEY);
+      if (cloud && typeof cloud === 'object' && !Array.isArray(cloud)) map = cloud;
+    } catch {}
+  }
+  if (!map) {
+    try {
+      const local = getSetting(PAYROLL_PROFILES_KEY);
+      if (local && typeof local === 'object' && !Array.isArray(local)) map = local;
+    } catch {}
+  }
+  return map || {};
+}
+
+async function savePayrollProfiles(map) {
+  const safe = map && typeof map === 'object' && !Array.isArray(map) ? map : {};
+  try { setSetting(PAYROLL_PROFILES_KEY, safe); } catch {}
+  if (isSupabaseConfigured) {
+    await cloudDb.saveSetting(PAYROLL_PROFILES_KEY, safe, 'Staff Base Salary Profiles (Manager Only)');
+  }
+  return safe;
+}
+
+async function loadPayslips() {
+  let list = null;
+  if (isSupabaseConfigured) {
+    try {
+      const cloud = await cloudDb.getSetting(PAYROLL_PAYSLIPS_KEY);
+      if (Array.isArray(cloud)) list = cloud;
+    } catch {}
+  }
+  if (!Array.isArray(list)) {
+    try {
+      const local = getSetting(PAYROLL_PAYSLIPS_KEY);
+      if (Array.isArray(local)) list = local;
+    } catch {}
+  }
+  return Array.isArray(list) ? list : [];
+}
+
+async function savePayslips(list) {
+  const safe = (Array.isArray(list) ? list : []).slice(0, PAYROLL_PAYSLIPS_MAX);
+  try { setSetting(PAYROLL_PAYSLIPS_KEY, safe); } catch {}
+  if (isSupabaseConfigured) {
+    await cloudDb.saveSetting(PAYROLL_PAYSLIPS_KEY, safe, 'Staff Monthly Payslip Snapshots');
+  }
+  return safe;
+}
+
+function getPayrollStaffKey(staffOrId) {
+  if (!staffOrId) return '';
+  if (typeof staffOrId === 'string') return staffOrId.trim();
+  return String(staffOrId.legacy_code || staffOrId.id || staffOrId.uuid || '').trim();
+}
+
+function findPayrollProfileForStaff(profiles, staff) {
+  if (!profiles || typeof profiles !== 'object') return null;
+  const keys = [staff?.legacy_code, staff?.id, staff?.uuid, staff?.code].filter(Boolean).map(String);
+  for (const k of keys) {
+    if (profiles[k]) return profiles[k];
+  }
+  return null;
+}
+
+async function loadPayrollSourceData(periodKey) {
+  const bounds = getMonthPeriodBounds(periodKey);
+  let staffList = [];
+  let shifts = [];
+  let leaveRequests = [];
+  let points = [];
+  let dayAdjustments = [];
+  let flexibleStaffIds = [];
+
+  if (isSupabaseConfigured) {
+    const [st, sh, lv, pt, adj, flex] = await Promise.all([
+      cloudDb.getStaff().catch(() => []),
+      cloudDb.getShifts({ startDate: bounds.startDate, endDate: bounds.endDate }).catch(() => []),
+      cloudDb.getLeaveRequests().catch(() => []),
+      cloudDb.getStaffPoints().catch(() => []),
+      cloudDb.getStaffDayAdjustments(bounds.periodKey).catch(() => []),
+      cloudDb.getSetting('flexible_9h_staff_ids').catch(() => [])
+    ]);
+    staffList = Array.isArray(st) ? st : [];
+    shifts = Array.isArray(sh) ? sh : [];
+    leaveRequests = Array.isArray(lv) ? lv : [];
+    points = Array.isArray(pt) ? pt : [];
+    dayAdjustments = Array.isArray(adj) ? adj : [];
+    flexibleStaffIds = Array.isArray(flex) ? flex : [];
+  }
+
+  if (staffList.length === 0) {
+    try { staffList = db.prepare('SELECT * FROM staff').all(); } catch {}
+  }
+  if (shifts.length === 0) {
+    try { shifts = db.prepare('SELECT * FROM shifts WHERE shift_date >= ? AND shift_date <= ?').all(bounds.startDate, bounds.endDate); } catch {}
+  }
+  if (leaveRequests.length === 0) {
+    try { leaveRequests = db.prepare('SELECT * FROM leave_requests').all(); } catch {}
+  }
+  if (points.length === 0) {
+    try { points = db.prepare('SELECT * FROM staff_points').all(); } catch {}
+  }
+  if (dayAdjustments.length === 0) {
+    try {
+      const localAdj = getSetting('staff_day_adjustments');
+      if (Array.isArray(localAdj)) dayAdjustments = localAdj;
+    } catch {}
+  }
+  if (flexibleStaffIds.length === 0) {
+    try {
+      const localFlex = getSetting('flexible_9h_staff_ids');
+      if (Array.isArray(localFlex)) flexibleStaffIds = localFlex;
+    } catch {}
+  }
+
+  return { bounds, staffList, shifts, leaveRequests, points, dayAdjustments, flexibleStaffIds };
+}
+
+function buildPayslipSnapshot({ staff, baseSalary, kasbon = 0, notes = '', status = 'DRAFT', actor = 'Manager', sourceData }) {
+  const { bounds, shifts, leaveRequests, points, dayAdjustments, flexibleStaffIds } = sourceData;
+  const metrics = aggregatePeriodPayrollMetrics({
+    staff,
+    shifts,
+    leaveRequests,
+    points,
+    dayAdjustments,
+    flexibleStaffIds,
+    startDate: bounds.startDate,
+    endDate: bounds.endDate
+  });
+  const breakdown = computePayslipBreakdown({
+    baseSalary,
+    workDays: metrics.effectiveWorkDays,
+    totalPoints: metrics.accumulatedPoints,
+    totalLateMinutes: metrics.accumulatedLateMinutes,
+    kasbon
+  });
+  const staffKey = getPayrollStaffKey(staff);
+  const nowIso = new Date().toISOString();
+  return {
+    id: `ps_${bounds.periodKey}_${staffKey}`,
+    periodKey: bounds.periodKey,
+    startDate: bounds.startDate,
+    endDate: bounds.endDate,
+    staffId: staffKey,
+    staffUuid: staff?.id || staff?.uuid || null,
+    staffName: String(staff?.name || staffKey),
+    venue: String(staff?.venue || ''),
+    division: String(staff?.division || staff?.role || ''),
+    role: String(staff?.role || ''),
+    status: status === 'PUBLISHED' ? 'PUBLISHED' : 'DRAFT',
+    metrics,
+    breakdown,
+    notes: String(notes || '').trim(),
+    updatedBy: String(actor || 'Manager'),
+    updatedAt: nowIso,
+    publishedAt: status === 'PUBLISHED' ? nowIso : null
+  };
+}
+
+router.get('/payroll/profiles', requireManager, async (req, res) => {
+  try {
+    const profiles = await loadPayrollProfiles();
+    return res.json({ success: true, profiles });
+  } catch (err) {
+    return res.status(500).json({ error: 'Gagal memuat profil gaji: ' + err.message });
+  }
+});
+
+router.get('/payroll/profile/:staffId', requireManager, async (req, res) => {
+  try {
+    const staffId = String(req.params.staffId || '').trim();
+    const profiles = await loadPayrollProfiles();
+    const profile = profiles[staffId] || { baseSalary: 0, updatedAt: null, updatedBy: null };
+    return res.json({ success: true, staffId, profile });
+  } catch (err) {
+    return res.status(500).json({ error: 'Gagal memuat profil gaji staf: ' + err.message });
+  }
+});
+
+router.post('/payroll/profile/:staffId', requireManager, async (req, res) => {
+  try {
+    const staffId = String(req.params.staffId || '').trim();
+    if (!staffId) return res.status(400).json({ error: 'staffId wajib disertakan.' });
+    const rawBase = Number(req.body?.baseSalary);
+    if (!Number.isFinite(rawBase) || rawBase < 0) {
+      return res.status(400).json({ error: 'Gaji pokok harus berupa angka >= 0.' });
+    }
+    const baseSalary = Math.round(rawBase);
+    const profiles = await loadPayrollProfiles();
+    const actor = req.adminAuth?.reviewerName || req.body?.actor || 'Manager';
+    profiles[staffId] = {
+      baseSalary,
+      notes: String(req.body?.notes || '').trim(),
+      updatedAt: new Date().toISOString(),
+      updatedBy: actor
+    };
+    await savePayrollProfiles(profiles);
+    await recordAuditLog({
+      actor,
+      role: req.adminAuth?.role || 'MANAGER',
+      action: 'PAYROLL_UPDATE',
+      target: String(req.body?.staffName || staffId),
+      detail: `Update gaji pokok menjadi Rp ${baseSalary.toLocaleString('id-ID')}`
+    }).catch(() => {});
+    return res.json({ success: true, staffId, profile: profiles[staffId] });
+  } catch (err) {
+    return res.status(500).json({ error: 'Gagal menyimpan gaji pokok: ' + err.message });
+  }
+});
+
+router.get('/payroll/payslips', requireManager, async (req, res) => {
+  try {
+    const { periodKey, staffId } = req.query || {};
+    let list = await loadPayslips();
+    if (periodKey) list = list.filter((p) => p && p.periodKey === String(periodKey));
+    if (staffId) {
+      const target = String(staffId).trim();
+      list = list.filter((p) => p && (p.staffId === target || p.staffUuid === target));
+    }
+    list.sort((a, b) => String(b.periodKey || '').localeCompare(String(a.periodKey || '')) || String(a.staffName || '').localeCompare(String(b.staffName || '')));
+    return res.json({ success: true, payslips: list });
+  } catch (err) {
+    return res.status(500).json({ error: 'Gagal memuat daftar slip gaji: ' + err.message });
+  }
+});
+
+router.post('/payroll/payslips', requireManager, async (req, res) => {
+  try {
+    const { staffId, periodKey, kasbon = 0, notes = '', status = 'DRAFT', baseSalaryOverride } = req.body || {};
+    if (!staffId) return res.status(400).json({ error: 'staffId wajib disertakan.' });
+    const safeKasbon = Math.max(0, Math.round(Number(kasbon) || 0));
+    const sourceData = await loadPayrollSourceData(periodKey);
+    const profiles = await loadPayrollProfiles();
+
+    const targetId = String(staffId).trim();
+    const staff = sourceData.staffList.find(
+      (s) => [s.id, s.uuid, s.legacy_code, s.code].filter(Boolean).map(String).includes(targetId)
+    );
+    if (!staff) return res.status(404).json({ error: 'Data staf tidak ditemukan.' });
+
+    const profile = findPayrollProfileForStaff(profiles, staff);
+    const baseSalary = baseSalaryOverride != null
+      ? Math.max(0, Math.round(Number(baseSalaryOverride) || 0))
+      : Math.max(0, Math.round(Number(profile?.baseSalary) || 0));
+    const actor = req.adminAuth?.reviewerName || 'Manager';
+
+    const snapshot = buildPayslipSnapshot({
+      staff,
+      baseSalary,
+      kasbon: safeKasbon,
+      notes,
+      status: status === 'PUBLISHED' ? 'PUBLISHED' : 'DRAFT',
+      actor,
+      sourceData
+    });
+
+    const existing = await loadPayslips();
+    const next = [snapshot, ...existing.filter((p) => p && p.id !== snapshot.id)];
+    await savePayslips(next);
+
+    if (snapshot.status === 'PUBLISHED') {
+      try { broadcastEvent('PAYROLL_UPDATE', { periodKey: snapshot.periodKey, staffId: snapshot.staffId }); } catch {}
+    }
+    await recordAuditLog({
+      actor,
+      role: req.adminAuth?.role || 'MANAGER',
+      action: snapshot.status === 'PUBLISHED' ? 'PAYROLL_PUBLISH' : 'PAYROLL_UPDATE',
+      target: snapshot.staffName,
+      detail: `${snapshot.status === 'PUBLISHED' ? 'Terbitkan' : 'Simpan draft'} slip gaji ${snapshot.periodKey} · THP Rp ${snapshot.breakdown.thp.toLocaleString('id-ID')}`
+    }).catch(() => {});
+
+    return res.json({ success: true, payslip: snapshot });
+  } catch (err) {
+    return res.status(500).json({ error: 'Gagal menyimpan slip gaji: ' + err.message });
+  }
+});
+
+router.post('/payroll/payslips/publish-all', requireManager, async (req, res) => {
+  try {
+    const { periodKey, kasbonMap = {} } = req.body || {};
+    const sourceData = await loadPayrollSourceData(periodKey);
+    const profiles = await loadPayrollProfiles();
+    const existing = await loadPayslips();
+    const actor = req.adminAuth?.reviewerName || 'Manager';
+
+    const activeStaff = sourceData.staffList.filter((s) => s && s.is_active !== false && s.is_active !== 0);
+    const createdSnapshots = [];
+
+    for (const staff of activeStaff) {
+      const profile = findPayrollProfileForStaff(profiles, staff);
+      const baseSalary = Math.max(0, Math.round(Number(profile?.baseSalary) || 0));
+      if (baseSalary <= 0) continue;
+
+      const key = getPayrollStaffKey(staff);
+      const prev = existing.find((p) => p && p.periodKey === sourceData.bounds.periodKey && (p.staffId === key || p.staffUuid === staff?.id));
+      const overrideKasbon = kasbonMap[key] ?? kasbonMap[staff?.id] ?? prev?.breakdown?.kasbon ?? 0;
+
+      createdSnapshots.push(
+        buildPayslipSnapshot({
+          staff,
+          baseSalary,
+          kasbon: Math.max(0, Math.round(Number(overrideKasbon) || 0)),
+          notes: prev?.notes || '',
+          status: 'PUBLISHED',
+          actor,
+          sourceData
+        })
+      );
+    }
+
+    if (createdSnapshots.length === 0) {
+      return res.status(400).json({ error: 'Belum ada staf aktif dengan gaji pokok (> Rp 0) untuk diterbitkan.' });
+    }
+
+    const createdIds = new Set(createdSnapshots.map((s) => s.id));
+    const next = [...createdSnapshots, ...existing.filter((p) => p && !createdIds.has(p.id))];
+    await savePayslips(next);
+
+    try { broadcastEvent('PAYROLL_UPDATE', { periodKey: sourceData.bounds.periodKey, count: createdSnapshots.length }); } catch {}
+    await recordAuditLog({
+      actor,
+      role: req.adminAuth?.role || 'MANAGER',
+      action: 'PAYROLL_PUBLISH_ALL',
+      target: sourceData.bounds.periodKey,
+      detail: `Publish massal ${createdSnapshots.length} slip gaji periode ${sourceData.bounds.periodKey}`
+    }).catch(() => {});
+
+    return res.json({
+      success: true,
+      periodKey: sourceData.bounds.periodKey,
+      publishedCount: createdSnapshots.length,
+      payslips: createdSnapshots
+    });
+  } catch (err) {
+    return res.status(500).json({ error: 'Gagal publish massal slip gaji: ' + err.message });
+  }
+});
+
+router.delete('/payroll/payslips/:id', requireManager, async (req, res) => {
+  try {
+    const id = String(req.params.id || '').trim();
+    const existing = await loadPayslips();
+    const target = existing.find((p) => p && p.id === id);
+    if (!target) return res.status(404).json({ error: 'Slip gaji tidak ditemukan.' });
+    const next = existing.filter((p) => p && p.id !== id);
+    await savePayslips(next);
+    await recordAuditLog({
+      actor: req.adminAuth?.reviewerName || 'Manager',
+      role: req.adminAuth?.role || 'MANAGER',
+      action: 'PAYROLL_UPDATE',
+      target: target.staffName || id,
+      detail: `Hapus slip gaji periode ${target.periodKey}`
+    }).catch(() => {});
+    return res.json({ success: true, deletedId: id });
+  } catch (err) {
+    return res.status(500).json({ error: 'Gagal menghapus slip gaji: ' + err.message });
+  }
+});
+
+router.post('/payroll/my-payslips', async (req, res) => {
+  try {
+    const cleanPin = String(req.body?.pin || '').trim();
+    if (!cleanPin || cleanPin.length < 4) {
+      return res.status(400).json({ error: 'PIN staf wajib diisi.' });
+    }
+    let staff = null;
+    if (isSupabaseConfigured) {
+      const list = await cloudDb.getStaff().catch(() => []);
+      staff = (Array.isArray(list) ? list : []).find((s) => String(s.pin || '').trim() === cleanPin && s.is_active !== false);
+    }
+    if (!staff) {
+      try {
+        staff = db.prepare('SELECT * FROM staff WHERE pin = ? AND (is_active = 1 OR is_active IS NULL)').get(cleanPin);
+      } catch {}
+    }
+    if (!staff) {
+      return res.status(401).json({ error: 'PIN staf tidak valid.' });
+    }
+
+    const idSet = new Set([staff.id, staff.uuid, staff.legacy_code, staff.code].filter(Boolean).map(String));
+    const all = await loadPayslips();
+    const mine = all
+      .filter((p) => p && p.status === 'PUBLISHED' && (idSet.has(String(p.staffId)) || (p.staffUuid && idSet.has(String(p.staffUuid)))))
+      .sort((a, b) => String(b.periodKey || '').localeCompare(String(a.periodKey || '')));
+
+    return res.json({ success: true, payslips: mine });
+  } catch (err) {
+    return res.status(500).json({ error: 'Gagal memuat slip gaji pribadi: ' + err.message });
   }
 });
 

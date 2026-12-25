@@ -8,7 +8,14 @@ import {
   getLeaveKindLabel,
   computeEffectiveWorkDays,
   computeLateDeduction,
-  computePointAdjustment
+  computePointAdjustment,
+  PAYROLL_DIVISOR_DAYS,
+  FLEXIBLE_9H_MIN_MINUTES,
+  getMonthPeriodBounds,
+  isLateFullyExcused,
+  getShiftEffectiveLateMinutes,
+  aggregatePeriodPayrollMetrics,
+  computePayslipBreakdown
 } from '../src/utils/payrollRules.js';
 
 test('clampAuditDate enforces CLEAN_RESET_DATE floor', () => {
@@ -64,4 +71,97 @@ test('computePointAdjustment applies +10k bonus and -5k deduction per point', ()
   assert.equal(computePointAdjustment(0), 0);
   assert.equal(computePointAdjustment(3), 30000);
   assert.equal(computePointAdjustment(-4), -20000);
+});
+
+test('getMonthPeriodBounds returns 1st to last day of month', () => {
+  assert.deepEqual(getMonthPeriodBounds('2026-12'), {
+    periodKey: '2026-12',
+    startDate: '2026-12-01',
+    endDate: '2026-12-31'
+  });
+  assert.deepEqual(getMonthPeriodBounds('2026-02'), {
+    periodKey: '2026-02',
+    startDate: '2026-02-01',
+    endDate: '2026-02-28'
+  });
+});
+
+test('fully excused late check-in counts as 0 minutes; partial keeps remaining minutes', () => {
+  assert.equal(isLateFullyExcused({ notes: JSON.stringify({ late_status: 'APPROVED' }) }), true);
+  assert.equal(isLateFullyExcused({ notes: JSON.stringify({ late_status: 'CLEARED_BY_MANAGER' }) }), true);
+  assert.equal(isLateFullyExcused({ flags: JSON.stringify(['FLAG_LATE_EXCUSED']) }), true);
+  assert.equal(getShiftEffectiveLateMinutes({ late_minutes: 30, notes: JSON.stringify({ late_status: 'APPROVED' }) }), 0);
+  assert.equal(getShiftEffectiveLateMinutes({
+    late_minutes: 30,
+    notes: JSON.stringify({ late_status: 'PARTIAL_APPROVED', late_original_minutes: 30, late_excused_minutes: 15, late_remaining_minutes: 15 })
+  }), 15);
+  assert.equal(getShiftEffectiveLateMinutes({ late_minutes: 15 }), 15);
+});
+
+test('aggregatePeriodPayrollMetrics enforces SPLIT=1, early checkout=1, flex 9h>=540, and accumulates late & points', () => {
+  const staff = { id: 'u1', legacy_code: 'LC-CS-01', name: 'Anang' };
+  const shifts = [
+    { staff_id: 'u1', shift_date: '2026-12-01', shift_label: 'SPLIT', late_minutes: 15, duration_minutes: 240 },
+    { staff_id: 'u1', shift_date: '2026-12-01', shift_label: 'SPLIT', late_minutes: 0, duration_minutes: 300 },
+    { staff_id: 'u1', shift_date: '2026-12-02', late_minutes: 15, notes: JSON.stringify({ early_checkout_authorized: true }), duration_minutes: 300 },
+    { staff_id: 'u1', shift_date: '2026-12-03', late_minutes: 40, notes: JSON.stringify({ late_status: 'APPROVED' }), duration_minutes: 540 },
+    { staff_id: 'u1', shift_date: '2026-12-04', shift_number: 99, duration_minutes: FLEXIBLE_9H_MIN_MINUTES },
+    { staff_id: 'u1', shift_date: '2026-12-05', shift_number: 99, duration_minutes: 500 }
+  ];
+  const leaveRequests = [
+    { staff_id: 'u1', category: 'SAKIT', status: 'APPROVED', start_date: '2026-12-06', end_date: '2026-12-07' },
+    { staff_id: 'u1', category: 'IZIN_PULANG_AWAL', status: 'APPROVED', start_date: '2026-12-02', end_date: '2026-12-02' }
+  ];
+  const points = [
+    { staff_id: 'u1', point_date: '2026-12-02', points: 2 },
+    { staff_id: 'u1', point_date: '2026-12-04', points: 1 },
+    { staff_id: 'u1', point_date: '2026-12-05', points: -1 }
+  ];
+  const metrics = aggregatePeriodPayrollMetrics({
+    staff,
+    shifts,
+    leaveRequests,
+    points,
+    startDate: '2026-12-01',
+    endDate: '2026-12-31'
+  });
+
+  assert.equal(metrics.effectiveWorkDays, 4);
+  assert.equal(metrics.splitDays, 1);
+  assert.equal(metrics.authorizedEarlyDays, 1);
+  assert.equal(metrics.flexibleIncompleteDays, 1);
+  assert.equal(metrics.unpaidLeaveDays, 2);
+  assert.equal(metrics.accumulatedLateMinutes, 30);
+  assert.equal(metrics.lateIncidentCount, 2);
+  assert.equal(metrics.accumulatedPoints, 2);
+});
+
+test('computePayslipBreakdown calculates dailyRate/26, accumulated late, point bonus/deduction, kasbon, and THP floor', () => {
+  const full = computePayslipBreakdown({
+    baseSalary: 2600000,
+    workDays: 26,
+    totalPoints: 2,
+    totalLateMinutes: 30,
+    kasbon: 100000
+  });
+  assert.equal(full.divisorDays, PAYROLL_DIVISOR_DAYS);
+  assert.equal(full.dailyRate, 100000);
+  assert.equal(full.grossByWorkDays, 2600000);
+  assert.equal(full.pointBonus, 20000);
+  assert.equal(full.pointDeduction, 0);
+  assert.equal(full.lateDeduction, -150000);
+  assert.equal(full.kasbon, 100000);
+  assert.equal(full.thp, 2370000);
+
+  const neg = computePayslipBreakdown({
+    baseSalary: 2600000,
+    workDays: 2,
+    totalPoints: -3,
+    totalLateMinutes: 50,
+    kasbon: 50000
+  });
+  assert.equal(neg.pointBonus, 0);
+  assert.equal(neg.pointDeduction, -15000);
+  assert.equal(neg.lateDeduction, -250000);
+  assert.equal(neg.thp, 0);
 });
