@@ -232,7 +232,11 @@ export default function KioskPortalNordic({
     if (!staff?.id) return;
     setSavingBiodata(true);
     try {
-      const payload = { ...biodataForm, foto_ktp_url: biodata?.foto_ktp_url || '' };
+      const payload = {
+        ...biodataForm,
+        outlet: biodata?.outlet || staff?.venue || 'LuckyCat',
+        foto_ktp_url: biodata?.foto_ktp_url || ''
+      };
       const res = await saveStaffBiodata(staff.id, payload);
       setBiodata(res?.biodata || { ...biodata, ...payload });
       setBiodataEditOpen(false);
@@ -246,13 +250,16 @@ export default function KioskPortalNordic({
 
   const breakStatus = activeShift?.break_status || 'NONE';
   const isOnBreak = Boolean(
-    activeShift && (breakStatus === 'ON_BREAK' || (activeShift.break_start_at && !activeShift.break_end_at))
+    activeShift && (
+      breakStatus === 'ON_BREAK' ||
+      ((activeShift.break_start_at || activeShift.break_start_time) && !(activeShift.break_end_at || activeShift.break_end_time))
+    )
   );
   const hasTakenBreak = Boolean(
     activeShift && ((activeShift.break_count >= 1) || breakStatus === 'COMPLETED')
   );
   const isOnDuty = Boolean(
-    activeShift && !activeShift.checkout_time && !activeShift.actual_checkout_at && !isOnBreak
+    activeShift && !activeShift.checkout_time && !activeShift.check_out_time && !activeShift.actual_checkout_at && !isOnBreak
   );
 
   useEffect(() => {
