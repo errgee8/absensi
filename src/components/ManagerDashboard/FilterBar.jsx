@@ -126,8 +126,8 @@ export default function FilterBar({
             onChange={(e) => setShiftFilter && setShiftFilter(e.target.value)}
             className={`w-full border rounded-[10px] px-3 py-1.5 text-xs font-medium focus:outline-none transition cursor-pointer ${
               shiftFilter !== 'ALL'
-                ? 'bg-[#30291A] border-[#D4AF37] text-[#D4AF37]'
-                : 'bg-[#171717] border-[#575752] text-[#F6F5F2] focus:border-[#D4AF37]'
+                ? 'bg-[#1a273b] border-[#6ea3ff]/50 text-[#c2daf5]'
+                : 'bg-[#171717] border-[#575752] text-[#F6F5F2] focus:border-[#6ea3ff]'
             }`}
           >
             <option value="ALL">Semua Shift</option>

@@ -449,7 +449,7 @@ export default function ToiletInspectionTab({ isReadOnly = false }) {
                       <button
                         type="button"
                         onClick={() => handleGenerateQr(loc)}
-                        className="px-3 py-1.5 rounded-xl bg-[#18181B] hover:bg-[#27272A] text-white text-xs font-bold inline-flex items-center gap-1.5 transition shadow-sm cursor-pointer"
+                        className="rz-btn-primary px-3.5 py-1.5 rounded-xl bg-[#2563eb] hover:bg-[#1d4ed8] text-white text-xs font-bold inline-flex items-center gap-1.5 transition shadow-sm cursor-pointer"
                       >
                         <QrCode className="w-3.5 h-3.5" />
                         <span>Generate QR</span>
