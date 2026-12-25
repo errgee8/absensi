@@ -746,30 +746,51 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
                   <option value="Lt 3">Khusus Lt 3</option>
                 </select>
               )}
-              <button
-                onClick={() => setWeekStart(getDefaultRosterStartWita())}
-                className="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-[11px] font-bold text-slate-200 cursor-pointer"
-              >
-                Minggu Ini
-              </button>
-              <button
-                onClick={() => setWeekStart(addDaysYMD(getDefaultRosterStartWita(), 7))}
-                className="px-2.5 py-1.5 rounded-xl bg-indigo-600/30 border border-indigo-500/40 hover:bg-indigo-600/50 text-[11px] font-black text-indigo-200 cursor-pointer"
-              >
-                Minggu Depan
-              </button>
+              {(() => {
+                const defaultStart = getDefaultRosterStartWita();
+                const nextWeekStart = addDaysYMD(defaultStart, 7);
+                const isThisWeek = weekStart === defaultStart;
+                const isNextWeek = weekStart === nextWeekStart;
+                return (
+                  <>
+                    <button
+                      onClick={() => setWeekStart(defaultStart)}
+                      className="px-3 py-1.5 rounded-full text-[11px] font-bold transition-colors cursor-pointer"
+                      style={isThisWeek
+                        ? { background: 'var(--rz-ink)', color: 'var(--rz-page)', border: '1px solid var(--rz-ink)' }
+                        : { background: 'var(--rz-surface-muted)', color: 'var(--rz-ink-muted)', border: '1px solid var(--rz-border)' }}
+                    >
+                      Minggu Ini
+                    </button>
+                    <button
+                      onClick={() => setWeekStart(nextWeekStart)}
+                      className="px-3 py-1.5 rounded-full text-[11px] font-bold transition-colors cursor-pointer"
+                      style={isNextWeek
+                        ? { background: 'var(--rz-ink)', color: 'var(--rz-page)', border: '1px solid var(--rz-ink)' }
+                        : { background: 'var(--rz-surface-muted)', color: 'var(--rz-ink-muted)', border: '1px solid var(--rz-border)' }}
+                    >
+                      Minggu Depan
+                    </button>
+                  </>
+                );
+              })()}
               <button
                 onClick={() => setWeekStart(addDaysYMD(weekStart, -7))}
-                className="p-2 rounded-xl bg-[#11151d] border border-slate-700 text-slate-300 hover:text-white cursor-pointer"
+                className="p-2 rounded-full cursor-pointer transition-colors"
+                style={{ background: 'var(--rz-surface-muted)', border: '1px solid var(--rz-border)', color: 'var(--rz-ink)' }}
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
-              <span className="px-3 py-1.5 rounded-xl bg-[#11151d] border border-slate-700 text-xs font-black text-white">
+              <span
+                className="px-3 py-1.5 rounded-full text-xs font-bold tabular-nums"
+                style={{ background: 'var(--rz-surface-muted)', border: '1px solid var(--rz-border)', color: 'var(--rz-ink)' }}
+              >
                 {weekStart} s/d {addDaysYMD(weekStart, 6)}
               </span>
               <button
                 onClick={() => setWeekStart(addDaysYMD(weekStart, 7))}
-                className="p-2 rounded-xl bg-[#11151d] border border-slate-700 text-slate-300 hover:text-white cursor-pointer"
+                className="p-2 rounded-full cursor-pointer transition-colors"
+                style={{ background: 'var(--rz-surface-muted)', border: '1px solid var(--rz-border)', color: 'var(--rz-ink)' }}
               >
                 <ChevronRight className="w-4 h-4" />
               </button>
@@ -1220,16 +1241,26 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
         return (
           <div className="space-y-4">
             {/* 1. Submission Status Checklist Across All Divisions */}
-            <div className="bg-[#161b24] border border-slate-800 rounded-3xl p-4 space-y-2.5">
+            <div
+              className="rounded-3xl p-4 space-y-3"
+              style={{ background: 'var(--rz-surface)', border: '1px solid var(--rz-border)' }}
+            >
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-xs font-black uppercase tracking-wider text-slate-300">
-                  📋 Status Pengumpulan Roster ({weekStart} s/d {addDaysYMD(weekStart, 6)})
+                <h3
+                  className="text-xs font-bold uppercase tracking-wider"
+                  style={{ color: 'var(--rz-ink-muted)' }}
+                >
+                  Status Pengumpulan Roster ({weekStart} s/d {addDaysYMD(weekStart, 6)})
                 </h3>
-                <button onClick={loadRoster} className="px-3 py-1 rounded-xl bg-slate-800 text-[11px] font-bold text-slate-300 hover:text-white cursor-pointer">
+                <button
+                  onClick={loadRoster}
+                  className="px-3 py-1 rounded-full text-[11px] font-semibold cursor-pointer transition-colors"
+                  style={{ background: 'var(--rz-surface-muted)', color: 'var(--rz-ink)', border: '1px solid var(--rz-border)' }}
+                >
                   Refresh
                 </button>
               </div>
-              <div className="flex flex-wrap gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5">
                 {groups.map((grp) => {
                   const filledCount = grp.staff.filter((st) => {
                     const days = entriesByStaff[String(st.id)] || {};
@@ -1238,40 +1269,60 @@ export default function RosterAuditTab({ adminAuth, onPendingSwapsChange, onPend
                   const shortVenue = grp.isCombinedCS ? 'JP & LC' : ((grp.venue || '').toLowerCase().includes('jp') ? 'JP' : 'LC');
                   const divKey = getRosterApprovalKey(grp.venue, grp.division);
                   const appStatus = approvals[divKey]?.status || 'DRAFT';
+                  const isPublished = appStatus === 'PUBLISHED';
+                  const isPending = appStatus === 'PENDING_MANAGER';
+                  const pillStyle = isPublished
+                    ? { background: 'var(--rz-ok-bg)', color: 'var(--rz-ok-fg)' }
+                    : isPending
+                      ? { background: 'var(--rz-warn-bg, rgba(245,158,11,0.16))', color: 'var(--rz-warn-fg, #b45309)' }
+                      : { background: 'var(--rz-soft)', color: 'var(--rz-soft-fg)' };
+                  const dotColor = isPublished ? 'var(--rz-ok-fg)' : isPending ? 'var(--rz-warn-fg, #d97706)' : 'var(--rz-brand)';
                   return (
                     <div
                       key={`${grp.venue}-${grp.division}`}
-                      className={`px-3 py-2 rounded-2xl text-xs font-black border flex flex-wrap items-center gap-2 ${
-                        appStatus === 'PUBLISHED'
-                          ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
-                          : appStatus === 'PENDING_MANAGER'
-                            ? 'bg-amber-500/15 text-amber-200 border-amber-500/50'
-                            : 'bg-slate-800/70 text-slate-300 border-slate-700'
-                      }`}
+                      className="px-3 py-2.5 rounded-2xl flex items-center justify-between gap-2"
+                      style={{ background: 'var(--rz-surface-muted)', border: '1px solid var(--rz-border)' }}
                     >
-                      <span>
-                        {appStatus === 'PUBLISHED' ? '✅ Published' : appStatus === 'PENDING_MANAGER' ? '⏳ Menunggu ACC' : '📝 Draft'} • {grp.division} {shortVenue} ({filledCount}/{grp.staff.length})
-                      </span>
-                      {appStatus !== 'PUBLISHED' && (
-                        <button
-                          type="button"
-                          onClick={() => handleManagerApproval(grp.venue, grp.division, 'PUBLISH')}
-                          disabled={saving}
-                          className="px-2 py-0.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-black cursor-pointer"
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex items-center gap-1.5">
+                          <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: dotColor }} />
+                          <span className="text-xs font-bold truncate" style={{ color: 'var(--rz-ink)' }}>
+                            {grp.division} {shortVenue}
+                          </span>
+                          <span className="text-[11px] font-semibold tabular-nums shrink-0" style={{ color: 'var(--rz-ink-muted)' }}>
+                            ({filledCount}/{grp.staff.length})
+                          </span>
+                        </div>
+                        <span
+                          className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold"
+                          style={pillStyle}
                         >
-                          ✓ ACC & Publish
-                        </button>
-                      )}
-                      {appStatus !== 'DRAFT' && (
-                        <button
-                          type="button"
-                          onClick={() => handleManagerApproval(grp.venue, grp.division, 'REVISION')}
-                          disabled={saving}
-                          className="px-2 py-0.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-200 text-[10px] font-bold cursor-pointer"
-                        >
-                          ↩️ Revisi
-                        </button>
-                      )}
+                          {isPublished ? 'Published' : isPending ? 'Menunggu ACC' : 'Draft'}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {!isPublished && (
+                          <button
+                            type="button"
+                            onClick={() => handleManagerApproval(grp.venue, grp.division, 'PUBLISH')}
+                            disabled={saving}
+                            className="rz-btn-primary px-2.5 py-1 rounded-full text-[10px] font-bold cursor-pointer whitespace-nowrap disabled:opacity-50"
+                          >
+                            ACC & Publish
+                          </button>
+                        )}
+                        {appStatus !== 'DRAFT' && (
+                          <button
+                            type="button"
+                            onClick={() => handleManagerApproval(grp.venue, grp.division, 'REVISION')}
+                            disabled={saving}
+                            className="px-2.5 py-1 rounded-full text-[10px] font-semibold cursor-pointer whitespace-nowrap disabled:opacity-50 transition-colors"
+                            style={{ background: 'var(--rz-surface)', color: 'var(--rz-ink-muted)', border: '1px solid var(--rz-border)' }}
+                          >
+                            Revisi
+                          </button>
+                        )}
+                      </div>
                     </div>
                   );
                 })}
