@@ -668,7 +668,7 @@ export default function KioskPortalNordic({
             </div>
 
             <div className="lg:col-span-7 flex flex-col gap-3.5">
-            <div className="grid grid-cols-2 gap-2.5 lg:gap-3.5">
+            <div className="order-2 lg:order-1 grid grid-cols-2 gap-2.5 lg:gap-3.5">
               {[
                 { key: 'gajian', label: 'Menghitung hari sampai gajian', data: countdowns.gajian },
                 { key: 'sc', label: 'Menghitung hari sampai SC', data: countdowns.sc }
@@ -705,7 +705,7 @@ export default function KioskPortalNordic({
               type="button"
               data-tour="points"
               onClick={() => (pendingPointsCount > 0 && onOpenPendingPoints ? onOpenPendingPoints() : onOpenPointHistory?.())}
-              className="w-full flex items-center justify-between px-4 py-3.5 rounded-[20px] text-left cursor-pointer transition hover:opacity-95"
+              className="order-3 lg:order-2 w-full flex items-center justify-between px-4 py-3.5 rounded-[20px] text-left cursor-pointer transition hover:opacity-95"
               style={{ background: 'var(--sp-surface)', border: '1px solid var(--sp-border)' }}
             >
               <div>
@@ -725,11 +725,11 @@ export default function KioskPortalNordic({
               </span>
             </button>
 
-            <div className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.06em] px-1 pt-0.5" style={{ color: 'var(--sp-muted)' }}>
+            <div className="order-4 lg:order-3 font-mono text-[10.5px] font-semibold uppercase tracking-[0.06em] px-1 pt-0.5" style={{ color: 'var(--sp-muted)' }}>
               Akses Cepat
             </div>
 
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3 gap-2.5 lg:gap-3">
+            <div className="order-5 lg:order-4 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3 gap-2.5 lg:gap-3">
               <button
                 type="button"
                 data-tour="roster"
@@ -837,7 +837,9 @@ export default function KioskPortalNordic({
               </button>
             </div>
 
-            <BreakCodeCard staffId={staff?.id} />
+            <div className="order-1 lg:order-5 empty:hidden">
+              <BreakCodeCard staffId={staff?.id} />
+            </div>
             </div>
           </div>
         )}
