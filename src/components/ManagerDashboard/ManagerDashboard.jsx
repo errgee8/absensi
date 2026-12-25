@@ -1691,10 +1691,12 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                     <button
                       type="button"
                       onClick={handleGlobalRefresh}
-                      className="mc-iconbtn"
-                      title="Sinkron data"
+                      className={`mc-iconbtn rz-refresh-btn ${loading ? 'is-syncing' : ''}`}
+                      title={loading ? 'Menyinkronkan data…' : 'Sinkron data'}
+                      aria-label={loading ? 'Menyinkronkan data' : 'Sinkron data'}
                     >
-                      <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+                      {loading && <span className="rz-refresh-orbit" aria-hidden="true" />}
+                      <RefreshCw className="w-4 h-4 rz-refresh-icon" />
                     </button>
                     <div className="relative sm:hidden">
                       <button
