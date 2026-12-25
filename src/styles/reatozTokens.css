@@ -464,3 +464,216 @@
 .mc-root.rz-manager[data-rz-theme="dark"] [class*="text-[#D4AF37]"] {
   color: var(--rz-brand-light) !important;
 }
+
+.mc-root.rz-manager .rz-mgr-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.16rem 0.52rem;
+  border-radius: 999px;
+  background: var(--rz-soft);
+  color: var(--rz-soft-fg);
+  font-family: var(--rz-font-mono);
+  font-size: 0.62rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+}
+
+.mc-root.rz-manager .rz-bento-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.95rem;
+}
+
+@media (max-width: 1199.98px) {
+  .mc-root.rz-manager .rz-bento-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 575.98px) {
+  .mc-root.rz-manager .rz-bento-kpis {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.mc-root.rz-manager .rz-kpi-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 1.05rem 1.2rem;
+  border-radius: 22px;
+  background: var(--rz-surface);
+  border: 1px solid var(--rz-border-subtle);
+  box-shadow: var(--rz-shadow-panel);
+  min-height: 92px;
+}
+
+.mc-root.rz-manager .rz-kpi-card.alert {
+  border-color: rgba(229, 122, 98, 0.36);
+  background: linear-gradient(135deg, var(--rz-coral-bg), var(--rz-surface) 65%);
+}
+
+.mc-root.rz-manager .rz-kpi-card.ok {
+  border-color: rgba(63, 185, 80, 0.25);
+  background: linear-gradient(135deg, var(--rz-ok-bg), var(--rz-surface) 65%);
+}
+
+.mc-root.rz-manager .rz-kpi-label {
+  font-family: var(--rz-font-mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--rz-ink-muted);
+  margin-bottom: 0.2rem;
+}
+
+.mc-root.rz-manager .rz-kpi-val {
+  font-family: var(--rz-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 1.55rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+  color: var(--rz-ink);
+}
+
+.mc-root.rz-manager .rz-kpi-note {
+  font-size: 0.71rem;
+  color: var(--rz-ink-muted);
+  margin-top: 0.18rem;
+}
+
+.mc-root.rz-manager .rz-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0.2rem 0.56rem;
+  border-radius: 999px;
+  font-size: 0.67rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.mc-root.rz-manager .rz-badge-ok {
+  background: var(--rz-ok-bg);
+  color: var(--rz-ok-fg);
+}
+
+.mc-root.rz-manager .rz-badge-info {
+  background: var(--rz-soft);
+  color: var(--rz-soft-fg);
+}
+
+.mc-root.rz-manager .rz-badge-late {
+  background: var(--rz-coral-bg);
+  color: var(--rz-coral-fg);
+}
+
+.mc-root.rz-manager .rz-btn-primary {
+  background: var(--rz-rail-brand-bg) !important;
+  color: #ffffff !important;
+  border: 0 !important;
+  border-radius: 12px !important;
+  box-shadow: 0 6px 16px rgba(37, 99, 235, 0.24);
+}
+
+.mc-root.rz-manager .rz-btn-primary:hover {
+  filter: brightness(1.08);
+}
+
+.mc-root.rz-manager [class*="bg-[#D4AF37]"]:not([class*="bg-[#D4AF37]/"]),
+.mc-root.rz-manager [class*="bg-[#d4af37]"]:not([class*="bg-[#d4af37]/"]),
+.mc-root.rz-manager [class*="bg-amber-500"]:not([class*="bg-amber-500/"]),
+.mc-root.rz-manager [class*="bg-amber-400"]:not([class*="bg-amber-400/"]) {
+  background-color: var(--rz-rail-brand-bg) !important;
+  border-color: transparent !important;
+  color: #ffffff !important;
+}
+
+.mc-root.rz-manager [class*="bg-[#30291A]"] {
+  background-color: var(--rz-soft) !important;
+  border-color: rgba(110, 163, 255, 0.26) !important;
+  color: var(--rz-soft-fg) !important;
+}
+
+.mc-root.rz-manager [class*="border-[#D4AF37]"],
+.mc-root.rz-manager [class*="border-[#d4af37]"] {
+  border-color: rgba(110, 163, 255, 0.35) !important;
+}
+
+.mc-root.rz-manager[data-rz-theme="dark"] [class*="bg-[#171717]"],
+.mc-root.rz-manager[data-rz-theme="dark"] [class*="bg-[#12161f]"],
+.mc-root.rz-manager[data-rz-theme="dark"] [class*="bg-[#121927]"],
+.mc-root.rz-manager[data-rz-theme="dark"] [class*="bg-[#181d28]"] {
+  background-color: var(--rz-surface-muted) !important;
+}
+
+.mc-root.rz-manager[data-rz-theme="dark"] [class*="bg-[#252525]"],
+.mc-root.rz-manager[data-rz-theme="dark"] [class*="bg-[#1c2230]"] {
+  background-color: var(--rz-input) !important;
+}
+
+.mc-root.rz-manager[data-rz-theme="dark"] [class*="text-amber-300"],
+.mc-root.rz-manager[data-rz-theme="dark"] [class*="text-amber-400"],
+.mc-root.rz-manager[data-rz-theme="dark"] [class*="text-amber-200"] {
+  color: var(--rz-brand-light) !important;
+}
+
+.mc-root.rz-manager[data-rz-theme="dark"] [class*="border-amber-500"],
+.mc-root.rz-manager[data-rz-theme="dark"] [class*="border-amber-400"] {
+  border-color: rgba(110, 163, 255, 0.3) !important;
+}
+
+.mc-root.rz-manager[data-rz-theme="dark"] [class*="bg-amber-500/"] {
+  background-color: var(--rz-soft) !important;
+}
+
+.mc-root.rz-manager[data-rz-theme="dark"] thead th {
+  font-family: var(--rz-font-mono) !important;
+  font-size: 0.63rem !important;
+  letter-spacing: 0.06em !important;
+  color: var(--rz-ink-muted) !important;
+}
+
+.mc-root.rz-manager[data-rz-theme="dark"] tbody tr:hover {
+  background-color: var(--rz-row-hover) !important;
+}
+
+.mc-root.rz-manager[data-rz-theme="dark"] .rounded-\[16px\] {
+  border-radius: 22px !important;
+}
+
+.mc-root.rz-manager[data-rz-theme="light"] [class*="bg-[#171717]"],
+.mc-root.rz-manager[data-rz-theme="light"] [class*="bg-[#12161f]"],
+.mc-root.rz-manager[data-rz-theme="light"] [class*="bg-[#121927]"],
+.mc-root.rz-manager[data-rz-theme="light"] [class*="bg-[#181d28]"],
+.mc-root.rz-manager[data-rz-theme="light"] [class*="bg-[#1c2230]"] {
+  background-color: var(--rz-surface-muted) !important;
+  color: var(--rz-ink) !important;
+}
+
+.mc-root.rz-manager[data-rz-theme="light"] [class*="text-amber-300"],
+.mc-root.rz-manager[data-rz-theme="light"] [class*="text-amber-400"],
+.mc-root.rz-manager[data-rz-theme="light"] [class*="text-amber-200"] {
+  color: var(--rz-brand-dark) !important;
+}
+
+.mc-root.rz-manager[data-rz-theme="light"] [class*="bg-amber-500/"] {
+  background-color: var(--rz-soft) !important;
+}
+
+.mc-root.rz-manager[data-rz-theme="light"] thead th {
+  font-family: var(--rz-font-mono) !important;
+  font-size: 0.63rem !important;
+  letter-spacing: 0.06em !important;
+  color: var(--rz-ink-muted) !important;
+}
+
+.mc-root.rz-manager[data-rz-theme="light"] tbody tr:hover {
+  background-color: var(--rz-row-hover) !important;
+}
+
+.mc-root.rz-manager[data-rz-theme="light"] .rounded-\[16px\] {
+  border-radius: 22px !important;
+}

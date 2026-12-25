@@ -215,21 +215,23 @@ export default function App() {
         </div>
       )}
 
-      {/* Navigation Header */}
-      <Navigation
-        currentView={currentView}
-        setView={(v) => {
-          if (v === 'manager' && !isAdminAuthenticated) {
-            setAdminModalOpen(true);
-          } else {
-            setView(v);
-          }
-        }}
-        networkStatus={networkStatus}
-        adminAuth={adminAuth}
-        onOpenAdminAuth={() => setAdminModalOpen(true)}
-        onAdminLogout={handleAdminLogout}
-      />
+      {/* Navigation Header (hidden inside Manager Dashboard which renders its own Reatoz topbar) */}
+      {currentView !== 'manager' && (
+        <Navigation
+          currentView={currentView}
+          setView={(v) => {
+            if (v === 'manager' && !isAdminAuthenticated) {
+              setAdminModalOpen(true);
+            } else {
+              setView(v);
+            }
+          }}
+          networkStatus={networkStatus}
+          adminAuth={adminAuth}
+          onOpenAdminAuth={() => setAdminModalOpen(true)}
+          onAdminLogout={handleAdminLogout}
+        />
+      )}
 
       {/* Main Content View */}
       <main className="flex-1">
@@ -253,6 +255,8 @@ export default function App() {
                 adminAuth={adminAuth}
                 isReadOnly={adminAuth?.role === 'VIEW_ONLY' || !adminAuth?.canEdit}
                 onOpenLeaderboard={() => setLeaderboardOpen(true)}
+                onBackToKiosk={() => setView('staff')}
+                onAdminLogout={handleAdminLogout}
               />
             </Suspense>
           )}

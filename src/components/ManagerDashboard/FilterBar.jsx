@@ -187,10 +187,10 @@ export default function FilterBar({
             <button
               type="button"
               onClick={() => handlePresetDate('TODAY')}
-              className={`px-2.5 py-1 rounded-[9px] text-[11.5px] font-bold transition active:scale-95 cursor-pointer ${
+              className={`px-3 py-1 rounded-full text-[11.5px] font-semibold transition active:scale-95 cursor-pointer ${
                 dateRange === 'TODAY' && !specificDate
-                  ? 'bg-[#D4AF37] text-[#121212] border border-[#D4AF37]'
-                  : 'bg-[#252525] text-[#CFCBC2] hover:text-[#F6F5F2] border border-[#484844]'
+                  ? 'bg-[#2563eb] text-white border border-transparent'
+                  : 'bg-[#232826] text-[#939d97] hover:text-[#eef2ef] border border-white/10'
               }`}
             >
               Hari Ini
@@ -198,10 +198,10 @@ export default function FilterBar({
             <button
               type="button"
               onClick={() => handlePresetDate('YESTERDAY')}
-              className={`px-2.5 py-1 rounded-[9px] text-[11.5px] font-bold transition active:scale-95 cursor-pointer ${
+              className={`px-3 py-1 rounded-full text-[11.5px] font-semibold transition active:scale-95 cursor-pointer ${
                 dateRange === 'YESTERDAY' && !specificDate
-                  ? 'bg-[#D4AF37] text-[#121212] border border-[#D4AF37]'
-                  : 'bg-[#252525] text-[#CFCBC2] hover:text-[#F6F5F2] border border-[#484844]'
+                  ? 'bg-[#2563eb] text-white border border-transparent'
+                  : 'bg-[#232826] text-[#939d97] hover:text-[#eef2ef] border border-white/10'
               }`}
             >
               Kemarin
@@ -209,10 +209,10 @@ export default function FilterBar({
             <button
               type="button"
               onClick={() => handlePresetDate('LAST_7_DAYS')}
-              className={`px-2.5 py-1 rounded-[9px] text-[11.5px] font-bold transition active:scale-95 cursor-pointer ${
+              className={`px-3 py-1 rounded-full text-[11.5px] font-semibold transition active:scale-95 cursor-pointer ${
                 dateRange === 'LAST_7_DAYS' && !specificDate
-                  ? 'bg-[#D4AF37] text-[#121212] border border-[#D4AF37]'
-                  : 'bg-[#252525] text-[#CFCBC2] hover:text-[#F6F5F2] border border-[#484844]'
+                  ? 'bg-[#2563eb] text-white border border-transparent'
+                  : 'bg-[#232826] text-[#939d97] hover:text-[#eef2ef] border border-white/10'
               }`}
             >
               7 Hari
@@ -220,10 +220,10 @@ export default function FilterBar({
             <button
               type="button"
               onClick={() => handlePresetDate('THIS_MONTH')}
-              className={`px-2.5 py-1 rounded-[9px] text-[11.5px] font-bold transition active:scale-95 cursor-pointer ${
+              className={`px-3 py-1 rounded-full text-[11.5px] font-semibold transition active:scale-95 cursor-pointer ${
                 dateRange === 'THIS_MONTH' && !specificDate
-                  ? 'bg-[#D4AF37] text-[#121212] border border-[#D4AF37]'
-                  : 'bg-[#252525] text-[#CFCBC2] hover:text-[#F6F5F2] border border-[#484844]'
+                  ? 'bg-[#2563eb] text-white border border-transparent'
+                  : 'bg-[#232826] text-[#939d97] hover:text-[#eef2ef] border border-white/10'
               }`}
             >
               Bulan Ini
@@ -231,10 +231,10 @@ export default function FilterBar({
             <button
               type="button"
               onClick={() => handlePresetDate('ALL')}
-              className={`px-2.5 py-1 rounded-[9px] text-[11.5px] font-bold transition active:scale-95 cursor-pointer ${
+              className={`px-3 py-1 rounded-full text-[11.5px] font-semibold transition active:scale-95 cursor-pointer ${
                 dateRange === 'ALL' && !specificDate
-                  ? 'bg-[#D4AF37] text-[#121212] border border-[#D4AF37]'
-                  : 'bg-[#252525] text-[#CFCBC2] hover:text-[#F6F5F2] border border-[#484844]'
+                  ? 'bg-[#2563eb] text-white border border-transparent'
+                  : 'bg-[#232826] text-[#939d97] hover:text-[#eef2ef] border border-white/10'
               }`}
             >
               Semua
