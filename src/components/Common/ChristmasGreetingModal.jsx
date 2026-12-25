@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { X } from 'lucide-react';
+import { X, ArrowRight } from 'lucide-react';
 
 export function isChristmasGreetingActive(now = new Date()) {
   try {
@@ -15,26 +15,33 @@ export function isChristmasGreetingActive(now = new Date()) {
   }
 }
 
-const SNOWFLAKES = [
-  { cx: 48, r: 1.8, dur: '4.6s', delay: '0s', op: 0.85 },
-  { cx: 66, r: 1.3, dur: '5.4s', delay: '0.7s', op: 0.7 },
-  { cx: 88, r: 2.0, dur: '4.9s', delay: '1.3s', op: 0.9 },
-  { cx: 112, r: 1.4, dur: '5.8s', delay: '0.4s', op: 0.75 },
-  { cx: 132, r: 1.9, dur: '4.4s', delay: '1.8s', op: 0.8 },
-  { cx: 150, r: 1.2, dur: '5.2s', delay: '0.9s', op: 0.65 },
-  { cx: 76, r: 1.1, dur: '6.1s', delay: '2.1s', op: 0.6 },
-  { cx: 122, r: 1.2, dur: '5.5s', delay: '2.6s', op: 0.65 },
-  { cx: 100, r: 1.6, dur: '4.8s', delay: '3.0s', op: 0.8 }
+const SNOW_PARTICLES = [
+  { x: 24, r: 1.5, dur: '6.8s', delay: '0s', op: 0.7 },
+  { x: 52, r: 1.1, dur: '8.4s', delay: '1.2s', op: 0.5 },
+  { x: 86, r: 1.8, dur: '6.2s', delay: '0.5s', op: 0.8 },
+  { x: 118, r: 1.0, dur: '9.1s', delay: '2.1s', op: 0.45 },
+  { x: 154, r: 1.6, dur: '7.0s', delay: '1.6s', op: 0.72 },
+  { x: 186, r: 1.2, dur: '8.0s', delay: '0.3s', op: 0.55 },
+  { x: 218, r: 2.0, dur: '6.5s', delay: '2.8s', op: 0.82 },
+  { x: 254, r: 1.1, dur: '8.8s', delay: '0.9s', op: 0.48 },
+  { x: 288, r: 1.6, dur: '7.3s', delay: '1.9s', op: 0.7 },
+  { x: 320, r: 1.3, dur: '7.9s', delay: '3.2s', op: 0.58 },
+  { x: 344, r: 1.0, dur: '9.4s', delay: '0.7s', op: 0.42 },
+  { x: 138, r: 1.4, dur: '7.6s', delay: '3.5s', op: 0.65 },
+  { x: 204, r: 1.1, dur: '8.6s', delay: '2.4s', op: 0.5 },
+  { x: 270, r: 1.5, dur: '6.9s', delay: '1.4s', op: 0.68 }
 ];
 
-const FAIRY_LIGHTS = [
-  { x: 26, y: 20, delay: '0s' },
-  { x: 64, y: 31, delay: '0.6s' },
-  { x: 108, y: 28, delay: '1.2s' },
-  { x: 152, y: 18, delay: '0.3s' },
-  { x: 196, y: 22, delay: '1.5s' },
-  { x: 238, y: 30, delay: '0.9s' },
-  { x: 282, y: 20, delay: '0.4s' }
+const TREE_GLINTS = [
+  { x: 180, y: 112, r: 1.8, delay: '0s' },
+  { x: 170, y: 130, r: 1.5, delay: '0.7s' },
+  { x: 191, y: 134, r: 1.6, delay: '1.4s' },
+  { x: 162, y: 152, r: 1.4, delay: '0.4s' },
+  { x: 182, y: 158, r: 1.9, delay: '1.9s' },
+  { x: 199, y: 156, r: 1.4, delay: '1.1s' },
+  { x: 154, y: 174, r: 1.5, delay: '2.3s' },
+  { x: 175, y: 178, r: 1.3, delay: '0.9s' },
+  { x: 206, y: 176, r: 1.6, delay: '1.6s' }
 ];
 
 export default function ChristmasGreetingModal({ isOpen, onClose }) {
@@ -55,289 +62,236 @@ export default function ChristmasGreetingModal({ isOpen, onClose }) {
       aria-modal="true"
       aria-labelledby="christmas-greeting-title"
       onClick={onClose}
-      className="fixed inset-0 z-[120] flex items-center justify-center p-5 bg-black/75 backdrop-blur-md animate-fade-in"
+      className="sp-loader-root fixed inset-0 z-[120] flex items-center justify-center p-5 bg-[#06090f]/75 backdrop-blur-md"
     >
       <style>{`
-        @keyframes xmasSnowFall {
-          0% { transform: translateY(-10px); opacity: 0; }
-          15% { opacity: 0.9; }
-          85% { opacity: 0.85; }
-          100% { transform: translateY(108px); opacity: 0; }
-        }
-        @keyframes xmasTwinkle {
-          0%, 100% { opacity: 0.45; transform: scale(0.92); }
-          50% { opacity: 1; transform: scale(1.15); }
-        }
-        @keyframes xmasFloatCard {
-          0% { opacity: 0; transform: translateY(16px) scale(0.96); }
+        @keyframes spXmasEnter {
+          0% { opacity: 0; transform: translateY(18px) scale(0.96); }
           100% { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        @keyframes spXmasSnow {
+          0% { transform: translateY(-14px) translateX(0); opacity: 0; }
+          12% { opacity: 0.9; }
+          50% { transform: translateY(108px) translateX(6px); opacity: 0.85; }
+          88% { opacity: 0.7; }
+          100% { transform: translateY(226px) translateX(-4px); opacity: 0; }
+        }
+        @keyframes spXmasTwinkle {
+          0%, 100% { opacity: 0.35; transform: scale(0.85); }
+          50% { opacity: 1; transform: scale(1.22); }
+        }
+        @keyframes spXmasAurora {
+          0%, 100% { transform: translateX(-6%) scaleY(1); opacity: 0.55; }
+          50% { transform: translateX(6%) scaleY(1.12); opacity: 0.85; }
+        }
+        @keyframes spXmasStarPulse {
+          0%, 100% { opacity: 0.85; transform: scale(1); }
+          50% { opacity: 1; transform: scale(1.14); }
         }
       `}</style>
 
       <div
         onClick={(e) => e.stopPropagation()}
         style={{
-          animation: 'xmasFloatCard 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards',
-          boxShadow: '0 0 0 1px rgba(201,162,59,0.55), 0 0 42px rgba(212,175,55,0.18), 0 24px 60px rgba(0,0,0,0.75)'
+          fontFamily: "'Figtree', system-ui, -apple-system, sans-serif",
+          background: 'linear-gradient(180deg, #131c2b 0%, #101621 100%)',
+          border: '1px solid rgba(147, 184, 224, 0.22)',
+          boxShadow: '0 28px 70px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.04) inset',
+          animation: 'spXmasEnter 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards'
         }}
-        className="relative w-full max-w-[332px] rounded-[28px] overflow-hidden bg-gradient-to-b from-[#1a1916] via-[#151513] to-[#11110f] px-6 pt-12 pb-6 text-center"
+        className="relative w-full max-w-[356px] rounded-[28px] overflow-hidden text-center"
       >
-        <div
-          className="pointer-events-none absolute -top-6 left-0 right-0 h-20"
-          aria-hidden="true"
-        >
-          <svg viewBox="0 0 310 80" className="w-full h-full overflow-visible">
-            <defs>
-              <linearGradient id="xmasBauble" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0%" stopColor="#f5dfa0" />
-                <stop offset="55%" stopColor="#cfa33d" />
-                <stop offset="100%" stopColor="#7a5b18" />
-              </linearGradient>
-              <radialGradient id="xmasFairyGlow" cx="50%" cy="50%" r="50%">
-                <stop offset="0%" stopColor="#fff4c4" stopOpacity="1" />
-                <stop offset="45%" stopColor="#f2c95c" stopOpacity="0.6" />
-                <stop offset="100%" stopColor="#f2c95c" stopOpacity="0" />
-              </radialGradient>
-            </defs>
-
-            <path
-              d="M -6 18 Q 52 44 108 26 Q 155 12 204 28 Q 258 44 316 18"
-              fill="none"
-              stroke="#2f4d3b"
-              strokeWidth="4.5"
-              strokeLinecap="round"
-            />
-            <path
-              d="M -6 18 Q 52 44 108 26 Q 155 12 204 28 Q 258 44 316 18"
-              fill="none"
-              stroke="#4d7057"
-              strokeWidth="1.5"
-              strokeLinecap="round"
-              strokeDasharray="3 5"
-            />
-
-            {[
-              [14, 24, -22], [32, 30, 18], [50, 34, -14], [72, 33, 20],
-              [92, 29, -18], [116, 23, 16], [138, 19, -20], [160, 19, 14],
-              [184, 24, -16], [208, 30, 18], [232, 35, -14], [254, 34, 20],
-              [276, 29, -20], [296, 22, 16]
-            ].map(([cx, cy, rot], idx) => (
-              <ellipse
-                key={idx}
-                cx={cx}
-                cy={cy}
-                rx="6.5"
-                ry="2.6"
-                transform={`rotate(${rot} ${cx} ${cy})`}
-                fill={idx % 2 === 0 ? '#395d46' : '#537a60'}
-                opacity="0.92"
-              />
-            ))}
-
-            {[
-              [34, 46], [156, 35], [274, 46]
-            ].map(([bx, by], idx) => (
-              <g key={idx}>
-                <line x1={bx} y1={by - 15} x2={bx} y2={by - 6} stroke="#c9a23b" strokeWidth="1" opacity="0.85" />
-                <rect x={bx - 2.2} y={by - 7.5} width="4.4" height="2.4" rx="0.8" fill="#d4af37" />
-                <circle cx={bx} cy={by} r="6.5" fill="url(#xmasBauble)" />
-                <circle cx={bx - 2} cy={by - 2} r="1.6" fill="#fff8dc" opacity="0.55" />
-              </g>
-            ))}
-
-            {FAIRY_LIGHTS.map((l, idx) => (
-              <g
-                key={idx}
-                style={{
-                  transformOrigin: `${l.x}px ${l.y}px`,
-                  animation: `xmasTwinkle 2.4s ease-in-out ${l.delay} infinite`
-                }}
-              >
-                <circle cx={l.x} cy={l.y} r="6.5" fill="url(#xmasFairyGlow)" />
-                <circle cx={l.x} cy={l.y} r="1.7" fill="#fff9e2" />
-              </g>
-            ))}
-          </svg>
-        </div>
-
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Tutup ucapan Natal"
-          className="absolute top-3.5 right-3.5 z-10 w-8 h-8 rounded-full flex items-center justify-center text-[#c9c3b5] hover:text-[#f5dfa0] hover:bg-white/10 transition-colors cursor-pointer"
-        >
-          <X className="w-4 h-4" />
-        </button>
-
-        <div className="relative mx-auto mt-1 mb-4 w-[186px] h-[186px] flex items-center justify-center">
+        <div className="relative h-[220px] w-full overflow-hidden">
           <div
-            className="pointer-events-none absolute inset-3 rounded-full"
-            style={{
-              background: 'radial-gradient(circle, rgba(232,197,90,0.22) 0%, rgba(212,175,55,0.06) 52%, transparent 74%)'
-            }}
             aria-hidden="true"
+            className="absolute inset-0"
+            style={{
+              background: 'radial-gradient(120% 90% at 50% 8%, #28456c 0%, #182a45 48%, #0f1928 100%)'
+            }}
           />
 
-          <svg viewBox="0 0 200 200" className="relative w-full h-full overflow-visible" aria-hidden="true">
+          <div
+            aria-hidden="true"
+            className="absolute -top-10 -left-16 -right-16 h-[150px] rounded-full blur-3xl pointer-events-none"
+            style={{
+              background: 'radial-gradient(ellipse at center, rgba(127, 167, 214, 0.36) 0%, rgba(79, 115, 158, 0.14) 48%, transparent 72%)',
+              animation: 'spXmasAurora 9s ease-in-out infinite'
+            }}
+          />
+
+          <div className="absolute top-3.5 left-4 z-10 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-semibold tracking-[0.06em] uppercase"
+            style={{
+              fontFamily: "'JetBrains Mono', ui-monospace, monospace",
+              background: 'rgba(15, 23, 42, 0.42)',
+              border: '1px solid rgba(186, 212, 240, 0.22)',
+              color: '#cfe0f5',
+              backdropFilter: 'blur(8px)'
+            }}
+          >
+            <span className="w-1.5 h-1.5 rounded-full bg-[#9ec5f0]" />
+            <span>25 Dec · 2026</span>
+          </div>
+
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Tutup ucapan Natal"
+            className="absolute top-3.5 right-3.5 z-10 w-8 h-8 rounded-full flex items-center justify-center cursor-pointer transition hover:opacity-90 active:scale-95"
+            style={{
+              background: 'rgba(15, 23, 42, 0.42)',
+              border: '1px solid rgba(186, 212, 240, 0.20)',
+              color: '#dbeafe',
+              backdropFilter: 'blur(8px)'
+            }}
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+
+          <svg
+            viewBox="0 0 360 220"
+            className="relative w-full h-full overflow-visible"
+            preserveAspectRatio="xMidYMax slice"
+            aria-hidden="true"
+          >
             <defs>
-              <clipPath id="xmasGlobeClip">
-                <circle cx="100" cy="92" r="68" />
-              </clipPath>
-              <radialGradient id="xmasGlobeBg" cx="50%" cy="42%" r="65%">
-                <stop offset="0%" stopColor="#353124" stopOpacity="0.92" />
-                <stop offset="68%" stopColor="#1b1a16" stopOpacity="0.96" />
-                <stop offset="100%" stopColor="#11100e" stopOpacity="0.98" />
+              <linearGradient id="spXmasTreeMain" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#d7e6f7" />
+                <stop offset="48%" stopColor="#6c91bc" />
+                <stop offset="100%" stopColor="#264062" />
+              </linearGradient>
+              <linearGradient id="spXmasTreeSide" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#466991" stopOpacity="0.65" />
+                <stop offset="100%" stopColor="#172840" stopOpacity="0.92" />
+              </linearGradient>
+              <linearGradient id="spXmasHillBack" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#243854" />
+                <stop offset="100%" stopColor="#121d2e" />
+              </linearGradient>
+              <linearGradient id="spXmasHillFront" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#1b2a40" />
+                <stop offset="100%" stopColor="#131c2b" />
+              </linearGradient>
+              <radialGradient id="spXmasStarGlow" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stopColor="#ffffff" stopOpacity="1" />
+                <stop offset="35%" stopColor="#bdd7f5" stopOpacity="0.65" />
+                <stop offset="100%" stopColor="#7fa7d6" stopOpacity="0" />
               </radialGradient>
-              <linearGradient id="xmasPedestal" x1="0" y1="0" x2="1" y2="0">
-                <stop offset="0%" stopColor="#352a18" />
-                <stop offset="28%" stopColor="#6c5630" />
-                <stop offset="52%" stopColor="#8c703e" />
-                <stop offset="76%" stopColor="#594525" />
-                <stop offset="100%" stopColor="#2c2213" />
-              </linearGradient>
-              <linearGradient id="xmasSnow" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#f5f3ec" />
-                <stop offset="100%" stopColor="#c7c2b4" />
-              </linearGradient>
-              <linearGradient id="xmasTreeGrad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#4c825c" />
-                <stop offset="55%" stopColor="#2f5c3f" />
-                <stop offset="100%" stopColor="#1d3c28" />
-              </linearGradient>
-              <linearGradient id="xmasStarGrad" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0%" stopColor="#fff4be" />
-                <stop offset="100%" stopColor="#d4a63a" />
-              </linearGradient>
             </defs>
 
             <path
-              d="M28 46 L30 51 L35 53 L30 55 L28 60 L26 55 L21 53 L26 51 Z"
-              fill="#e6c365"
-              opacity="0.7"
-              style={{ transformOrigin: '28px 53px', animation: 'xmasTwinkle 3.1s ease-in-out 0.2s infinite' }}
+              d="M -10 198 Q 95 154 205 182 Q 290 202 370 170 L 370 226 L -10 226 Z"
+              fill="url(#spXmasHillBack)"
             />
-            <path
-              d="M174 58 L176 64 L182 66 L176 68 L174 74 L172 68 L166 66 L172 64 Z"
-              fill="#f1d783"
-              opacity="0.8"
-              style={{ transformOrigin: '174px 66px', animation: 'xmasTwinkle 2.8s ease-in-out 1s infinite' }}
-            />
-            <circle cx="164" cy="36" r="1.4" fill="#e6c365" opacity="0.65" />
-            <circle cx="36" cy="116" r="1.3" fill="#e6c365" opacity="0.45" />
-            <circle cx="169" cy="122" r="1.5" fill="#e6c365" opacity="0.5" />
 
-            <ellipse cx="100" cy="182" rx="46" ry="6" fill="rgba(0,0,0,0.55)" />
+            <polygon points="88,186 108,132 128,186" fill="url(#spXmasTreeSide)" opacity="0.58" />
+            <polygon points="56,198 72,154 88,198" fill="url(#spXmasTreeSide)" opacity="0.42" />
+            <polygon points="244,190 264,136 284,190" fill="url(#spXmasTreeSide)" opacity="0.58" />
+            <polygon points="282,200 298,158 314,200" fill="url(#spXmasTreeSide)" opacity="0.40" />
 
-            <circle cx="100" cy="92" r="68" fill="url(#xmasGlobeBg)" />
+            <line x1="180" y1="68" x2="180" y2="196" stroke="rgba(219, 234, 254, 0.14)" strokeWidth="1" />
 
-            <g clipPath="url(#xmasGlobeClip)">
-              <circle cx="100" cy="82" r="46" fill="rgba(232,197,90,0.08)" />
+            <g>
+              <circle cx="180" cy="144" r="54" fill="rgba(147, 197, 253, 0.10)" />
+              <polygon points="180,118 142,188 218,188" fill="url(#spXmasTreeMain)" opacity="0.90" />
+              <polygon points="180,98 150,158 210,158" fill="url(#spXmasTreeMain)" opacity="0.95" />
+              <polygon points="180,82 158,128 202,128" fill="url(#spXmasTreeMain)" />
 
-              <ellipse cx="100" cy="151" rx="64" ry="20" fill="url(#xmasSnow)" />
-              <ellipse cx="82" cy="144" rx="28" ry="8" fill="#faf8f2" opacity="0.75" />
-
-              <rect x="95" y="128" width="10" height="14" rx="1.5" fill="#5e3e22" />
-
-              <polygon points="100,82 66,130 134,130" fill="url(#xmasTreeGrad)" />
-              <polygon points="100,66 72,108 128,108" fill="url(#xmasTreeGrad)" />
-              <polygon points="100,52 79,86 121,86" fill="url(#xmasTreeGrad)" />
-
-              <path d="M84 78 Q100 84 116 78" fill="none" stroke="#e9cb6d" strokeWidth="1.2" opacity="0.75" />
-              <path d="M77 100 Q100 109 123 100" fill="none" stroke="#e9cb6d" strokeWidth="1.3" opacity="0.75" />
-              <path d="M72 121 Q100 131 128 121" fill="none" stroke="#e9cb6d" strokeWidth="1.3" opacity="0.7" />
-
-              {[
-                [93, 75], [108, 79], [86, 97], [101, 102], [115, 96],
-                [80, 118], [94, 123], [110, 121], [122, 116]
-              ].map(([lx, ly], i) => (
-                <circle
-                  key={i}
-                  cx={lx}
-                  cy={ly}
-                  r={i % 3 === 0 ? 2.2 : 1.7}
-                  fill={i % 2 === 0 ? '#fff2b5' : '#e8bd4c'}
-                  style={{
-                    transformOrigin: `${lx}px ${ly}px`,
-                    animation: `xmasTwinkle ${2.1 + (i % 3) * 0.5}s ease-in-out ${(i * 0.35).toFixed(2)}s infinite`
-                  }}
-                />
-              ))}
-
-              <polygon
-                points="100,38 102.9,44.4 109.9,45.2 104.7,49.9 106.1,56.8 100,53.3 93.9,56.8 95.3,49.9 90.1,45.2 97.1,44.4"
-                fill="url(#xmasStarGrad)"
-              />
-
-              {SNOWFLAKES.map((s, idx) => (
-                <circle
-                  key={idx}
-                  cx={s.cx}
-                  cy={32}
-                  r={s.r}
-                  fill="#faf7ee"
-                  opacity={s.op}
-                  style={{
-                    animation: `xmasSnowFall ${s.dur} linear ${s.delay} infinite`
-                  }}
-                />
-              ))}
+              <path d="M161 124 Q180 132 199 124" fill="none" stroke="rgba(241,245,249,0.55)" strokeWidth="1.1" strokeLinecap="round" />
+              <path d="M153 153 Q180 163 207 153" fill="none" stroke="rgba(241,245,249,0.48)" strokeWidth="1.1" strokeLinecap="round" />
+              <path d="M145 182 Q180 192 215 182" fill="none" stroke="rgba(241,245,249,0.38)" strokeWidth="1.1" strokeLinecap="round" />
             </g>
 
-            <circle cx="100" cy="92" r="68" fill="none" stroke="rgba(235,215,160,0.45)" strokeWidth="1.5" />
+            {TREE_GLINTS.map((g, i) => (
+              <circle
+                key={i}
+                cx={g.x}
+                cy={g.y}
+                r={g.r}
+                fill="#f0f7ff"
+                style={{
+                  transformOrigin: `${g.x}px ${g.y}px`,
+                  animation: `spXmasTwinkle ${2.3 + (i % 3) * 0.6}s ease-in-out ${g.delay} infinite`
+                }}
+              />
+            ))}
+
+            <g
+              style={{
+                transformOrigin: '180px 70px',
+                animation: 'spXmasStarPulse 3.2s ease-in-out infinite'
+              }}
+            >
+              <circle cx="180" cy="70" r="22" fill="url(#spXmasStarGlow)" />
+              <path
+                d="M180 56 L183.2 66.8 L194 70 L183.2 73.2 L180 84 L176.8 73.2 L166 70 L176.8 66.8 Z"
+                fill="#f8fbff"
+              />
+            </g>
+
             <path
-              d="M52 68 A56 56 0 0 1 88 34"
-              fill="none"
-              stroke="rgba(255,250,235,0.42)"
-              strokeWidth="4.2"
-              strokeLinecap="round"
+              d="M -10 202 Q 112 180 180 196 Q 262 212 370 192 L 370 226 L -10 226 Z"
+              fill="url(#spXmasHillFront)"
             />
             <path
-              d="M148 112 A56 56 0 0 1 130 134"
+              d="M -10 202 Q 112 180 180 196 Q 262 212 370 192"
               fill="none"
-              stroke="rgba(240,210,120,0.2)"
-              strokeWidth="2.4"
-              strokeLinecap="round"
+              stroke="rgba(186, 212, 240, 0.30)"
+              strokeWidth="1.2"
             />
 
-            <rect x="61" y="151" width="78" height="8" rx="4" fill="url(#xmasPedestal)" stroke="rgba(230,195,101,0.35)" strokeWidth="0.7" />
-            <path d="M56 172 L64 157 L136 157 L144 172 Q100 181 56 172 Z" fill="url(#xmasPedestal)" />
-            <rect x="52" y="170" width="96" height="8" rx="4" fill="url(#xmasPedestal)" stroke="rgba(230,195,101,0.3)" strokeWidth="0.7" />
-            <path d="M62 170 Q100 176 138 170" fill="none" stroke="rgba(255,235,175,0.28)" strokeWidth="0.9" />
+            {SNOW_PARTICLES.map((s, idx) => (
+              <circle
+                key={idx}
+                cx={s.x}
+                cy={0}
+                r={s.r}
+                fill="#eef5ff"
+                opacity={s.op}
+                style={{
+                  animation: `spXmasSnow ${s.dur} linear ${s.delay} infinite`
+                }}
+              />
+            ))}
           </svg>
         </div>
 
-        <h2
-          id="christmas-greeting-title"
-          className="text-[26px] leading-tight font-bold tracking-tight text-[#ebd17a]"
-          style={{ fontFamily: 'Georgia, "Times New Roman", serif' }}
-        >
-          Merry Christmas 2026!
-        </h2>
+        <div className="px-6 pt-5 pb-6">
+          <h2
+            id="christmas-greeting-title"
+            className="text-[26px] font-bold leading-[1.15] tracking-[-0.03em]"
+            style={{ color: '#f1f5f9' }}
+          >
+            Merry Christmas{' '}
+            <span style={{ color: '#8ab2e0' }}>2026!</span>
+          </h2>
 
-        <div className="flex items-center justify-center gap-2.5 my-3.5" aria-hidden="true">
-          <span className="h-[1px] w-14 bg-gradient-to-r from-transparent to-[#c9a23b]/70" />
-          <span className="w-1.5 h-1.5 rotate-45 bg-[#e6c365]" />
-          <span className="h-[1px] w-14 bg-gradient-to-l from-transparent to-[#c9a23b]/70" />
+          <div className="flex items-center justify-center gap-2.5 my-4" aria-hidden="true">
+            <span className="h-[1px] w-12" style={{ background: 'linear-gradient(90deg, transparent, rgba(127, 167, 214, 0.5))' }} />
+            <span className="w-1.5 h-1.5 rotate-45" style={{ background: '#7fa7d6' }} />
+            <span className="h-[1px] w-12" style={{ background: 'linear-gradient(270deg, transparent, rgba(127, 167, 214, 0.5))' }} />
+          </div>
+
+          <p className="text-[14.5px] leading-relaxed font-medium" style={{ color: '#cbd5e1' }}>
+            May this Christmas bring us joy!
+          </p>
+          <p className="text-[13.5px] font-semibold mt-1 mb-6" style={{ color: '#8ab2e0' }}>
+            Happy Working!
+          </p>
+
+          <button
+            type="button"
+            onClick={onClose}
+            className="w-full py-3.5 px-5 rounded-[16px] font-semibold text-[14px] text-white inline-flex items-center justify-center gap-2 cursor-pointer transition-all hover:brightness-110 active:scale-[0.98]"
+            style={{
+              background: 'linear-gradient(135deg, #4f739e 0%, #2c4a70 100%)',
+              border: '1px solid rgba(186, 212, 240, 0.24)',
+              boxShadow: '0 10px 26px rgba(20, 40, 72, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.16)'
+            }}
+          >
+            <span>Masuk ke Dashboard</span>
+            <ArrowRight className="w-4 h-4" />
+          </button>
         </div>
-
-        <p className="text-[14.5px] leading-relaxed font-medium text-[#f4f1ea]">
-          May this Christmas bring us joy!
-        </p>
-        <p className="text-[14px] font-semibold text-[#e6c365] mt-1 mb-6">
-          Happy Working!
-        </p>
-
-        <button
-          type="button"
-          onClick={onClose}
-          className="w-full py-3.5 rounded-full font-bold text-[14px] text-[#151512] tracking-wide cursor-pointer transition-transform active:scale-[0.98]"
-          style={{
-            background: 'linear-gradient(180deg, #ecd072 0%, #c89a2c 100%)',
-            boxShadow: '0 6px 20px rgba(212,175,55,0.25), inset 0 1px 0 rgba(255,255,255,0.35)'
-          }}
-        >
-          Masuk ke Dashboard
-        </button>
       </div>
     </div>
   );
