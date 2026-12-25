@@ -2066,115 +2066,204 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                   })
                   .filter(Boolean);
 
-                const renderInlineDivs = (realList, expList, accentCls) => {
+                const renderDivTiles = (realList, expList, compact = false) => {
                   const realMap = Object.fromEntries(countByDivision(realList));
                   const expMap = Object.fromEntries(countByDivision(expList || []));
                   const allDivs = Array.from(new Set([...Object.keys(realMap), ...Object.keys(expMap)]));
-                  if (allDivs.length === 0) return <span className="text-[#71716A]">-</span>;
-                  return allDivs.map((div, idx) => (
-                    <span key={div} className="text-xs text-[#18181B] font-medium">
-                      {idx > 0 && <span className="text-[#D4D1C7] mx-1.5">•</span>}
-                      {div}{' '}
-                      <strong className={`font-mono ${accentCls}`}>
-                        {realMap[div] || 0}/{expMap[div] || 0}
-                      </strong>
-                    </span>
-                  ));
+                  if (allDivs.length === 0) {
+                    return <span className="text-[11px]" style={{ color: 'var(--rz-ink-muted)' }}>Tidak ada jadwal aktif</span>;
+                  }
+                  if (compact) {
+                    return (
+                      <div className="flex flex-wrap gap-1.5">
+                        {allDivs.map((div) => {
+                          const real = realMap[div] || 0;
+                          const exp = expMap[div] || 0;
+                          const short = real < exp;
+                          return (
+                            <span
+                              key={div}
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-medium"
+                              style={{
+                                background: 'var(--rz-surface-muted)',
+                                border: short ? '1px solid rgba(235, 118, 99, 0.5)' : '1px solid var(--rz-border)',
+                                color: 'var(--rz-ink)'
+                              }}
+                            >
+                              <span style={{ color: 'var(--rz-ink-muted)' }}>{div}</span>
+                              <strong className="font-mono tabular-nums" style={{ color: short ? '#eb7663' : 'var(--rz-brand)' }}>
+                                {real}/{exp}
+                              </strong>
+                            </span>
+                          );
+                        })}
+                      </div>
+                    );
+                  }
+                  return (
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                      {allDivs.map((div) => {
+                        const real = realMap[div] || 0;
+                        const exp = expMap[div] || 0;
+                        const pct = exp > 0 ? Math.min(100, Math.round((real / exp) * 100)) : 100;
+                        const short = real < exp;
+                        return (
+                          <div
+                            key={div}
+                            className="p-3 rounded-[14px] flex flex-col gap-2"
+                            style={{
+                              background: 'var(--rz-surface-muted)',
+                              border: short ? '1px solid rgba(235, 118, 99, 0.45)' : '1px solid var(--rz-border)'
+                            }}
+                          >
+                            <div className="text-[11px] font-medium truncate" style={{ color: 'var(--rz-ink-muted)' }}>
+                              {div}
+                            </div>
+                            <div className="font-mono text-[16px] font-bold tabular-nums leading-none" style={{ color: short ? '#eb7663' : 'var(--rz-ink)' }}>
+                              {real}<span className="text-[12px] font-medium" style={{ color: 'var(--rz-ink-muted)' }}>/{exp}</span>
+                            </div>
+                            <div className="w-full h-1 rounded-full overflow-hidden" style={{ background: 'var(--rz-soft)' }}>
+                              <div
+                                className="h-full rounded-full"
+                                style={{ width: `${pct}%`, background: short ? '#eb7663' : 'var(--rz-brand)' }}
+                              />
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  );
                 };
 
+                const jpShort = jpOnDuty.length < jpExpected.length;
+                const lcShort = lcOnDuty.length < lcExpected.length;
+
                 return (
-                  <div className="pt-3 border-t border-[#EFECE4] space-y-2.5 animate-fade-in">
-                    {/* Compact 2-Column Outlet & Floor Table (Real On-Duty / Expected Roster) */}
-                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-                      {/* JP Executive Karaoke */}
-                      <div className="rounded-lg border border-[#E7E5DE] bg-[#FAF9F6] overflow-hidden">
-                        <div className="px-3 py-2 bg-white border-b border-[#E7E5DE] flex items-center justify-between">
-                          <span className="text-xs font-bold text-[#18181B]">JP Executive Karaoke (On Duty / Exp)</span>
-                          <span className="text-xs font-mono font-bold text-blue-700">{jpOnDuty.length}/{jpExpected.length} Orang</span>
+                  <div className="pt-3 space-y-3 animate-fade-in" style={{ borderTop: '1px solid var(--rz-border)' }}>
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5 items-stretch">
+                      <div
+                        className="rounded-[20px] p-4 flex flex-col gap-3"
+                        style={{ background: 'var(--rz-surface)', border: '1px solid var(--rz-border)' }}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <div className="text-[13.5px] font-bold" style={{ color: 'var(--rz-ink)' }}>JP Karaoke</div>
+                            <div className="text-[11px]" style={{ color: 'var(--rz-ink-muted)' }}>On Duty dibanding expected aktif</div>
+                          </div>
+                          <span
+                            className="font-mono text-[11px] font-bold px-2.5 py-1 rounded-full shrink-0 tabular-nums"
+                            style={jpShort
+                              ? { border: '1px solid rgba(235, 118, 99, 0.55)', color: '#eb7663' }
+                              : { background: 'var(--rz-soft)', color: 'var(--rz-brand)' }}
+                          >
+                            {jpOnDuty.length}/{jpExpected.length} Orang
+                          </span>
                         </div>
-                        <div className="px-3 py-2.5 flex flex-wrap items-center gap-y-1">
-                          {renderInlineDivs(jpOnDuty, jpExpected, 'text-blue-700')}
-                        </div>
+                        {renderDivTiles(jpOnDuty, jpExpected)}
                       </div>
 
-                      {/* LuckyCat Billiard: Lt. 1, Lt. 3, Umum */}
-                      <div className="rounded-lg border border-[#E7E5DE] bg-[#FAF9F6] overflow-hidden">
-                        <div className="px-3 py-2 bg-white border-b border-[#E7E5DE] flex items-center justify-between">
-                          <span className="text-xs font-bold text-[#18181B]">LuckyCat Billiard (On Duty / Exp)</span>
-                          <span className="text-xs font-mono font-bold text-emerald-700">{lcOnDuty.length}/{lcExpected.length} Orang</span>
+                      <div
+                        className="rounded-[20px] p-4 flex flex-col gap-3"
+                        style={{ background: 'var(--rz-surface)', border: '1px solid var(--rz-border)' }}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <div className="text-[13.5px] font-bold" style={{ color: 'var(--rz-ink)' }}>LuckyCat Billiard</div>
+                            <div className="text-[11px]" style={{ color: 'var(--rz-ink-muted)' }}>Sebaran lantai &amp; divisi aktif</div>
+                          </div>
+                          <span
+                            className="font-mono text-[11px] font-bold px-2.5 py-1 rounded-full shrink-0 tabular-nums"
+                            style={lcShort
+                              ? { border: '1px solid rgba(235, 118, 99, 0.55)', color: '#eb7663' }
+                              : { background: 'var(--rz-soft)', color: 'var(--rz-brand)' }}
+                          >
+                            {lcOnDuty.length}/{lcExpected.length} Orang
+                          </span>
                         </div>
-                        <div className="divide-y divide-[#EFECE4] text-xs">
-                          <div className="px-3 py-1.5 flex items-center justify-between gap-3">
-                            <span className="font-bold text-purple-800 shrink-0 w-28">
-                              Lt. 1 <span className="font-mono">({lcLt1.length}/{lcLt1Exp.length})</span>
-                            </span>
-                            <div className="flex flex-wrap justify-end">{renderInlineDivs(lcLt1, lcLt1Exp, 'text-purple-700')}</div>
-                          </div>
-                          <div className="px-3 py-1.5 flex items-center justify-between gap-3">
-                            <span className="font-bold text-sky-800 shrink-0 w-28">
-                              Lt. 3 <span className="font-mono">({lcLt3.length}/{lcLt3Exp.length})</span>
-                            </span>
-                            <div className="flex flex-wrap justify-end">{renderInlineDivs(lcLt3, lcLt3Exp, 'text-sky-700')}</div>
-                          </div>
-                          {(lcOther.length > 0 || lcOtherExp.length > 0) && (
-                            <div className="px-3 py-1.5 flex items-center justify-between gap-3">
-                              <span className="font-bold text-[#52524B] shrink-0 w-28">
-                                Bar/Kit/Umum <span className="font-mono">({lcOther.length}/{lcOtherExp.length})</span>
-                              </span>
-                              <div className="flex flex-wrap justify-end">{renderInlineDivs(lcOther, lcOtherExp, 'text-[#18181B]')}</div>
+                        <div className="space-y-2.5">
+                          {[
+                            { label: 'Lantai 1', real: lcLt1, exp: lcLt1Exp },
+                            { label: 'Lantai 3', real: lcLt3, exp: lcLt3Exp },
+                            ...((lcOther.length > 0 || lcOtherExp.length > 0)
+                              ? [{ label: 'Bar / Kit / Umum', real: lcOther, exp: lcOtherExp }]
+                              : [])
+                          ].map((fl) => (
+                            <div
+                              key={fl.label}
+                              className="p-2.5 rounded-[14px] flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                              style={{ background: 'var(--rz-surface-muted)', border: '1px solid var(--rz-border)' }}
+                            >
+                              <div className="flex items-center gap-2 shrink-0">
+                                <span className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.05em]" style={{ color: 'var(--rz-ink)' }}>
+                                  {fl.label}
+                                </span>
+                                <span
+                                  className="font-mono text-[10px] font-bold px-2 py-0.5 rounded-full tabular-nums"
+                                  style={{ background: 'var(--rz-soft)', color: 'var(--rz-brand)' }}
+                                >
+                                  {fl.real.length}/{fl.exp.length}
+                                </span>
+                              </div>
+                              {renderDivTiles(fl.real, fl.exp, true)}
                             </div>
-                          )}
+                          ))}
                         </div>
                       </div>
                     </div>
 
-                    {/* Separate Completed Shifts Today (Not mixed with On Duty) */}
-                    {completedTodayShifts.length > 0 && (
+                    {piketDutyList.length > 0 && (
                       <div
-                        style={{
-                          background: 'var(--rz-surface-muted)',
-                          border: '1px solid var(--rz-border-subtle)',
-                          color: 'var(--rz-ink)'
-                        }}
-                        className="px-3.5 py-2.5 rounded-xl flex flex-wrap items-center justify-between gap-2 text-xs"
+                        className="p-3.5 rounded-[18px] flex flex-col sm:flex-row sm:items-center gap-2.5"
+                        style={{ background: 'var(--rz-surface)', border: '1px solid var(--rz-border)' }}
                       >
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="font-mono text-[10.5px] font-semibold uppercase tracking-wider" style={{ color: 'var(--rz-ink-muted)' }}>
-                            Selesai Shift Hari Ini ({completedTodayShifts.length}):
-                          </span>
-                          <span>
-                            JP <strong className="font-mono">{jpDone.length}</strong>
-                            <span className="mx-1.5" style={{ color: 'var(--rz-border)' }}>•</span>
-                            LuckyCat <strong className="font-mono">{lcDone.length}</strong>
-                          </span>
-                        </div>
-                        <span className="text-[11px]" style={{ color: 'var(--rz-ink-muted)' }}>
-                          {completedTodayShifts.map((s) => s.staff_name).join(', ')}
+                        <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.06em] shrink-0" style={{ color: 'var(--rz-ink-muted)' }}>
+                          Piket Aktif ({piketDutyList.length})
                         </span>
+                        <div className="flex flex-wrap gap-2">
+                          {piketDutyList.map((pk) => (
+                            <div
+                              key={pk.id}
+                              className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl text-[11.5px]"
+                              style={{ background: 'var(--rz-soft)', border: '1px solid var(--rz-border)' }}
+                            >
+                              <strong style={{ color: 'var(--rz-ink)' }}>{pk.name}</strong>
+                              <span className="font-mono text-[10px]" style={{ color: 'var(--rz-ink-muted)' }}>{pk.venue}</span>
+                              <span className="font-semibold" style={{ color: 'var(--rz-brand)' }}>{pk.piketText}</span>
+                            </div>
+                          ))}
+                        </div>
                       </div>
                     )}
 
-                    {/* Compact Piket Strip */}
-                    {piketDutyList.length > 0 && (
+                    {completedTodayShifts.length > 0 && (
                       <div
-                        style={{
-                          background: 'var(--rz-soft)',
-                          border: '1px solid rgba(110,163,255,0.28)',
-                          color: 'var(--rz-soft-fg)'
-                        }}
-                        className="px-3.5 py-2.5 rounded-xl flex flex-wrap items-center gap-x-3 gap-y-1 text-xs"
+                        className="p-3.5 rounded-[18px] space-y-2.5"
+                        style={{ background: 'var(--rz-surface-muted)', border: '1px solid var(--rz-border)' }}
                       >
-                        <span className="font-mono text-[10.5px] font-semibold uppercase tracking-wider shrink-0" style={{ color: 'var(--rz-brand-light)' }}>
-                          Piket Aktif ({piketDutyList.length}):
-                        </span>
-                        {piketDutyList.map((pk, idx) => (
-                          <span key={pk.id}>
-                            {idx > 0 && <span className="opacity-40 mr-3">|</span>}
-                            <strong style={{ color: 'var(--rz-ink)' }}>{pk.name}</strong>{' '}
-                            <span style={{ color: 'var(--rz-ink-muted)' }}>({pk.venue})</span>{' '}
-                            <span className="font-semibold" style={{ color: 'var(--rz-brand)' }}>{pk.piketText}</span>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.06em]" style={{ color: 'var(--rz-ink-muted)' }}>
+                            Selesai Shift Hari Ini ({completedTodayShifts.length})
                           </span>
-                        ))}
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-mono text-[10px] font-semibold px-2 py-0.5 rounded-full" style={{ background: 'var(--rz-surface)', border: '1px solid var(--rz-border)', color: 'var(--rz-ink)' }}>
+                              JP {jpDone.length}
+                            </span>
+                            <span className="font-mono text-[10px] font-semibold px-2 py-0.5 rounded-full" style={{ background: 'var(--rz-surface)', border: '1px solid var(--rz-border)', color: 'var(--rz-ink)' }}>
+                              LuckyCat {lcDone.length}
+                            </span>
+                          </div>
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {completedTodayShifts.map((s, idx) => (
+                            <span
+                              key={s.id || s.staff_name || idx}
+                              className="px-2.5 py-1 rounded-lg text-[11px] font-medium"
+                              style={{ background: 'var(--rz-surface)', border: '1px solid var(--rz-border)', color: 'var(--rz-ink-muted)' }}
+                            >
+                              {s.staff_name}
+                            </span>
+                          ))}
+                        </div>
                       </div>
                     )}
                   </div>
