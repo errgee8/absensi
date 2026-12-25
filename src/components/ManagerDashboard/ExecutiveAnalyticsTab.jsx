@@ -217,17 +217,22 @@ export default function ExecutiveAnalyticsTab({ globalVenue = 'ALL' }) {
 
   return (
     <div className="space-y-4">
-      {/* Top Controls */}
-      <div className="bg-[#161b24] border border-slate-800 rounded-3xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      <div
+        className="rounded-3xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-3"
+        style={{ background: 'var(--rz-surface)', border: '1px solid var(--rz-border)' }}
+      >
         <div>
-          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-blue-500/20 text-blue-300 border border-blue-500/30">
-            🔒 KHUSUS OPERATIONAL MANAGER
+          <span
+            className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider"
+            style={{ background: 'var(--rz-soft)', color: 'var(--rz-soft-fg)' }}
+          >
+            Khusus Operational Manager
           </span>
-          <h2 className="text-base sm:text-lg font-black text-white mt-1">
-            Executive Analytics &amp; Laporan Bulanan Manajemen
+          <h2 className="text-base sm:text-lg font-bold mt-1.5" style={{ color: 'var(--rz-ink)' }}>
+            Executive Analytics &amp; Laporan Bulanan
           </h2>
-          <p className="text-xs text-slate-400">
-            Data real-time untuk evaluasi tim, pola izin, dan bukti peningkatan kinerja ke Owner.
+          <p className="text-xs" style={{ color: 'var(--rz-ink-muted)' }}>
+            Data real-time untuk evaluasi tim, pola izin, dan ringkasan kinerja ke Owner.
           </p>
         </div>
 
@@ -236,20 +241,22 @@ export default function ExecutiveAnalyticsTab({ globalVenue = 'ALL' }) {
             type="month"
             value={month}
             onChange={(e) => setMonth(e.target.value)}
-            className="bg-[#11151d] border border-slate-700 rounded-xl px-3 py-2 text-xs font-bold text-white"
+            className="rounded-full px-3.5 py-2 text-xs font-semibold"
+            style={{ background: 'var(--rz-surface-muted)', border: '1px solid var(--rz-border)', color: 'var(--rz-ink)' }}
           />
           <button
             onClick={handleCopyWhatsApp}
             disabled={!data}
-            className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-black flex items-center gap-1.5 cursor-pointer"
+            className="px-3.5 py-2 rounded-full text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition hover:opacity-90 disabled:opacity-50"
+            style={{ background: 'var(--rz-surface-muted)', border: '1px solid var(--rz-border)', color: 'var(--rz-ink)' }}
           >
-            <Copy className="w-3.5 h-3.5" />
+            <Copy className="w-3.5 h-3.5" style={{ color: 'var(--rz-brand)' }} />
             <span>Copy WA Owner</span>
           </button>
           <button
             onClick={handleDownloadPng}
             disabled={!data}
-            className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black flex items-center gap-1.5 cursor-pointer"
+            className="rz-btn-primary px-4 py-2 rounded-full text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
           >
             <Download className="w-3.5 h-3.5" />
             <span>Export PNG</span>
@@ -258,78 +265,112 @@ export default function ExecutiveAnalyticsTab({ globalVenue = 'ALL' }) {
       </div>
 
       {loading && !data ? (
-        <div className="bg-[#161b24] border border-slate-800 rounded-3xl p-10 text-center text-xs text-slate-400">
-          Menghitung analitik bulanan dari data live...
+        <div
+          className="rounded-3xl p-10 text-center text-xs"
+          style={{ background: 'var(--rz-surface)', border: '1px solid var(--rz-border)', color: 'var(--rz-ink-muted)' }}
+        >
+          Menghitung analitik bulanan dari data live…
         </div>
       ) : data && (
         <>
-          {/* Executive Summary Banner */}
-          <div className="bg-gradient-to-r from-blue-950/70 via-[#161b24] to-emerald-950/50 border border-blue-500/30 rounded-3xl p-4 space-y-2">
-            <div className="text-[11px] font-black uppercase tracking-wider text-blue-300">✨ Kesimpulan Otomatis Sistem</div>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-2 text-xs font-bold text-slate-200">
+          <div
+            className="rounded-3xl p-4 space-y-2.5"
+            style={{ background: 'var(--rz-surface)', border: '1px solid var(--rz-border)' }}
+          >
+            <div className="text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--rz-brand)' }}>
+              Ringkasan Otomatis
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-xs font-medium" style={{ color: 'var(--rz-ink)' }}>
               {(data.executiveSummary || []).map((s, idx) => (
-                <div key={idx} className="bg-[#11151d]/80 border border-slate-800 rounded-2xl px-3 py-2">{s}</div>
+                <div
+                  key={idx}
+                  className="rounded-2xl px-3.5 py-2.5 leading-relaxed"
+                  style={{ background: 'var(--rz-surface-muted)', border: '1px solid var(--rz-border)' }}
+                >
+                  {s}
+                </div>
               ))}
             </div>
           </div>
 
-          {/* 4 KPI Cards */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-            <div className="bg-[#161b24] border border-emerald-500/30 rounded-2xl p-4">
-              <div className="text-[10px] font-black text-slate-400 uppercase">Kehadiran (vs Roster)</div>
-              <div className="text-2xl font-black text-emerald-400 mt-1">{data.kpis.attendancePct}%</div>
+            <div className="rounded-2xl p-4" style={{ background: 'var(--rz-surface)', border: '1px solid var(--rz-border)' }}>
+              <div className="text-[11px] font-semibold" style={{ color: 'var(--rz-ink-muted)' }}>Kehadiran (vs Roster)</div>
+              <div className="text-2xl font-bold tabular-nums mt-1" style={{ color: 'var(--rz-ok-fg)' }}>{data.kpis.attendancePct}%</div>
             </div>
-            <div className="bg-[#161b24] border border-blue-500/30 rounded-2xl p-4">
-              <div className="text-[10px] font-black text-slate-400 uppercase">Ketepatan Waktu</div>
-              <div className="text-2xl font-black text-blue-400 mt-1">{data.kpis.onTimePct}%</div>
-              <div className="text-[11px] text-slate-400 font-bold">{data.kpis.onTimeDiff >= 0 ? `+${data.kpis.onTimeDiff}%` : `${data.kpis.onTimeDiff}%`} vs {data.prevKey}</div>
+            <div className="rounded-2xl p-4" style={{ background: 'var(--rz-surface)', border: '1px solid var(--rz-border)' }}>
+              <div className="text-[11px] font-semibold" style={{ color: 'var(--rz-ink-muted)' }}>Ketepatan Waktu</div>
+              <div className="text-2xl font-bold tabular-nums mt-1" style={{ color: 'var(--rz-brand)' }}>{data.kpis.onTimePct}%</div>
+              <div className="text-[11px] tabular-nums mt-0.5" style={{ color: 'var(--rz-ink-muted)' }}>
+                {data.kpis.onTimeDiff >= 0 ? `+${data.kpis.onTimeDiff}%` : `${data.kpis.onTimeDiff}%`} vs {data.prevKey}
+              </div>
             </div>
-            <div className="bg-[#161b24] border border-amber-500/30 rounded-2xl p-4">
-              <div className="text-[10px] font-black text-slate-400 uppercase">Total Izin &amp; Alpa</div>
-              <div className="text-2xl font-black text-amber-400 mt-1">{data.kpis.totalLeaveDays} Hr</div>
-              <div className="text-[11px] text-rose-300 font-bold">{data.kpis.totalAlpa} Alpa (Roster)</div>
+            <div className="rounded-2xl p-4" style={{ background: 'var(--rz-surface)', border: '1px solid var(--rz-border)' }}>
+              <div className="text-[11px] font-semibold" style={{ color: 'var(--rz-ink-muted)' }}>Total Izin &amp; Alpa</div>
+              <div className="text-2xl font-bold tabular-nums mt-1" style={{ color: 'var(--rz-ink)' }}>{data.kpis.totalLeaveDays} Hr</div>
+              <div className="text-[11px] tabular-nums mt-0.5" style={{ color: 'var(--rz-coral-fg)' }}>{data.kpis.totalAlpa} Alpa (Roster)</div>
             </div>
-            <div className="bg-[#161b24] border border-teal-500/30 rounded-2xl p-4">
-              <div className="text-[10px] font-black text-slate-400 uppercase">Inspeksi QR Toilet</div>
-              <div className="text-2xl font-black text-teal-400 mt-1">{data.kpis.toiletCount}x</div>
+            <div className="rounded-2xl p-4" style={{ background: 'var(--rz-surface)', border: '1px solid var(--rz-border)' }}>
+              <div className="text-[11px] font-semibold" style={{ color: 'var(--rz-ink-muted)' }}>Inspeksi QR Toilet</div>
+              <div className="text-2xl font-bold tabular-nums mt-1" style={{ color: 'var(--rz-brand)' }}>{data.kpis.toiletCount}x</div>
             </div>
           </div>
 
-          {/* Owner Proof Section: Week-over-Week & Month-over-Month */}
-          <div className="bg-[#161b24] border border-emerald-500/30 rounded-3xl p-4 sm:p-5 space-y-4">
+          <div
+            className="rounded-3xl p-4 sm:p-5 space-y-4"
+            style={{ background: 'var(--rz-surface)', border: '1px solid var(--rz-border)' }}
+          >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-                  📈 BUKTI PERBAIKAN UNTUK OWNER (IMPROVEMENT BY DATA)
-                </span>
-                <h3 className="text-sm sm:text-base font-black text-white mt-1">
-                  Tren Keterlambatan Mingguan &amp; Perbandingan Bulan Lalu vs Bulan Ini
+                <div className="text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--rz-brand)' }}>
+                  Perbandingan Mingguan &amp; Bulanan
+                </div>
+                <h3 className="text-sm sm:text-base font-bold mt-0.5" style={{ color: 'var(--rz-ink)' }}>
+                  Tren Keterlambatan 4 Minggu &amp; Bulan Lalu vs Bulan Ini
                 </h3>
               </div>
-              <span className="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-black">{data.wowBadge}</span>
+              <span
+                className="px-3 py-1 rounded-full text-xs font-semibold"
+                style={{ background: 'var(--rz-ok-bg)', color: 'var(--rz-ok-fg)' }}
+              >
+                {data.wowBadge}
+              </span>
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              <div className="bg-[#11151d] border border-slate-800 rounded-2xl p-4 space-y-2">
+              <div
+                className="rounded-2xl p-4 space-y-2"
+                style={{ background: 'var(--rz-surface-muted)', border: '1px solid var(--rz-border)' }}
+              >
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-black text-white">⏱️ Tren Keterlambatan 4 Minggu Terakhir</span>
-                  <span className="text-[10px] text-emerald-300 font-bold">Makin Rendah = Makin Baik</span>
+                  <span className="text-xs font-bold flex items-center gap-1.5" style={{ color: 'var(--rz-ink)' }}>
+                    <Clock className="w-3.5 h-3.5" style={{ color: 'var(--rz-brand)' }} />
+                    Tren Keterlambatan 4 Minggu
+                  </span>
+                  <span className="text-[10.5px]" style={{ color: 'var(--rz-ink-muted)' }}>Makin rendah makin baik</span>
                 </div>
                 <div className="h-44 flex items-end justify-between gap-3 pt-4 px-2">
                   {(data.weeklyLate || []).map((w, idx) => {
                     const h = Math.max(8, Math.round((w.cnt / maxLate) * 105));
                     return (
                       <div key={idx} className="flex-1 flex flex-col items-center justify-end gap-1">
-                        <span className={`text-[11px] font-black ${w.best ? 'text-emerald-400' : 'text-slate-300'}`}>
+                        <span
+                          className="text-[11px] font-semibold tabular-nums"
+                          style={{ color: w.best ? 'var(--rz-ok-fg)' : 'var(--rz-ink-muted)' }}
+                        >
                           {w.cnt}x ({w.mins}m)
                         </span>
                         <div
-                          className={`w-full max-w-[46px] rounded-t-xl ${
-                            w.best ? 'bg-gradient-to-t from-emerald-600 to-teal-400' : 'bg-rose-500/65'
-                          }`}
-                          style={{ height: `${h}px` }}
+                          className="w-full max-w-[44px] rounded-t-lg transition-all"
+                          style={{
+                            height: `${h}px`,
+                            background: w.best ? 'var(--rz-ok-fg)' : 'var(--rz-brand)',
+                            opacity: w.best ? 0.9 : 0.72
+                          }}
                         />
-                        <span className={`text-[10px] font-black ${w.best ? 'text-emerald-300' : 'text-slate-400'}`}>{w.label}</span>
+                        <span className="text-[10.5px] font-medium" style={{ color: w.best ? 'var(--rz-ok-fg)' : 'var(--rz-ink-muted)' }}>
+                          {w.label}
+                        </span>
                       </div>
                     );
                   })}
@@ -338,17 +379,24 @@ export default function ExecutiveAnalyticsTab({ globalVenue = 'ALL' }) {
 
               <div className="space-y-2.5">
                 {(data.momComparison || []).map((m, i) => (
-                  <div key={i} className="bg-[#11151d] border border-slate-800 rounded-2xl p-3 flex items-center justify-between gap-2">
+                  <div
+                    key={i}
+                    className="rounded-2xl p-3 flex items-center justify-between gap-2"
+                    style={{ background: 'var(--rz-surface-muted)', border: '1px solid var(--rz-border)' }}
+                  >
                     <div>
-                      <div className="text-xs font-black text-white">{m.title}</div>
-                      <div className="text-[11px] text-slate-400 font-bold mt-0.5">
-                        Bulan Lalu ({data.prevKey}): <span className="text-slate-300">{m.prev}</span> ➔ Bulan Ini: <span className="text-emerald-300 font-black">{m.cur}</span>
+                      <div className="text-xs font-semibold" style={{ color: 'var(--rz-ink)' }}>{m.title}</div>
+                      <div className="text-[11px] mt-0.5 tabular-nums" style={{ color: 'var(--rz-ink-muted)' }}>
+                        {data.prevKey}: {m.prev} → <strong style={{ color: 'var(--rz-ink)' }}>{m.cur}</strong>
                       </div>
                     </div>
-                    <span className={`px-2.5 py-1 rounded-xl text-[10px] font-black shrink-0 ${
-                      m.improved ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30' : 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
-                    }`}>
-                      {m.improved ? 'Membaik' : 'Perlu Perhatian'}
+                    <span
+                      className="px-2.5 py-1 rounded-full text-[10.5px] font-semibold shrink-0"
+                      style={m.improved
+                        ? { background: 'var(--rz-ok-bg)', color: 'var(--rz-ok-fg)' }
+                        : { background: 'var(--rz-soft)', color: 'var(--rz-soft-fg)' }}
+                    >
+                      {m.improved ? 'Membaik' : 'Perlu Cek'}
                     </span>
                   </div>
                 ))}
@@ -356,26 +404,41 @@ export default function ExecutiveAnalyticsTab({ globalVenue = 'ALL' }) {
             </div>
           </div>
 
-          {/* 2x2 Charts */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            {/* Risk Staff */}
-            <div className="bg-[#161b24] border border-slate-800 rounded-3xl p-4 sm:p-5 space-y-3">
-              <h3 className="text-sm font-black text-white">🚨 Staff Paling Kurang Mengikuti Peraturan</h3>
+            <div
+              className="rounded-3xl p-4 sm:p-5 space-y-3"
+              style={{ background: 'var(--rz-surface)', border: '1px solid var(--rz-border)' }}
+            >
+              <h3 className="text-sm font-bold flex items-center gap-2" style={{ color: 'var(--rz-ink)' }}>
+                <ShieldAlert className="w-4 h-4" style={{ color: 'var(--rz-coral-fg)' }} />
+                Staff Perlu Perhatian Disiplin
+              </h3>
               {data.topRisks.length === 0 ? (
-                <div className="text-xs text-emerald-300 py-4">🎉 Tidak ada pelanggaran/keterlambatan signifikan bulan ini!</div>
+                <div className="text-xs py-4" style={{ color: 'var(--rz-ok-fg)' }}>
+                  Tidak ada pelanggaran atau keterlambatan signifikan bulan ini.
+                </div>
               ) : (
                 <div className="space-y-2.5">
                   {data.topRisks.map((r, i) => (
-                    <div key={r.staffId} className="bg-[#11151d] border border-slate-800 rounded-2xl p-2.5 space-y-1.5">
+                    <div
+                      key={r.staffId}
+                      className="rounded-2xl p-3 space-y-1.5"
+                      style={{ background: 'var(--rz-surface-muted)', border: '1px solid var(--rz-border)' }}
+                    >
                       <div className="flex items-center justify-between text-xs">
-                        <span className="font-black text-white">#{i + 1} {r.name} ({r.division})</span>
-                        <span className="font-mono font-black text-rose-400">Skor {r.riskScore}</span>
+                        <span className="font-semibold" style={{ color: 'var(--rz-ink)' }}>#{i + 1} {r.name} ({r.division})</span>
+                        <span className="font-mono font-semibold tabular-nums" style={{ color: 'var(--rz-coral-fg)' }}>
+                          Skor {r.riskScore}
+                        </span>
                       </div>
-                      <div className="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
-                        <div className="h-full bg-gradient-to-r from-amber-500 to-rose-500 rounded-full" style={{ width: `${Math.round((r.riskScore / maxRisk) * 100)}%` }} />
+                      <div className="w-full h-1.5 rounded-full overflow-hidden" style={{ background: 'var(--rz-surface)' }}>
+                        <div
+                          className="h-full rounded-full"
+                          style={{ width: `${Math.round((r.riskScore / maxRisk) * 100)}%`, background: 'var(--rz-coral-fg)' }}
+                        />
                       </div>
-                      <div className="text-[10px] text-slate-400 font-bold">
-                        {r.lateCount}x Telat ({r.lateMins} mnt) • {r.alpa}x Alpa • Poin Negatif: {r.negPts}
+                      <div className="text-[11px] tabular-nums" style={{ color: 'var(--rz-ink-muted)' }}>
+                        {r.lateCount}x Telat ({r.lateMins} mnt) · {r.alpa}x Alpa · Poin Negatif: {r.negPts}
                       </div>
                     </div>
                   ))}
@@ -383,41 +446,68 @@ export default function ExecutiveAnalyticsTab({ globalVenue = 'ALL' }) {
               )}
             </div>
 
-            {/* Day of Week */}
-            <div className="bg-[#161b24] border border-slate-800 rounded-3xl p-4 sm:p-5 space-y-3">
-              <h3 className="text-sm font-black text-white">📅 Hari Paling Sering Izin &amp; Alpa</h3>
+            <div
+              className="rounded-3xl p-4 sm:p-5 space-y-3"
+              style={{ background: 'var(--rz-surface)', border: '1px solid var(--rz-border)' }}
+            >
+              <h3 className="text-sm font-bold flex items-center gap-2" style={{ color: 'var(--rz-ink)' }}>
+                <TrendingUp className="w-4 h-4" style={{ color: 'var(--rz-brand)' }} />
+                Hari Paling Sering Izin &amp; Alpa
+              </h3>
               <div className="h-48 flex items-end justify-between gap-2 pt-4 px-2">
                 {(data.daysDistribution || []).map((x) => {
-                  const h = Math.max(6, Math.round((x.n / maxDay) * 120));
+                  const h = Math.max(6, Math.round((x.n / maxDay) * 124));
                   return (
                     <div key={x.d} className="flex-1 flex flex-col items-center justify-end gap-1.5">
-                      <span className={`text-xs font-black ${x.peak ? 'text-rose-400' : 'text-slate-300'}`}>{x.n}x</span>
+                      <span
+                        className="text-xs font-semibold tabular-nums"
+                        style={{ color: x.peak ? 'var(--rz-coral-fg)' : 'var(--rz-ink-muted)' }}
+                      >
+                        {x.n}x
+                      </span>
                       <div
-                        className={`w-full max-w-[38px] rounded-t-xl ${x.peak ? 'bg-gradient-to-t from-rose-600 to-amber-400' : 'bg-blue-600/70'}`}
-                        style={{ height: `${h}px` }}
+                        className="w-full max-w-[36px] rounded-t-lg transition-all"
+                        style={{
+                          height: `${h}px`,
+                          background: x.peak ? 'var(--rz-coral-fg)' : 'var(--rz-brand)',
+                          opacity: x.peak ? 0.92 : 0.65
+                        }}
                       />
-                      <span className={`text-[11px] font-black ${x.peak ? 'text-rose-300' : 'text-slate-400'}`}>{x.d}</span>
+                      <span
+                        className="text-[11px] font-medium"
+                        style={{ color: x.peak ? 'var(--rz-coral-fg)' : 'var(--rz-ink-muted)' }}
+                      >
+                        {x.d}
+                      </span>
                     </div>
                   );
                 })}
               </div>
             </div>
 
-            {/* Top Reasons */}
-            <div className="bg-[#161b24] border border-slate-800 rounded-3xl p-4 sm:p-5 space-y-3">
-              <h3 className="text-sm font-black text-white">💬 Alasan Izin &amp; Telat Paling Sering</h3>
+            <div
+              className="rounded-3xl p-4 sm:p-5 space-y-3"
+              style={{ background: 'var(--rz-surface)', border: '1px solid var(--rz-border)' }}
+            >
+              <h3 className="text-sm font-bold" style={{ color: 'var(--rz-ink)' }}>
+                Alasan Izin &amp; Telat Paling Sering
+              </h3>
               {data.topReasons.length === 0 ? (
-                <div className="text-xs text-slate-400 py-4">Belum ada catatan alasan izin/telat pada bulan ini.</div>
+                <div className="text-xs py-4" style={{ color: 'var(--rz-ink-muted)' }}>
+                  Belum ada catatan alasan izin/telat pada bulan ini.
+                </div>
               ) : (
-                <div className="space-y-2.5">
+                <div className="space-y-3">
                   {data.topReasons.map((r) => (
-                    <div key={r.label} className="space-y-1">
+                    <div key={r.label} className="space-y-1.5">
                       <div className="flex items-center justify-between text-xs">
-                        <span className="font-bold text-slate-200">{r.label}</span>
-                        <span className="font-mono font-black text-white">{r.pct}% ({r.cnt}x)</span>
+                        <span className="font-medium" style={{ color: 'var(--rz-ink)' }}>{r.label}</span>
+                        <span className="font-mono font-semibold tabular-nums" style={{ color: 'var(--rz-ink-muted)' }}>
+                          {r.pct}% ({r.cnt}x)
+                        </span>
                       </div>
-                      <div className="w-full h-2.5 bg-[#11151d] border border-slate-800 rounded-full overflow-hidden">
-                        <div className="h-full bg-sky-400 rounded-full" style={{ width: `${r.pct}%` }} />
+                      <div className="w-full h-1.5 rounded-full overflow-hidden" style={{ background: 'var(--rz-surface-muted)' }}>
+                        <div className="h-full rounded-full" style={{ width: `${r.pct}%`, background: 'var(--rz-brand)' }} />
                       </div>
                     </div>
                   ))}
@@ -425,92 +515,147 @@ export default function ExecutiveAnalyticsTab({ globalVenue = 'ALL' }) {
               )}
             </div>
 
-            {/* Division Compliance */}
-            <div className="bg-[#161b24] border border-slate-800 rounded-3xl p-4 sm:p-5 space-y-3">
-              <h3 className="text-sm font-black text-white">🏆 Kepatuhan per Divisi &amp; Staff Teladan</h3>
+            <div
+              className="rounded-3xl p-4 sm:p-5 space-y-3"
+              style={{ background: 'var(--rz-surface)', border: '1px solid var(--rz-border)' }}
+            >
+              <h3 className="text-sm font-bold flex items-center gap-2" style={{ color: 'var(--rz-ink)' }}>
+                <Award className="w-4 h-4" style={{ color: 'var(--rz-brand)' }} />
+                Kepatuhan per Divisi &amp; Staff Teladan
+              </h3>
               <div className="space-y-2.5">
                 {(data.divisions || []).map((dv) => (
-                  <div key={dv.div} className="bg-[#11151d] border border-slate-800 rounded-2xl p-2.5 space-y-1">
+                  <div
+                    key={dv.div}
+                    className="rounded-2xl p-3 space-y-1.5"
+                    style={{ background: 'var(--rz-surface-muted)', border: '1px solid var(--rz-border)' }}
+                  >
                     <div className="flex items-center justify-between text-xs">
-                      <span className="font-black text-white">{dv.div}</span>
-                      <span className="font-mono font-black text-emerald-400">{dv.pct}% On-Time</span>
+                      <span className="font-semibold" style={{ color: 'var(--rz-ink)' }}>{dv.div}</span>
+                      <span className="font-mono font-semibold tabular-nums" style={{ color: 'var(--rz-ok-fg)' }}>
+                        {dv.pct}% On-Time
+                      </span>
                     </div>
-                    <div className="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
-                      <div className="h-full bg-emerald-500 rounded-full" style={{ width: `${dv.pct}%` }} />
+                    <div className="w-full h-1.5 rounded-full overflow-hidden" style={{ background: 'var(--rz-surface)' }}>
+                      <div className="h-full rounded-full" style={{ width: `${dv.pct}%`, background: 'var(--rz-ok-fg)' }} />
                     </div>
-                    <div className="text-[10px] text-emerald-300/90 font-bold">⭐ {dv.hero}</div>
+                    <div className="text-[11px]" style={{ color: 'var(--rz-ink-muted)' }}>
+                      Teladan: {dv.hero}
+                    </div>
                   </div>
                 ))}
               </div>
             </div>
           </div>
 
-          {/* 3-Column Extra Insights: Bonus vs Evaluasi, Red Flags, Floor & Overtime */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-            {/* Top 3 Bonus vs Eval */}
-            <div className="bg-[#161b24] border border-slate-800 rounded-3xl p-4 space-y-3">
-              <h3 className="text-xs font-black uppercase text-emerald-300">🏆 Top 3 Kandidat Bonus</h3>
+            <div
+              className="rounded-3xl p-4 space-y-3"
+              style={{ background: 'var(--rz-surface)', border: '1px solid var(--rz-border)' }}
+            >
+              <h3 className="text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--rz-ok-fg)' }}>
+                Top 3 Kandidat Bonus
+              </h3>
               <div className="space-y-1.5 text-xs">
                 {(data.topBonusCandidates || []).map((b, i) => (
-                  <div key={b.staffId} className="bg-[#11151d] border border-slate-800 rounded-xl p-2 flex justify-between">
-                    <span className="font-black text-white">#{i + 1} {b.name}</span>
-                    <span className="text-emerald-300 font-bold">{b.onTime}x On-Time • {b.backup}x Backup</span>
+                  <div
+                    key={b.staffId}
+                    className="rounded-xl px-3 py-2 flex justify-between gap-2"
+                    style={{ background: 'var(--rz-surface-muted)', border: '1px solid var(--rz-border)' }}
+                  >
+                    <span className="font-semibold truncate" style={{ color: 'var(--rz-ink)' }}>#{i + 1} {b.name}</span>
+                    <span className="tabular-nums shrink-0" style={{ color: 'var(--rz-ok-fg)' }}>
+                      {b.onTime}x On-Time · {b.backup}x Backup
+                    </span>
                   </div>
                 ))}
               </div>
-              <h3 className="text-xs font-black uppercase text-rose-300 pt-2">⚠️ Top 3 Kandidat Evaluasi</h3>
+
+              <h3 className="text-[11px] font-bold uppercase tracking-wider pt-2" style={{ color: 'var(--rz-coral-fg)' }}>
+                Top 3 Kandidat Evaluasi
+              </h3>
               <div className="space-y-1.5 text-xs">
                 {(data.topEvalCandidates || []).length === 0 ? (
-                  <div className="text-slate-400">Tidak ada kandidat evaluasi.</div>
+                  <div style={{ color: 'var(--rz-ink-muted)' }}>Tidak ada kandidat evaluasi.</div>
                 ) : data.topEvalCandidates.map((e, i) => (
-                  <div key={e.staffId} className="bg-[#11151d] border border-slate-800 rounded-xl p-2 flex justify-between">
-                    <span className="font-black text-white">#{i + 1} {e.name}</span>
-                    <span className="text-rose-300 font-bold">{e.lateCount}x Telat • {e.alpa} Alpa</span>
+                  <div
+                    key={e.staffId}
+                    className="rounded-xl px-3 py-2 flex justify-between gap-2"
+                    style={{ background: 'var(--rz-surface-muted)', border: '1px solid var(--rz-border)' }}
+                  >
+                    <span className="font-semibold truncate" style={{ color: 'var(--rz-ink)' }}>#{i + 1} {e.name}</span>
+                    <span className="tabular-nums shrink-0" style={{ color: 'var(--rz-coral-fg)' }}>
+                      {e.lateCount}x Telat · {e.alpa} Alpa
+                    </span>
                   </div>
                 ))}
               </div>
             </div>
 
-            {/* Smart Red Flags */}
-            <div className="bg-[#161b24] border border-slate-800 rounded-3xl p-4 space-y-2.5">
-              <h3 className="text-xs font-black uppercase text-amber-300">🔍 Smart Red-Flag Detector</h3>
+            <div
+              className="rounded-3xl p-4 space-y-2.5"
+              style={{ background: 'var(--rz-surface)', border: '1px solid var(--rz-border)' }}
+            >
+              <h3 className="text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5" style={{ color: 'var(--rz-brand)' }}>
+                <AlertTriangle className="w-3.5 h-3.5" />
+                Smart Red-Flag Detector
+              </h3>
               {(data.redFlags || []).length === 0 ? (
-                <div className="text-xs text-slate-400">Tidak ada pola mencurigakan berulang bulan ini.</div>
+                <div className="text-xs" style={{ color: 'var(--rz-ink-muted)' }}>
+                  Tidak ada pola berulang yang perlu ditinjau bulan ini.
+                </div>
               ) : (
                 <div className="space-y-2">
                   {data.redFlags.map((rf, idx) => (
-                    <div key={idx} className="bg-amber-950/25 border border-amber-500/30 rounded-xl p-2.5 text-xs text-amber-200 font-bold">
-                      ⚠️ {rf.title}
+                    <div
+                      key={idx}
+                      className="rounded-xl px-3 py-2.5 text-xs font-medium flex items-start gap-2.5"
+                      style={{ background: 'var(--rz-surface-muted)', border: '1px solid var(--rz-border)', color: 'var(--rz-ink)' }}
+                    >
+                      <span className="w-1.5 h-1.5 rounded-full mt-1.5 shrink-0" style={{ background: 'var(--rz-coral-fg)' }} />
+                      <span>{rf.title}</span>
                     </div>
                   ))}
                 </div>
               )}
             </div>
 
-            {/* Floor Stability & Overtime by Division */}
-            <div className="bg-[#161b24] border border-slate-800 rounded-3xl p-4 space-y-3">
-              <h3 className="text-xs font-black uppercase text-blue-300">🏢 Kestabilan Lantai (Lt 1 vs Lt 3)</h3>
-              <div className="grid grid-cols-2 gap-2 text-xs">
-                <div className="bg-[#11151d] border border-slate-800 rounded-xl p-2.5">
-                  <div className="text-slate-400 font-bold">Lantai 1</div>
-                  <div className="text-white font-black mt-0.5">{data.floorStats?.lt1Sched ?? 0} Shift</div>
-                  <div className="text-[10px] text-amber-300">{data.floorStats?.lt1Swap ?? 0}x Tukar Shift</div>
+            <div
+              className="rounded-3xl p-4 space-y-3"
+              style={{ background: 'var(--rz-surface)', border: '1px solid var(--rz-border)' }}
+            >
+              <h3 className="text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5" style={{ color: 'var(--rz-brand)' }}>
+                <Building2 className="w-3.5 h-3.5" />
+                Kestabilan Lantai (Lt 1 vs Lt 3)
+              </h3>
+              <div className="grid grid-cols-2 gap-2.5 text-xs">
+                <div className="rounded-xl p-3" style={{ background: 'var(--rz-surface-muted)', border: '1px solid var(--rz-border)' }}>
+                  <div className="font-medium" style={{ color: 'var(--rz-ink-muted)' }}>Lantai 1</div>
+                  <div className="font-bold text-sm tabular-nums mt-0.5" style={{ color: 'var(--rz-ink)' }}>{data.floorStats?.lt1Sched ?? 0} Shift</div>
+                  <div className="text-[11px] tabular-nums" style={{ color: 'var(--rz-brand)' }}>{data.floorStats?.lt1Swap ?? 0}x Tukar Shift</div>
                 </div>
-                <div className="bg-[#11151d] border border-slate-800 rounded-xl p-2.5">
-                  <div className="text-slate-400 font-bold">Lantai 3</div>
-                  <div className="text-white font-black mt-0.5">{data.floorStats?.lt3Sched ?? 0} Shift</div>
-                  <div className="text-[10px] text-amber-300">{data.floorStats?.lt3Swap ?? 0}x Tukar Shift</div>
+                <div className="rounded-xl p-3" style={{ background: 'var(--rz-surface-muted)', border: '1px solid var(--rz-border)' }}>
+                  <div className="font-medium" style={{ color: 'var(--rz-ink-muted)' }}>Lantai 3</div>
+                  <div className="font-bold text-sm tabular-nums mt-0.5" style={{ color: 'var(--rz-ink)' }}>{data.floorStats?.lt3Sched ?? 0} Shift</div>
+                  <div className="text-[11px] tabular-nums" style={{ color: 'var(--rz-brand)' }}>{data.floorStats?.lt3Swap ?? 0}x Tukar Shift</div>
                 </div>
               </div>
-              <h3 className="text-xs font-black uppercase text-violet-300 pt-1">⏱️ Jam Lembur per Divisi</h3>
+
+              <h3 className="text-[11px] font-bold uppercase tracking-wider pt-1" style={{ color: 'var(--rz-ink-muted)' }}>
+                Jam Lembur per Divisi
+              </h3>
               {(data.overtimeByDivision || []).length === 0 ? (
-                <div className="text-xs text-slate-400">Belum ada lembur tercatat bulan ini.</div>
+                <div className="text-xs" style={{ color: 'var(--rz-ink-muted)' }}>Belum ada lembur tercatat bulan ini.</div>
               ) : (
-                <div className="space-y-1 text-xs">
+                <div className="space-y-1.5 text-xs">
                   {data.overtimeByDivision.map((ot) => (
-                    <div key={ot.div} className="flex justify-between bg-[#11151d] px-3 py-1.5 rounded-xl border border-slate-800">
-                      <span className="font-bold text-slate-200">{ot.div}</span>
-                      <span className="font-mono font-black text-violet-300">{ot.hours} Jam</span>
+                    <div
+                      key={ot.div}
+                      className="flex justify-between px-3 py-2 rounded-xl"
+                      style={{ background: 'var(--rz-surface-muted)', border: '1px solid var(--rz-border)' }}
+                    >
+                      <span className="font-medium" style={{ color: 'var(--rz-ink)' }}>{ot.div}</span>
+                      <span className="font-mono font-semibold tabular-nums" style={{ color: 'var(--rz-brand)' }}>{ot.hours} Jam</span>
                     </div>
                   ))}
                 </div>
