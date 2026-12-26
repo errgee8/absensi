@@ -248,15 +248,20 @@ export default function KioskPortalNordic({
     }
   };
 
-  const breakStatus = activeShift?.break_status || 'NONE';
-  const isOnBreak = Boolean(
+  const breakStatus = String(activeShift?.break_status || 'NONE').toUpperCase();
+  const hasTakenBreak = Boolean(
     activeShift && (
-      breakStatus === 'ON_BREAK' ||
-      ((activeShift.break_start_at || activeShift.break_start_time) && !(activeShift.break_end_at || activeShift.break_end_time))
+      (activeShift.break_count >= 1) ||
+      breakStatus === 'COMPLETED' ||
+      Boolean(activeShift.break_end_at || activeShift.break_end_time)
     )
   );
-  const hasTakenBreak = Boolean(
-    activeShift && ((activeShift.break_count >= 1) || breakStatus === 'COMPLETED')
+  const isOnBreak = Boolean(
+    activeShift && !hasTakenBreak && (
+      breakStatus === 'ON_BREAK' ||
+      activeShift.status === 'ON_BREAK' ||
+      Boolean(activeShift.break_start_at || activeShift.break_start_time)
+    )
   );
   const isOnDuty = Boolean(
     activeShift && !activeShift.checkout_time && !activeShift.check_out_time && !activeShift.actual_checkout_at && !isOnBreak
