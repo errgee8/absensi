@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { ShieldCheck, RefreshCw, Search, Clock } from 'lucide-react';
+import { ShieldCheck, RefreshCw, Search, Clock, ChevronRight } from 'lucide-react';
 import { getManagerAuditLogs } from '../../utils/api';
 import { formatWitaDateTime24 } from '../../utils/time';
 
@@ -34,7 +34,25 @@ const ACTION_BADGES = {
   PAYROLL_PUBLISH_ALL: { label: 'Publish Massal Gaji', cls: 'bg-emerald-100 text-emerald-900 border-emerald-300' }
 };
 
-export default function ManagerAuditLogsTab({ isActive = true }) {
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function resolveAuditDestination(action) {
+  const a = String(action || '').toUpperCase();
+  if (a.startsWith('POINT_')) return { tab: 'POINT', label: 'Kelola Poin' };
+  if (a.startsWith('LEAVE_')) return { tab: 'LEAVE', label: 'Izin & Cuti' };
+  if (a.startsWith('FLOOR_PLAN_')) return { tab: 'FLOOR_PLAN', label: 'Denah Floor' };
+  if (a.startsWith('ROSTER_') || a === 'SWAP_REVIEW') return { tab: 'ROSTER', label: 'Roster & Swap' };
+  if (a === 'LATE_REVIEW') return { tab: 'AUDIT', sub: 'LATE', label: 'Review Telat' };
+  if (a === 'DAY_ADJUST') return { tab: 'AUDIT', sub: 'LOG', label: 'Audit Kehadiran' };
+  if (a === 'OVERTIME_REVIEW') return { tab: 'OVERTIME', label: 'Lembur' };
+  if (a.startsWith('STAFF_') || a.startsWith('PAYROLL_')) return { tab: 'STAFF', label: 'Staf & Payroll' };
+  if (['SETTINGS_UPDATE', 'BREAK_AUTH_UPDATE', 'BACKUP_RESTORE', 'PHOTO_PURGE'].includes(a)) {
+    return { tab: 'SETTINGS', label: 'Pengaturan' };
+  }
+  return null;
+}
+
+export default function ManagerAuditLogsTab({ isActive = true, onNavigate = null }) {
   const [logs, setLogs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -191,11 +209,22 @@ export default function ManagerAuditLogsTab({ isActive = true }) {
           <div className="divide-y divide-[#F0EFE9]">
             {filtered.map((item) => {
               const badge = ACTION_BADGES[item.action] || { label: item.action, cls: 'bg-slate-100 text-slate-800 border-slate-300' };
-              const timeText = item.at
-                ? formatWitaDateTime24(item.at)
-                : '—';
+              const timeText = item.at ? formatWitaDateTime24(item.at) : '—';
+              const dest = resolveAuditDestination(item.action);
+              const rawTarget = String(item.target || '').trim();
+              const targetDisplay = UUID_RE.test(rawTarget) ? 'Shift Staf (Log Lama)' : (rawTarget || '-');
+              const clickable = Boolean(dest && onNavigate);
+
               return (
-                <div key={item.id} className="p-3.5 sm:px-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs hover:bg-[#FAF9F6]">
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => clickable && onNavigate(dest.tab, dest.sub)}
+                  disabled={!clickable}
+                  className={`w-full text-left p-3.5 sm:px-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs transition ${
+                    clickable ? 'hover:bg-[#FAF9F6] cursor-pointer' : ''
+                  }`}
+                >
                   <div className="space-y-1 min-w-0">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className={`px-2 py-0.5 rounded-md border text-[10px] font-black ${badge.cls}`}>
@@ -203,15 +232,26 @@ export default function ManagerAuditLogsTab({ isActive = true }) {
                       </span>
                       <span className="font-black text-[#18181B]">{item.actor}</span>
                       <span className="text-[#71716A]">→</span>
-                      <span className="font-bold text-[#18181B] truncate">{item.target || '-'}</span>
+                      <span className="font-bold text-[#18181B] truncate">{targetDisplay}</span>
                     </div>
                     <div className="text-[#52524B] leading-snug">{item.detail}</div>
                   </div>
-                  <div className="text-[10.5px] font-mono text-[#71716A] inline-flex items-center gap-1 shrink-0">
-                    <Clock className="w-3 h-3" />
-                    <span>{timeText}</span>
+                  <div className="flex items-center gap-2 shrink-0">
+                    {clickable && (
+                      <span
+                        className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-mono text-[10px] font-semibold"
+                        style={{ background: 'var(--rz-soft)', color: 'var(--rz-brand)' }}
+                      >
+                        <span>{dest.label}</span>
+                        <ChevronRight className="w-3 h-3" />
+                      </span>
+                    )}
+                    <div className="text-[10.5px] font-mono text-[#71716A] inline-flex items-center gap-1">
+                      <Clock className="w-3 h-3" />
+                      <span>{timeText}</span>
+                    </div>
                   </div>
-                </div>
+                </button>
               );
             })}
           </div>

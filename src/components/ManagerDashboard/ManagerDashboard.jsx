@@ -2335,7 +2335,13 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
             />
           )}
                   {auditHubTab === 'LOGS' && (
-            <ManagerAuditLogsTab isActive={activeTab === 'AUDIT' && auditHubTab === 'LOGS'} />
+            <ManagerAuditLogsTab
+              isActive={activeTab === 'AUDIT' && auditHubTab === 'LOGS'}
+              onNavigate={(tab, sub) => {
+                setActiveTab(tab);
+                if (tab === 'AUDIT' && sub) setAuditHubTab(sub);
+              }}
+            />
           )}
         </div>
         )}

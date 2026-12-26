@@ -5103,18 +5103,28 @@ router.post('/shifts/:id/review-late', async (req, res) => {
     broadcastEvent('SHIFT_UPDATE');
     broadcastEvent('LEADERBOARD_UPDATE');
 
-    const lateTargetName =
+    let lateTargetName =
       updatedShift?.staff_name ||
       updatedShift?.staff?.name ||
-      (() => {
-        try {
-          const sr = db.prepare('SELECT s.name FROM shifts sh LEFT JOIN staff s ON s.id = sh.staff_id WHERE sh.id = ? OR sh.supabase_id = ?').get(id, id);
-          return sr?.name || null;
-        } catch {
-          return null;
-        }
-      })() ||
-      String(id);
+      null;
+    if (!lateTargetName && isSupabaseConfigured && updatedShift?.staff_id) {
+      try {
+        const sRow = await findStaffInSupabase(updatedShift.staff_id);
+        if (sRow?.name) lateTargetName = sRow.name;
+      } catch {}
+    }
+    if (!lateTargetName) {
+      try {
+        const sr = db.prepare('SELECT s.name FROM shifts sh LEFT JOIN staff s ON s.id = sh.staff_id WHERE sh.id = ? OR sh.supabase_id = ?').get(id, id);
+        lateTargetName = sr?.name || null;
+      } catch {}
+    }
+    const lateOutcomeTag =
+      action === 'APPROVE'
+        ? 'Telat Di-ACC Penuh'
+        : action === 'PARTIAL'
+        ? 'Telat Di-ACC Partial'
+        : 'Telat Ditolak';
     const lateActionLabel =
       action === 'APPROVE'
         ? 'ACC penuh keterlambatan (bebas penalti)'
@@ -5126,7 +5136,7 @@ router.post('/shifts/:id/review-late', async (req, res) => {
       actor: auth?.reviewerName || 'Manager',
       role: auth?.role || 'MANAGER',
       action: 'LATE_REVIEW',
-      target: String(lateTargetName),
+      target: `${lateTargetName || 'Staf'} (${lateOutcomeTag})`,
       detail: `${lateActionLabel}${lateDateLabel ? ` · ${lateDateLabel}` : ''}${managerNotes ? ` · Catatan: ${managerNotes}` : ''}`
     }).catch(() => {});
 
@@ -5214,12 +5224,26 @@ router.post('/shifts/:id/clear-late', async (req, res) => {
     broadcastEvent('SHIFT_UPDATE');
     broadcastEvent('LEADERBOARD_UPDATE');
 
+    let clearTargetName = null;
+    if (isSupabaseConfigured && targetStaffId) {
+      try {
+        const sRow = await findStaffInSupabase(targetStaffId);
+        if (sRow?.name) clearTargetName = sRow.name;
+      } catch {}
+    }
+    if (!clearTargetName && targetStaffId) {
+      try {
+        const sr = db.prepare('SELECT name FROM staff WHERE id = ? OR uuid = ?').get(targetStaffId, targetStaffId);
+        if (sr?.name) clearTargetName = sr.name;
+      } catch {}
+    }
+
     await recordAuditLog({
       actor: auth?.reviewerName || 'Manager',
       role: auth?.role || 'MANAGER',
       action: 'LATE_REVIEW',
-      target: String(req.params.id || ''),
-      detail: 'Hapus status keterlambatan shift'
+      target: `${clearTargetName || 'Staf'} (Flag Telat Dihapus)`,
+      detail: `Hapus status keterlambatan shift${shiftDate ? ` · ${shiftDate}` : ''}${reason ? ` · Catatan: ${reason}` : ''}`
     }).catch(() => {});
     return res.json({ success: true, message: 'Status keterlambatan shift berhasil dihapus.' });
   } catch (err) {
