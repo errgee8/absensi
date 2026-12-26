@@ -185,9 +185,9 @@ export default function ManagerAuditLogsTab({ isActive = true, onNavigate = null
                 key={opt.key}
                 type="button"
                 onClick={() => setDateFilter(opt.key)}
-                className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold border cursor-pointer transition ${
+                className={`px-2.5 py-1.5 rounded-xl text-[11px] font-semibold border cursor-pointer transition ${
                   dateFilter === opt.key
-                    ? 'bg-[#18181B] text-[#ebd17a] border-[#c9a23b]/60'
+                    ? 'rz-outline-primary'
                     : 'bg-[#FAF9F6] text-[#52524B] border-[#E7E5DE]'
                 }`}
               >
