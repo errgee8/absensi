@@ -3,13 +3,13 @@ import {
   Clock,
   CheckCircle2,
   XCircle,
-  AlertTriangle,
   Search,
   RefreshCw,
   SlidersHorizontal,
   Trash2,
   Eye,
-  Check
+  Check,
+  AlertCircle
 } from 'lucide-react';
 import { getShifts, reviewLateCheckin, clearShiftLateness } from '../../utils/api';
 import {
@@ -32,8 +32,8 @@ export default function LatenessReviewTab({
 }) {
   const [shifts, setShifts] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [period, setPeriod] = useState('THIS_MONTH'); // 'THIS_MONTH' | 'LAST_7' | 'LAST_30' | 'ALL'
-  const [statusFilter, setStatusFilter] = useState('NEEDS_ACTION'); // 'NEEDS_ACTION' | 'REJECTED' | 'APPROVED' | 'ALL'
+  const [period, setPeriod] = useState('THIS_MONTH');
+  const [statusFilter, setStatusFilter] = useState('NEEDS_ACTION');
   const [venueFilter, setVenueFilter] = useState(globalVenue || 'ALL');
   const [search, setSearch] = useState('');
   const [busyId, setBusyId] = useState(null);
@@ -94,7 +94,6 @@ export default function LatenessReviewTab({
     return () => window.removeEventListener('app:master-refresh', onMasterRefresh);
   }, [loadLateShifts]);
 
-  // Extract all shifts that have any lateness flag / status / resolved lateness > 0
   const lateItems = useMemo(() => {
     const items = [];
     (shifts || []).forEach((s) => {
@@ -132,8 +131,8 @@ export default function LatenessReviewTab({
         Number(s.late_original_minutes) > 0
           ? Number(s.late_original_minutes)
           : resolvedMins > 0
-          ? resolvedMins
-          : 15;
+            ? resolvedMins
+            : 15;
 
       const needsAction = !isApproved && !isPartial && !isRejected;
 
@@ -155,7 +154,6 @@ export default function LatenessReviewTab({
     });
 
     return items.sort((a, b) => {
-      // Pending / needs action first, then newest date first
       if (a.needsAction !== b.needsAction) return a.needsAction ? -1 : 1;
       const tA = new Date(a.shift.checkin_time || a.shift.check_in_time || 0).getTime();
       const tB = new Date(b.shift.checkin_time || b.shift.check_in_time || 0).getTime();
@@ -165,14 +163,20 @@ export default function LatenessReviewTab({
 
   const counts = useMemo(() => {
     let needsAction = 0;
+    let needsMins = 0;
     let rejected = 0;
     let approved = 0;
     lateItems.forEach((it) => {
-      if (it.needsAction) needsAction += 1;
-      else if (it.isRejected) rejected += 1;
-      else approved += 1;
+      if (it.needsAction) {
+        needsAction += 1;
+        needsMins += it.origMins;
+      } else if (it.isRejected) {
+        rejected += 1;
+      } else {
+        approved += 1;
+      }
     });
-    return { needsAction, rejected, approved, total: lateItems.length };
+    return { needsAction, needsMins, rejected, approved, total: lateItems.length };
   }, [lateItems]);
 
   useEffect(() => {
@@ -200,7 +204,7 @@ export default function LatenessReviewTab({
   const handleQuickDecision = async (item, action) => {
     const pin = getPin();
     if (!pin) {
-      showToast('PIN Manajer tidak ditemukan. Silakan gunakan tombol Review.', 'error');
+      showToast('PIN Manajer tidak ditemukan. Silakan gunakan tombol Detail / Partial.', 'error');
       return;
     }
     setBusyId(item.shift.id);
@@ -236,6 +240,8 @@ export default function LatenessReviewTab({
       showToast('PIN Manajer tidak ditemukan.', 'error');
       return;
     }
+    const ok = window.confirm(`Hapus permanen flag telat ${item.shift.staff_name}?`);
+    if (!ok) return;
     setBusyId(item.shift.id);
     try {
       await clearShiftLateness(item.shift.id, pin, 'Dihapus cepat dari tab Review Telat (Audit)');
@@ -250,257 +256,289 @@ export default function LatenessReviewTab({
   };
 
   return (
-    <div className="space-y-4 animate-fade-in text-slate-200">
-      {/* Header & Controls */}
-      <div className="bg-[#161b24] border border-slate-800 rounded-3xl p-5 shadow-xl space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center space-x-3">
-            <div className="w-11 h-11 rounded-2xl bg-amber-500/20 border border-amber-500/30 text-amber-400 flex items-center justify-center shrink-0">
-              <AlertTriangle className="w-5 h-5 stroke-[2.4]" />
+    <div className="space-y-4 animate-fade-in">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        {[
+          {
+            label: 'Butuh Tindakan',
+            val: `${counts.needsAction} Kasus`,
+            sub: counts.needsMins > 0 ? `Total ${counts.needsMins} menit menunggu` : 'Tidak ada antrean',
+            Icon: AlertCircle
+          },
+          {
+            label: 'Sudah ACC / Sebagian',
+            val: `${counts.approved} Kasus`,
+            sub: 'Diberi toleransi / dibebaskan',
+            Icon: CheckCircle2
+          },
+          {
+            label: 'Ditolak',
+            val: `${counts.rejected} Kasus`,
+            sub: 'Tetap terhitung keterlambatan',
+            Icon: XCircle
+          }
+        ].map((k) => (
+          <div
+            key={k.label}
+            className="p-4 rounded-[20px] flex items-center justify-between gap-3"
+            style={{ background: 'var(--rz-surface)', border: '1px solid var(--rz-border)' }}
+          >
+            <div className="min-w-0">
+              <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.06em]" style={{ color: 'var(--rz-ink-muted)' }}>
+                {k.label}
+              </div>
+              <div className="text-[22px] font-bold tracking-[-0.02em] tabular-nums mt-0.5" style={{ color: 'var(--rz-ink)' }}>
+                {k.val}
+              </div>
+              <div className="text-[11px] truncate" style={{ color: 'var(--rz-ink-muted)' }}>
+                {k.sub}
+              </div>
             </div>
-            <div>
-              <h2 className="text-lg font-black text-white tracking-tight">
-                Antrean Flag Keterlambatan (Review Cepat)
-              </h2>
-              <p className="text-xs text-slate-400 font-bold mt-0.5">
-                Daftar ringkas keterlambatan yang belum di-ACC, terlewat, atau butuh tindakan Manajer
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center space-x-2">
-            <select
-              value={period}
-              onChange={(e) => setPeriod(e.target.value)}
-              className="bg-[#11151d] border border-slate-700 rounded-xl px-3 py-2 text-xs font-bold text-white focus:outline-none focus:border-amber-500"
+            <div
+              className="w-10 h-10 rounded-[12px] flex items-center justify-center shrink-0"
+              style={{ background: 'var(--rz-soft)', border: '1px solid var(--rz-border)', color: 'var(--rz-brand)' }}
             >
-              <option value="THIS_MONTH">Bulan Ini</option>
-              <option value="LAST_7">7 Hari Terakhir</option>
-              <option value="LAST_30">30 Hari Terakhir</option>
-              <option value="ALL">Semua Tersimpan</option>
-            </select>
+              <k.Icon className="w-4 h-4" />
+            </div>
           </div>
+        ))}
+      </div>
+
+      <div
+        className="rounded-[22px] p-3.5 sm:p-4 flex flex-col xl:flex-row xl:items-center justify-between gap-3"
+        style={{ background: 'var(--rz-surface)', border: '1px solid var(--rz-border)' }}
+      >
+        <div className="flex flex-wrap items-center gap-1.5">
+          {[
+            { id: 'NEEDS_ACTION', label: 'Butuh Tindakan', count: counts.needsAction },
+            { id: 'REJECTED', label: 'Ditolak', count: counts.rejected },
+            { id: 'APPROVED', label: 'ACC / Sebagian', count: counts.approved },
+            { id: 'ALL', label: 'Semua', count: counts.total }
+          ].map((f) => {
+            const active = statusFilter === f.id;
+            return (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => setStatusFilter(f.id)}
+                className={`px-3 py-1.5 rounded-xl text-[11.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition ${
+                  active ? 'rz-outline-primary' : ''
+                }`}
+                style={active
+                  ? undefined
+                  : { background: 'var(--rz-surface-muted)', border: '1px solid var(--rz-border)', color: 'var(--rz-ink-muted)' }}
+              >
+                <span>{f.label}</span>
+                <span className="font-mono text-[10px] opacity-80">{f.count}</span>
+              </button>
+            );
+          })}
         </div>
 
-        {/* Status Filter Pills + Search */}
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pt-3 border-t border-slate-800">
-          <div className="flex flex-wrap items-center gap-2 text-xs">
-            <button
-              type="button"
-              onClick={() => setStatusFilter('NEEDS_ACTION')}
-              className={`px-3 py-1.5 rounded-xl font-black transition cursor-pointer flex items-center space-x-1.5 ${
-                statusFilter === 'NEEDS_ACTION'
-                  ? 'bg-amber-500 text-slate-950 shadow-md shadow-amber-500/25'
-                  : 'bg-[#11151d] text-slate-300 border border-slate-800 hover:border-amber-500/40'
-              }`}
-            >
-              <span>Butuh Tindakan</span>
-              <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-black/20">{counts.needsAction}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setStatusFilter('REJECTED')}
-              className={`px-3 py-1.5 rounded-xl font-black transition cursor-pointer flex items-center space-x-1.5 ${
-                statusFilter === 'REJECTED'
-                  ? 'bg-rose-600 text-white'
-                  : 'bg-[#11151d] text-slate-300 border border-slate-800 hover:border-rose-500/40'
-              }`}
-            >
-              <span>Ditolak</span>
-              <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-black/20">{counts.rejected}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setStatusFilter('APPROVED')}
-              className={`px-3 py-1.5 rounded-xl font-black transition cursor-pointer flex items-center space-x-1.5 ${
-                statusFilter === 'APPROVED'
-                  ? 'bg-emerald-600 text-white'
-                  : 'bg-[#11151d] text-slate-300 border border-slate-800 hover:border-emerald-500/40'
-              }`}
-            >
-              <span>Sudah ACC / Sebagian</span>
-              <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-black/20">{counts.approved}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setStatusFilter('ALL')}
-              className={`px-3 py-1.5 rounded-xl font-black transition cursor-pointer flex items-center space-x-1.5 ${
-                statusFilter === 'ALL'
-                  ? 'bg-blue-600 text-white'
-                  : 'bg-[#11151d] text-slate-300 border border-slate-800'
-              }`}
-            >
-              <span>Semua ({counts.total})</span>
-            </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative flex-1 sm:flex-initial">
+            <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2" style={{ color: 'var(--rz-ink-muted)' }} />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Cari nama, divisi, alasan…"
+              className="pl-8 pr-3 py-2 rounded-xl text-[12px] w-full sm:w-52 focus:outline-none"
+              style={{ background: 'var(--rz-surface-muted)', border: '1px solid var(--rz-border)', color: 'var(--rz-ink)' }}
+            />
           </div>
-
-          <div className="flex items-center gap-2">
-            <div className="relative">
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Cari nama / divisi..."
-                className="bg-[#11151d] border border-slate-700 rounded-xl pl-8 pr-3 py-2 text-xs font-bold text-white placeholder-slate-500 focus:outline-none focus:border-amber-500 w-44 sm:w-56"
-              />
-            </div>
-          </div>
+          <select
+            value={period}
+            onChange={(e) => setPeriod(e.target.value)}
+            className="px-3 py-2 rounded-xl text-[12px] font-semibold focus:outline-none"
+            style={{ background: 'var(--rz-surface-muted)', border: '1px solid var(--rz-border)', color: 'var(--rz-ink)' }}
+          >
+            <option value="THIS_MONTH">Bulan Ini</option>
+            <option value="LAST_7">7 Hari</option>
+            <option value="LAST_30">30 Hari</option>
+            <option value="ALL">Semua</option>
+          </select>
+          <button
+            type="button"
+            onClick={loadLateShifts}
+            disabled={loading}
+            title="Refresh daftar"
+            className="p-2 rounded-xl cursor-pointer transition hover:opacity-85 disabled:opacity-50"
+            style={{ background: 'var(--rz-surface-muted)', border: '1px solid var(--rz-border)', color: 'var(--rz-brand)' }}
+          >
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+          </button>
         </div>
       </div>
 
-      {/* List */}
-      <div className="bg-[#161b24] border border-slate-800 rounded-3xl overflow-hidden shadow-xl">
+      <div className="space-y-2.5">
         {loading ? (
-          <div className="p-12 text-center text-slate-400 text-xs font-bold">
-            Memuat daftar flag keterlambatan...
+          <div
+            className="rounded-[22px] p-12 text-center text-xs"
+            style={{ background: 'var(--rz-surface)', border: '1px solid var(--rz-border)', color: 'var(--rz-ink-muted)' }}
+          >
+            Memuat antrean flag keterlambatan…
           </div>
         ) : filteredItems.length === 0 ? (
-          <div className="p-12 text-center space-y-2">
-            <CheckCircle2 className="w-10 h-10 text-emerald-400 mx-auto" />
-            <p className="text-sm font-black text-white">
+          <div
+            className="rounded-[22px] p-12 text-center space-y-2"
+            style={{ background: 'var(--rz-surface)', border: '1px dashed var(--rz-border)' }}
+          >
+            <CheckCircle2 className="w-8 h-8 mx-auto" style={{ color: 'var(--rz-brand)' }} />
+            <p className="text-sm font-semibold" style={{ color: 'var(--rz-ink)' }}>
               {statusFilter === 'NEEDS_ACTION'
-                ? 'Semua flag keterlambatan sudah ditinjau!'
+                ? 'Semua flag keterlambatan sudah ditinjau.'
                 : 'Tidak ada data keterlambatan pada filter ini.'}
             </p>
-            <p className="text-xs text-slate-400 font-bold">
-              Tidak ada keterlambatan yang belum di-ACC atau terlewat pada periode ini.
+            <p className="text-xs" style={{ color: 'var(--rz-ink-muted)' }}>
+              Tidak ada keterlambatan yang belum di-ACC pada periode ini.
             </p>
           </div>
         ) : (
-          <div className="divide-y divide-slate-800/80">
-            {filteredItems.map((item) => {
-              const s = item.shift;
-              const isBusy = busyId === s.id;
-              const dateLabel = s.shift_date || formatWitaDateOnly(s.checkin_time || s.check_in_time);
-              const timeLabel = formatWitaTimeOnly(s.checkin_time || s.check_in_time);
+          filteredItems.map((item) => {
+            const s = item.shift;
+            const isBusy = busyId === s.id;
+            const dateLabel = s.shift_date || formatWitaDateOnly(s.checkin_time || s.check_in_time);
+            const timeLabel = formatWitaTimeOnly(s.checkin_time || s.check_in_time);
+            const schedLabel = item.info?.scheduledStart || s.scheduled_start || '';
 
-              return (
-                <div
-                  key={s.id}
-                  className="p-4 hover:bg-[#1b2230]/60 transition flex flex-col lg:flex-row lg:items-center justify-between gap-3"
-                >
-                  {/* Left Info */}
-                  <div className="flex items-start space-x-3 min-w-0">
-                    <span className="text-lg mt-0.5 shrink-0">
-                      {s.staff_venue === 'JP Karaoke' ? 'JP' : 'LC'}
-                    </span>
-                    <div className="min-w-0 space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
+            const statusBadge = item.isPendingReview
+              ? { text: 'Menunggu Review', coral: false }
+              : item.needsAction
+                ? { text: 'Belum Direview', coral: true }
+                : item.isApproved
+                  ? { text: 'ACC Penuh', coral: false }
+                  : item.isPartial
+                    ? { text: `ACC Sebagian (${s.late_excused_minutes || 0}m)`, coral: false }
+                    : { text: 'Ditolak', coral: true };
+
+            return (
+              <div
+                key={s.id}
+                className="rounded-[18px] p-3.5 sm:p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3 transition"
+                style={{ background: 'var(--rz-surface)', border: '1px solid var(--rz-border)' }}
+              >
+                <div className="flex items-start gap-3 min-w-0 flex-1">
+                  <span
+                    className="w-9 h-9 rounded-[11px] flex items-center justify-center font-mono text-[11px] font-bold shrink-0 mt-0.5"
+                    style={{ background: 'var(--rz-soft)', color: 'var(--rz-brand)', border: '1px solid var(--rz-border)' }}
+                  >
+                    {s.staff_venue === 'JP Karaoke' ? 'JP' : 'LC'}
+                  </span>
+
+                  <div className="min-w-0 flex-1 space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <button
+                        type="button"
+                        onClick={() => onInspectStaff && onInspectStaff(s, 'LATE')}
+                        className="text-[14px] font-bold hover:underline cursor-pointer"
+                        style={{ color: 'var(--rz-ink)' }}
+                      >
+                        {s.staff_name}
+                      </button>
+                      <span className="text-[11.5px]" style={{ color: 'var(--rz-ink-muted)' }}>
+                        {s.staff_division || '-'} · {dateLabel}
+                      </span>
+                      <span
+                        className="font-mono text-[10.5px] font-semibold px-2 py-0.5 rounded-md"
+                        style={{ background: 'var(--rz-surface-muted)', border: '1px solid var(--rz-border)', color: 'var(--rz-ink-muted)' }}
+                      >
+                        {item.info?.shiftName || `Shift ${s.shift_number || '-'}`}
+                      </span>
+                      <span
+                        className="font-mono text-[10.5px] font-bold px-2 py-0.5 rounded-full tabular-nums"
+                        style={{ border: '1px solid rgba(235, 118, 99, 0.5)', color: '#eb7663' }}
+                      >
+                        +{item.origMins} mnt
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11.5px]">
+                      <span
+                        className="font-mono text-[10px] font-semibold px-2 py-0.5 rounded-full"
+                        style={statusBadge.coral
+                          ? { border: '1px solid rgba(235, 118, 99, 0.45)', color: '#eb7663' }
+                          : { background: 'var(--rz-soft)', color: 'var(--rz-brand)' }}
+                      >
+                        {statusBadge.text}
+                      </span>
+
+                      <span className="inline-flex items-center gap-1 font-mono text-[11px]" style={{ color: 'var(--rz-ink-muted)' }}>
+                        <Clock className="w-3 h-3" />
+                        <span>{schedLabel ? `${schedLabel} → ` : 'Masuk '}{timeLabel}</span>
+                      </span>
+
+                      <span className="truncate max-w-md" style={{ color: s.late_reason ? 'var(--rz-ink)' : 'var(--rz-ink-muted)' }}>
+                        {s.late_reason ? `"${s.late_reason}"` : 'Tanpa alasan tertulis'}
+                      </span>
+
+                      {s.late_photo_url && (
                         <button
                           type="button"
-                          onClick={() => onInspectStaff && onInspectStaff(s, 'LATE')}
-                          className="text-sm font-black text-white hover:text-blue-400 transition cursor-pointer"
+                          onClick={() => onReviewLateModal && onReviewLateModal(s)}
+                          className="inline-flex items-center gap-1 text-[11px] font-semibold cursor-pointer hover:underline"
+                          style={{ color: 'var(--rz-brand)' }}
                         >
-                          {s.staff_name}
+                          <Eye className="w-3 h-3" />
+                          <span>Bukti Foto</span>
                         </button>
-                        <span className="text-[10px] font-bold text-slate-400">
-                          {s.staff_division || '-'} • {dateLabel}
-                        </span>
-                        <span className="px-2 py-0.5 rounded-lg bg-rose-950/80 border border-rose-500/40 text-rose-300 text-[10px] font-black">
-                          +{item.origMins} mnt (Masuk {timeLabel})
-                        </span>
-                        <span className="px-2 py-0.5 rounded-lg bg-slate-800 text-slate-300 text-[10px] font-bold">
-                          {item.info?.shiftName || `Shift ${s.shift_number || '-'}`}
-                        </span>
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-2 text-xs">
-                        {item.isPendingReview ? (
-                          <span className="px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[10px] font-black">
-                            Menunggu Review
-                          </span>
-                        ) : item.needsAction ? (
-                          <span className="px-2 py-0.5 rounded-md bg-orange-500/20 text-orange-300 border border-orange-500/30 text-[10px] font-black">
-                            Terlewat / Belum Direview
-                          </span>
-                        ) : item.isApproved ? (
-                          <span className="px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[10px] font-black">
-                            ACC Penuh / Dihapus
-                          </span>
-                        ) : item.isPartial ? (
-                          <span className="px-2 py-0.5 rounded-md bg-sky-500/20 text-sky-300 border border-sky-500/30 text-[10px] font-black">
-                            ACC Sebagian (Toleransi {s.late_excused_minutes || 0}m)
-                          </span>
-                        ) : (
-                          <span className="px-2 py-0.5 rounded-md bg-rose-500/20 text-rose-300 border border-rose-500/30 text-[10px] font-black">
-                            Ditolak
-                          </span>
-                        )}
-
-                        <span className="text-slate-300 font-medium truncate max-w-xl">
-                          {s.late_reason ? `"${s.late_reason}"` : 'Tidak ada alasan tertulis dari staff'}
-                        </span>
-
-                        {s.late_photo_url && (
-                          <button
-                            type="button"
-                            onClick={() => onReviewLateModal && onReviewLateModal(s)}
-                            className="text-[10px] font-black text-blue-400 hover:underline flex items-center space-x-1 cursor-pointer"
-                          >
-                            <Eye className="w-3 h-3" />
-                            <span>Lihat Foto Bukti</span>
-                          </button>
-                        )}
-                      </div>
+                      )}
                     </div>
                   </div>
-
-                  {/* Right Actions */}
-                  {!isReadOnly && (
-                    <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-                      <button
-                        type="button"
-                        disabled={isBusy}
-                        onClick={() => handleQuickDecision(item, 'APPROVE')}
-                        className="px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-black flex items-center space-x-1 transition cursor-pointer disabled:opacity-50"
-                        title="ACC penuh (bebaskan penalti telat)"
-                      >
-                        <Check className="w-3.5 h-3.5 stroke-[2.5]" />
-                        <span>ACC</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        disabled={isBusy}
-                        onClick={() => onReviewLateModal && onReviewLateModal(s)}
-                        className="px-2.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-[11px] font-black flex items-center space-x-1 transition cursor-pointer disabled:opacity-50"
-                        title="Buka modal review (ACC Sebagian / lihat foto bukti)"
-                      >
-                        <SlidersHorizontal className="w-3.5 h-3.5" />
-                        <span>Partial / Detail</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        disabled={isBusy}
-                        onClick={() => handleQuickDecision(item, 'REJECT')}
-                        className="px-2.5 py-1.5 rounded-xl bg-rose-600/20 hover:bg-rose-600/40 border border-rose-500/40 text-rose-300 text-[11px] font-black flex items-center space-x-1 transition cursor-pointer disabled:opacity-50"
-                        title="Tolak alasan telat (tetap terhitung telat)"
-                      >
-                        <XCircle className="w-3.5 h-3.5" />
-                        <span>Tolak</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        disabled={isBusy}
-                        onClick={() => handleQuickClear(item)}
-                        className="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-[11px] font-black flex items-center space-x-1 transition cursor-pointer disabled:opacity-50"
-                        title="Hapus permanen flag telat (misal salah pilih shift)"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                        <span>Hapus Telat</span>
-                      </button>
-                    </div>
-                  )}
                 </div>
-              );
-            })}
-          </div>
+
+                {!isReadOnly && (
+                  <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => handleQuickDecision(item, 'APPROVE')}
+                      className="rz-btn-primary px-3 py-1.5 rounded-xl text-[11.5px] font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                      title="ACC penuh (bebaskan penalti telat)"
+                    >
+                      <Check className="w-3.5 h-3.5" />
+                      <span>ACC</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => onReviewLateModal && onReviewLateModal(s)}
+                      className="rz-outline-primary px-3 py-1.5 rounded-xl text-[11.5px] font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                      title="Buka modal review (ACC Sebagian / lihat bukti foto)"
+                    >
+                      <SlidersHorizontal className="w-3.5 h-3.5" />
+                      <span>Partial / Detail</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => handleQuickDecision(item, 'REJECT')}
+                      className="px-3 py-1.5 rounded-xl text-[11.5px] font-semibold inline-flex items-center gap-1 cursor-pointer transition disabled:opacity-50"
+                      style={{ background: 'transparent', border: '1px solid rgba(235, 118, 99, 0.55)', color: '#eb7663' }}
+                      title="Tolak alasan telat (tetap terhitung telat)"
+                    >
+                      <XCircle className="w-3.5 h-3.5" />
+                      <span>Tolak</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => handleQuickClear(item)}
+                      className="p-2 rounded-xl cursor-pointer transition hover:opacity-85 disabled:opacity-50"
+                      style={{ background: 'var(--rz-surface-muted)', border: '1px solid var(--rz-border)', color: 'var(--rz-ink-muted)' }}
+                      title="Hapus permanen flag telat (mis. salah pilih shift)"
+                      aria-label="Hapus Telat"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                )}
+              </div>
+            );
+          })
         )}
       </div>
     </div>
