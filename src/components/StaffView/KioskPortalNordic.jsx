@@ -346,7 +346,10 @@ export default function KioskPortalNordic({
   };
 
   const heroStatus = isOnBreak
-    ? { label: `Istirahat · ${formatBreakElapsed(breakElapsedSec)}`, dot: '#fbbf24' }
+    ? {
+        label: `Sedang Istirahat · ${formatBreakElapsed(breakElapsedSec)}`,
+        dot: breakElapsedSec > 3600 ? '#eb7663' : '#fbbf24'
+      }
     : isOnDuty
       ? { label: 'Sedang Bertugas', dot: '#6ea3ff' }
       : isRosterOff
@@ -593,10 +596,13 @@ export default function KioskPortalNordic({
                   <button
                     type="button"
                     onClick={() => onTriggerCamera?.('break_end')}
-                    className="col-span-2 py-3 rounded-[15px] text-[13px] font-bold cursor-pointer active:scale-[0.98] transition"
+                    className="col-span-2 py-3 rounded-[15px] text-[13px] font-bold cursor-pointer active:scale-[0.98] transition flex flex-col items-center justify-center gap-0.5"
                     style={{ background: '#ffffff', color: '#162e4d', border: 'none' }}
                   >
-                    Selesai Istirahat
+                    <span>Akhiri Istirahat &amp; Kembali Kerja</span>
+                    <span className="text-[10.5px] font-medium opacity-75">
+                      Durasi berjalan: {formatBreakElapsed(breakElapsedSec)}{breakElapsedSec > 3600 ? ' (melewati 60 mnt)' : ''}
+                    </span>
                   </button>
                 ) : isOnDuty ? (
                   <>
