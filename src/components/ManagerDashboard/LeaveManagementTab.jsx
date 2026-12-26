@@ -442,197 +442,197 @@ export default function LeaveManagementTab({ adminAuth, isReadOnly = false, onRe
             const isAdjusted = req.status === 'ADJUSTED';
             const isRejected = req.status === 'REJECTED';
 
+            const submittedAtRaw = req.created_at || req.submitted_at || req.requested_at || null;
+            const typeLabel = isCuti
+              ? 'Cuti Tahunan (12h/thn)'
+              : req.category === 'IZIN_BIASA'
+                ? 'Izin'
+                : req.category === 'SAKIT'
+                  ? 'Izin Sakit'
+                  : req.category === 'IZIN_PULANG_AWAL'
+                    ? 'Izin Pulang Awal'
+                    : 'Izin Darurat';
+
             return (
               <div
                 key={req.id}
-                className={`bg-[#161b24] border rounded-3xl p-5 shadow-md transition-all flex flex-col justify-between ${
-                  isPending
-                    ? 'border-amber-500/50 ring-1 ring-amber-500/30'
-                    : isApproved
-                    ? 'border-emerald-500/40'
-                    : isAdjusted
-                    ? 'border-blue-500/40'
-                    : 'border-slate-800 opacity-90'
-                }`}
+                className="rounded-[22px] p-4 sm:p-5 flex flex-col justify-between gap-3.5 transition"
+                style={{ background: 'var(--rz-surface)', border: '1px solid var(--rz-border)' }}
               >
-                <div>
-                  {/* Card Header: Type Badge & Status */}
-                  <div className="flex items-start justify-between gap-2 mb-3">
-                    <span className={`px-2.5 py-1 rounded-xl text-[10px] font-black uppercase flex items-center space-x-1 ${
-                      isCuti
-                        ? 'bg-blue-100 text-blue-900 border border-blue-300'
-                        : req.category === 'IZIN_PULANG_AWAL'
-                        ? 'bg-amber-100 text-amber-950 border border-amber-300'
-                        : req.category === 'IZIN_BIASA'
-                        ? 'bg-indigo-100 text-indigo-950 border border-indigo-300'
-                        : 'bg-purple-100 text-purple-900 border border-purple-300'
-                    }`}>
-                      {isCuti ? (
-                        <Palmtree className="w-3 h-3 text-amber-500" />
-                      ) : req.category === 'IZIN_BIASA' ? (
-                        <span className="text-xs"></span>
-                      ) : req.category === 'IZIN_PULANG_AWAL' ? (
-                        <span className="text-xs"></span>
-                      ) : (
-                        <HeartPulse className="w-3 h-3 text-rose-500" />
-                      )}
-                      <span>
-                        {isCuti
-                          ? 'Cuti Tahunan (12h/thn)'
-                          : req.category === 'IZIN_BIASA'
-                          ? 'Izin'
-                          : req.category === 'SAKIT'
-                          ? 'Izin Sakit'
-                          : req.category === 'IZIN_PULANG_AWAL'
-                          ? 'Izin Pulang di Tengah Shift'
-                          : 'Izin Darurat'}
-                      </span>
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span
+                      className="px-2.5 py-1 rounded-full font-mono text-[10px] font-semibold uppercase tracking-[0.05em] inline-flex items-center gap-1.5"
+                      style={{ background: 'var(--rz-soft)', color: 'var(--rz-brand)', border: '1px solid var(--rz-border)' }}
+                    >
+                      {isCuti ? <Palmtree className="w-3 h-3" /> : req.category === 'SAKIT' ? <HeartPulse className="w-3 h-3" /> : <FileText className="w-3 h-3" />}
+                      <span>{typeLabel}</span>
                     </span>
 
-                    <span className={`px-2.5 py-1 rounded-xl text-[10px] font-black uppercase tracking-wider ${
-                      isPending
-                        ? 'bg-amber-100 text-amber-900 border border-amber-300'
-                        : isApproved
-                        ? 'bg-emerald-100 text-emerald-950 border border-emerald-300'
-                        : isAdjusted
-                        ? 'bg-blue-100 text-blue-950 border border-blue-300'
-                        : 'bg-rose-100 text-rose-950 border border-rose-300'
-                    }`}>
+                    <span
+                      className="px-2.5 py-1 rounded-full font-mono text-[10px] font-semibold uppercase tracking-[0.05em]"
+                      style={isRejected
+                        ? { background: 'transparent', border: '1px solid rgba(235, 118, 99, 0.55)', color: '#eb7663' }
+                        : isPending
+                          ? { background: 'transparent', border: '1px solid var(--rz-brand)', color: 'var(--rz-brand)' }
+                          : { background: 'var(--rz-soft)', color: 'var(--rz-brand)' }}
+                    >
                       {isPending
                         ? 'Menunggu Review'
                         : isApproved
-                        ? 'Disetujui Penuh'
-                        : isAdjusted
-                        ? `Disesuaikan (${req.approved_days}h)`
-                        : 'Ditolak'}
+                          ? 'Disetujui Penuh'
+                          : isAdjusted
+                            ? `Disesuaikan (${req.approved_days}h)`
+                            : 'Ditolak'}
                     </span>
                   </div>
 
-                  {/* Staff Info & Photo */}
-                  <div className="flex items-start space-x-3 mb-3">
-                    {/* Selfie and/or Proof Photo Thumbnails */}
-                    <div className="flex items-center space-x-1.5 shrink-0">
+                  <div className="flex items-start gap-3">
+                    <div className="flex items-center gap-2 shrink-0">
                       {req.photo_url ? (
-                        <div className="flex flex-col items-center">
+                        <div className="flex flex-col items-center gap-1">
                           <button
                             type="button"
                             onClick={() => setSelectedPhoto(req.photo_url)}
-                            className="w-13 h-13 rounded-2xl overflow-hidden border-2 border-slate-300 hover:opacity-85 shadow-sm group relative block"
+                            className="w-12 h-12 rounded-[14px] overflow-hidden group relative block cursor-pointer"
+                            style={{ border: '1px solid var(--rz-border)' }}
                             title="Klik untuk perbesar selfie"
                           >
                             <img src={req.photo_url} alt="Selfie" className="w-full h-full object-cover" />
-                            <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition">
+                            <div className="absolute inset-0 bg-black/45 opacity-0 group-hover:opacity-100 flex items-center justify-center transition">
                               <Eye className="w-3.5 h-3.5 text-white" />
                             </div>
                           </button>
-                          <span className="text-[9px] font-black text-slate-500 mt-0.5">Selfie</span>
+                          <span className="font-mono text-[9px] uppercase" style={{ color: 'var(--rz-ink-muted)' }}>Selfie</span>
                         </div>
                       ) : (
-                        <div className="w-13 h-13 rounded-2xl bg-slate-100 border-2 border-slate-200 flex items-center justify-center font-black text-slate-600 text-sm">
+                        <div
+                          className="w-12 h-12 rounded-[14px] flex items-center justify-center font-bold text-sm"
+                          style={{ background: 'var(--rz-soft)', color: 'var(--rz-brand)', border: '1px solid var(--rz-border)' }}
+                        >
                           {req.staff_name?.charAt(0)}
                         </div>
                       )}
 
                       {req.document_url && (
-                        <div className="flex flex-col items-center">
+                        <div className="flex flex-col items-center gap-1">
                           <button
                             type="button"
                             onClick={() => setSelectedPhoto(req.document_url)}
-                            className="w-13 h-13 rounded-2xl overflow-hidden border-2 border-purple-400 hover:opacity-85 shadow-sm group relative block"
+                            className="w-12 h-12 rounded-[14px] overflow-hidden group relative block cursor-pointer"
+                            style={{ border: '1px solid var(--rz-brand)' }}
                             title="Klik untuk perbesar dokumen pendukung"
                           >
                             <img src={req.document_url} alt="Dokumen" className="w-full h-full object-cover" />
-                            <div className="absolute inset-0 bg-purple-950/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition">
+                            <div className="absolute inset-0 bg-black/45 opacity-0 group-hover:opacity-100 flex items-center justify-center transition">
                               <Eye className="w-3.5 h-3.5 text-white" />
                             </div>
                           </button>
-                          <span className="text-[9px] font-black text-purple-700 mt-0.5">Dokumen</span>
+                          <span className="font-mono text-[9px] uppercase" style={{ color: 'var(--rz-brand)' }}>Dokumen</span>
                         </div>
                       )}
                     </div>
 
-                    <div className="flex-1 min-w-0">
-                      <h4 className="text-sm font-black text-slate-950 truncate">{req.staff_name}</h4>
-                      <p className="text-[11px] text-slate-600 font-bold">
-                        {req.staff_venue} • {req.staff_division}
+                    <div className="flex-1 min-w-0 space-y-1">
+                      <h4 className="text-[15px] font-bold truncate" style={{ color: 'var(--rz-ink)' }}>
+                        {req.staff_name}
+                      </h4>
+                      <p className="text-[11.5px]" style={{ color: 'var(--rz-ink-muted)' }}>
+                        {req.staff_venue} · {req.staff_division}
                       </p>
-                      {req.category === 'IZIN_PULANG_AWAL' ? (
-                        <div className="mt-1 flex items-center space-x-1.5 text-xs font-mono font-black text-amber-950 bg-amber-50 px-2 py-0.5 rounded-lg border border-amber-300">
-                          <Clock className="w-3.5 h-3.5 text-amber-700" />
-                          <span>Rencana Pulang: {req.departure_time || '-'} WITA ({formatWitaDateOnly(req.start_date)})</span>
-                        </div>
-                      ) : (
-                        <div className="mt-1 flex items-center space-x-1.5 text-xs font-mono font-black text-blue-900">
-                          <Calendar className="w-3.5 h-3.5 text-blue-600" />
-                          <span>
-                            {formatWitaDateOnly(req.start_date)} s/d {formatWitaDateOnly(req.end_date)}
-                          </span>
-                          <span className="text-[10px] text-slate-500 font-bold">
-                            ({req.requested_days} Hari)
-                          </span>
-                        </div>
-                      )}
-                    </div>
-                  </div>
 
-                  {/* Reason text */}
-                  <div className="p-3 bg-slate-50 rounded-2xl border border-slate-200 text-xs text-slate-800 font-bold mb-3">
-                    <span className="text-[10px] uppercase tracking-wider text-slate-500 block font-black">Alasan Pengajuan:</span>
-                    <p className="mt-0.5 leading-relaxed font-black text-slate-950">"{req.reason}"</p>
-                  </div>
-
-                  {/* Adjustment info if adjusted */}
-                  {isAdjusted && (
-                    <div className="p-2.5 bg-blue-50 border border-blue-200 rounded-xl text-xs text-blue-950 font-bold mb-3">
-                      <div className="flex items-center space-x-1 text-blue-900 font-black">
-                        <Edit3 className="w-3.5 h-3.5" />
-                        <span>Penyesuaian Hari yang Disetujui:</span>
+                      <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                        {req.category === 'IZIN_PULANG_AWAL' ? (
+                          <span className="inline-flex items-center gap-1 font-mono text-[11px] font-semibold" style={{ color: 'var(--rz-brand)' }}>
+                            <Clock className="w-3 h-3" />
+                            <span>Pulang: {req.departure_time || '-'} WITA ({formatWitaDateOnly(req.start_date)})</span>
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 font-mono text-[11px] font-semibold" style={{ color: 'var(--rz-brand)' }}>
+                            <Calendar className="w-3 h-3" />
+                            <span>{formatWitaDateOnly(req.start_date)} s/d {formatWitaDateOnly(req.end_date)}</span>
+                            <span style={{ color: 'var(--rz-ink-muted)' }}>({req.requested_days} Hari)</span>
+                          </span>
+                        )}
                       </div>
-                      <p className="text-[11px] mt-0.5">
-                        Disetujui <strong>{req.approved_days} Hari</strong> ({formatWitaDateOnly(req.approved_start_date || req.start_date)} s/d {formatWitaDateOnly(req.approved_end_date || req.end_date)})
-                      </p>
+
+                      <div
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-mono text-[10.5px]"
+                        style={{ background: 'var(--rz-surface-muted)', border: '1px solid var(--rz-border)', color: 'var(--rz-ink-muted)' }}
+                      >
+                        <Clock className="w-3 h-3 shrink-0" style={{ color: 'var(--rz-brand)' }} />
+                        <span>
+                          Diajukan: <strong style={{ color: 'var(--rz-ink)' }}>{submittedAtRaw ? formatWitaDateTime(submittedAtRaw) : '-'}</strong>
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div
+                    className="p-3.5 rounded-[14px] text-[12.5px]"
+                    style={{ background: 'var(--rz-surface-muted)', border: '1px solid var(--rz-border)' }}
+                  >
+                    <span className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.06em] block mb-1" style={{ color: 'var(--rz-ink-muted)' }}>
+                      Alasan Pengajuan
+                    </span>
+                    <p className="leading-relaxed" style={{ color: 'var(--rz-ink)' }}>
+                      "{req.reason}"
+                    </p>
+                  </div>
+
+                  {isAdjusted && (
+                    <div
+                      className="p-2.5 rounded-xl text-[11.5px]"
+                      style={{ background: 'var(--rz-soft)', border: '1px solid var(--rz-border)', color: 'var(--rz-ink)' }}
+                    >
+                      <div className="flex items-center gap-1.5 font-semibold" style={{ color: 'var(--rz-brand)' }}>
+                        <Edit3 className="w-3.5 h-3.5" />
+                        <span>Disetujui {req.approved_days} Hari ({formatWitaDateOnly(req.approved_start_date || req.start_date)} s/d {formatWitaDateOnly(req.approved_end_date || req.end_date)})</span>
+                      </div>
                     </div>
                   )}
 
-                  {/* Log ACC & Notes */}
                   {req.reviewed_by && (
-                    <div className="p-2.5 bg-slate-100 border border-slate-200 rounded-xl text-[11px] text-slate-700 font-bold mb-3 space-y-1">
-                      <div className="flex items-center justify-between text-slate-600">
-                        <span>Di-review oleh: <strong className="text-slate-900">{req.reviewed_by}</strong></span>
-                        <span>{formatWitaDateTime(req.reviewed_at)}</span>
+                    <div
+                      className="p-2.5 rounded-xl text-[11px] space-y-1"
+                      style={{ background: 'var(--rz-surface-muted)', border: '1px solid var(--rz-border)', color: 'var(--rz-ink-muted)' }}
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-1">
+                        <span>Di-review: <strong style={{ color: 'var(--rz-ink)' }}>{req.reviewed_by}</strong></span>
+                        <span className="font-mono text-[10px]">{formatWitaDateTime(req.reviewed_at)}</span>
                       </div>
                       {req.manager_notes && (
-                        <div className="pt-1 border-t border-slate-200 text-slate-900 font-bold">
-                          <span className="text-slate-500">Catatan: </span>
-                          <span>"{req.manager_notes}"</span>
+                        <div className="pt-1" style={{ borderTop: '1px solid var(--rz-border)', color: 'var(--rz-ink)' }}>
+                          <span style={{ color: 'var(--rz-ink-muted)' }}>Catatan: </span>"{req.manager_notes}"
                         </div>
                       )}
                     </div>
                   )}
                 </div>
 
-                {/* Management Action Buttons (Available for Manager & Assistant Manager) */}
-                <div className="pt-3 border-t-2 border-slate-100 flex items-center justify-between gap-2">
+                <div className="pt-3 flex flex-wrap items-center justify-between gap-2" style={{ borderTop: '1px solid var(--rz-border)' }}>
                   <button
                     type="button"
                     onClick={() => openDeleteModal(req)}
-                    className="px-2.5 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 hover:text-rose-900 border border-rose-200 rounded-xl text-[11px] font-black transition flex items-center space-x-1"
+                    className="px-3 py-1.5 rounded-xl text-[11.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition"
+                    style={{ background: 'transparent', border: '1px solid rgba(235, 118, 99, 0.5)', color: '#eb7663' }}
                     title="Hapus riwayat izin dari database"
                   >
-                    <Trash2 className="w-3.5 h-3.5 text-rose-600" />
+                    <Trash2 className="w-3.5 h-3.5" />
                     <span>Hapus</span>
                   </button>
 
                   {!isReadOnly && (
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
                       {isPending ? (
                       <>
                         <button
                           type="button"
                           onClick={() => openReviewModal(req, 'REJECT')}
-                          className="px-3 py-2 bg-rose-50 hover:bg-rose-100 text-rose-900 border border-rose-300 rounded-xl text-xs font-black transition flex items-center space-x-1"
+                          className="px-3 py-1.5 rounded-xl text-[11.5px] font-semibold inline-flex items-center gap-1 cursor-pointer transition"
+                          style={{ background: 'transparent', border: '1px solid rgba(235, 118, 99, 0.55)', color: '#eb7663' }}
                         >
-                          <X className="w-3.5 h-3.5 stroke-[2.5]" />
+                          <X className="w-3.5 h-3.5" />
                           <span>Tolak</span>
                         </button>
 
@@ -640,20 +640,20 @@ export default function LeaveManagementTab({ adminAuth, isReadOnly = false, onRe
                           <button
                             type="button"
                             onClick={() => openReviewModal(req, 'ADJUST')}
-                            className="px-3 py-2 bg-blue-50 hover:bg-blue-100 text-blue-950 border border-blue-300 rounded-xl text-xs font-black transition flex items-center space-x-1"
+                            className="rz-outline-primary px-3 py-1.5 rounded-xl text-[11.5px] font-semibold inline-flex items-center gap-1 cursor-pointer transition"
                           >
-                            <Edit3 className="w-3.5 h-3.5 stroke-[2.5]" />
-                            <span>Sesuaikan (ACC Parsial)</span>
+                            <Edit3 className="w-3.5 h-3.5" />
+                            <span>Sesuaikan</span>
                           </button>
                         )}
 
                         <button
                           type="button"
                           onClick={() => openReviewModal(req, 'APPROVE')}
-                          className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black transition shadow-sm flex items-center space-x-1"
+                          className="rz-btn-primary px-3.5 py-1.5 rounded-xl text-[11.5px] font-semibold inline-flex items-center gap-1 cursor-pointer transition"
                         >
-                          <Check className="w-3.5 h-3.5 stroke-[2.5]" />
-                          <span>Setujui (ACC Penuh)</span>
+                          <Check className="w-3.5 h-3.5" />
+                          <span>ACC Penuh</span>
                         </button>
                       </>
                     ) : (
