@@ -301,9 +301,21 @@ export default function KioskPortalNordic({
       : todayRosterEntry?.isSplit
         ? 'SPLIT Shift'
         : todayRosterEntry?.label || detectedShift?.name || 'Regular Shift';
-  const floorLabel = todayRosterEntry?.floor || myStation?.floor || activeShift?.floor || '-';
+  const rawFloor = todayRosterEntry?.floor || myStation?.floor || activeShift?.floor || '';
+  const floorLabel = rawFloor
+    ? String(rawFloor).toLowerCase().replace(/\s+/g, '') === 'lt1'
+      ? 'Lt. 1'
+      : String(rawFloor).toLowerCase().replace(/\s+/g, '') === 'lt3'
+        ? 'Lt. 3'
+        : String(rawFloor)
+    : '-';
   const stationLabel = (() => {
-    const rName = todayRosterEntry?.stationName || todayRosterEntry?.stationLabel || myStation?.label || '';
+    const rName =
+      myStation?.stationName ||
+      myStation?.label ||
+      todayRosterEntry?.stationName ||
+      todayRosterEntry?.stationLabel ||
+      '';
     if (rName) return rName;
     if (todayRosterEntry?.stationNumber) return `Station ${todayRosterEntry.stationNumber}`;
     if (todayRosterEntry?.stationId) {
@@ -312,7 +324,7 @@ export default function KioskPortalNordic({
     }
     return '-';
   })();
-  const piketLabel = todayRosterEntry?.piket || todayRosterEntry?.note || '-';
+  const piketLabel = todayRosterEntry?.piket || todayRosterEntry?.note || myStation?.note || '-';
   const divisionLabel = `${staff?.venue || '-'} · ${staff?.division || staff?.role || 'Staff'}`;
 
   const shiftAllowsBreak = isLuckyCat || staff?.allows_break === 1 || activeShift?.allows_break === 1;
