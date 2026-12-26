@@ -610,17 +610,36 @@ export default function KioskPortalNordic({
 
               <div data-tour="absen" className="grid grid-cols-2 gap-2.5 pt-0.5">
                 {isOnBreak ? (
-                  <button
-                    type="button"
-                    onClick={() => onTriggerCamera?.('break_end')}
-                    className="col-span-2 py-3 rounded-[15px] text-[13px] font-bold cursor-pointer active:scale-[0.98] transition flex flex-col items-center justify-center gap-0.5"
-                    style={{ background: '#ffffff', color: '#162e4d', border: 'none' }}
-                  >
-                    <span>Akhiri Istirahat &amp; Kembali Kerja</span>
-                    <span className="text-[10.5px] font-medium opacity-75">
-                      Durasi berjalan: {formatBreakElapsed(breakElapsedSec)}{breakElapsedSec > 3600 ? ' (melewati 60 mnt)' : ''}
-                    </span>
-                  </button>
+                  <>
+                    <div
+                      className="col-span-2 px-3 py-2 rounded-[12px] text-[11.5px] leading-snug text-center font-medium"
+                      style={{ background: 'rgba(251, 191, 36, 0.14)', color: '#fde68a', border: '1px solid rgba(251, 191, 36, 0.28)' }}
+                    >
+                      Istirahat sudah tercatat dimulai. Tekan tombol di bawah <strong>hanya saat sudah kembali kerja</strong>.
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (breakElapsedSec < 300) {
+                          const mins = Math.floor(breakElapsedSec / 60);
+                          const secs = breakElapsedSec % 60;
+                          const ok = window.confirm(
+                            `Istirahat Anda baru berjalan ${mins} menit ${secs} detik.\n\nJika Anda baru saja mulai istirahat, tekan BATAL.\n\nYakin ingin MENGAKHIRI istirahat dan kembali kerja sekarang?`
+                          );
+                          if (!ok) return;
+                        }
+                        onTriggerCamera?.('break_end');
+                      }}
+                      className="col-span-2 py-3 rounded-[15px] text-[13px] font-bold cursor-pointer active:scale-[0.98] transition flex flex-col items-center justify-center gap-0.5"
+                      style={{ background: '#ffffff', color: '#162e4d', border: 'none' }}
+                    >
+                      <span>Akhiri Istirahat (Kembali Kerja)</span>
+                      <span className="text-[10.5px] font-medium opacity-75">
+                        Durasi berjalan: {formatBreakElapsed(breakElapsedSec)}
+                        {breakElapsedSec > 3600 ? ' (melewati 60 mnt)' : breakElapsedSec < 300 ? ' · baru dimulai' : ''}
+                      </span>
+                    </button>
+                  </>
                 ) : isOnDuty ? (
                   <>
                     <button
