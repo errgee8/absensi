@@ -368,12 +368,12 @@ export default function KioskPortalNordic({
         dot: breakElapsedSec > 3600 ? '#eb7663' : '#fbbf24'
       }
     : isOnDuty
-      ? { label: 'Sedang Bertugas', dot: '#6ea3ff' }
+      ? { label: 'On Duty', dot: '#6ea3ff' }
       : isRosterOff
-        ? { label: 'Hari Libur', dot: '#94a3b8' }
+        ? { label: 'Off Day', dot: '#94a3b8' }
         : rosterLeaveLabel
           ? { label: rosterLeaveLabel, dot: '#f3a194' }
-          : { label: 'Siap Check-In', dot: '#8ce0ad' };
+          : { label: 'Off Duty', dot: '#94a3b8' };
 
   const noticeSummaryParts = [];
   if (pendingPointsCount > 0) noticeSummaryParts.push(`${pendingPointsCount} poin`);
