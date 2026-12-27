@@ -1,5 +1,6 @@
 import React, { useState, useEffect, Suspense } from 'react';
 import { lazyWithRetry } from '../../utils/lazyWithRetry';
+import { normalizeCameraAction } from '../../utils/appConstants';
 import KioskLoginScreen from './KioskLoginScreen';
 import KioskPortalFigmaV2, { isTestThemeStaff } from './KioskPortalFigmaV2';
 import KioskPortalNordic from './KioskPortalNordic';
@@ -430,7 +431,7 @@ export default function StaffView({
   }, []);
 
   const handleTriggerCamera = async (type, shift) => {
-    setCameraActionType(type);
+    setCameraActionType(normalizeCameraAction(type));
     setConfirmedShift(shift || null);
     setCameraModalOpen(true);
   };

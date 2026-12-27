@@ -28,6 +28,7 @@ import { getOperationalDateYMD } from '../../utils/time';
 import LiveWitaClock from '../Common/LiveWitaClock';
 import { showToast } from '../Common/Toast';
 import StaffOnboardingTour from './StaffOnboardingTour';
+import { CAMERA_ACTIONS, BREAK_STATUS, ROSTER_TABS, HISTORY_TABS } from '../../utils/appConstants';
 import '../../styles/portalTheme.css';
 
 function getStoredStaffTheme() {
@@ -248,18 +249,18 @@ export default function KioskPortalNordic({
     }
   };
 
-  const breakStatus = String(activeShift?.break_status || 'NONE').toUpperCase();
+  const breakStatus = String(activeShift?.break_status || BREAK_STATUS.NONE).toUpperCase();
   const hasTakenBreak = Boolean(
     activeShift && (
       (activeShift.break_count >= 1) ||
-      breakStatus === 'COMPLETED' ||
+      breakStatus === BREAK_STATUS.COMPLETED ||
       Boolean(activeShift.break_end_at || activeShift.break_end_time)
     )
   );
   const isOnBreak = Boolean(
     activeShift && !hasTakenBreak && (
-      breakStatus === 'ON_BREAK' ||
-      activeShift.status === 'ON_BREAK' ||
+      breakStatus === BREAK_STATUS.ON_BREAK ||
+      activeShift.status === BREAK_STATUS.ON_BREAK ||
       Boolean(activeShift.break_start_at || activeShift.break_start_time)
     )
   );
@@ -357,7 +358,7 @@ export default function KioskPortalNordic({
   const totalAlerts = pendingPointsCount + pendingPeerSwaps.length + unreadAnnouncementsCount + leaveUpdateCount;
   const handleNoticeClick = () => {
     if (pendingPointsCount > 0 && onOpenPendingPoints) onOpenPendingPoints();
-    else if (pendingPeerSwaps.length > 0 && onOpenRosterModal) onOpenRosterModal('SWAP_INCOMING');
+    else if (pendingPeerSwaps.length > 0 && onOpenRosterModal) onOpenRosterModal(ROSTER_TABS.SWAP_INCOMING);
     else if (unreadAnnouncementsCount > 0 && onOpenAnnouncements) onOpenAnnouncements();
     else if (leaveUpdateCount > 0 && onOpenStaffLeaveModal) onOpenStaffLeaveModal();
   };
@@ -628,7 +629,7 @@ export default function KioskPortalNordic({
                           );
                           if (!ok) return;
                         }
-                        onTriggerCamera?.('break_end');
+                        onTriggerCamera?.(CAMERA_ACTIONS.BREAK_END);
                       }}
                       className="col-span-2 py-3 rounded-[15px] text-[13px] font-bold cursor-pointer active:scale-[0.98] transition flex flex-col items-center justify-center gap-0.5"
                       style={{ background: '#ffffff', color: '#162e4d', border: 'none' }}
@@ -644,7 +645,7 @@ export default function KioskPortalNordic({
                   <>
                     <button
                       type="button"
-                      onClick={() => onTriggerCamera?.('checkout')}
+                      onClick={() => onTriggerCamera?.(CAMERA_ACTIONS.CHECKOUT)}
                       className="py-3 rounded-[15px] text-[13px] font-bold cursor-pointer active:scale-[0.98] transition"
                       style={{ background: '#ffffff', color: '#162e4d', border: 'none' }}
                     >
@@ -653,7 +654,7 @@ export default function KioskPortalNordic({
                     {canStartBreak ? (
                       <button
                         type="button"
-                        onClick={() => onTriggerCamera?.('break_start')}
+                        onClick={() => onTriggerCamera?.(CAMERA_ACTIONS.BREAK_START)}
                         className="py-3 rounded-[15px] text-[13px] font-semibold cursor-pointer active:scale-[0.98] transition"
                         style={{ background: 'rgba(255,255,255,0.12)', color: '#ffffff', border: '1px solid rgba(255,255,255,0.24)' }}
                       >
@@ -674,7 +675,7 @@ export default function KioskPortalNordic({
                   <>
                     <button
                       type="button"
-                      onClick={() => onTriggerCamera?.('checkin', detectedShift || {
+                      onClick={() => onTriggerCamera?.(CAMERA_ACTIONS.CHECKIN, detectedShift || {
                         shift_name: shiftTypeLabel,
                         start_time: shiftStartLabel,
                         end_time: shiftEndLabel
@@ -786,7 +787,7 @@ export default function KioskPortalNordic({
               <button
                 type="button"
                 data-tour="roster"
-                onClick={() => onOpenRosterModal?.(pendingPeerSwaps.length > 0 ? 'SWAP_INCOMING' : (staff?.is_captain ? 'CAPTAIN' : 'MY'))}
+                onClick={() => onOpenRosterModal?.(pendingPeerSwaps.length > 0 ? ROSTER_TABS.SWAP_INCOMING : (staff?.is_captain ? ROSTER_TABS.CAPTAIN : ROSTER_TABS.MY))}
                 className="p-4 rounded-[20px] text-left flex flex-col gap-2 cursor-pointer transition hover:-translate-y-[1px] active:scale-[0.98]"
                 style={{ background: 'var(--sp-surface)', border: '1px solid var(--sp-border)' }}
               >
@@ -979,7 +980,7 @@ export default function KioskPortalNordic({
               {[
                 ...(onOpenSopModal ? [{ label: 'SOP & Aturan Divisi', sub: 'Panduan kerja terbaru', Icon: BookOpen, onClick: onOpenSopModal, tour: 'sop' }] : []),
                 { label: 'Panduan & Walkthrough', sub: 'Tur fitur aplikasi', Icon: Compass, onClick: () => { setActiveTab('HOME'); setTimeout(() => setShowTour(true), 120); } },
-                { label: 'Riwayat Kehadiran', sub: 'Absen, telat & alpa', Icon: Clock, onClick: () => onOpenAttendanceHistory?.('LATE') },
+                { label: 'Riwayat Kehadiran', sub: 'Absen, telat & alpa', Icon: Clock, onClick: () => onOpenAttendanceHistory?.(HISTORY_TABS.LATE) },
                 { label: 'Riwayat Poin', sub: 'Bonus & sanggahan poin', Icon: Award, onClick: onOpenPointHistory }
               ].map((row, idx) => (
                 <button
