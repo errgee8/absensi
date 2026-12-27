@@ -2098,28 +2098,53 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                   );
                 };
 
-                const countBreakdown = (list, isExpected) => {
-                  const counts = { 'Shift 1': 0, 'Shift 2': 0, 'Lt. 1': 0, 'Lt. 3': 0 };
-                  list.forEach((item) => {
-                    const sb = isExpected ? getExpectedShiftBucket(item) : getRealShiftBucket(item);
-                    if (sb && counts[sb] !== undefined) counts[sb] += 1;
-                    const fb = isExpected ? getExpectedFloorBucket(item) : getFloorBucket(item);
-                    if (fb === 'Lt. 1' || fb === 'Lt. 3') counts[fb] += 1;
-                  });
-                  return counts;
+                const renderRatioPill = (key, label, realCount, expCount) => {
+                  const short = realCount < expCount;
+                  return (
+                    <span
+                      key={key}
+                      className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[10.5px]"
+                      style={{
+                        background: 'var(--rz-surface)',
+                        border: short ? '1px solid rgba(235, 118, 99, 0.55)' : '1px solid var(--rz-border)',
+                        color: 'var(--rz-ink-muted)'
+                      }}
+                    >
+                      <span>{label}</span>
+                      <strong className="font-mono tabular-nums" style={{ color: short ? '#eb7663' : 'var(--rz-brand)' }}>
+                        {realCount}/{expCount}
+                      </strong>
+                    </span>
+                  );
                 };
 
                 const renderExpectedVsRealCard = (title, expItems, realItems, activeCount, doneCount) => {
                   const expMap = Object.fromEntries(countByDivision(expItems));
                   const realMap = Object.fromEntries(countByDivision(realItems));
-                  const expBreak = countBreakdown(expItems, true);
-                  const realBreak = countBreakdown(realItems, false);
-                  const breakKeys = ['Shift 1', 'Shift 2', 'Lt. 1', 'Lt. 3'];
                   const allDivs = Array.from(new Set([...Object.keys(expMap), ...Object.keys(realMap)]));
                   const shortDivs = allDivs
                     .map((div) => ({ div, diff: (realMap[div] || 0) - (expMap[div] || 0) }))
                     .filter((x) => x.diff < 0);
                   const isShort = realItems.length < expItems.length;
+
+                  const shiftGroups = ['Shift 1', 'Shift 2'].map((shiftName) => {
+                    const sExp = expItems.filter((item) => getExpectedShiftBucket(item) === shiftName);
+                    const sReal = realItems.filter((item) => getRealShiftBucket(item) === shiftName);
+                    const sExpDiv = Object.fromEntries(countByDivision(sExp));
+                    const sRealDiv = Object.fromEntries(countByDivision(sReal));
+                    const sDivs = Array.from(new Set([...Object.keys(sExpDiv), ...Object.keys(sRealDiv)]));
+                    const floors = ['Lt. 1', 'Lt. 3']
+                      .map((floorName) => {
+                        const fExp = sExp.filter((item) => getExpectedFloorBucket(item) === floorName);
+                        const fReal = sReal.filter((item) => getFloorBucket(item) === floorName);
+                        const fExpDiv = Object.fromEntries(countByDivision(fExp));
+                        const fRealDiv = Object.fromEntries(countByDivision(fReal));
+                        const fDivs = Array.from(new Set([...Object.keys(fExpDiv), ...Object.keys(fRealDiv)]));
+                        return { floorName, fExp, fReal, fExpDiv, fRealDiv, fDivs };
+                      })
+                      .filter((f) => f.fExp.length > 0 || f.fReal.length > 0);
+                    return { shiftName, sExp, sReal, sExpDiv, sRealDiv, sDivs, floors };
+                  }).filter((g) => g.sExp.length > 0 || g.sReal.length > 0);
 
                   return (
                     <div
@@ -2145,106 +2170,66 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
 
                       <div className="space-y-2">
                         <div
-                          className="p-3 rounded-[14px] space-y-2"
+                          className="p-2.5 rounded-[12px] flex flex-wrap items-center gap-1.5"
                           style={{ background: 'var(--rz-surface-muted)', border: '1px solid var(--rz-border)' }}
                         >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.06em]" style={{ color: 'var(--rz-ink-muted)' }}>
-                              Expected
-                            </span>
-                            <strong className="font-mono text-[12px] tabular-nums" style={{ color: 'var(--rz-ink)' }}>
-                              {expItems.length} orang
-                            </strong>
-                          </div>
-                          <div className="flex flex-wrap gap-1.5">
-                            {allDivs.length === 0 ? (
-                              <span className="text-[11px]" style={{ color: 'var(--rz-ink-muted)' }}>Tidak ada jadwal</span>
-                            ) : allDivs.filter((d) => (expMap[d] || 0) > 0).map((div) => (
-                              <span
-                                key={`exp-${div}`}
-                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px]"
-                                style={{ background: 'var(--rz-surface)', border: '1px solid var(--rz-border)', color: 'var(--rz-ink-muted)' }}
-                              >
-                                <span>{div}</span>
-                                <strong className="font-mono tabular-nums" style={{ color: 'var(--rz-ink)' }}>{expMap[div] || 0}</strong>
-                              </span>
-                            ))}
-                          </div>
-                          <div className="pt-2 flex flex-wrap gap-1.5" style={{ borderTop: '1px dashed var(--rz-border)' }}>
-                            {breakKeys.map((k) => (
-                              <span
-                                key={`exp-b-${k}`}
-                                className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[10.5px]"
-                                style={{ background: 'var(--rz-surface)', border: '1px solid var(--rz-border)', color: 'var(--rz-ink-muted)' }}
-                              >
-                                <span>{k}</span>
-                                <strong className="font-mono tabular-nums" style={{ color: 'var(--rz-ink)' }}>{expBreak[k]}</strong>
-                              </span>
-                            ))}
-                          </div>
+                          <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.06em] mr-1" style={{ color: 'var(--rz-ink-muted)' }}>
+                            Total Divisi
+                          </span>
+                          {allDivs.length === 0 ? (
+                            <span className="text-[11px]" style={{ color: 'var(--rz-ink-muted)' }}>Tidak ada jadwal</span>
+                          ) : allDivs.map((div) => renderRatioPill(`tot-${div}`, div, realMap[div] || 0, expMap[div] || 0))}
                         </div>
 
-                        <div
-                          className="p-3 rounded-[14px] space-y-2"
-                          style={{ background: 'var(--rz-surface-muted)', border: '1px solid var(--rz-border)' }}
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.06em]" style={{ color: 'var(--rz-brand)' }}>
-                              Real (Absen Masuk)
-                            </span>
-                            <strong className="font-mono text-[12px] tabular-nums" style={{ color: isShort ? '#eb7663' : 'var(--rz-brand)' }}>
-                              {realItems.length} orang
-                            </strong>
-                          </div>
-                          <div className="flex flex-wrap gap-1.5">
-                            {allDivs.length === 0 ? (
-                              <span className="text-[11px]" style={{ color: 'var(--rz-ink-muted)' }}>Belum ada absensi</span>
-                            ) : allDivs.map((div) => {
-                              const rCnt = realMap[div] || 0;
-                              const eCnt = expMap[div] || 0;
-                              const divShort = rCnt < eCnt;
-                              return (
-                                <span
-                                  key={`real-${div}`}
-                                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px]"
-                                  style={{
-                                    background: 'var(--rz-surface)',
-                                    border: divShort ? '1px solid rgba(235, 118, 99, 0.5)' : '1px solid var(--rz-border)',
-                                    color: 'var(--rz-ink-muted)'
-                                  }}
-                                >
-                                  <span>{div}</span>
-                                  <strong className="font-mono tabular-nums" style={{ color: divShort ? '#eb7663' : 'var(--rz-brand)' }}>
-                                    {rCnt}
-                                  </strong>
+                        {shiftGroups.map((grp) => {
+                          const sShort = grp.sReal.length < grp.sExp.length;
+                          return (
+                            <div
+                              key={grp.shiftName}
+                              className="p-3 rounded-[14px] space-y-2"
+                              style={{ background: 'var(--rz-surface-muted)', border: '1px solid var(--rz-border)' }}
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="font-mono text-[10.5px] font-bold uppercase tracking-[0.06em]" style={{ color: 'var(--rz-ink)' }}>
+                                  {grp.shiftName}
                                 </span>
-                              );
-                            })}
-                          </div>
-                          <div className="pt-2 flex flex-wrap gap-1.5" style={{ borderTop: '1px dashed var(--rz-border)' }}>
-                            {breakKeys.map((k) => {
-                              const rCnt = realBreak[k];
-                              const eCnt = expBreak[k];
-                              const bShort = rCnt < eCnt;
-                              return (
-                                <span
-                                  key={`real-b-${k}`}
-                                  className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[10.5px]"
-                                  style={{
-                                    background: 'var(--rz-surface)',
-                                    border: bShort ? '1px solid rgba(235, 118, 99, 0.5)' : '1px solid var(--rz-border)',
-                                    color: 'var(--rz-ink-muted)'
-                                  }}
-                                >
-                                  <span>{k}</span>
-                                  <strong className="font-mono tabular-nums" style={{ color: bShort ? '#eb7663' : 'var(--rz-brand)' }}>
-                                    {rCnt}
-                                  </strong>
-                                </span>
-                              );
-                            })}
-                          </div>
-                        </div>
+                                <strong className="font-mono text-[11.5px] tabular-nums" style={{ color: sShort ? '#eb7663' : 'var(--rz-brand)' }}>
+                                  {grp.sReal.length}/{grp.sExp.length} Hadir
+                                </strong>
+                              </div>
+
+                              <div className="flex flex-wrap gap-1.5">
+                                {grp.sDivs.map((div) =>
+                                  renderRatioPill(`${grp.shiftName}-${div}`, div, grp.sRealDiv[div] || 0, grp.sExpDiv[div] || 0)
+                                )}
+                              </div>
+
+                              {grp.floors.length > 0 && (
+                                <div className="pt-2 space-y-1.5" style={{ borderTop: '1px dashed var(--rz-border)' }}>
+                                  {grp.floors.map((fl) => {
+                                    const fShort = fl.fReal.length < fl.fExp.length;
+                                    return (
+                                      <div key={`${grp.shiftName}-${fl.floorName}`} className="flex flex-wrap items-center gap-1.5">
+                                        <span
+                                          className="font-mono text-[10px] font-semibold px-2 py-0.5 rounded-md tabular-nums shrink-0"
+                                          style={{
+                                            border: fShort ? '1px solid rgba(235, 118, 99, 0.55)' : '1px solid var(--rz-border)',
+                                            color: fShort ? '#eb7663' : 'var(--rz-ink)'
+                                          }}
+                                        >
+                                          {fl.floorName}: {fl.fReal.length}/{fl.fExp.length}
+                                        </span>
+                                        {fl.fDivs.map((div) =>
+                                          renderRatioPill(`${grp.shiftName}-${fl.floorName}-${div}`, div, fl.fRealDiv[div] || 0, fl.fExpDiv[div] || 0)
+                                        )}
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
 
                         {shortDivs.length > 0 && (
                           <div
