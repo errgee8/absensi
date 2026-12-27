@@ -881,6 +881,21 @@ export const cloudDb = {
 
     const currentMonthKey = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Makassar' }).format(new Date()).slice(0, 7);
 
+    const fetchAllPages = async (buildQuery) => {
+      const PAGE_SIZE = 1000;
+      const allRows = [];
+      let from = 0;
+      while (true) {
+        const { data: pageData, error: pageErr } = await buildQuery().range(from, from + PAGE_SIZE - 1);
+        if (pageErr) return { data: null, error: pageErr };
+        const batch = Array.isArray(pageData) ? pageData : [];
+        allRows.push(...batch);
+        if (batch.length < PAGE_SIZE) break;
+        from += PAGE_SIZE;
+      }
+      return { data: allRows, error: null };
+    };
+
     const [
       { data, error },
       profilesMap,
@@ -889,13 +904,47 @@ export const cloudDb = {
       allDayAdjustments,
       leavesList
     ] = await Promise.all([
-      query,
+      fetchAllPages(() => {
+        let q = supabase
+          .from('attendance_logs')
+          .select(`
+            *,
+            staff:staff_id (
+              id,
+              name,
+              venue,
+              division,
+              role,
+              department,
+              standard_hours,
+              legacy_code,
+              shift_start,
+              shift_end
+            ),
+            break_logs (
+              id,
+              break_start,
+              break_start_photo_url,
+              break_end,
+              break_end_photo_url,
+              duration_minutes,
+              status
+            )
+          `)
+          .order('created_at', { ascending: false });
+        if (startDate) q = q.gte('shift_date', startDate);
+        if (endDate) q = q.lte('shift_date', endDate);
+        return q;
+      }),
       this.getStaffProfilesMap().catch(() => ({})),
       this.getStaffPoints().catch(() => ([])),
-      supabase
-        .from('attendance_logs')
-        .select('staff_id, shift_date, flags, notes, status')
-        .gte('shift_date', `${currentMonthKey}-01`),
+      fetchAllPages(() =>
+        supabase
+          .from('attendance_logs')
+          .select('staff_id, shift_date, flags, notes, status')
+          .gte('shift_date', `${currentMonthKey}-01`)
+          .order('shift_date', { ascending: false })
+      ),
       this.getStaffDayAdjustments(currentMonthKey).catch(() => ([])),
       this.getLeaveRequests().catch(() => ([]))
     ]);

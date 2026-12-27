@@ -1,7 +1,15 @@
 import ExcelJS from 'exceljs';
 import { getOperationalDateYMD, formatWitaTimeOnly, formatWitaDateOnly, formatWitaDateTime, formatDuration } from './time.js';
 import { resolveShift } from './shiftResolver.js';
-import { isUnpaidLeaveRequest, getLeaveKindLabel, computeLateDeduction, computePointAdjustment } from './payrollRules.js';
+import {
+  isUnpaidLeaveRequest,
+  getLeaveKindLabel,
+  computeLateDeduction,
+  isLateFullyExcused,
+  getShiftEffectiveLateMinutes,
+  isExcludedTestAccount,
+  resolveExportPayrollVenue
+} from './payrollRules.js';
 
 /**
  * Maps standard English/ISO weekday to Indonesian abbreviation.
@@ -155,6 +163,7 @@ function buildVenuePayrollSheet({
     { key: 'staff_id', header: 'ID Staff', width: 14 },
     { key: 'name', header: 'Nama Staff', width: 24 },
     { key: 'role', header: 'Jabatan / Divisi', width: 22 },
+    { key: 'expected_days', header: 'Expected (Roster)', width: 17 },
     { key: 'work_days', header: 'Hari Kerja (Hadir)', width: 17 },
     { key: 'late_mins', header: 'Total Telat (Menit)', width: 17 },
     { key: 'late_detail', header: 'Detail Tanggal & Menit Telat', width: 42 },
@@ -162,10 +171,7 @@ function buildVenuePayrollSheet({
     { key: 'izin_detail', header: 'Detail Unpaid Leave (Tidak Dihitung Hari Kerja)', width: 42, show: cfg.include_leave },
     { key: 'ot_total', header: 'Total Lembur (ACC)', width: 19, show: cfg.include_overtime },
     { key: 'ot_detail', header: 'Detail Lembur & Alasan Staff', width: 48, show: cfg.include_overtime },
-    { key: 'points', header: 'Total Poin', width: 13, show: cfg.include_points },
-    { key: 'sc_deduction', header: 'Potongan Poin (Rp)', width: 20, show: cfg.include_deductions },
     { key: 'late_deduction', header: 'Potongan Telat (Rp)', width: 20, show: cfg.include_deductions },
-    { key: 'total_deduction', header: 'Total Potongan (Rp)', width: 22, show: cfg.include_deductions },
     { key: 'status', header: 'Notes', width: 34 }
   ];
   const columns = allColumns.filter((c) => c.show !== false);
@@ -196,11 +202,12 @@ function buildVenuePayrollSheet({
     const staffNameLower = (staff.name || '').trim().toLowerCase();
 
     const matchesStaff = (record) => {
-      const candidates = [record.staff_id, record.staff_uuid, record.legacy_code]
+      const candidates = [record.staff_id, record.staffId, record.staff_uuid, record.legacy_code]
         .filter(Boolean)
         .map((k) => String(k).trim().toUpperCase());
       if (candidates.some((c) => staffKeys.has(c))) return true;
-      return staffNameLower && (record.staff_name || '').trim().toLowerCase() === staffNameLower;
+      const rName = (record.staff_name || record.name || '').trim().toLowerCase();
+      return Boolean(staffNameLower && rName === staffNameLower);
     };
 
     // 1. Completed shifts only
@@ -209,11 +216,22 @@ function buildVenuePayrollSheet({
       return matchesStaff(s) && isCompleted && s.checkin_time;
     });
 
-    const actualWorkDays = staffShifts.length;
+    const uniqueWorkDates = new Set(
+      staffShifts
+        .map((s) => String(s.date || getOperationalDateYMD(s.checkin_time) || '').slice(0, 10))
+        .filter(Boolean)
+    );
+    const actualWorkDays = uniqueWorkDates.size;
     const manualAdjSum = (dayAdjustments || [])
       .filter((a) => matchesStaff(a))
       .reduce((acc, a) => acc + Number(a.adjustment_days || 0), 0);
     const totalHariKerja = Math.min(31, Math.max(0, actualWorkDays + manualAdjSum));
+    const rosterRow = Array.isArray(rosterAudit?.rows)
+      ? rosterAudit.rows.find((r) => matchesStaff(r))
+      : null;
+    const expectedDays = rosterRow != null && Number.isFinite(Number(rosterRow.expectedDays))
+      ? Number(rosterRow.expectedDays)
+      : null;
     const isMgmt = (staff.division || '').toLowerCase().includes('management');
 
     // 2. Late check-in occurrences, total late minutes, and special anomaly flags
@@ -282,36 +300,24 @@ function buildVenuePayrollSheet({
 
       const lateStatus = s.late_status || parsedNotes?.late_status || '';
       const lateExcusedMins = Number(s.late_excused_minutes ?? parsedNotes?.late_excused_minutes ?? 0);
-      const lateRemainingMins = s.late_remaining_minutes ?? parsedNotes?.late_remaining_minutes;
-
-      const isAcc =
-        lateStatus === 'APPROVED' ||
-        lateStatus === 'EXCUSED' ||
-        lateStatus === 'CLEARED_BY_MANAGER' ||
-        s.late_excused === 1 ||
-        flagsArr.includes('FLAG_LATE_EXCUSED') ||
-        flagsArr.some((f) => String(f).includes('LATE_APPROVED'));
+      const isAcc = isLateFullyExcused(s);
       const isPartial = !isAcc && (lateStatus === 'PARTIAL_APPROVED' || flagsArr.includes('FLAG_LATE_PARTIAL'));
 
-      if (!isAcc && (flagsArr.some((f) => String(f).toLowerCase().includes('late') && !String(f).includes('EXCUSED')) || isPartial || isLate)) {
-        isLate = true;
-        if (lateMinutes === 0) lateMinutes = 15;
-        if (isPartial) {
-          const remM = lateRemainingMins != null ? Number(lateRemainingMins) : Math.max(0, lateMinutes - lateExcusedMins);
-          lateMinutes = remM;
-        }
-      } else if (isAcc) {
-        isLate = false;
-      }
+      const effectiveLateMinutes = isMgmt
+        ? 0
+        : getShiftEffectiveLateMinutes({
+            ...s,
+            late_minutes: lateMinutes > 0 ? lateMinutes : (s.late_minutes ?? s.late_original_minutes ?? 0)
+          });
 
-      if (isLate && lateMinutes > 0) {
-        totalLateMinutes += lateMinutes;
+      if (!isAcc && effectiveLateMinutes > 0) {
+        totalLateMinutes += effectiveLateMinutes;
         lateOccurrences.push({
           date: inWita.dateStr,
-          minutes: lateMinutes,
+          minutes: effectiveLateMinutes,
           text: isPartial
-            ? `• ${inWita.dayName}, ${inWita.dateStr}: ${lateMinutes}m (Sisa Partial, Toleransi ${lateExcusedMins}m)`
-            : `• ${inWita.dayName}, ${inWita.dateStr}: ${lateMinutes}m (Masuk ${inWita.timeStr})`
+            ? `• ${inWita.dayName}, ${inWita.dateStr}: ${effectiveLateMinutes}m (Sisa Partial, Toleransi ${lateExcusedMins}m)`
+            : `• ${inWita.dayName}, ${inWita.dateStr}: ${effectiveLateMinutes}m (Masuk ${inWita.timeStr})`
         });
       }
     });
@@ -360,16 +366,12 @@ function buildVenuePayrollSheet({
       overtimeDetails.push(`• ${shortDate} (${timeRange}) [${accLabel}]${reasonTxt}`);
     });
 
-    // 5. Total Points (0 if none) & Service Charge / Late Deductions
-    const ptEntry = (staffPointTotals || []).find((p) => matchesStaff(p));
-    const totalPoints = Number(ptEntry?.total_points ?? 0);
-    const serviceChargeDeduction = computePointAdjustment(totalPoints);
+    // 5. Late Deduction only (poin tidak memengaruhi gaji — poin hanya untuk SC)
     const lateDeduction = computeLateDeduction(totalLateMinutes, { negative: true });
-    const totalDeduction = serviceChargeDeduction + lateDeduction;
 
-    let statusLabel = totalDeduction < 0 ? 'Ada Potongan' : totalDeduction > 0 ? 'Ada Tambahan' : 'Normal';
-    let statusBg = totalDeduction < 0 ? 'FFFEF3C7' : 'FFDCFCE7';
-    let statusText = totalDeduction < 0 ? 'FF92400E' : 'FF166534';
+    let statusLabel = lateDeduction < 0 ? 'Ada Potongan Telat' : 'Normal';
+    let statusBg = lateDeduction < 0 ? 'FFFEF3C7' : 'FFDCFCE7';
+    let statusText = lateDeduction < 0 ? 'FF92400E' : 'FF166534';
 
     return {
       staff,
@@ -378,6 +380,7 @@ function buildVenuePayrollSheet({
       role: staff.role || staff.division || '-',
       actualWorkDays,
       manualAdjSum,
+      expectedDays,
       totalHariKerja,
       totalLateMinutes,
       lateOccurrences,
@@ -385,10 +388,7 @@ function buildVenuePayrollSheet({
       leaveDetails,
       totalOvertimeMinutes,
       overtimeDetails,
-      totalPoints,
-      serviceChargeDeduction,
       lateDeduction,
-      totalDeduction,
       statusLabel,
       statusBg,
       statusText
@@ -420,7 +420,7 @@ function buildVenuePayrollSheet({
   const endFmt = periodEnd ? formatWitaDateOnly(periodEnd) : '-';
   const cleanExportTime = String(exportTimestamp || '').replace(/\s*WITA\s*$/i, '') + ' WITA';
   subCell.value = cfg.include_deductions
-    ? `Periode: ${startFmt} s/d ${endFmt}  |  Exported: ${cleanExportTime}  |  Potongan Poin (-Rp 5.000/poin minus) & Potongan Telat (-Rp 50.000 per kelipatan 10 mnt jika tidak ACC)`
+    ? `Periode: ${startFmt} s/d ${endFmt}  |  Exported: ${cleanExportTime}  |  Potongan Telat (-Rp 50.000 per kelipatan 10 mnt jika tidak ACC) • Poin hanya untuk SC (periode 14–13)`
     : `Periode: ${startFmt} s/d ${endFmt}  |  Exported: ${cleanExportTime}`;
   subCell.font = { name: 'Segoe UI', size: 10, italic: true, color: { argb: 'FFCBD5E1' } };
   subCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: theme.secondaryArgb } };
@@ -505,10 +505,7 @@ function buildVenuePayrollSheet({
   let currentRowIdx = 7;
   let globalStaffNumber = 1;
   const divLateSubtotalRefs = [];
-  const divPointSubtotalRefs = [];
-  const divDeductSubtotalRefs = [];
   const divLateDeductSubtotalRefs = [];
-  const divTotalDeductSubtotalRefs = [];
 
   for (const [divisionName, divStaffList] of divisionMap.entries()) {
     // 5. DIVISION GROUP BANNER ROW
@@ -521,14 +518,13 @@ function buildVenuePayrollSheet({
     worksheet.getRow(currentRowIdx).height = 25;
     currentRowIdx++;
 
+    let divTotalExpectedDays = 0;
+    let divHasExpected = false;
     let divTotalHariKerja = 0;
     let divTotalLateMins = 0;
     let divTotalIzin = 0;
     let divTotalOvertimeMins = 0;
-    let divTotalPoints = 0;
-    let divTotalDeduction = 0;
     let divTotalLateDeduction = 0;
-    let divTotalAllDeduction = 0;
     const divStartRow = currentRowIdx;
 
     divStaffList.forEach((metric, sIdx) => {
@@ -536,14 +532,15 @@ function buildVenuePayrollSheet({
       const isEven = sIdx % 2 === 0;
       const baseBgColor = isEven ? 'FFFFFFFF' : 'FFF8FAFC';
 
+      if (metric.expectedDays != null) {
+        divTotalExpectedDays += metric.expectedDays;
+        divHasExpected = true;
+      }
       divTotalHariKerja += metric.totalHariKerja;
       divTotalLateMins += metric.totalLateMinutes;
       divTotalIzin += metric.totalIzinDays;
       divTotalOvertimeMins += metric.totalOvertimeMinutes;
-      divTotalPoints += metric.totalPoints;
-      divTotalDeduction += metric.serviceChargeDeduction;
       divTotalLateDeduction += metric.lateDeduction;
-      divTotalAllDeduction += metric.totalDeduction;
 
       const lateText = metric.lateOccurrences.length > 0
         ? metric.lateOccurrences.map((o) => o.text).join('\n')
@@ -587,15 +584,13 @@ function buildVenuePayrollSheet({
       })();
 
       const lateColLetter = colByKey.get('late_mins')?.letter || 'F';
-      const ptsColLetter = colByKey.get('points')?.letter;
-      const scDedColLetter = colByKey.get('sc_deduction')?.letter;
-      const lateDedColLetter = colByKey.get('late_deduction')?.letter;
 
       const rowByKey = {
         no: globalStaffNumber++,
         staff_id: metric.staffCode,
         name: metric.staff.name || '-',
         role: metric.role,
+        expected_days: metric.expectedDays != null ? `${metric.expectedDays} Hari` : '-',
         work_days: workDaysText,
         late_mins: metric.totalLateMinutes,
         late_detail: lateText,
@@ -603,14 +598,7 @@ function buildVenuePayrollSheet({
         izin_detail: izinText,
         ot_total: otTotalText,
         ot_detail: otText,
-        points: metric.totalPoints,
-        sc_deduction: ptsColLetter
-          ? { formula: `IF(${ptsColLetter}${currentRowIdx}<0,${ptsColLetter}${currentRowIdx}*5000,IF(${ptsColLetter}${currentRowIdx}>0,${ptsColLetter}${currentRowIdx}*10000,0))`, result: metric.serviceChargeDeduction }
-          : metric.serviceChargeDeduction,
         late_deduction: { formula: `INT(${lateColLetter}${currentRowIdx}/10)*-50000`, result: metric.lateDeduction },
-        total_deduction: scDedColLetter && lateDedColLetter
-          ? { formula: `${scDedColLetter}${currentRowIdx}+${lateDedColLetter}${currentRowIdx}`, result: metric.totalDeduction }
-          : metric.totalDeduction,
         status: statusVal
       };
 
@@ -638,6 +626,10 @@ function buildVenuePayrollSheet({
         }
         if (col.key === 'role') {
           cell.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
+        }
+        if (col.key === 'expected_days' && metric.expectedDays != null) {
+          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE0F2FE' } };
+          cell.font = { name: 'Segoe UI', size: 9.5, bold: true, color: { argb: 'FF075985' } };
         }
         if (col.key === 'work_days' && metric.totalHariKerja > 0) {
           cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFDCFCE7' } };
@@ -731,10 +723,7 @@ function buildVenuePayrollSheet({
 
     const divEndRow = currentRowIdx - 1;
     if (colByKey.has('late_mins')) divLateSubtotalRefs.push(`${colByKey.get('late_mins').letter}${currentRowIdx}`);
-    if (colByKey.has('points')) divPointSubtotalRefs.push(`${colByKey.get('points').letter}${currentRowIdx}`);
-    if (colByKey.has('sc_deduction')) divDeductSubtotalRefs.push(`${colByKey.get('sc_deduction').letter}${currentRowIdx}`);
     if (colByKey.has('late_deduction')) divLateDeductSubtotalRefs.push(`${colByKey.get('late_deduction').letter}${currentRowIdx}`);
-    if (colByKey.has('total_deduction')) divTotalDeductSubtotalRefs.push(`${colByKey.get('total_deduction').letter}${currentRowIdx}`);
 
     // 6. DIVISION SUBTOTAL ROW
     worksheet.mergeCells(`A${currentRowIdx}:D${currentRowIdx}`);
@@ -747,6 +736,7 @@ function buildVenuePayrollSheet({
     subtotalRow.height = 24;
 
     const subtotalByKey = {
+      expected_days: divHasExpected ? `${divTotalExpectedDays} Hari` : '-',
       work_days: `${divTotalHariKerja} Hari`,
       late_mins: colByKey.has('late_mins') ? { formula: `SUM(${colByKey.get('late_mins').letter}${divStartRow}:${colByKey.get('late_mins').letter}${divEndRow})`, result: divTotalLateMins } : divTotalLateMins,
       late_detail: '-',
@@ -754,10 +744,7 @@ function buildVenuePayrollSheet({
       izin_detail: '-',
       ot_total: divTotalOvertimeMins > 0 ? formatMinutesShort(divTotalOvertimeMins) : '0',
       ot_detail: '-',
-      points: colByKey.has('points') ? { formula: `SUM(${colByKey.get('points').letter}${divStartRow}:${colByKey.get('points').letter}${divEndRow})`, result: divTotalPoints } : divTotalPoints,
-      sc_deduction: colByKey.has('sc_deduction') ? { formula: `SUM(${colByKey.get('sc_deduction').letter}${divStartRow}:${colByKey.get('sc_deduction').letter}${divEndRow})`, result: divTotalDeduction } : divTotalDeduction,
       late_deduction: colByKey.has('late_deduction') ? { formula: `SUM(${colByKey.get('late_deduction').letter}${divStartRow}:${colByKey.get('late_deduction').letter}${divEndRow})`, result: divTotalLateDeduction } : divTotalLateDeduction,
-      total_deduction: colByKey.has('total_deduction') ? { formula: `SUM(${colByKey.get('total_deduction').letter}${divStartRow}:${colByKey.get('total_deduction').letter}${divEndRow})`, result: divTotalAllDeduction } : divTotalAllDeduction,
       status: '-'
     };
 
@@ -793,11 +780,11 @@ function buildVenuePayrollSheet({
   const grandRow = worksheet.getRow(currentRowIdx);
   grandRow.height = 28;
 
-  const venueTotalPoints = staffMetrics.reduce((s, m) => s + m.totalPoints, 0);
-  const venueTotalDeduction = staffMetrics.reduce((s, m) => s + m.serviceChargeDeduction, 0);
+  const venueHasExpected = staffMetrics.some((s) => s.expectedDays != null);
+  const venueTotalExpectedDays = staffMetrics.reduce((s, m) => s + (m.expectedDays || 0), 0);
   const venueTotalLateDeduction = staffMetrics.reduce((s, m) => s + m.lateDeduction, 0);
-  const venueTotalAllDeduction = staffMetrics.reduce((s, m) => s + m.totalDeduction, 0);
   const grandByKey = {
+    expected_days: venueHasExpected ? `${venueTotalExpectedDays} Hari` : '-',
     work_days: `${venueTotalHariKerja} Hari`,
     late_mins: divLateSubtotalRefs.length > 0 ? { formula: `SUM(${divLateSubtotalRefs.join(',')})`, result: venueTotalLateMinutes } : venueTotalLateMinutes,
     late_detail: '-',
@@ -805,10 +792,7 @@ function buildVenuePayrollSheet({
     izin_detail: '-',
     ot_total: venueTotalOvertimeMinutes > 0 ? formatMinutesShort(venueTotalOvertimeMinutes) : '0',
     ot_detail: '-',
-    points: divPointSubtotalRefs.length > 0 ? { formula: `SUM(${divPointSubtotalRefs.join(',')})`, result: venueTotalPoints } : venueTotalPoints,
-    sc_deduction: divDeductSubtotalRefs.length > 0 ? { formula: `SUM(${divDeductSubtotalRefs.join(',')})`, result: venueTotalDeduction } : venueTotalDeduction,
     late_deduction: divLateDeductSubtotalRefs.length > 0 ? { formula: `SUM(${divLateDeductSubtotalRefs.join(',')})`, result: venueTotalLateDeduction } : venueTotalLateDeduction,
-    total_deduction: divTotalDeductSubtotalRefs.length > 0 ? { formula: `SUM(${divTotalDeductSubtotalRefs.join(',')})`, result: venueTotalAllDeduction } : venueTotalAllDeduction,
     status: '-'
   };
 
@@ -1068,27 +1052,21 @@ function buildLatenessDetailSheet({ workbook, shifts = [], allStaff = [], export
     const detailExcusedMins = Number(s.late_excused_minutes ?? parsedDetailNotes?.late_excused_minutes ?? 0);
     const detailRemainingMins = s.late_remaining_minutes ?? parsedDetailNotes?.late_remaining_minutes;
 
-    const isAcc =
-      flagsArr.some((f) => String(f).includes('LATE_APPROVED')) ||
-      flagsArr.includes('FLAG_LATE_EXCUSED') ||
-      detailLateStatus === 'APPROVED' ||
-      detailLateStatus === 'EXCUSED' ||
-      detailLateStatus === 'CLEARED_BY_MANAGER' ||
-      s.late_excused === 1;
+    const isAcc = isLateFullyExcused(s);
     const isPartial = !isAcc && (flagsArr.includes('FLAG_LATE_PARTIAL') || detailLateStatus === 'PARTIAL_APPROVED');
     const isRejected = flagsArr.some((f) => String(f).includes('LATE_REJECTED')) || detailLateStatus === 'REJECTED';
 
-    const hasLateFlag = flagsArr.some((f) => String(f).toLowerCase().includes('late') && !String(f).includes('EXCUSED')) || isPartial;
-    if (hasLateFlag) {
-      isLate = true;
-      if (lateMinutes === 0) lateMinutes = 15;
-    }
+    const effectiveLateMinutes = isMgmt
+      ? 0
+      : getShiftEffectiveLateMinutes({
+          ...s,
+          late_minutes: lateMinutes > 0 ? lateMinutes : (s.late_minutes ?? s.late_original_minutes ?? 0)
+        });
 
-    if (isLate) {
-      const origMinutes = s.late_original_minutes ?? parsedDetailNotes?.late_original_minutes ?? lateMinutes;
-      const effectiveLateMinutes = isPartial
-        ? (detailRemainingMins != null ? Number(detailRemainingMins) : Math.max(0, lateMinutes - detailExcusedMins))
-        : lateMinutes;
+    if (effectiveLateMinutes > 0 || isAcc || isRejected) {
+      const origMinutes = s.late_original_minutes ?? parsedDetailNotes?.late_original_minutes ?? effectiveLateMinutes;
+      const shouldShow = effectiveLateMinutes > 0 || isAcc;
+      if (!shouldShow) return;
       const statusText = isAcc
         ? 'Di-ACC Manajer'
         : isPartial
@@ -1740,16 +1718,20 @@ export async function exportMonthlyPayrollReport({
     } catch {}
   }
 
-  // Filter completed shifts strictly
+  // Filter completed shifts strictly & exclude test accounts
   const completedShifts = (shifts || []).filter(
     (s) =>
+      !isExcludedTestAccount(s) &&
       (s.status === 'COMPLETED' || (s.checkout_time && s.status !== 'IN_PROGRESS' && s.status !== 'ON_DUTY')) &&
       s.checkin_time
   );
 
-  // Separate staff by Venue
-  const jpStaff = (allStaff || []).filter((s) => (s.venue || '').toLowerCase().includes('jp'));
-  const lcStaff = (allStaff || []).filter((s) => !(s.venue || '').toLowerCase().includes('jp'));
+  // Exclude test accounts from all sheets/subtotals (do not delete data in DB)
+  const visibleStaff = (allStaff || []).filter((s) => !isExcludedTestAccount(s));
+
+  // Separate staff by export payroll venue (Anang & Emil -> JP Karaoke)
+  const jpStaff = visibleStaff.filter((s) => resolveExportPayrollVenue(s) === 'JP Karaoke');
+  const lcStaff = visibleStaff.filter((s) => resolveExportPayrollVenue(s) !== 'JP Karaoke');
 
   // Sort staff within division
   const divisionOrderJP = ['Server', 'Cashier', 'Cleaning Service', 'Storage Staff', 'Management'];
@@ -1791,6 +1773,7 @@ export async function exportMonthlyPayrollReport({
       periodStart,
       periodEnd,
       exportTimestamp,
+      rosterAudit,
       biodataMap,
       exportConfig: cfg
     });
@@ -1818,6 +1801,7 @@ export async function exportMonthlyPayrollReport({
       periodStart,
       periodEnd,
       exportTimestamp,
+      rosterAudit,
       biodataMap,
       exportConfig: cfg
     });
@@ -1832,12 +1816,13 @@ export async function exportMonthlyPayrollReport({
     } catch {}
   }
   if (rosterAudit && Array.isArray(rosterAudit.rows) && Array.isArray(rosterAudit.dates) && rosterAudit.dates.length > 0) {
+    const visibleRosterRows = rosterAudit.rows.filter((r) => !isExcludedTestAccount(r));
     const jpRosterRows = sortStaffByDivision(
-      rosterAudit.rows.filter((r) => (r.venue || '').toLowerCase().includes('jp')),
+      visibleRosterRows.filter((r) => resolveExportPayrollVenue(r) === 'JP Karaoke'),
       divisionOrderJP
     );
     const lcRosterRows = sortStaffByDivision(
-      rosterAudit.rows.filter((r) => !(r.venue || '').toLowerCase().includes('jp')),
+      visibleRosterRows.filter((r) => resolveExportPayrollVenue(r) !== 'JP Karaoke'),
       divisionOrderLC
     );
 
@@ -1873,7 +1858,7 @@ export async function exportMonthlyPayrollReport({
   // Sheet 7: Data Detail Karyawan (Biodata, Status Aktif/Non-Aktif, & Berhak SC)
   if (cfg.sheet_biodata !== false) {
     addBiodataSheetToWorkbook(workbook, {
-      staffList: allStaff || [],
+      staffList: visibleStaff,
       biodataMap: biodataMap || {},
       venueFilter: 'ALL',
       refDateYmd: periodEnd,
@@ -1963,7 +1948,8 @@ function addBiodataSheetToWorkbook(workbook, { staffList = [], biodataMap = {}, 
     s?.is_active === 0 || s?.is_active === false || String(s?.status || '').toUpperCase() === 'INACTIVE';
 
   const filtered = (staffList || [])
-    .filter((s) => venueFilter === 'ALL' || s.venue === venueFilter)
+    .filter((s) => !isExcludedTestAccount(s))
+    .filter((s) => venueFilter === 'ALL' || resolveExportPayrollVenue(s) === venueFilter)
     .sort((a, b) => {
       const ia = isStaffInactive(a) ? 1 : 0;
       const ib = isStaffInactive(b) ? 1 : 0;

@@ -1,6 +1,12 @@
 import { resolveShift, computeShiftLateMinutes } from './shiftResolver';
 import { formatWitaTimeOnly, formatDuration } from './time';
-import { isUnpaidLeaveRequest, computeEffectiveWorkDays, computeLateDeduction, computePointAdjustment } from './payrollRules';
+import {
+  isUnpaidLeaveRequest,
+  computeEffectiveWorkDays,
+  computeLateDeduction,
+  isExcludedTestAccount,
+  resolveExportPayrollVenue
+} from './payrollRules';
 
 function pdfEscape(str) {
   return String(str ?? '')
@@ -112,12 +118,12 @@ export async function exportAttendancePdfReport({
         include_leave: exportConfig?.include_leave !== false
       };
 
-  const activeStaff = (allStaff || []).filter((s) => s.is_active !== 0);
+  const activeStaff = (allStaff || []).filter((s) => s.is_active !== 0 && !isExcludedTestAccount(s));
   const filteredStaff = activeStaff.filter((s) => {
     if (!venueFilter || venueFilter === 'ALL') return true;
-    const v = String(s.venue || '').toLowerCase();
-    if (venueFilter === 'JP Karaoke') return v.includes('jp');
-    if (venueFilter === 'LuckyCat') return !v.includes('jp');
+    const v = resolveExportPayrollVenue(s);
+    if (venueFilter === 'JP Karaoke') return v === 'JP Karaoke';
+    if (venueFilter === 'LuckyCat') return v !== 'JP Karaoke';
     return true;
   });
 
@@ -167,14 +173,13 @@ export async function exportAttendancePdfReport({
         })
         .reduce((acc, lr) => acc + Number(lr.approved_days ?? lr.total_days ?? 1), 0);
 
-      const pts = ptMap.get(sid) ?? ptMap.get(sleg) ?? ptMap.get(sname) ?? 0;
+      const pts = 0;
       const lateDed = computeLateDeduction(lateMins);
-      const ptDed = -computePointAdjustment(pts);
-      const totalDed = lateDed + ptDed;
+      const totalDed = lateDed;
 
       return {
         name: st.name || '-',
-        venue: String(st.venue || '').toLowerCase().includes('jp') ? 'JP Karaoke' : 'LuckyCat',
+        venue: resolveExportPayrollVenue(st),
         division: st.division || st.role || '-',
         workDays,
         lateMins,
@@ -284,9 +289,11 @@ export async function exportAttendancePdfReport({
     { label: 'Catatan / Status', x: 620 }
   ];
 
-  const sortedShifts = [...(shifts || [])].sort((a, b) =>
-    String(b.shift_date || b.date || '').localeCompare(String(a.shift_date || a.date || ''))
-  );
+  const sortedShifts = [...(shifts || [])]
+    .filter((s) => !isExcludedTestAccount(s))
+    .sort((a, b) =>
+      String(b.shift_date || b.date || '').localeCompare(String(a.shift_date || a.date || ''))
+    );
 
   if (sortedShifts.length > 0) {
     startPage(`RINCIAN LOG ABSENSI (${sortedShifts.length} Shift)`);

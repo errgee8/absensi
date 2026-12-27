@@ -963,13 +963,12 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
       if (!monthKeys.includes(endYm)) monthKeys.push(endYm);
       yearKeys.add(endDate.slice(0, 4));
 
-      const [monthShifts, allStaffList, leaveResults, adjResults, overtimeData, pointsData, rosterAudit, biodataMap] = await Promise.all([
+      const [monthShifts, allStaffList, leaveResults, adjResults, overtimeData, rosterAudit, biodataMap] = await Promise.all([
         getShifts({ startDate, endDate }),
         getStaffList('ALL'),
         Promise.all(Array.from(yearKeys).map((yr) => getLeaveRequests({ year: yr }).catch(() => []))),
         Promise.all(monthKeys.map((ym) => getStaffDayAdjustments(ym).catch(() => ({ adjustments: [] })))),
         getManagerOvertimeLogs().catch(() => ({ logs: [] })),
-        getPoints({ cycleKey: 'ALL' }).catch(() => null),
         getRosterAudit({ startDate, endDate, venue: 'ALL', division: 'ALL' }).catch(() => null),
         getManagerStaffBiodata().catch(() => ({}))
       ]);
@@ -996,7 +995,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
         leaveRequests: allLeaveRequests || [],
         dayAdjustments: mergedAdjustments,
         overtimeLogs: overtimeData?.logs || [],
-        staffPointTotals: pointsData?.staffTotals || [],
+        staffPointTotals: [],
         schedules: schedules || [],
         periodStart: startDate,
         periodEnd: endDate,
@@ -1114,7 +1113,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
         leaveRequests: leaveResults.flat() || [],
         dayAdjustments: adjResults.flatMap((r) => r?.adjustments || []),
         overtimeLogs: overtimeData?.logs || [],
-        staffPointTotals: pointsData?.staffTotals || [],
+        staffPointTotals: [],
         schedules: schedules || [],
         periodStart: startDate,
         periodEnd: endDate,
@@ -2071,9 +2070,51 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                 const jpAllReal = [...jpOnDuty, ...jpDone];
                 const lcAllReal = [...lcOnDuty, ...lcDone];
 
+                const getShiftBucketFromMeta = (shiftNum, label, startTime) => {
+                  const lbl = String(label || '').toLowerCase();
+                  if (lbl.includes('shift 1') || lbl.includes('pagi') || lbl.includes('morning')) return 'Shift 1';
+                  if (lbl.includes('shift 2') || lbl.includes('shift 3') || lbl.includes('malam') || lbl.includes('night') || lbl.includes('closing')) return 'Shift 2';
+                  const num = Number(shiftNum);
+                  if (num === 1) return 'Shift 1';
+                  if (num === 2 || num === 3) return 'Shift 2';
+                  const st = String(startTime || '').trim();
+                  if (/^\d{1,2}:\d{2}/.test(st)) {
+                    const h = parseInt(st.split(':')[0], 10);
+                    return h < 15 ? 'Shift 1' : 'Shift 2';
+                  }
+                  return null;
+                };
+
+                const getExpectedShiftBucket = (e) =>
+                  getShiftBucketFromMeta(e.shiftNumber ?? e.shift_number, e.label || e.shiftName, e.startTime || e.scheduled_start);
+
+                const getRealShiftBucket = (s) => {
+                  const rInfo = getRosterInfo(s);
+                  const resolved = resolveShift(s, schedules);
+                  return getShiftBucketFromMeta(
+                    rInfo.shiftNumber ?? s.shift_number ?? resolved?.shiftNumber,
+                    rInfo.label || s.shift_name || resolved?.name,
+                    rInfo.startTime || s.scheduled_start || resolved?.startTime
+                  );
+                };
+
+                const countBreakdown = (list, isExpected) => {
+                  const counts = { 'Shift 1': 0, 'Shift 2': 0, 'Lt. 1': 0, 'Lt. 3': 0 };
+                  list.forEach((item) => {
+                    const sb = isExpected ? getExpectedShiftBucket(item) : getRealShiftBucket(item);
+                    if (sb && counts[sb] !== undefined) counts[sb] += 1;
+                    const fb = isExpected ? getExpectedFloorBucket(item) : getFloorBucket(item);
+                    if (fb === 'Lt. 1' || fb === 'Lt. 3') counts[fb] += 1;
+                  });
+                  return counts;
+                };
+
                 const renderExpectedVsRealCard = (title, expItems, realItems, activeCount, doneCount) => {
                   const expMap = Object.fromEntries(countByDivision(expItems));
                   const realMap = Object.fromEntries(countByDivision(realItems));
+                  const expBreak = countBreakdown(expItems, true);
+                  const realBreak = countBreakdown(realItems, false);
+                  const breakKeys = ['Shift 1', 'Shift 2', 'Lt. 1', 'Lt. 3'];
                   const allDivs = Array.from(new Set([...Object.keys(expMap), ...Object.keys(realMap)]));
                   const shortDivs = allDivs
                     .map((div) => ({ div, diff: (realMap[div] || 0) - (expMap[div] || 0) }))
@@ -2129,6 +2170,18 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                               </span>
                             ))}
                           </div>
+                          <div className="pt-2 flex flex-wrap gap-1.5" style={{ borderTop: '1px dashed var(--rz-border)' }}>
+                            {breakKeys.map((k) => (
+                              <span
+                                key={`exp-b-${k}`}
+                                className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[10.5px]"
+                                style={{ background: 'var(--rz-surface)', border: '1px solid var(--rz-border)', color: 'var(--rz-ink-muted)' }}
+                              >
+                                <span>{k}</span>
+                                <strong className="font-mono tabular-nums" style={{ color: 'var(--rz-ink)' }}>{expBreak[k]}</strong>
+                              </span>
+                            ))}
+                          </div>
                         </div>
 
                         <div
@@ -2162,6 +2215,29 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                                 >
                                   <span>{div}</span>
                                   <strong className="font-mono tabular-nums" style={{ color: divShort ? '#eb7663' : 'var(--rz-brand)' }}>
+                                    {rCnt}
+                                  </strong>
+                                </span>
+                              );
+                            })}
+                          </div>
+                          <div className="pt-2 flex flex-wrap gap-1.5" style={{ borderTop: '1px dashed var(--rz-border)' }}>
+                            {breakKeys.map((k) => {
+                              const rCnt = realBreak[k];
+                              const eCnt = expBreak[k];
+                              const bShort = rCnt < eCnt;
+                              return (
+                                <span
+                                  key={`real-b-${k}`}
+                                  className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[10.5px]"
+                                  style={{
+                                    background: 'var(--rz-surface)',
+                                    border: bShort ? '1px solid rgba(235, 118, 99, 0.5)' : '1px solid var(--rz-border)',
+                                    color: 'var(--rz-ink-muted)'
+                                  }}
+                                >
+                                  <span>{k}</span>
+                                  <strong className="font-mono tabular-nums" style={{ color: bShort ? '#eb7663' : 'var(--rz-brand)' }}>
                                     {rCnt}
                                   </strong>
                                 </span>

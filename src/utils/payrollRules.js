@@ -57,6 +57,46 @@ export function computePointAdjustment(totalPoints) {
 export const PAYROLL_DIVISOR_DAYS = 26;
 export const FLEXIBLE_9H_MIN_MINUTES = 540;
 
+const EXCLUDED_TEST_STAFF_IDS = new Set([
+  '0F5CFF9C-1950-48E2-A9DB-3E8B7F3D6D43',
+  'LC-SER-2831235'
+]);
+const EXCLUDED_TEST_STAFF_NAMES = new Set(['testt']);
+
+const EXPORT_JP_PAYROLL_OVERRIDE_IDS = new Set([
+  '122FAC66-5289-4535-8F44-1CCEE649BC1C',
+  'JP-CLE-10',
+  'FCC7E451-A681-4027-89B5-E7C28EA32325',
+  'JP-CLE-09'
+]);
+const EXPORT_JP_PAYROLL_OVERRIDE_NAMES = new Set(['anang', 'emil']);
+
+export function isExcludedTestAccount(record) {
+  if (!record) return false;
+  const ids = [record.id, record.uuid, record.staff_id, record.staff_uuid, record.legacy_code]
+    .filter(Boolean)
+    .map((v) => String(v).trim().toUpperCase());
+  if (ids.some((id) => EXCLUDED_TEST_STAFF_IDS.has(id))) return true;
+  const names = [record.name, record.staff_name]
+    .filter(Boolean)
+    .map((v) => String(v).trim().toLowerCase());
+  return names.some((n) => EXCLUDED_TEST_STAFF_NAMES.has(n));
+}
+
+export function resolveExportPayrollVenue(record) {
+  if (!record) return 'LuckyCat';
+  const ids = [record.id, record.uuid, record.staff_id, record.staff_uuid, record.legacy_code]
+    .filter(Boolean)
+    .map((v) => String(v).trim().toUpperCase());
+  if (ids.some((id) => EXPORT_JP_PAYROLL_OVERRIDE_IDS.has(id))) return 'JP Karaoke';
+  const names = [record.name, record.staff_name]
+    .filter(Boolean)
+    .map((v) => String(v).trim().toLowerCase());
+  if (names.some((n) => EXPORT_JP_PAYROLL_OVERRIDE_NAMES.has(n))) return 'JP Karaoke';
+  const rawVenue = String(record.venue || record.staff_venue || '').toLowerCase();
+  return rawVenue.includes('jp') ? 'JP Karaoke' : 'LuckyCat';
+}
+
 export function getMonthPeriodBounds(periodKey) {
   const clean = String(periodKey || '').trim();
   const match = clean.match(/^(\d{4})-(\d{2})$/);
