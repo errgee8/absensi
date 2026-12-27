@@ -111,6 +111,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
   const [pendingFloorPlanCount, setPendingFloorPlanCount] = useState(0);
   const [overdueBreaks, setOverdueBreaks] = useState([]);
   const [onDutyExpanded, setOnDutyExpanded] = useState(false);
+  const [dutyDetailModal, setDutyDetailModal] = useState(null);
   const [todayRosterMap, setTodayRosterMap] = useState({});
   const [todayRosterExpected, setTodayRosterExpected] = useState([]);
   const [approvedLeaveTodayKeys, setApprovedLeaveTodayKeys] = useState(() => new Set());
@@ -2098,12 +2099,66 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                   );
                 };
 
-                const renderRatioPill = (key, label, realCount, expCount) => {
+                const getItemDivision = (item) =>
+                  (item.staff_division || item.staff_department || item.staff_role || item.division || 'Lainnya').trim();
+
+                const getStaffMatchKeys = (item) => {
+                  const keys = [];
+                  [item.staff_id, item.staffId, item.staff_uuid, item.staffUuid, item.legacy_code]
+                    .filter(Boolean)
+                    .forEach((v) => keys.push(String(v).toUpperCase()));
+                  const nm = String(item.staff_name || item.name || '').trim().toLowerCase();
+                  if (nm) keys.push(`NAME:${nm}`);
+                  return keys;
+                };
+
+                const openDutyModal = (modalTitle, expList, realList) => {
+                  const realKeySet = new Set();
+                  realList.forEach((r) => getStaffMatchKeys(r).forEach((k) => realKeySet.add(k)));
+
+                  const present = realList.map((r) => {
+                    const isDone = r.status === 'COMPLETED' || (r.checkout_time && r.status !== 'IN_PROGRESS' && r.status !== 'ON_DUTY');
+                    const fl = getFloorBucket(r);
+                    return {
+                      id: r.id || r.staff_id || r.staff_name,
+                      name: r.staff_name || r.name || 'Staff',
+                      division: getItemDivision(r),
+                      floor: fl === 'Lt. 1' || fl === 'Lt. 3' ? fl : null,
+                      checkinTime: r.checkin_time ? formatWitaTimeOnly(r.checkin_time) : '-',
+                      statusLabel: isDone ? 'Selesai' : (r.break_status === 'ON_BREAK' ? 'Istirahat' : 'Bertugas')
+                    };
+                  });
+
+                  const absent = expList
+                    .filter((e) => !getStaffMatchKeys(e).some((k) => realKeySet.has(k)))
+                    .map((e) => {
+                      const fl = getExpectedFloorBucket(e);
+                      return {
+                        id: e.staffId || e.staffUuid || e.name,
+                        name: e.name || e.staff_name || 'Staff',
+                        division: getItemDivision(e),
+                        floor: fl === 'Lt. 1' || fl === 'Lt. 3' ? fl : null,
+                        shiftLabel: e.label || e.startTime || '-'
+                      };
+                    });
+
+                  setDutyDetailModal({
+                    title: modalTitle,
+                    realCount: realList.length,
+                    expCount: expList.length,
+                    present,
+                    absent
+                  });
+                };
+
+                const renderRatioPill = (key, label, realCount, expCount, onClick = null) => {
                   const short = realCount < expCount;
                   return (
-                    <span
+                    <button
+                      type="button"
                       key={key}
-                      className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[10.5px]"
+                      onClick={onClick || undefined}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] transition cursor-pointer hover:opacity-85"
                       style={{
                         background: 'var(--rz-surface)',
                         border: short ? '1px solid rgba(235, 118, 99, 0.55)' : '1px solid var(--rz-border)',
@@ -2114,7 +2169,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                       <strong className="font-mono tabular-nums" style={{ color: short ? '#eb7663' : 'var(--rz-brand)' }}>
                         {realCount}/{expCount}
                       </strong>
-                    </span>
+                    </button>
                   );
                 };
 
@@ -2132,18 +2187,26 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                     const sReal = realItems.filter((item) => getRealShiftBucket(item) === shiftName);
                     const sExpDiv = Object.fromEntries(countByDivision(sExp));
                     const sRealDiv = Object.fromEntries(countByDivision(sReal));
-                    const sDivs = Array.from(new Set([...Object.keys(sExpDiv), ...Object.keys(sRealDiv)]));
-                    const floors = ['Lt. 1', 'Lt. 3']
-                      .map((floorName) => {
-                        const fExp = sExp.filter((item) => getExpectedFloorBucket(item) === floorName);
-                        const fReal = sReal.filter((item) => getFloorBucket(item) === floorName);
-                        const fExpDiv = Object.fromEntries(countByDivision(fExp));
-                        const fRealDiv = Object.fromEntries(countByDivision(fReal));
-                        const fDivs = Array.from(new Set([...Object.keys(fExpDiv), ...Object.keys(fRealDiv)]));
-                        return { floorName, fExp, fReal, fExpDiv, fRealDiv, fDivs };
-                      })
-                      .filter((f) => f.fExp.length > 0 || f.fReal.length > 0);
-                    return { shiftName, sExp, sReal, sExpDiv, sRealDiv, sDivs, floors };
+                    const sDivs = Array.from(new Set([...Object.keys(sExpDiv), ...Object.keys(sRealDiv)])).sort((a, b) => {
+                      const totA = (sExpDiv[a] || 0) + (sRealDiv[a] || 0);
+                      const totB = (sExpDiv[b] || 0) + (sRealDiv[b] || 0);
+                      return totB - totA || a.localeCompare(b);
+                    });
+
+                    const divisions = sDivs.map((div) => {
+                      const dExp = sExp.filter((item) => getItemDivision(item) === div);
+                      const dReal = sReal.filter((item) => getItemDivision(item) === div);
+                      const floorItems = ['Lt. 1', 'Lt. 3']
+                        .map((floorName) => ({
+                          floorName,
+                          fExp: dExp.filter((item) => getExpectedFloorBucket(item) === floorName),
+                          fReal: dReal.filter((item) => getFloorBucket(item) === floorName)
+                        }))
+                        .filter((f) => f.fExp.length > 0 || f.fReal.length > 0);
+                      return { div, dExp, dReal, floorItems };
+                    });
+
+                    return { shiftName, sExp, sReal, divisions };
                   }).filter((g) => g.sExp.length > 0 || g.sReal.length > 0);
 
                   return (
@@ -2158,14 +2221,16 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                             {activeCount} aktif · {doneCount} selesai · Total {expItems.length} jadwal
                           </div>
                         </div>
-                        <span
-                          className="font-mono text-[11.5px] font-bold px-2.5 py-1 rounded-full shrink-0 tabular-nums"
+                        <button
+                          type="button"
+                          onClick={() => openDutyModal(`${title} · Semua Shift`, expItems, realItems)}
+                          className="font-mono text-[11.5px] font-bold px-2.5 py-1 rounded-full shrink-0 tabular-nums cursor-pointer hover:opacity-85 transition"
                           style={isShort
                             ? { border: '1px solid rgba(235, 118, 99, 0.55)', color: '#eb7663' }
                             : { background: 'var(--rz-soft)', color: 'var(--rz-brand)' }}
                         >
                           {realItems.length}/{expItems.length} Hadir
-                        </span>
+                        </button>
                       </div>
 
                       <div className="space-y-2">
@@ -2178,7 +2243,19 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                           </span>
                           {allDivs.length === 0 ? (
                             <span className="text-[11px]" style={{ color: 'var(--rz-ink-muted)' }}>Tidak ada jadwal</span>
-                          ) : allDivs.map((div) => renderRatioPill(`tot-${div}`, div, realMap[div] || 0, expMap[div] || 0))}
+                          ) : allDivs.map((div) =>
+                            renderRatioPill(
+                              `tot-${div}`,
+                              div,
+                              realMap[div] || 0,
+                              expMap[div] || 0,
+                              () => openDutyModal(
+                                `${title} · ${div}`,
+                                expItems.filter((i) => getItemDivision(i) === div),
+                                realItems.filter((i) => getItemDivision(i) === div)
+                              )
+                            )
+                          )}
                         </div>
 
                         {shiftGroups.map((grp) => {
@@ -2186,47 +2263,61 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                           return (
                             <div
                               key={grp.shiftName}
-                              className="p-3 rounded-[14px] space-y-2"
+                              className="p-3 rounded-[14px] space-y-2.5"
                               style={{ background: 'var(--rz-surface-muted)', border: '1px solid var(--rz-border)' }}
                             >
                               <div className="flex items-center justify-between gap-2">
                                 <span className="font-mono text-[10.5px] font-bold uppercase tracking-[0.06em]" style={{ color: 'var(--rz-ink)' }}>
                                   {grp.shiftName}
                                 </span>
-                                <strong className="font-mono text-[11.5px] tabular-nums" style={{ color: sShort ? '#eb7663' : 'var(--rz-brand)' }}>
+                                <button
+                                  type="button"
+                                  onClick={() => openDutyModal(`${title} · ${grp.shiftName}`, grp.sExp, grp.sReal)}
+                                  className="font-mono text-[11.5px] font-bold tabular-nums cursor-pointer hover:opacity-80"
+                                  style={{ color: sShort ? '#eb7663' : 'var(--rz-brand)' }}
+                                >
                                   {grp.sReal.length}/{grp.sExp.length} Hadir
-                                </strong>
+                                </button>
                               </div>
 
-                              <div className="flex flex-wrap gap-1.5">
-                                {grp.sDivs.map((div) =>
-                                  renderRatioPill(`${grp.shiftName}-${div}`, div, grp.sRealDiv[div] || 0, grp.sExpDiv[div] || 0)
-                                )}
-                              </div>
-
-                              {grp.floors.length > 0 && (
-                                <div className="pt-2 space-y-1.5" style={{ borderTop: '1px dashed var(--rz-border)' }}>
-                                  {grp.floors.map((fl) => {
-                                    const fShort = fl.fReal.length < fl.fExp.length;
-                                    return (
-                                      <div key={`${grp.shiftName}-${fl.floorName}`} className="flex flex-wrap items-center gap-1.5">
-                                        <span
-                                          className="font-mono text-[10px] font-semibold px-2 py-0.5 rounded-md tabular-nums shrink-0"
-                                          style={{
-                                            border: fShort ? '1px solid rgba(235, 118, 99, 0.55)' : '1px solid var(--rz-border)',
-                                            color: fShort ? '#eb7663' : 'var(--rz-ink)'
-                                          }}
-                                        >
-                                          {fl.floorName}: {fl.fReal.length}/{fl.fExp.length}
-                                        </span>
-                                        {fl.fDivs.map((div) =>
-                                          renderRatioPill(`${grp.shiftName}-${fl.floorName}-${div}`, div, fl.fRealDiv[div] || 0, fl.fExpDiv[div] || 0)
-                                        )}
+                              <div className="flex flex-wrap items-start gap-2">
+                                {grp.divisions.map((d) => (
+                                  <div key={`${grp.shiftName}-${d.div}`} className="flex flex-col items-start gap-1">
+                                    {renderRatioPill(
+                                      `${grp.shiftName}-${d.div}`,
+                                      d.div,
+                                      d.dReal.length,
+                                      d.dExp.length,
+                                      () => openDutyModal(`${title} · ${grp.shiftName} · ${d.div}`, d.dExp, d.dReal)
+                                    )}
+                                    {d.floorItems.length > 0 && (
+                                      <div className="flex flex-wrap gap-1 pl-1">
+                                        {d.floorItems.map((fl) => {
+                                          const fShort = fl.fReal.length < fl.fExp.length;
+                                          return (
+                                            <button
+                                              type="button"
+                                              key={`${grp.shiftName}-${d.div}-${fl.floorName}`}
+                                              onClick={() => openDutyModal(`${title} · ${grp.shiftName} · ${d.div} (${fl.floorName})`, fl.fExp, fl.fReal)}
+                                              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] transition cursor-pointer hover:opacity-85"
+                                              style={{
+                                                background: 'var(--rz-surface)',
+                                                border: fShort ? '1px solid rgba(235, 118, 99, 0.55)' : '1px dashed var(--rz-border)',
+                                                color: 'var(--rz-ink-muted)'
+                                              }}
+                                            >
+                                              <span>{fl.floorName}</span>
+                                              <strong className="font-mono tabular-nums" style={{ color: fShort ? '#eb7663' : 'var(--rz-ink)' }}>
+                                                {fl.fReal.length}/{fl.fExp.length}
+                                              </strong>
+                                            </button>
+                                          );
+                                        })}
                                       </div>
-                                    );
-                                  })}
-                                </div>
-                              )}
+                                    )}
+                                  </div>
+                                ))}
+                              </div>
                             </div>
                           );
                         })}
@@ -3202,6 +3293,108 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
 
         {/* Modal: High-Res Photo & Break Inspection */}
       </div>
+
+      {dutyDetailModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          style={{ background: 'rgba(10, 14, 22, 0.65)', backdropFilter: 'blur(4px)' }}
+          onClick={() => setDutyDetailModal(null)}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl p-4 space-y-3 shadow-2xl max-h-[82vh] flex flex-col"
+            style={{ background: 'var(--rz-surface)', border: '1px solid var(--rz-border)' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-2 pb-2" style={{ borderBottom: '1px solid var(--rz-border)' }}>
+              <div>
+                <h3 className="text-sm font-bold" style={{ color: 'var(--rz-ink)' }}>{dutyDetailModal.title}</h3>
+                <p className="text-[11px] font-mono tabular-nums" style={{ color: 'var(--rz-ink-muted)' }}>
+                  {dutyDetailModal.realCount}/{dutyDetailModal.expCount} Hadir
+                  {dutyDetailModal.absent.length > 0 ? ` · ${dutyDetailModal.absent.length} Belum Masuk` : ''}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDutyDetailModal(null)}
+                className="p-1 rounded-lg cursor-pointer hover:opacity-75"
+                style={{ color: 'var(--rz-ink-muted)' }}
+                aria-label="Tutup"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="overflow-y-auto space-y-3 pr-1">
+              <div className="space-y-1.5">
+                <div className="font-mono text-[10px] font-bold uppercase tracking-[0.06em]" style={{ color: 'var(--rz-brand)' }}>
+                  Masuk / Bertugas ({dutyDetailModal.present.length})
+                </div>
+                {dutyDetailModal.present.length === 0 ? (
+                  <p className="text-xs px-2.5 py-2 rounded-xl" style={{ background: 'var(--rz-surface-muted)', color: 'var(--rz-ink-muted)' }}>
+                    Belum ada staf yang absen masuk.
+                  </p>
+                ) : dutyDetailModal.present.map((st, idx) => (
+                  <div
+                    key={`p-${st.id}-${idx}`}
+                    className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs"
+                    style={{ background: 'var(--rz-surface-muted)', border: '1px solid var(--rz-border)' }}
+                  >
+                    <div className="min-w-0">
+                      <div className="font-semibold truncate" style={{ color: 'var(--rz-ink)' }}>{st.name}</div>
+                      <div className="text-[10.5px]" style={{ color: 'var(--rz-ink-muted)' }}>
+                        {st.division}{st.floor ? ` · ${st.floor}` : ''} · Masuk {st.checkinTime}
+                      </div>
+                    </div>
+                    <span
+                      className="text-[10px] font-semibold px-2 py-0.5 rounded-full shrink-0"
+                      style={{ background: 'var(--rz-soft)', color: 'var(--rz-brand)' }}
+                    >
+                      {st.statusLabel}
+                    </span>
+                  </div>
+                ))}
+              </div>
+
+              {dutyDetailModal.absent.length > 0 && (
+                <div className="space-y-1.5">
+                  <div className="font-mono text-[10px] font-bold uppercase tracking-[0.06em]" style={{ color: '#eb7663' }}>
+                    Tidak Masuk / Ter-flag ({dutyDetailModal.absent.length})
+                  </div>
+                  {dutyDetailModal.absent.map((st, idx) => (
+                    <div
+                      key={`a-${st.id}-${idx}`}
+                      className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs"
+                      style={{ background: 'var(--rz-surface-muted)', border: '1px solid rgba(235, 118, 99, 0.5)' }}
+                    >
+                      <div className="min-w-0">
+                        <div className="font-semibold truncate" style={{ color: '#eb7663' }}>{st.name}</div>
+                        <div className="text-[10.5px]" style={{ color: 'var(--rz-ink-muted)' }}>
+                          {st.division}{st.floor ? ` · ${st.floor}` : ''} · Jadwal {st.shiftLabel}
+                        </div>
+                      </div>
+                      <span
+                        className="text-[10px] font-semibold px-2 py-0.5 rounded-full shrink-0"
+                        style={{ border: '1px solid rgba(235, 118, 99, 0.55)', color: '#eb7663' }}
+                      >
+                        Belum Masuk
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setDutyDetailModal(null)}
+              className="w-full py-2 rounded-xl text-xs font-bold cursor-pointer"
+              style={{ background: 'var(--rz-surface-muted)', border: '1px solid var(--rz-border)', color: 'var(--rz-ink)' }}
+            >
+              Tutup
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Printable Timesheet Layout (Active only on Print) */}
       <PrintableTimesheet
