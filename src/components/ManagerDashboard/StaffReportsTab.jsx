@@ -422,18 +422,36 @@ export default function StaffReportsTab({ adminAuth, isReadOnly = false, onCount
                       {!isReadOnly && (
                         <div className="flex flex-wrap items-center gap-1.5 pt-1">
                           {item.status !== 'DIJALANKAN' && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setImplementModalTarget(item);
-                                setImplementPoints(10);
-                                setImplementNote('Ide bagus dan resmi dijalankan Management!');
-                              }}
-                              className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-black transition cursor-pointer flex items-center gap-1"
-                            >
-                              <Check className="w-3.5 h-3.5" />
-                              <span>Jalankan &amp; Beri +Poin</span>
-                            </button>
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setImplementModalTarget(item);
+                                  setImplementPoints(10);
+                                  setImplementNote('Ide bagus dan resmi dijalankan Management!');
+                                }}
+                                className="rz-btn-primary px-3 py-1.5 rounded-xl text-[11px] font-semibold transition cursor-pointer flex items-center gap-1"
+                              >
+                                <Check className="w-3.5 h-3.5" />
+                                <span>Jalankan (+Poin)</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  await reviewStaffSuggestion(item.id, {
+                                    status: 'DIJALANKAN',
+                                    rewardPoints: 0,
+                                    managerNote: 'Ide diterima dan dijalankan Management (tanpa tambahan poin).',
+                                    reviewedBy: adminAuth?.staffName || 'Operational Manager'
+                                  });
+                                  fetchSuggestions();
+                                  onCountsChanged?.();
+                                }}
+                                className="rz-outline-primary px-3 py-1.5 rounded-xl text-[11px] font-semibold transition cursor-pointer"
+                              >
+                                Terima (Tanpa Poin)
+                              </button>
+                            </>
                           )}
                           {item.status === 'BARU' && (
                             <button
@@ -499,19 +517,19 @@ export default function StaffReportsTab({ adminAuth, isReadOnly = false, onCount
                   <label className="text-xs font-bold text-slate-300 block mb-1.5">
                     Jumlah Poin Plus (+):
                   </label>
-                  <div className="flex items-center gap-2 mb-2">
-                    {[5, 10, 15, 20].map((v) => (
+                  <div className="flex items-center gap-2 mb-2 flex-wrap">
+                    {[0, 5, 10, 15, 20].map((v) => (
                       <button
                         key={v}
                         type="button"
                         onClick={() => setImplementPoints(v)}
-                        className={`px-3 py-1.5 rounded-xl text-xs font-black border cursor-pointer ${
+                        className={`px-3 py-1.5 rounded-xl text-xs font-semibold border cursor-pointer ${
                           implementPoints === v
-                            ? 'bg-emerald-500 text-slate-950 border-emerald-400'
+                            ? 'rz-outline-primary'
                             : 'bg-white/5 text-slate-300 border-white/10'
                         }`}
                       >
-                        +{v}
+                        {v === 0 ? '0 (Tanpa Poin)' : `+${v}`}
                       </button>
                     ))}
                     <input
@@ -556,9 +574,13 @@ export default function StaffReportsTab({ adminAuth, isReadOnly = false, onCount
                       setImplementSubmitting(false);
                     }
                   }}
-                  className="w-full py-2.5 rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 text-xs font-black shadow-lg cursor-pointer"
+                  className="rz-btn-primary w-full py-2.5 rounded-full text-xs font-semibold shadow-lg cursor-pointer"
                 >
-                  {implementSubmitting ? 'Menyimpan...' : `✓ Konfirmasi Jalankan (+${implementPoints} Poin)`}
+                  {implementSubmitting
+                    ? 'Menyimpan...'
+                    : implementPoints > 0
+                      ? `Konfirmasi Jalankan (+${implementPoints} Poin)`
+                      : 'Konfirmasi Jalankan (Tanpa Poin)'}
                 </button>
               </div>
             </div>

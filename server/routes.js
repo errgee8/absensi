@@ -11099,26 +11099,8 @@ router.get('/manager/executive-analytics', async (req, res) => {
     let toiletInspections = [];
     if (isSupabaseConfigured) {
       try {
-        const pageSize = 1000;
-        let offset = 0;
-        const pts = [];
-        for (let page = 0; page < 10; page++) {
-          const { data: pData, error: pErr } = await supabase
-            .from('staff_points')
-            .select('*')
-            .gte('created_at', `${prevStart}T00:00:00Z`)
-            .order('created_at', { ascending: true })
-            .range(offset, offset + pageSize - 1);
-          if (pErr) {
-            console.warn('analytics staff_points err:', pErr.message);
-            break;
-          }
-          if (!Array.isArray(pData) || pData.length === 0) break;
-          pts.push(...pData);
-          if (pData.length < pageSize) break;
-          offset += pageSize;
-        }
-        pointsList = pts;
+        const storedPoints = await cloudDb.getSetting('staff_points');
+        if (Array.isArray(storedPoints)) pointsList = storedPoints;
       } catch {}
       try { overtimeLogs = (await cloudDb.getSetting('staff_overtime_logs')) || []; } catch {}
       try {
