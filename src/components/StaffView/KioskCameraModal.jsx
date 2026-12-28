@@ -969,6 +969,7 @@ export default function KioskCameraModal({
                         type="file"
                         ref={latePhotoInputRef}
                         accept="image/*"
+                        capture="environment"
                         onChange={async (e) => {
                           const file = e.target.files?.[0];
                           if (file) {
@@ -1080,15 +1081,17 @@ export default function KioskCameraModal({
                     <span>{facingMode === 'user' ? 'Putar ke Kamera Belakang' : 'Putar ke Kamera Depan'}</span>
                   </button>
 
-                  {/* Alternative button: Native Camera Capture */}
-                  <button
-                    type="button"
-                    onClick={() => fileInputRef.current?.click()}
-                    className="w-full py-2 text-slate-400 hover:text-white text-[11px] font-medium flex items-center justify-center space-x-1.5 transition"
-                  >
-                    <Smartphone className="w-3.5 h-3.5" />
-                    <span>Gunakan Kamera Bawaan HP</span>
-                  </button>
+                  {/* Only allow native camera fallback when live camera stream failed (never gallery upload) */}
+                  {cameraError && (
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      className="w-full py-2 text-slate-400 hover:text-white text-[11px] font-medium flex items-center justify-center space-x-1.5 transition"
+                    >
+                      <Smartphone className="w-3.5 h-3.5" />
+                      <span>Gunakan Kamera Bawaan HP</span>
+                    </button>
+                  )}
 
                   {/* Hidden Native File Input with dynamic capture */}
                   <input

@@ -3081,7 +3081,7 @@ router.post('/checkin', async (req, res) => {
   // Geofence Check & Input Sanitization
   const venueLat = getSetting('venue_lat');
   const venueLng = getSetting('venue_lng');
-  const geofenceRadius = getSetting('geofence_radius') || 150;
+  const geofenceRadius = getSetting('geofence_radius') || 75;
   let userLat = lat != null ? parseFloat(lat) : null;
   let userLng = lng != null ? parseFloat(lng) : null;
   // Sanitize coordinates against out-of-range spoofing
@@ -4187,7 +4187,7 @@ router.post('/checkout', async (req, res) => {
   // Geofence Check & Input Sanitization
   const venueLat = getSetting('venue_lat');
   const venueLng = getSetting('venue_lng');
-  const geofenceRadius = getSetting('geofence_radius') || 150;
+  const geofenceRadius = getSetting('geofence_radius') || 75;
   let userLat = lat != null ? parseFloat(lat) : null;
   let userLng = lng != null ? parseFloat(lng) : null;
   // Sanitize coordinates against out-of-range spoofing
@@ -12036,7 +12036,7 @@ const DEFAULT_MASTER_SETTINGS = {
   allow_early_checkout_request: true,
   roster_reminder_minutes_before: 30,
   // Geofence, Keamanan & Biometrik
-  geofence_radius_meters: 150,
+  geofence_radius_meters: 75,
   enforce_wifi_check: false,
   min_face_match_percent: 50,
   allow_checkout_early_minutes: 0,
@@ -12135,7 +12135,7 @@ router.get('/admin/master-settings', async (req, res) => {
     settings.venue_name = settings.venue_name || getSetting('venue_name') || 'JP Karaoke & LuckyCat Outlets';
     settings.venue_lat = settings.venue_lat ?? getSetting('venue_lat') ?? -8.780981;
     settings.venue_lng = settings.venue_lng ?? getSetting('venue_lng') ?? 115.176863;
-    settings.geofence_radius_meters = settings.geofence_radius_meters ?? getSetting('geofence_radius') ?? 150;
+    settings.geofence_radius_meters = settings.geofence_radius_meters ?? getSetting('geofence_radius') ?? 75;
     settings.enforce_wifi_check = settings.enforce_wifi_check ?? Boolean(getSetting('enforce_wifi'));
     settings.allowed_subnets = Array.isArray(settings.allowed_subnets)
       ? settings.allowed_subnets

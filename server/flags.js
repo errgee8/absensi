@@ -26,12 +26,11 @@ const GRACE_PERIOD_MINUTES = 10;
 export function evaluateCheckinFlags({ clientIp, lat, lng, distance, accuracy, wifiPass, geofenceRadius, scheduledStart, checkinTime, division }) {
   const flags = [];
 
-  // Geofence check (Wi-Fi lock has been removed)
+  // Check-in wajib di dalam geofence: selalu flag OUTSIDE_GEOFENCE jika di luar radius
   if (distance !== null && geofenceRadius && distance > geofenceRadius) {
+    flags.push(FLAG_TYPES.OUTSIDE_GEOFENCE);
     if (accuracy && accuracy >= 500) {
       flags.push('FLAG_GPS_IMPRECISE (Perkiraan BTS)');
-    } else {
-      flags.push(FLAG_TYPES.OUTSIDE_GEOFENCE);
     }
   }
 
@@ -140,14 +139,7 @@ export function evaluateCheckoutFlags({
 }) {
   const flags = new Set(existingFlags);
 
-  // Geofence check (Wi-Fi lock removed)
-  if (distance !== null && geofenceRadius && distance > geofenceRadius) {
-    if (accuracy && accuracy >= 500) {
-      flags.add('FLAG_GPS_IMPRECISE (Perkiraan BTS)');
-    } else {
-      flags.add(FLAG_TYPES.OUTSIDE_GEOFENCE);
-    }
-  }
+  // Absen pulang tidak wajib di dalam geofence (jangan tambahkan flag geofence saat checkout)
 
   // Early Check-Out:
   // Only evaluate if shift is NOT flexible checkout, division is NOT Management, and not a Flexible shift

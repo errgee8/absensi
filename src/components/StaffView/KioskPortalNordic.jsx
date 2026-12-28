@@ -156,6 +156,9 @@ export default function KioskPortalNordic({
   const [pushSubscribed, setPushSubscribed] = useState(true);
   const [enablingPush, setEnablingPush] = useState(false);
   const [pushSharedNote, setPushSharedNote] = useState('');
+  const [geoAccuracy, setGeoAccuracy] = useState(null);
+  const [geoStatus, setGeoStatus] = useState('idle'); // 'idle' | 'checking' | 'ok' | 'imprecise' | 'denied'
+  const [geoHelpOpen, setGeoHelpOpen] = useState(false);
   const [biodataEditOpen, setBiodataEditOpen] = useState(false);
   const [savingBiodata, setSavingBiodata] = useState(false);
   const [biodataForm, setBiodataForm] = useState({
@@ -241,6 +244,43 @@ export default function KioskPortalNordic({
       });
     return () => { alive = false; };
   }, [staff?.id, staff?.uuid, staff?.legacy_code]);
+
+  const requestPreciseLocation = (isManual = false) => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) return;
+    setGeoStatus('checking');
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const acc = Math.round(pos?.coords?.accuracy || 0);
+        setGeoAccuracy(acc);
+        if (acc >= 500) {
+          setGeoStatus('imprecise');
+          if (isManual) {
+            showToast(`Lokasi masih perkiraan (±${acc}m). Aktifkan Lokasi Akurat di pengaturan HP.`, 'error');
+          }
+        } else {
+          setGeoStatus('ok');
+          setGeoHelpOpen(false);
+          if (isManual) {
+            showToast(`Lokasi akurat aktif (±${acc}m)!`, 'success');
+          }
+        }
+      },
+      (err) => {
+        if (err?.code === 1) {
+          setGeoStatus('denied');
+          if (isManual) showToast('Izin lokasi ditolak. Aktifkan di pengaturan situs browser / HP.', 'error');
+        } else {
+          setGeoStatus('idle');
+          if (isManual) showToast('Gagal membaca lokasi HP. Coba lagi.', 'error');
+        }
+      },
+      { enableHighAccuracy: true, maximumAge: 0, timeout: 12000 }
+    );
+  };
+
+  useEffect(() => {
+    requestPreciseLocation(false);
+  }, [staff?.id]);
 
   const handleEnablePush = async () => {
     if (enablingPush || !staff?.id) return;
@@ -623,6 +663,63 @@ export default function KioskPortalNordic({
                 </div>
                 <ChevronRight className="w-4 h-4 shrink-0" style={{ color: 'var(--sp-muted)' }} />
               </button>
+            )}
+
+            {(geoStatus === 'imprecise' || geoStatus === 'denied') && (
+              <div
+                className="w-full rounded-[18px] p-3.5 space-y-2"
+                style={{
+                  background: 'rgba(235, 118, 99, 0.14)',
+                  border: '1.5px solid #eb7663',
+                  boxShadow: '0 8px 24px rgba(235, 118, 99, 0.16)'
+                }}
+              >
+                <button
+                  type="button"
+                  onClick={() => setGeoHelpOpen((v) => !v)}
+                  className="w-full flex items-start justify-between gap-2 text-left cursor-pointer"
+                >
+                  <div className="flex items-start gap-2.5 min-w-0">
+                    <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" style={{ color: '#eb7663' }} />
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="text-[12.5px] font-bold leading-snug" style={{ color: '#eb7663' }}>
+                        {geoStatus === 'denied'
+                          ? 'Akses Lokasi Diblokir!'
+                          : `Lokasi Perkiraan Aktif (±${geoAccuracy}m)`}
+                      </div>
+                      <div className="text-[11px] leading-snug" style={{ color: 'var(--sp-ink)' }}>
+                        {geoStatus === 'denied'
+                          ? 'Izinkan lokasi akurat agar absen masuk tidak ter-flag di luar geofence.'
+                          : 'HP masih memakai Lokasi Perkiraan (bukan Precise). Aktifkan Lokasi Akurat agar jarak tidak terbaca 1–5 km.'}
+                      </div>
+                    </div>
+                  </div>
+                  <ChevronRight
+                    className={`w-4 h-4 shrink-0 mt-0.5 transition ${geoHelpOpen ? 'rotate-90' : ''}`}
+                    style={{ color: '#eb7663' }}
+                  />
+                </button>
+
+                {geoHelpOpen && (
+                  <div
+                    className="text-[11px] leading-relaxed rounded-xl p-2.5 space-y-1"
+                    style={{ background: 'var(--sp-surface)', border: '1px solid var(--sp-border)', color: 'var(--sp-ink)' }}
+                  >
+                    <div><strong>Android:</strong> Pengaturan &rarr; Aplikasi &rarr; Chrome / Staff Portal &rarr; Izin &rarr; Lokasi &rarr; aktifkan <strong>Gunakan lokasi akurat</strong>.</div>
+                    <div><strong>iPhone:</strong> Settings &rarr; Privacy &amp; Security &rarr; Location Services &rarr; Safari / App &rarr; nyalakan <strong>Precise Location</strong>.</div>
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  disabled={geoStatus === 'checking'}
+                  onClick={() => requestPreciseLocation(true)}
+                  className="w-full py-2 px-3 rounded-xl text-[12px] font-bold text-white cursor-pointer transition disabled:opacity-60 hover:opacity-90"
+                  style={{ background: '#dc2626' }}
+                >
+                  {geoStatus === 'checking' ? 'Memeriksa Lokasi...' : 'Minta Ulang Izin Lokasi'}
+                </button>
+              </div>
             )}
 
             {!pushChecking && !pushSubscribed && (

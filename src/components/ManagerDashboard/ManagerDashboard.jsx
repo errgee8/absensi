@@ -1,4 +1,4 @@
-import React, { useState, useEffect, Suspense, useRef } from 'react';
+import React, { useState, useEffect, useMemo, Suspense, useRef } from 'react';
 import { lazyWithRetry } from '../../utils/lazyWithRetry';
 import FilterBar from './FilterBar';
 import ShiftTable from './ShiftTable';
@@ -27,6 +27,7 @@ const RosterAuditTab = lazyWithRetry(() => import('./RosterAuditTab'));
 const ExecutiveAnalyticsTab = lazyWithRetry(() => import('./ExecutiveAnalyticsTab'));
 const MasterSettingsTab = lazyWithRetry(() => import('./MasterSettingsTab'));
 const FloorPlanTab = lazyWithRetry(() => import('./FloorPlanTab'));
+const LiveMapTab = lazyWithRetry(() => import('./LiveMapTab'));
 const ManagerStaffDirectoryView = lazyWithRetry(() => import('./ManagerStaffDirectoryView'));
 import ManagerCommandPalette from './ManagerCommandPalette';
 import { ManagerModuleSkeleton } from '../Common/PortalWelcomeScreen';
@@ -38,7 +39,7 @@ import { resolveShift, computeShiftLateMinutes, computeEffectiveLateMinutes } fr
 import { readManagerCache, writeManagerCache, getManagerCacheStats } from '../../utils/managerLocalCache';
 import { subscribeDataMutated } from '../../utils/dataSync';
 import { showToast } from '../Common/Toast';
-import { Users, Clock, Radio, Building2, Sparkles, Eye, ShieldAlert, Trophy, FileText, Megaphone, Activity, Award, Unlock, AlertCircle, Star, RefreshCw, Timer, FileSpreadsheet, X, Calendar, ArrowLeftRight, TrendingUp, ChevronDown, ChevronUp, Sliders, Menu, HardDriveDownload, Printer, Bell, MoreHorizontal, Map as MapIcon, Sun, Moon, LogOut, Search } from 'lucide-react';
+import { Users, Clock, Radio, Building2, Sparkles, Eye, ShieldAlert, Trophy, FileText, Megaphone, Activity, Award, Unlock, AlertCircle, Star, RefreshCw, Timer, FileSpreadsheet, X, Calendar, ArrowLeftRight, TrendingUp, ChevronDown, ChevronUp, Sliders, Menu, HardDriveDownload, Printer, Bell, MoreHorizontal, Map as MapIcon, MapPin, Sun, Moon, LogOut, Search } from 'lucide-react';
 
 const MANAGER_UI_STORAGE_KEY = 'manager_ui_state';
 
@@ -48,7 +49,7 @@ function readManagerUiState(isReadOnly, isStrictViewOnly) {
     const raw = localStorage.getItem(MANAGER_UI_STORAGE_KEY);
     if (!raw) return fallback;
     const saved = JSON.parse(raw);
-    const allowedTabs = ['STAFF', 'ROSTER', 'AUDIT', 'LEAVE', 'OVERTIME', 'POINT', 'REPORTS', 'TOILET', 'QUIZ', 'FLOOR_PLAN', 'ANALYTICS', 'SETTINGS'];
+    const allowedTabs = ['STAFF', 'ROSTER', 'AUDIT', 'LEAVE', 'OVERTIME', 'POINT', 'REPORTS', 'TOILET', 'QUIZ', 'FLOOR_PLAN', 'LIVE_MAP', 'ANALYTICS', 'SETTINGS'];
     let activeTab = allowedTabs.includes(saved.activeTab) ? saved.activeTab : 'AUDIT';
     if (isReadOnly && (activeTab === 'SETTINGS' || activeTab === 'ANALYTICS')) activeTab = 'AUDIT';
     if (isStrictViewOnly && activeTab === 'ANALYTICS') activeTab = 'AUDIT';
@@ -1354,12 +1355,22 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
 
         {/* Mockup Shell: 236px Sidebar + Main Column */}
         {(() => {
+          const activeGeoRadius = Number(venueSettings?.geofence_radius ?? 75);
+          const opTodayStr = getOperationalDateYMD();
+          const outsideGeofenceTodayCount = (Array.isArray(shifts) ? shifts : []).filter((s) => {
+            const d = String(s.date || s.shift_date || '').slice(0, 10);
+            if (d !== opTodayStr) return false;
+            const dist = s.checkin_distance != null ? Number(s.checkin_distance) : null;
+            return dist != null && dist > activeGeoRadius;
+          }).length;
+
           const tabGroups = [
             {
               key: 'UTAMA',
               label: '',
               items: [
                 { id: 'AUDIT', icon: ShieldAlert, label: 'Audit & Telat', badge: pendingLateCount },
+                { id: 'LIVE_MAP', icon: MapPin, label: 'Live Map', badge: outsideGeofenceTodayCount },
                 { id: 'STAFF', icon: Users, label: 'Staf' },
                 { id: 'ROSTER', icon: Calendar, label: 'Roster & Shift', badge: pendingRosterCount + pendingSwapsCount }
               ]
@@ -2511,6 +2522,16 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
           </div>
         )}
 
+        {visitedTabs.has('LIVE_MAP') && (
+          <div className={activeTab === 'LIVE_MAP' ? 'block' : 'hidden'}>
+            <LiveMapTab
+              venueSettings={venueSettings}
+              shiftsToday={shifts}
+              isActive={activeTab === 'LIVE_MAP'}
+            />
+          </div>
+        )}
+
         {visitedTabs.has('TOILET') && (
           <div className={activeTab === 'TOILET' ? 'block' : 'hidden'}>
             <ToiletInspectionTab isReadOnly={isStrictViewOnly} />
@@ -2875,6 +2896,19 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
               badge: pendingFloorPlanCount,
               icon: MapIcon,
               action: () => setActiveTab('FLOOR_PLAN')
+            },
+            {
+              id: 'TAB_LIVE_MAP',
+              label: 'Live Map Geofence',
+              group: 'Utama',
+              keywords: 'live map gps geofence radius lokasi luar 75m',
+              badge: (Array.isArray(shifts) ? shifts : []).filter((s) => {
+                const d = String(s.date || s.shift_date || '').slice(0, 10);
+                if (d !== getOperationalDateYMD()) return false;
+                return s.checkin_distance != null && Number(s.checkin_distance) > Number(venueSettings?.geofence_radius ?? 75);
+              }).length,
+              icon: MapPin,
+              action: () => setActiveTab('LIVE_MAP')
             },
             {
               id: 'TAB_QUIZ',

@@ -326,7 +326,7 @@ const initSettings = () => {
     ...(process.env.ADMIN_PIN ? { admin_pin: String(process.env.ADMIN_PIN).trim() } : {}),
     venue_lat: -8.780981,
     venue_lng: 115.176863,
-    geofence_radius: 150,
+    geofence_radius: 75,
     allowed_subnets: [
       '192.168.1.0/24',
       '192.168.0.0/24',
