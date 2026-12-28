@@ -113,9 +113,49 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
   const [overdueBreaks, setOverdueBreaks] = useState([]);
   const [onDutyExpanded, setOnDutyExpanded] = useState(false);
   const [dutyDetailModal, setDutyDetailModal] = useState(null);
+  const [seenOutsideMapIds, setSeenOutsideMapIds] = useState(() => {
+    try {
+      const raw = localStorage.getItem('live_map_seen_outside_ids_v1');
+      const arr = raw ? JSON.parse(raw) : [];
+      return new Set(Array.isArray(arr) ? arr.map(String) : []);
+    } catch {
+      return new Set();
+    }
+  });
   const [todayRosterMap, setTodayRosterMap] = useState({});
   const [todayRosterExpected, setTodayRosterExpected] = useState([]);
   const [approvedLeaveTodayKeys, setApprovedLeaveTodayKeys] = useState(() => new Set());
+
+  const outsideTodayShiftIds = useMemo(() => {
+    const activeGeoRadius = Number(venueSettings?.geofence_radius ?? 75);
+    const opTodayStr = getOperationalDateYMD();
+    return (Array.isArray(shifts) ? shifts : [])
+      .filter((s) => {
+        const d = String(s.date || s.shift_date || '').slice(0, 10);
+        if (d !== opTodayStr) return false;
+        const dist = s.checkin_distance != null ? Number(s.checkin_distance) : null;
+        return dist != null && dist > activeGeoRadius;
+      })
+      .map((s) => String(s.supabase_id || s.id || `${s.staff_id}-${s.checkin_time || ''}`));
+  }, [shifts, venueSettings?.geofence_radius]);
+
+  const unseenOutsideGeofenceCount = useMemo(
+    () => outsideTodayShiftIds.filter((id) => !seenOutsideMapIds.has(id)).length,
+    [outsideTodayShiftIds, seenOutsideMapIds]
+  );
+
+  // Mark today's outside-geofence flags as seen once Manager opens Live Map
+  useEffect(() => {
+    if (activeTab !== 'LIVE_MAP' || outsideTodayShiftIds.length === 0) return;
+    const hasNew = outsideTodayShiftIds.some((id) => !seenOutsideMapIds.has(id));
+    if (!hasNew) return;
+    const next = new Set(seenOutsideMapIds);
+    outsideTodayShiftIds.forEach((id) => next.add(id));
+    setSeenOutsideMapIds(next);
+    try {
+      localStorage.setItem('live_map_seen_outside_ids_v1', JSON.stringify(Array.from(next).slice(-300)));
+    } catch {}
+  }, [activeTab, outsideTodayShiftIds, seenOutsideMapIds]);
 
   useEffect(() => {
     setVisitedTabs((prev) => {
@@ -1355,22 +1395,13 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
 
         {/* Mockup Shell: 236px Sidebar + Main Column */}
         {(() => {
-          const activeGeoRadius = Number(venueSettings?.geofence_radius ?? 75);
-          const opTodayStr = getOperationalDateYMD();
-          const outsideGeofenceTodayCount = (Array.isArray(shifts) ? shifts : []).filter((s) => {
-            const d = String(s.date || s.shift_date || '').slice(0, 10);
-            if (d !== opTodayStr) return false;
-            const dist = s.checkin_distance != null ? Number(s.checkin_distance) : null;
-            return dist != null && dist > activeGeoRadius;
-          }).length;
-
           const tabGroups = [
             {
               key: 'UTAMA',
               label: '',
               items: [
                 { id: 'AUDIT', icon: ShieldAlert, label: 'Audit & Telat', badge: pendingLateCount },
-                { id: 'LIVE_MAP', icon: MapPin, label: 'Live Map', badge: outsideGeofenceTodayCount },
+                { id: 'LIVE_MAP', icon: MapPin, label: 'Live Map', badge: unseenOutsideGeofenceCount },
                 { id: 'STAFF', icon: Users, label: 'Staf' },
                 { id: 'ROSTER', icon: Calendar, label: 'Roster & Shift', badge: pendingRosterCount + pendingSwapsCount }
               ]
@@ -2902,11 +2933,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
               label: 'Live Map Geofence',
               group: 'Utama',
               keywords: 'live map gps geofence radius lokasi luar 75m',
-              badge: (Array.isArray(shifts) ? shifts : []).filter((s) => {
-                const d = String(s.date || s.shift_date || '').slice(0, 10);
-                if (d !== getOperationalDateYMD()) return false;
-                return s.checkin_distance != null && Number(s.checkin_distance) > Number(venueSettings?.geofence_radius ?? 75);
-              }).length,
+              badge: unseenOutsideGeofenceCount,
               icon: MapPin,
               action: () => setActiveTab('LIVE_MAP')
             },

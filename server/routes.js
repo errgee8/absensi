@@ -3631,7 +3631,7 @@ router.put('/admin/break-auth-settings', async (req, res) => {
 });
 
 router.post('/break/start', async (req, res) => {
-  const { shiftId, staffId, pin, photoBase64, timestamp, lat, lng, breakAuthCode } = req.body;
+  const { shiftId, staffId, pin, photoBase64, timestamp, lat, lng, accuracy, breakAuthCode } = req.body;
 
   let staff = null;
   if (isSupabaseConfigured) {
@@ -3785,6 +3785,24 @@ router.post('/break/start', async (req, res) => {
     }
   } catch {}
 
+  const brkStartLat = lat != null && Number.isFinite(parseFloat(lat)) ? parseFloat(lat) : null;
+  const brkStartLng = lng != null && Number.isFinite(parseFloat(lng)) ? parseFloat(lng) : null;
+  const brkStartAcc = accuracy != null && Number.isFinite(parseFloat(accuracy)) ? parseFloat(accuracy) : null;
+  let brkStartDist = null;
+  if (brkStartLat != null && brkStartLng != null) {
+    const vLat = getSetting('venue_lat') || -8.780981;
+    const vLng = getSetting('venue_lng') || 115.176863;
+    brkStartDist = Math.round(calculateDistanceMeters(vLat, vLng, brkStartLat, brkStartLng));
+  }
+  const breakStartGeoNotes = {};
+  if (breakStartAuthorizedBy) breakStartGeoNotes.break_start_authorized_by = breakStartAuthorizedBy;
+  if (brkStartLat != null && brkStartLng != null) {
+    breakStartGeoNotes.break_start_lat = brkStartLat;
+    breakStartGeoNotes.break_start_lng = brkStartLng;
+    breakStartGeoNotes.break_start_accuracy = brkStartAcc;
+    breakStartGeoNotes.break_start_distance = brkStartDist;
+  }
+
   if (isSupabaseConfigured) {
     try {
       await cloudDb.recordBreakStart({
@@ -3792,8 +3810,8 @@ router.post('/break/start', async (req, res) => {
         staffId: staff.uuid || staff.id,
         photoUrl
       });
-      if (breakStartAuthorizedBy) {
-        await mergeAttendanceNotes(shift.supabase_id || shift.id, { break_start_authorized_by: breakStartAuthorizedBy });
+      if (Object.keys(breakStartGeoNotes).length > 0) {
+        await mergeAttendanceNotes(shift.supabase_id || shift.id, breakStartGeoNotes);
       }
     } catch (e) {
       console.warn('Supabase Break Start Cloud Sync Note:', e.message);
@@ -3832,7 +3850,7 @@ router.post('/break/start', async (req, res) => {
 
 // 12. Staff End Break (LuckyCat Only)
 router.post('/break/end', async (req, res) => {
-  const { shiftId, staffId, pin, photoBase64, timestamp, lat, lng, breakAuthCode } = req.body;
+  const { shiftId, staffId, pin, photoBase64, timestamp, lat, lng, accuracy, breakAuthCode } = req.body;
 
   let staff = null;
   if (isSupabaseConfigured) {
@@ -4020,6 +4038,24 @@ router.post('/break/end', async (req, res) => {
     }
   } catch {}
 
+  const brkEndLat = lat != null && Number.isFinite(parseFloat(lat)) ? parseFloat(lat) : null;
+  const brkEndLng = lng != null && Number.isFinite(parseFloat(lng)) ? parseFloat(lng) : null;
+  const brkEndAcc = accuracy != null && Number.isFinite(parseFloat(accuracy)) ? parseFloat(accuracy) : null;
+  let brkEndDist = null;
+  if (brkEndLat != null && brkEndLng != null) {
+    const vLat = getSetting('venue_lat') || -8.780981;
+    const vLng = getSetting('venue_lng') || 115.176863;
+    brkEndDist = Math.round(calculateDistanceMeters(vLat, vLng, brkEndLat, brkEndLng));
+  }
+  const breakEndGeoNotes = {};
+  if (breakEndAuthorizedBy) breakEndGeoNotes.break_end_authorized_by = breakEndAuthorizedBy;
+  if (brkEndLat != null && brkEndLng != null) {
+    breakEndGeoNotes.break_end_lat = brkEndLat;
+    breakEndGeoNotes.break_end_lng = brkEndLng;
+    breakEndGeoNotes.break_end_accuracy = brkEndAcc;
+    breakEndGeoNotes.break_end_distance = brkEndDist;
+  }
+
   if (isSupabaseConfigured) {
     try {
       await cloudDb.recordBreakEnd({
@@ -4028,8 +4064,8 @@ router.post('/break/end', async (req, res) => {
         photoUrl,
         durationMinutes
       });
-      if (breakEndAuthorizedBy) {
-        await mergeAttendanceNotes(shift.supabase_id || shift.id, { break_end_authorized_by: breakEndAuthorizedBy });
+      if (Object.keys(breakEndGeoNotes).length > 0) {
+        await mergeAttendanceNotes(shift.supabase_id || shift.id, breakEndGeoNotes);
       }
     } catch (e) {
       console.warn('Supabase Break End Cloud Sync Note:', e.message);

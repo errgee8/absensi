@@ -154,10 +154,14 @@ export default function LiveMapTab({
       const baseVenue = v.toLowerCase().includes('jp') ? 'JP Karaoke' : 'LuckyCat';
       const initials = getInitials(baseName);
 
-      // 1. Check-In point
+      const isCompletedShift = Boolean(
+        s.checkout_time || (s.status === 'COMPLETED')
+      );
+
+      // 1. On Duty / Check-In point (active shifts when not yet checked out)
       const inLat = s.checkin_lat != null ? Number(s.checkin_lat) : null;
       const inLng = s.checkin_lng != null ? Number(s.checkin_lng) : null;
-      if (Number.isFinite(inLat) && Number.isFinite(inLng)) {
+      if (!isCompletedShift && Number.isFinite(inLat) && Number.isFinite(inLng)) {
         const dist = s.checkin_distance != null
           ? Math.round(Number(s.checkin_distance))
           : Math.round(haversineMeters(venueLat, venueLng, inLat, inLng));
@@ -165,7 +169,7 @@ export default function LiveMapTab({
         out.push({
           id: `${s.id || baseName}-IN`,
           kind: 'IN',
-          kindLabel: 'Check-In',
+          kindLabel: 'On Duty (Check-In)',
           name: baseName,
           initials,
           venue: baseVenue,
@@ -181,34 +185,40 @@ export default function LiveMapTab({
         });
       }
 
-      // 2. Break point (uses check-in coords honestly since break_logs has no separate GPS)
-      if (s.break_status === 'ON_BREAK' || (s.break_start_time && !s.break_end_time)) {
-        if (Number.isFinite(inLat) && Number.isFinite(inLng)) {
-          const dist = s.checkin_distance != null
-            ? Math.round(Number(s.checkin_distance))
-            : Math.round(haversineMeters(venueLat, venueLng, inLat, inLng));
-          const acc = s.checkin_accuracy != null ? Math.round(Number(s.checkin_accuracy)) : null;
+      // 2. Break point (uses REAL break_start GPS when stored; falls back honestly for legacy rows)
+      const hasActiveBreak = s.break_status === 'ON_BREAK' || (s.break_start_time && !s.break_end_time);
+      const hasBreakGps = s.break_start_lat != null && s.break_start_lng != null;
+      if (hasActiveBreak || hasBreakGps) {
+        const bLat = hasBreakGps ? Number(s.break_start_lat) : inLat;
+        const bLng = hasBreakGps ? Number(s.break_start_lng) : inLng;
+        if (Number.isFinite(bLat) && Number.isFinite(bLng)) {
+          const dist = hasBreakGps && s.break_start_distance != null
+            ? Math.round(Number(s.break_start_distance))
+            : Math.round(haversineMeters(venueLat, venueLng, bLat, bLng));
+          const acc = hasBreakGps && s.break_start_accuracy != null
+            ? Math.round(Number(s.break_start_accuracy))
+            : (s.checkin_accuracy != null ? Math.round(Number(s.checkin_accuracy)) : null);
           out.push({
             id: `${s.id || baseName}-BRK`,
             kind: 'BREAK',
-            kindLabel: 'Sedang Istirahat',
+            kindLabel: hasActiveBreak ? 'Sedang Istirahat' : 'Mulai Istirahat',
             name: baseName,
             initials,
             venue: baseVenue,
             division: baseDiv,
-            lat: inLat + 0.00004,
-            lng: inLng + 0.00004,
+            lat: hasBreakGps ? bLat : bLat + 0.00004,
+            lng: hasBreakGps ? bLng : bLng + 0.00004,
             distance: dist,
             accuracy: acc,
             isOutside: dist > geofenceRadius,
             isImprecise: acc != null && acc >= 500,
             timeStr: s.break_start_time ? formatWitaTimeOnly(s.break_start_time) : '-',
-            note: 'Lokasi berdasarkan titik check-in'
+            note: hasBreakGps ? 'GPS asli saat mulai istirahat' : 'Data lama (belum ada GPS istirahat — pakai titik check-in)'
           });
         }
       }
 
-      // 3. Check-Out point
+      // 3. Off Duty / Check-Out point
       const outLat = s.checkout_lat != null ? Number(s.checkout_lat) : null;
       const outLng = s.checkout_lng != null ? Number(s.checkout_lng) : null;
       if (s.checkout_time && Number.isFinite(outLat) && Number.isFinite(outLng)) {
@@ -219,7 +229,7 @@ export default function LiveMapTab({
         out.push({
           id: `${s.id || baseName}-OUT`,
           kind: 'OUT',
-          kindLabel: 'Check-Out',
+          kindLabel: 'Off Duty (Check-Out)',
           name: baseName,
           initials,
           venue: baseVenue,
@@ -241,6 +251,7 @@ export default function LiveMapTab({
   const filteredEvents = useMemo(() => {
     if (typeFilter === 'ALL') return events;
     if (typeFilter === 'OUTSIDE') return events.filter((e) => e.isOutside);
+    if (typeFilter === 'IMPRECISE') return events.filter((e) => e.isImprecise);
     return events.filter((e) => e.kind === typeFilter);
   }, [events, typeFilter]);
 
@@ -457,22 +468,30 @@ export default function LiveMapTab({
           </div>
         </div>
 
-        {/* KPI Strip */}
+        {/* KPI Strip (klik untuk filter titik di peta) */}
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
           {[
-            { label: 'Total Titik', val: stats.total, color: 'var(--rz-ink)', bg: 'var(--rz-surface-muted)', icon: MapPin },
-            { label: 'Check-In', val: stats.checkIn, color: '#2563eb', bg: 'rgba(37,99,235,0.08)', icon: LogIn },
-            { label: 'Check-Out', val: stats.checkOut, color: '#059669', bg: 'rgba(5,150,105,0.08)', icon: LogOut },
-            { label: 'Istirahat', val: stats.onBreak, color: '#d97706', bg: 'rgba(217,119,6,0.08)', icon: Coffee },
-            { label: `Luar ${geofenceRadius}m`, val: stats.outside, color: '#ef4444', bg: stats.outside > 0 ? 'rgba(239,68,68,0.12)' : 'var(--rz-surface-muted)', icon: AlertTriangle },
-            { label: 'Lokasi Perkiraan', val: stats.imprecise, color: '#d97706', bg: 'var(--rz-surface-muted)', icon: Navigation }
+            { id: 'ALL', label: 'Total Titik', val: stats.total, color: 'var(--rz-ink)', bg: 'var(--rz-surface-muted)', activeBorder: 'var(--rz-brand)', icon: MapPin },
+            { id: 'IN', label: 'On Duty', val: stats.checkIn, color: '#2563eb', bg: 'rgba(37,99,235,0.08)', activeBorder: '#2563eb', icon: LogIn },
+            { id: 'OUT', label: 'Off Duty', val: stats.checkOut, color: '#059669', bg: 'rgba(5,150,105,0.08)', activeBorder: '#059669', icon: LogOut },
+            { id: 'BREAK', label: 'Istirahat', val: stats.onBreak, color: '#d97706', bg: 'rgba(217,119,6,0.08)', activeBorder: '#d97706', icon: Coffee },
+            { id: 'OUTSIDE', label: `Luar ${geofenceRadius}m`, val: stats.outside, color: '#ef4444', bg: stats.outside > 0 ? 'rgba(239,68,68,0.12)' : 'var(--rz-surface-muted)', activeBorder: '#ef4444', icon: AlertTriangle },
+            { id: 'IMPRECISE', label: 'Lokasi Perkiraan', val: stats.imprecise, color: '#d97706', bg: 'var(--rz-surface-muted)', activeBorder: '#d97706', icon: Navigation }
           ].map((k) => {
             const Icon = k.icon;
+            const isSelected = typeFilter === k.id;
             return (
-              <div
-                key={k.label}
-                className="px-3 py-2 rounded-xl flex items-center justify-between gap-2"
-                style={{ background: k.bg, border: '1px solid var(--rz-border)' }}
+              <button
+                type="button"
+                key={k.id}
+                onClick={() => setTypeFilter((prev) => (prev === k.id && k.id !== 'ALL' ? 'ALL' : k.id))}
+                className="w-full text-left px-3 py-2 rounded-xl flex items-center justify-between gap-2 cursor-pointer transition hover:opacity-90"
+                style={{
+                  background: k.bg,
+                  border: isSelected ? `2px solid ${k.activeBorder}` : '1px solid var(--rz-border)',
+                  boxShadow: isSelected ? `0 0 0 3px ${k.id === 'OUTSIDE' ? 'rgba(239,68,68,0.16)' : 'rgba(59,130,246,0.16)'}` : 'none'
+                }}
+                title={`Klik untuk menampilkan hanya: ${k.label}`}
               >
                 <div className="min-w-0">
                   <div className="text-[10px] font-semibold uppercase tracking-wide truncate" style={{ color: 'var(--rz-ink-muted)' }}>
@@ -483,7 +502,7 @@ export default function LiveMapTab({
                   </div>
                 </div>
                 <Icon className="w-4 h-4 shrink-0 opacity-75" style={{ color: k.color }} />
-              </div>
+              </button>
             );
           })}
         </div>
@@ -507,10 +526,11 @@ export default function LiveMapTab({
             <span className="w-px h-4 mx-1" style={{ background: 'var(--rz-border)' }} />
             {[
               { id: 'ALL', label: 'Semua' },
-              { id: 'IN', label: 'Check-In' },
-              { id: 'OUT', label: 'Check-Out' },
+              { id: 'IN', label: 'On Duty' },
+              { id: 'OUT', label: 'Off Duty' },
               { id: 'BREAK', label: 'Istirahat' },
-              { id: 'OUTSIDE', label: `Luar Radius (${stats.outside})` }
+              { id: 'OUTSIDE', label: `Luar Radius (${stats.outside})` },
+              { id: 'IMPRECISE', label: `Perkiraan (${stats.imprecise})` }
             ].map((t) => (
               <button
                 type="button"
@@ -569,8 +589,8 @@ export default function LiveMapTab({
             className="absolute bottom-3 left-3 z-[400] flex flex-wrap items-center gap-2 px-3 py-1.5 rounded-xl text-[10.5px] font-semibold shadow-md"
             style={{ background: 'rgba(15,23,42,0.88)', color: '#f8fafc', backdropFilter: 'blur(6px)' }}
           >
-            <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-blue-500" />Check-In</span>
-            <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />Check-Out</span>
+            <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-blue-500" />On Duty</span>
+            <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />Off Duty</span>
             <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-amber-500" />Istirahat</span>
             <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-red-500" />Luar {geofenceRadius}m</span>
           </div>
