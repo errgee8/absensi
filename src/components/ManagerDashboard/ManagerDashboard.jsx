@@ -126,6 +126,23 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
   const [todayRosterExpected, setTodayRosterExpected] = useState([]);
   const [approvedLeaveTodayKeys, setApprovedLeaveTodayKeys] = useState(() => new Set());
 
+  useEffect(() => {
+    setVisitedTabs((prev) => {
+      if (prev.has(activeTab)) return prev;
+      const next = new Set(prev);
+      next.add(activeTab);
+      return next;
+    });
+  }, [activeTab]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(MANAGER_UI_STORAGE_KEY, JSON.stringify({ activeTab, staffHubTab, rosterHubTab, auditHubTab, settingsHubTab }));
+    } catch {}
+  }, [activeTab, staffHubTab, rosterHubTab, auditHubTab, settingsHubTab]);
+
+  const [shifts, setShifts] = useState([]);
+
   const outsideTodayShiftIds = useMemo(() => {
     const activeGeoRadius = Number(venueSettings?.geofence_radius ?? 75);
     const opTodayStr = getOperationalDateYMD();
@@ -156,23 +173,6 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
       localStorage.setItem('live_map_seen_outside_ids_v1', JSON.stringify(Array.from(next).slice(-300)));
     } catch {}
   }, [activeTab, outsideTodayShiftIds, seenOutsideMapIds]);
-
-  useEffect(() => {
-    setVisitedTabs((prev) => {
-      if (prev.has(activeTab)) return prev;
-      const next = new Set(prev);
-      next.add(activeTab);
-      return next;
-    });
-  }, [activeTab]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(MANAGER_UI_STORAGE_KEY, JSON.stringify({ activeTab, staffHubTab, rosterHubTab, auditHubTab, settingsHubTab }));
-    } catch {}
-  }, [activeTab, staffHubTab, rosterHubTab, auditHubTab, settingsHubTab]);
-
-  const [shifts, setShifts] = useState([]);
   const [schedules, setSchedules] = useState([]);
   const [loading, setLoading] = useState(true);
   const [isExporting, setIsExporting] = useState(false);
