@@ -24,6 +24,7 @@ import {
   Compass
 } from 'lucide-react';
 import { getMyRoster, getBreakAuthCode, isLuckyCatServer, getStaffBiodata, saveStaffBiodata } from '../../utils/api';
+import { getNotificationPermission, checkStaffPushStatus, subscribeStaffToPush } from '../../utils/pushNotifications';
 import { getOperationalDateYMD } from '../../utils/time';
 import LiveWitaClock from '../Common/LiveWitaClock';
 import { showToast } from '../Common/Toast';
@@ -151,6 +152,10 @@ export default function KioskPortalNordic({
 
   const [biodata, setBiodata] = useState(null);
   const [biodataLoading, setBiodataLoading] = useState(false);
+  const [pushChecking, setPushChecking] = useState(true);
+  const [pushSubscribed, setPushSubscribed] = useState(true);
+  const [enablingPush, setEnablingPush] = useState(false);
+  const [pushSharedNote, setPushSharedNote] = useState('');
   const [biodataEditOpen, setBiodataEditOpen] = useState(false);
   const [savingBiodata, setSavingBiodata] = useState(false);
   const [biodataForm, setBiodataForm] = useState({
@@ -211,6 +216,51 @@ export default function KioskPortalNordic({
       .finally(() => { if (alive) setBiodataLoading(false); });
     return () => { alive = false; };
   }, [staff?.id]);
+
+  useEffect(() => {
+    let alive = true;
+    const staffId = staff?.id || staff?.legacy_code;
+    const staffUuid = staff?.uuid || staff?.id;
+    if (!staffId) {
+      setPushChecking(false);
+      return;
+    }
+    setPushChecking(true);
+    setPushSharedNote('');
+    checkStaffPushStatus(staffId, staffUuid)
+      .then((res) => {
+        if (!alive) return;
+        const perm = getNotificationPermission();
+        setPushSubscribed(Boolean(res?.subscribed) && perm === 'granted');
+      })
+      .catch(() => {
+        if (alive) setPushSubscribed(false);
+      })
+      .finally(() => {
+        if (alive) setPushChecking(false);
+      });
+    return () => { alive = false; };
+  }, [staff?.id, staff?.uuid, staff?.legacy_code]);
+
+  const handleEnablePush = async () => {
+    if (enablingPush || !staff?.id) return;
+    setEnablingPush(true);
+    setPushSharedNote('');
+    try {
+      const res = await subscribeStaffToPush(staff.id);
+      if (res?.alreadyOwnedByOther) {
+        setPushSharedNote(res.message || 'HP ini sudah terdaftar atas nama pemilik pertama — tidak ditimpa.');
+        showToast(res.message || 'Notifikasi tetap terikat ke pemilik pertama HP ini.', 'info');
+      } else {
+        setPushSubscribed(true);
+        showToast('Push notification berhasil diaktifkan di HP ini!', 'success');
+      }
+    } catch (err) {
+      showToast(err?.message || 'Gagal mengaktifkan push notification.', 'error');
+    } finally {
+      setEnablingPush(false);
+    }
+  };
 
   const openBiodataEdit = () => {
     setBiodataForm({
@@ -410,6 +460,27 @@ export default function KioskPortalNordic({
     { label: 'Tanggal Bergabung', val: biodata?.tanggal_bergabung || '-' }
   ];
 
+  const requiredBiodataFields = [
+    ['nama_lengkap', 'Nama Lengkap'],
+    ['no_ktp', 'NIK / No. KTP'],
+    ['no_whatsapp', 'No. WA Pribadi'],
+    ['alamat_sekarang', 'Alamat'],
+    ['telp_darurat', 'No. WA Darurat'],
+    ['hubungan_darurat', 'Hubungan Darurat'],
+    ['nama_bank', 'Nama Bank'],
+    ['nomor_rekening', 'No. Rekening'],
+    ['nama_rekening', 'Atas Nama Rekening'],
+    ['tanggal_bergabung', 'Tgl Bergabung'],
+    ['foto_ktp_url', 'Foto KTP']
+  ];
+  const missingBioLabels = requiredBiodataFields
+    .filter(([k]) => !String(biodata?.[k] || '').trim())
+    .map(([, lbl]) => lbl);
+  const bioCompletionPct = Math.round(
+    ((requiredBiodataFields.length - missingBioLabels.length) / requiredBiodataFields.length) * 100
+  );
+  const showBioWarning = !biodataLoading && missingBioLabels.length > 0;
+
   return (
     <div
       className="sp-nb relative min-h-screen flex flex-col items-center"
@@ -551,6 +622,75 @@ export default function KioskPortalNordic({
                   <span className="truncate">Perlu dicek: {noticeSummaryParts.join(' · ')}</span>
                 </div>
                 <ChevronRight className="w-4 h-4 shrink-0" style={{ color: 'var(--sp-muted)' }} />
+              </button>
+            )}
+
+            {!pushChecking && !pushSubscribed && (
+              <div
+                className="w-full rounded-[18px] p-3.5 space-y-2.5 animate-pulse"
+                style={{
+                  animationDuration: '3.2s',
+                  background: 'rgba(235, 118, 99, 0.14)',
+                  border: '1.5px solid #eb7663',
+                  boxShadow: '0 8px 24px rgba(235, 118, 99, 0.18)'
+                }}
+              >
+                <div className="flex items-start gap-2.5">
+                  <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" style={{ color: '#eb7663' }} />
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="text-[12.5px] font-bold leading-snug" style={{ color: '#eb7663' }}>
+                      Push Notification Belum Aktif!
+                    </div>
+                    <div className="text-[11px] leading-snug" style={{ color: 'var(--sp-ink)' }}>
+                      Aktifkan notifikasi HP agar pengumuman penting, izin, dan jadwal tidak terlewat.
+                      {getNotificationPermission() === 'denied' ? ' Izin sedang diblokir di pengaturan browser.' : ''}
+                    </div>
+                    {pushSharedNote && (
+                      <div className="text-[10.5px] font-semibold pt-0.5" style={{ color: 'var(--sp-muted)' }}>
+                        {pushSharedNote}
+                      </div>
+                    )}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  disabled={enablingPush}
+                  onClick={handleEnablePush}
+                  className="w-full py-2.5 px-3 rounded-xl text-[12px] font-bold text-white cursor-pointer transition disabled:opacity-60 hover:opacity-90"
+                  style={{ background: '#dc2626' }}
+                >
+                  {enablingPush ? 'Mengaktifkan...' : 'Enable Push Notification'}
+                </button>
+              </div>
+            )}
+
+            {showBioWarning && (
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab('PROFILE');
+                  openBiodataEdit();
+                }}
+                className="w-full flex items-start justify-between gap-2.5 px-3.5 py-3 rounded-[16px] text-left cursor-pointer transition hover:opacity-90"
+                style={{
+                  background: 'rgba(235, 118, 99, 0.1)',
+                  border: '1px solid rgba(235, 118, 99, 0.55)',
+                  color: '#eb7663'
+                }}
+              >
+                <div className="flex items-start gap-2.5 min-w-0">
+                  <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="text-[12px] font-bold leading-snug">
+                      Lengkapi Data Diri ({bioCompletionPct}%) · Batas 31 Des 2026
+                    </div>
+                    <div className="text-[11px] leading-snug" style={{ color: 'var(--sp-ink)' }}>
+                      Segera lengkapi data diri secara 100% sebelum <strong>31 Desember 2026</strong>.
+                      <span style={{ color: 'var(--sp-muted)' }}> Kurang: {missingBioLabels.slice(0, 4).join(', ')}{missingBioLabels.length > 4 ? ` (+${missingBioLabels.length - 4} lainnya)` : ''}.</span>
+                    </div>
+                  </div>
+                </div>
+                <ChevronRight className="w-4 h-4 shrink-0 mt-0.5" />
               </button>
             )}
 

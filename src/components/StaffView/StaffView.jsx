@@ -328,25 +328,22 @@ export default function StaffView({
 
   const handleAcknowledgeAnnouncement = async (announcementId) => {
     if (!loggedInStaff) return;
-    setAnnouncements((prev) =>
-      (prev || []).map((a) =>
-        String(a.id) === String(announcementId) ? { ...a, isRead: true, readAt: new Date().toISOString() } : a
-      )
-    );
-    setUnreadAnnouncementsCount((prev) => Math.max(0, prev - 1));
+    await acknowledgeAnnouncement(announcementId, {
+      staffId: loggedInStaff.legacy_code || loggedInStaff.id,
+      staffUuid: loggedInStaff.uuid || loggedInStaff.id,
+      staffName: loggedInStaff.name,
+      venue: loggedInStaff.venue,
+      division: loggedInStaff.division
+    });
 
-    try {
-      await acknowledgeAnnouncement(announcementId, {
-        staffId: loggedInStaff.legacy_code || loggedInStaff.id,
-        staffUuid: loggedInStaff.uuid || loggedInStaff.id,
-        staffName: loggedInStaff.name,
-        venue: loggedInStaff.venue,
-        division: loggedInStaff.division
-      });
-    } catch (e) {
-      console.warn('acknowledgeAnnouncement error:', e);
-      showToast(e?.message || 'Gagal mencatat konfirmasi pengumuman. Silakan coba lagi.', 'error');
-    }
+    setAnnouncements((prev) => {
+      const updated = (prev || []).map((a) =>
+        String(a.id) === String(announcementId) ? { ...a, isRead: true, readAt: new Date().toISOString() } : a
+      );
+      setUnreadAnnouncementsCount(updated.filter((a) => !a.isRead).length);
+      return updated;
+    });
+
     try {
       await loadStaffNotifications(loggedInStaff);
     } catch {}
@@ -769,7 +766,7 @@ export default function StaffView({
 
       if (isChristmasGreetingActive()) {
         try {
-          const staffKey = String(data.staff?.id || data.staff?.uuid || data.staff?.legacy_code || 'staff');
+          const staffKey = String(loggedInStaff?.id || loggedInStaff?.uuid || loggedInStaff?.legacy_code || 'staff');
           const seenKey = `xmas_2026_seen_${staffKey}`;
           if (sessionStorage.getItem(seenKey) !== '1') {
             setShowChristmasModal(true);
@@ -785,7 +782,11 @@ export default function StaffView({
       {announcementModalOpen && loggedInStaff && (
         <StaffAnnouncementModal
           isOpen={announcementModalOpen}
-          onClose={() => setAnnouncementModalOpen(false)}
+          onClose={() => {
+            const hasUnreadUrgent = (announcements || []).some((a) => a?.urgency === 'URGENT' && !a?.isRead);
+            if (hasUnreadUrgent) return;
+            setAnnouncementModalOpen(false);
+          }}
           announcements={announcements}
           staff={loggedInStaff}
           initialView={announcementInitialView}

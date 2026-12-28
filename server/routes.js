@@ -17,7 +17,7 @@ import {
   computePayslipBreakdown
 } from '../src/utils/payrollRules.js';
 import { isPointPlus } from './metricsHelper.js';
-import { getVapidPublicKey, savePushSubscription, sendPushNotification } from './push.js';
+import { getVapidPublicKey, savePushSubscription, sendPushNotification, getSubscriptions } from './push.js';
 import { createSystemSnapshot, listSystemBackups, restoreSystemSnapshot } from './backup.js';
 import { verifyFaceMatch } from './faceBiometrics.js';
 import { LUCKYCAT_QUESTION_BANK, generateRandomWeeklyQuiz } from './quizBank.js';
@@ -148,6 +148,23 @@ router.post('/push/subscribe', async (req, res) => {
   try {
     const result = await savePushSubscription({ staffId, subscription, userAgent });
     res.json(result);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// 2b. Check whether a staff member has at least one active push subscription
+router.get('/push/status', async (req, res) => {
+  const staffId = String(req.query.staffId || '').trim();
+  const staffUuid = String(req.query.staffUuid || '').trim();
+  if (!staffId && !staffUuid) {
+    return res.status(400).json({ error: 'staffId wajib disertakan.' });
+  }
+  try {
+    const allSubs = await getSubscriptions();
+    const idSet = new Set([staffId, staffUuid].filter(Boolean));
+    const count = (allSubs || []).filter((s) => idSet.has(String(s.staff_id))).length;
+    res.json({ subscribed: count > 0, count });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

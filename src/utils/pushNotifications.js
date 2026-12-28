@@ -36,6 +36,19 @@ function urlBase64ToUint8Array(base64String) {
   return outputArray;
 }
 
+export async function checkStaffPushStatus(staffId, staffUuid) {
+  try {
+    const q = new URLSearchParams();
+    if (staffId) q.set('staffId', String(staffId));
+    if (staffUuid) q.set('staffUuid', String(staffUuid));
+    const res = await fetch(`${API_BASE}/push/status?${q.toString()}`);
+    if (!res.ok) return { subscribed: false, count: 0 };
+    return await res.json();
+  } catch {
+    return { subscribed: false, count: 0 };
+  }
+}
+
 /**
  * Request notification permission, register service worker push subscription, and send to backend
  */
@@ -81,7 +94,7 @@ export async function subscribeStaffToPush(staffId) {
     });
   }
 
-  // 5. Send subscription to server
+  // 5. Send subscription to server (server keeps the FIRST owner on shared devices)
   const subRes = await fetch(`${API_BASE}/push/subscribe`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -97,7 +110,16 @@ export async function subscribeStaffToPush(staffId) {
     throw new Error(errData.error || 'Gagal menyimpan langganan notifikasi di server.');
   }
 
-  // 6. Send immediate test notification
+  const result = await subRes.json().catch(() => ({}));
+  if (result?.alreadyOwnedByOther) {
+    return {
+      success: true,
+      alreadyOwnedByOther: true,
+      message: result.message || 'HP ini sudah terdaftar untuk staf pertama dan tidak ditimpa.'
+    };
+  }
+
+  // 6. Send immediate test notification (only when registered to this staff)
   try {
     await fetch(`${API_BASE}/push/test`, {
       method: 'POST',
@@ -108,5 +130,5 @@ export async function subscribeStaffToPush(staffId) {
     console.warn('Test notification note:', e);
   }
 
-  return { success: true };
+  return { success: true, alreadyOwnedByOther: false };
 }

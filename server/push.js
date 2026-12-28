@@ -96,11 +96,37 @@ export async function savePushSubscription({ staffId, subscription, userAgent })
 
   initPushTables();
 
-  const id = `sub_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`;
   const endpoint = subscription.endpoint;
   const p256dh = subscription.keys.p256dh;
   const auth = subscription.keys.auth;
   const now = new Date().toISOString();
+  const targetStaffId = String(staffId);
+
+  let existingOwner = null;
+  if (isSupabaseConfigured) {
+    try {
+      const existingCloud = (await cloudDb.getSetting('push_subscriptions')) || [];
+      const found = Array.isArray(existingCloud) ? existingCloud.find((s) => s.endpoint === endpoint) : null;
+      if (found) existingOwner = String(found.staff_id);
+    } catch {}
+  }
+  if (!existingOwner) {
+    try {
+      const foundLocal = db.prepare('SELECT staff_id FROM push_subscriptions WHERE endpoint = ? LIMIT 1').get(endpoint);
+      if (foundLocal?.staff_id) existingOwner = String(foundLocal.staff_id);
+    } catch {}
+  }
+
+  // Shared device protection: keep the FIRST staff who enabled push on this device
+  if (existingOwner && existingOwner !== targetStaffId) {
+    return {
+      success: true,
+      alreadyOwnedByOther: true,
+      message: 'HP ini sudah terdaftar atas nama pemilik pertama — tidak ditimpa agar notifikasi pemilik HP tetap masuk.'
+    };
+  }
+
+  const id = `sub_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`;
 
   // Save to SQLite
   db.prepare(`
@@ -112,7 +138,7 @@ export async function savePushSubscription({ staffId, subscription, userAgent })
       auth = excluded.auth,
       user_agent = excluded.user_agent,
       updated_at = excluded.updated_at
-  `).run(id, String(staffId), endpoint, p256dh, auth, userAgent || '', now);
+  `).run(id, targetStaffId, endpoint, p256dh, auth, userAgent || '', now);
 
   // Sync to Supabase Cloud if configured
   if (isSupabaseConfigured) {
@@ -121,7 +147,7 @@ export async function savePushSubscription({ staffId, subscription, userAgent })
       const filtered = existing.filter(s => s.endpoint !== endpoint);
       filtered.push({
         id,
-        staff_id: String(staffId),
+        staff_id: targetStaffId,
         endpoint,
         p256dh,
         auth,
@@ -134,7 +160,7 @@ export async function savePushSubscription({ staffId, subscription, userAgent })
     }
   }
 
-  return { success: true, message: 'Langganan notifikasi push berhasil disimpan.' };
+  return { success: true, alreadyOwnedByOther: false, message: 'Langganan notifikasi push berhasil disimpan.' };
 }
 
 /**

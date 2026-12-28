@@ -63,10 +63,30 @@ export default function StaffAnnouncementModal({
 
   const isAnnRead = (a) => Boolean(a?.isRead || (a?.id && localAcknowledgedIds.has(a.id)));
 
+  const unreadUrgentList = (announcements || []).filter((a) => a?.urgency === 'URGENT' && !isAnnRead(a));
+  const isLockedUrgent = !isPublicView && unreadUrgentList.length > 0;
+
   const currentAnn = announcements[currentIndex] || announcements[0];
   const isUrgent = currentAnn?.urgency === 'URGENT';
   const isRead = isAnnRead(currentAnn);
   const totalUnread = announcements.filter((a) => !isAnnRead(a)).length;
+
+  useEffect(() => {
+    if (!isOpen || !isLockedUrgent) return;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [isOpen, isLockedUrgent]);
+
+  const safeClose = () => {
+    if (isLockedUrgent) return;
+    onClose?.();
+  };
 
   if (!isOpen) return null;
 
@@ -117,7 +137,16 @@ export default function StaffAnnouncementModal({
 
       setTimeout(() => {
         setActionSuccess(null);
-        // If there's another unread announcement, go to it, or return to list view
+        // Prioritize any remaining unread URGENT announcement first
+        const nextUrgentIdx = announcements.findIndex(
+          (a, idx) => idx !== currentIndex && a.urgency === 'URGENT' && !isAnnRead(a)
+        );
+        if (nextUrgentIdx >= 0) {
+          setCurrentIndex(nextUrgentIdx);
+          setSelectedImageIdx(0);
+          setViewMode('DETAIL');
+          return;
+        }
         const nextUnreadIdx = announcements.findIndex((a, idx) => idx !== currentIndex && !isAnnRead(a));
         if (nextUnreadIdx >= 0) {
           setCurrentIndex(nextUnreadIdx);
@@ -181,14 +210,16 @@ export default function StaffAnnouncementModal({
                 <span className="hidden sm:inline">Daftar Pengumuman</span>
               </button>
             )}
-            <button
-              type="button"
-              onClick={onClose}
-              className="p-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white transition cursor-pointer"
-              title="Tutup"
-            >
-              <X className="w-4 h-4 stroke-[2.5]" />
-            </button>
+            {!isLockedUrgent && (
+              <button
+                type="button"
+                onClick={safeClose}
+                className="p-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white transition cursor-pointer"
+                title="Tutup"
+              >
+                <X className="w-4 h-4 stroke-[2.5]" />
+              </button>
+            )}
           </div>
         </div>
 
@@ -486,14 +517,20 @@ export default function StaffAnnouncementModal({
         </div>
 
         {/* Modal Footer */}
-        <div className="p-4 bg-slate-100 border-t-2 border-slate-200 flex items-center justify-between gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={onClose}
-            className="py-2.5 px-4 bg-white hover:bg-slate-200 border border-slate-300 rounded-xl text-xs font-black text-slate-800 transition cursor-pointer"
-          >
-            Tutup
-          </button>
+        <div className="p-4 bg-slate-100 border-t-2 border-slate-200 flex flex-wrap items-center justify-between gap-2 shrink-0">
+          {!isLockedUrgent ? (
+            <button
+              type="button"
+              onClick={safeClose}
+              className="py-2.5 px-4 bg-white hover:bg-slate-200 border border-slate-300 rounded-xl text-xs font-black text-slate-800 transition cursor-pointer"
+            >
+              Tutup
+            </button>
+          ) : (
+            <span className="text-[11px] font-bold text-rose-700 leading-tight">
+              Wajib klik &ldquo;Saya Mengerti &amp; Menyetujui&rdquo; untuk menutup pengumuman penting ini.
+            </span>
+          )}
 
           {!isPublicView && viewMode === 'DETAIL' && !isRead && onAcknowledge && (
             <button
@@ -517,7 +554,8 @@ export default function StaffAnnouncementModal({
             <button
               type="button"
               onClick={() => {
-                const firstUnread = announcements.findIndex((a) => !isAnnRead(a));
+                const firstUrgentUnread = announcements.findIndex((a) => a.urgency === 'URGENT' && !isAnnRead(a));
+                const firstUnread = firstUrgentUnread >= 0 ? firstUrgentUnread : announcements.findIndex((a) => !isAnnRead(a));
                 if (firstUnread >= 0) handleOpenDetail(firstUnread);
               }}
               className="flex-1 py-3 px-4 bg-blue-600 hover:bg-blue-700 text-white font-black text-xs uppercase tracking-wider rounded-xl shadow-md shadow-blue-600/30 transition flex items-center justify-center space-x-2 cursor-pointer"
