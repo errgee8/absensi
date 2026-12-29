@@ -576,7 +576,7 @@ export default function PointManagementTab({ adminAuth, isReadOnly = false, canD
                 </span>
               </div>
               <p className="text-xs text-slate-400 font-medium mt-0.5">
-                Siklus Reset Bulanan: <strong className="text-slate-200">Reset tanggal 16 per bulan (16 s/d 15 bulan berikutnya)</strong> • Periode aktif: <strong className="text-amber-300">{currentCycle.label}</strong>
+                Siklus Reset Bulanan: <strong className="text-slate-200">Reset tanggal 14 per bulan (14 s/d 13 bulan berikutnya)</strong> • Periode aktif: <strong className="text-amber-300">{currentCycle.label}</strong>
               </p>
             </div>
           </div>

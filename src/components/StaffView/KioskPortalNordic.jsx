@@ -762,33 +762,61 @@ export default function KioskPortalNordic({
             )}
 
             {showBioWarning && (
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveTab('PROFILE');
-                  openBiodataEdit();
-                }}
-                className="w-full flex items-start justify-between gap-2.5 px-3.5 py-3 rounded-[16px] text-left cursor-pointer transition hover:opacity-90"
+              <div
+                className="w-full rounded-[18px] p-4 space-y-3"
                 style={{
-                  background: 'rgba(235, 118, 99, 0.1)',
-                  border: '1px solid rgba(235, 118, 99, 0.55)',
-                  color: '#eb7663'
+                  background: 'rgba(220, 38, 38, 0.14)',
+                  border: '2px solid rgba(239, 68, 68, 0.85)',
+                  boxShadow: '0 8px 28px rgba(220, 38, 38, 0.22)'
                 }}
               >
-                <div className="flex items-start gap-2.5 min-w-0">
-                  <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
-                  <div className="min-w-0 space-y-0.5">
-                    <div className="text-[12px] font-bold leading-snug">
-                      Lengkapi Data Diri ({bioCompletionPct}%) · Batas 31 Des 2026
-                    </div>
-                    <div className="text-[11px] leading-snug" style={{ color: 'var(--sp-ink)' }}>
-                      Segera lengkapi data diri secara 100% sebelum <strong>31 Desember 2026</strong>.
-                      <span style={{ color: 'var(--sp-muted)' }}> Kurang: {missingBioLabels.slice(0, 4).join(', ')}{missingBioLabels.length > 4 ? ` (+${missingBioLabels.length - 4} lainnya)` : ''}.</span>
+                <div className="flex items-start justify-between gap-2.5">
+                  <div className="flex items-start gap-2.5 min-w-0">
+                    <span className="mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full animate-pulse" style={{ background: 'rgba(220, 38, 38, 0.25)', color: '#fca5a5' }}>
+                      <ShieldAlert className="w-4 h-4" />
+                    </span>
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="text-[13px] font-extrabold leading-snug text-white">
+                        WAJIB: Lengkapi Data Diri ({bioCompletionPct}%)
+                      </div>
+                      <div className="text-[11px] leading-snug" style={{ color: 'rgba(248, 250, 252, 0.9)' }}>
+                        Data diri Anda belum lengkap. Mohon isi 100% sebelum <strong>31 Desember 2026</strong>.
+                      </div>
                     </div>
                   </div>
+                  <span
+                    className="shrink-0 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide animate-pulse"
+                    style={{ background: '#dc2626', color: '#ffffff' }}
+                  >
+                    Batas 31 Des
+                  </span>
                 </div>
-                <ChevronRight className="w-4 h-4 shrink-0 mt-0.5" />
-              </button>
+
+                <div className="space-y-1.5">
+                  <div className="w-full h-2 rounded-full overflow-hidden" style={{ background: 'rgba(255,255,255,0.14)' }}>
+                    <div
+                      className="h-full rounded-full transition-all duration-300"
+                      style={{ width: `${Math.max(4, bioCompletionPct)}%`, background: '#ef4444' }}
+                    />
+                  </div>
+                  <div className="text-[11px] leading-snug" style={{ color: '#fecaca' }}>
+                    <strong>Belum diisi:</strong> {missingBioLabels.slice(0, 5).join(', ')}{missingBioLabels.length > 5 ? ` (+${missingBioLabels.length - 5} lainnya)` : ''}.
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveTab('PROFILE');
+                    openBiodataEdit();
+                  }}
+                  className="w-full py-2.5 px-3 rounded-xl text-[12px] font-bold text-white cursor-pointer transition hover:opacity-90 flex items-center justify-center gap-1.5"
+                  style={{ background: '#dc2626' }}
+                >
+                  Lengkapi Data Diri Sekarang
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
             )}
 
             <section
