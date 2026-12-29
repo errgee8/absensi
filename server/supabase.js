@@ -1760,6 +1760,43 @@ export const cloudDb = {
     return item;
   },
 
+  async updateLeaveRequest(id, patch = {}) {
+    if (!supabase) return null;
+    const { data, error: fetchErr } = await supabase
+      .from('app_settings')
+      .select('value')
+      .eq('key', 'leave_requests')
+      .maybeSingle();
+    if (fetchErr) throw fetchErr;
+
+    const list = Array.isArray(data?.value) ? data.value : [];
+    const index = list.findIndex(r => String(r.id) === String(id));
+    if (index === -1) return null;
+
+    const now = new Date().toISOString();
+    const cur = list[index];
+    const nextItem = {
+      ...cur,
+      ...patch,
+      updated_at: now
+    };
+    if (patch.total_days != null && patch.requested_days == null) {
+      nextItem.requested_days = Number(patch.total_days);
+    }
+    list[index] = nextItem;
+
+    const { error } = await supabase
+      .from('app_settings')
+      .upsert({
+        key: 'leave_requests',
+        value: list,
+        description: 'Staff Leave and Permission Requests',
+        updated_at: now
+      });
+    if (error) throw error;
+    return nextItem;
+  },
+
   async deleteLeaveRequest(id) {
     if (!supabase) return null;
     const { data } = await supabase
@@ -2079,6 +2116,38 @@ export const cloudDb = {
     if (error) throw error;
     settingCache.set('staff_points', { value: list, expiresAt: Date.now() + SETTING_CACHE_TTL_MS });
     return item;
+  },
+
+  async updateStaffPoint(pointId, { point_type, points, reason } = {}) {
+    if (!supabase) return null;
+    const list = await this.getStaffPoints();
+    const index = list.findIndex((p) => String(p.id) === String(pointId));
+    if (index === -1) return null;
+
+    const now = new Date().toISOString();
+    const nextType = point_type === 'PLUS' ? 'PLUS' : 'MINUS';
+    const nextVal = Math.abs(Math.round(Number(points || 0)));
+    const nextItem = {
+      ...list[index],
+      point_type: nextType,
+      type: nextType,
+      points: nextVal,
+      reason: String(reason ?? list[index].reason ?? '').trim(),
+      updated_at: now
+    };
+    list[index] = nextItem;
+
+    const { error } = await supabase
+      .from('app_settings')
+      .upsert({
+        key: 'staff_points',
+        value: list,
+        description: 'Staff Violation Points Log & Acknowledgments',
+        updated_at: now
+      });
+    if (error) throw error;
+    settingCache.set('staff_points', { value: list, expiresAt: Date.now() + SETTING_CACHE_TTL_MS });
+    return nextItem;
   },
 
   async deleteStaffPoint(pointId) {

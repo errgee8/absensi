@@ -10299,22 +10299,11 @@ router.patch('/points/:id', async (req, res) => {
 
     let updated = null;
     if (isSupabaseConfigured && supabase) {
-      const { data, error } = await supabase
-        .from('staff_points')
-        .update({ point_type: nextType, type: nextType, points: rawVal, reason: nextReason })
-        .eq('id', id)
-        .select('*')
-        .maybeSingle();
-      if (!error && data) updated = data;
-      if (error) {
-        const { data: fallbackData } = await supabase
-          .from('staff_points')
-          .update({ point_type: nextType, points: rawVal, reason: nextReason })
-          .eq('id', id)
-          .select('*')
-          .maybeSingle();
-        if (fallbackData) updated = fallbackData;
-      }
+      updated = await cloudDb.updateStaffPoint(id, {
+        point_type: nextType,
+        points: rawVal,
+        reason: nextReason
+      });
     }
     try {
       db.prepare('UPDATE staff_points SET point_type = ?, type = ?, points = ?, reason = ? WHERE id = ?')
@@ -10340,7 +10329,7 @@ router.patch('/points/:id', async (req, res) => {
       target: updated.staff_name || id,
       detail: `Ubah poin menjadi ${nextType === 'PLUS' ? '+' : '-'}${rawVal} (${nextReason || '-'})`
     }).catch(() => {});
-    broadcastEvent('POINTS_UPDATE', { action: 'OVERRIDE', pointId: id });
+    broadcastEvent('POINT_UPDATE', { action: 'OVERRIDE', pointId: id });
     return res.json({ success: true, point: updated, updated_at: nowIso });
   } catch (err) {
     return res.status(500).json({ error: 'Gagal mengubah catatan poin: ' + err.message });
@@ -10368,17 +10357,14 @@ router.patch('/leave-requests/:id', async (req, res) => {
     if (isSupabaseConfigured && supabase) {
       const patch = { status: nextStatus, category: nextCategory, updated_at: nowIso };
       if (nextStartDate) patch.start_date = nextStartDate;
-      if (nextDays != null) patch.total_days = nextDays;
+      if (nextDays != null) {
+        patch.total_days = nextDays;
+        patch.requested_days = nextDays;
+      }
       if (nextApprovedDays != null) patch.approved_days = nextApprovedDays;
       if (nextReason != null) patch.reason = nextReason;
       if (nextNote != null) patch.manager_notes = nextNote;
-      const { data, error } = await supabase
-        .from('leave_requests')
-        .update(patch)
-        .eq('id', id)
-        .select('*')
-        .maybeSingle();
-      if (!error && data) updated = data;
+      updated = await cloudDb.updateLeaveRequest(id, patch);
     }
 
     try {
@@ -10417,7 +10403,7 @@ router.patch('/leave-requests/:id', async (req, res) => {
       role: auth?.role || 'MANAGER',
       action: 'LEAVE_EDIT',
       target: updated?.staff_name || req.params.id,
-      detail: `Edit izin/cuti: ${updated?.leave_type || ''} (${updated?.status || ''})`
+      detail: `Edit izin/cuti: ${updated?.category || updated?.type || ''} (${updated?.status || ''})`
     }).catch(() => {});
     return res.json({ success: true, leaveRequest: updated });
   } catch (err) {
