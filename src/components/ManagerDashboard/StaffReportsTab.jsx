@@ -20,12 +20,16 @@ import {
   Star,
   Heart,
   MessageSquare,
-  Lightbulb
+  Lightbulb,
+  Send,
+  Loader2
 } from 'lucide-react';
 import {
   getStaffReports,
   rewardStaffReport,
   updateStaffReportStatus,
+  sendStaffReportMessage,
+  subscribeRealtimeEvents,
   getAdminKudosLogs,
   getAdminStaffSuggestions,
   reviewStaffSuggestion
@@ -91,6 +95,53 @@ export default function StaffReportsTab({ adminAuth, isReadOnly = false, onCount
   const [statusPin, setStatusPin] = useState(adminAuth?.pin || sessionStorage.getItem('manager_pin') || '');
   const [statusSubmitting, setStatusSubmitting] = useState(false);
 
+  // Two-Way Report Chat State
+  const [chatDrafts, setChatDrafts] = useState({});
+  const [sendingChatId, setSendingChatId] = useState(null);
+  const [chatErrors, setChatErrors] = useState({});
+
+  const getReportThread = (report) => {
+    const msgs = Array.isArray(report?.messages) ? [...report.messages] : [];
+    const legacyNote = String(report?.manager_note || report?.management_note || '').trim();
+    if (legacyNote && !msgs.some((m) => m.sender_role === 'MANAGER' && String(m.message || '').trim() === legacyNote)) {
+      msgs.unshift({
+        id: `legacy_${report.id}`,
+        sender_role: 'MANAGER',
+        sender_name: 'Manajemen',
+        is_anonymous: false,
+        message: legacyNote,
+        created_at: report.updated_at || report.created_at
+      });
+    }
+    return msgs;
+  };
+
+  const handleSendManagerReply = async (report) => {
+    const draft = String(chatDrafts[report.id] || '').trim();
+    if (!draft || sendingChatId) return;
+    setSendingChatId(report.id);
+    setChatErrors((prev) => ({ ...prev, [report.id]: null }));
+    try {
+      const effectivePin = adminAuth?.pin || sessionStorage.getItem('manager_pin') || '';
+      const res = await sendStaffReportMessage(report.id, {
+        senderRole: 'MANAGER',
+        pin: effectivePin,
+        message: draft,
+        senderName: adminAuth?.reviewerName || 'Manajemen'
+      });
+      if (res?.report) {
+        setReports((prev) => prev.map((r) => (r.id === report.id ? { ...r, ...res.report } : r)));
+      } else {
+        await fetchReports();
+      }
+      setChatDrafts((prev) => ({ ...prev, [report.id]: '' }));
+    } catch (err) {
+      setChatErrors((prev) => ({ ...prev, [report.id]: err.message || 'Gagal mengirim balasan.' }));
+    } finally {
+      setSendingChatId(null);
+    }
+  };
+
   const fetchReports = async () => {
     setLoading(true);
     setErrorMsg(null);
@@ -128,7 +179,15 @@ export default function StaffReportsTab({ adminAuth, isReadOnly = false, onCount
       fetchSuggestions();
     };
     window.addEventListener('app:master-refresh', onMasterRefresh);
-    return () => window.removeEventListener('app:master-refresh', onMasterRefresh);
+    const unsub = subscribeRealtimeEvents((eventType) => {
+      if (eventType === 'REPORT_UPDATED' || eventType === 'REPORT_SUBMITTED') {
+        fetchReports();
+      }
+    });
+    return () => {
+      window.removeEventListener('app:master-refresh', onMasterRefresh);
+      if (typeof unsub === 'function') unsub();
+    };
   }, []);
 
   const handleOpenReward = (report) => {
@@ -773,13 +832,95 @@ export default function StaffReportsTab({ adminAuth, isReadOnly = false, onCount
                 </div>
               )}
 
-              {/* Management Notes if any */}
-              {(report.manager_note || report.management_note) && (
-                <div className="bg-[#12161f] border border-slate-700/80 rounded-2xl p-3 text-xs text-slate-300">
-                  <span className="font-bold text-amber-300">Catatan Tindak Lanjut Manajemen:</span>
-                  <p className="mt-0.5 italic">{report.manager_note || report.management_note}</p>
-                </div>
-              )}
+              {/* Two-Way Discussion Thread (Manager <-> Anonymous Reporter) */}
+              {(() => {
+                const thread = getReportThread(report);
+                const draftVal = chatDrafts[report.id] || '';
+                const isSending = sendingChatId === report.id;
+                const chatErr = chatErrors[report.id];
+                const reporterLabel = report.reporter_name || report.staff_name || 'Pelapor';
+                return (
+                  <div className="bg-[#12161f] border border-slate-700/80 rounded-2xl p-3.5 space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-[11px] font-bold text-slate-200 flex items-center gap-1.5">
+                        <MessageSquare className="w-3.5 h-3.5 text-sky-400" />
+                        Diskusi &amp; Tindak Lanjut ({thread.length})
+                      </span>
+                      <span className="text-[10px] text-slate-400 flex items-center gap-1">
+                        <Lock className="w-3 h-3 text-slate-400" />
+                        {report.is_anonymous ? 'Bagi pelapor, diskusi ini tetap anonim' : 'Diskusi langsung dengan pelapor'}
+                      </span>
+                    </div>
+
+                    {thread.length === 0 ? (
+                      <p className="text-[11px] text-slate-500 italic">
+                        Belum ada balasan. Tulis pertanyaan atau tindak lanjut di bawah untuk memulai diskusi dengan pelapor.
+                      </p>
+                    ) : (
+                      <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
+                        {thread.map((msg) => {
+                          const isMgr = msg.sender_role === 'MANAGER';
+                          return (
+                            <div key={msg.id} className={`flex flex-col ${isMgr ? 'items-end' : 'items-start'}`}>
+                              <div
+                                className={`max-w-[85%] rounded-2xl px-3 py-2 text-xs leading-relaxed whitespace-pre-wrap ${
+                                  isMgr
+                                    ? 'bg-sky-900/45 border border-sky-500/40 text-slate-100 rounded-br-sm'
+                                    : 'bg-[#1a202c] border border-slate-700 text-slate-200 rounded-bl-sm'
+                                }`}
+                              >
+                                <div className="text-[10px] font-bold mb-0.5 text-slate-300">
+                                  {isMgr
+                                    ? (msg.sender_name || 'Manajemen')
+                                    : `${reporterLabel}${report.is_anonymous ? ' (Anonim)' : ''}`}
+                                </div>
+                                <div>{msg.message}</div>
+                                {msg.created_at && (
+                                  <div className="text-[9.5px] text-slate-400 mt-1 text-right">
+                                    {formatWitaDateTime(msg.created_at)}
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    {chatErr && (
+                      <div className="text-[11px] text-rose-300 font-medium">{chatErr}</div>
+                    )}
+
+                    {!isReadOnly && (
+                      <div className="flex items-center gap-2 pt-1">
+                        <input
+                          type="text"
+                          value={draftVal}
+                          disabled={isSending}
+                          onChange={(e) => setChatDrafts((prev) => ({ ...prev, [report.id]: e.target.value }))}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' && !e.shiftKey) {
+                              e.preventDefault();
+                              handleSendManagerReply(report);
+                            }
+                          }}
+                          placeholder={`Balas ${reporterLabel}${report.is_anonymous ? ' (anonim di sisi pelapor)' : ''}...`}
+                          className="flex-1 bg-[#0b0e14] border border-slate-700 focus:border-sky-400 rounded-xl px-3 py-2 text-xs text-white placeholder:text-slate-500 focus:outline-none disabled:opacity-60"
+                        />
+                        <button
+                          type="button"
+                          disabled={isSending || !draftVal.trim()}
+                          onClick={() => handleSendManagerReply(report)}
+                          className="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 disabled:opacity-50 text-white font-bold text-xs transition cursor-pointer flex items-center gap-1.5 shrink-0"
+                        >
+                          {isSending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
+                          <span>Kirim</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
 
               {/* Action Buttons */}
               {!isReadOnly && (

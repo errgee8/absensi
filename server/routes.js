@@ -7653,10 +7653,14 @@ try {
       reward_at TEXT,
       reward_by TEXT,
       manager_note TEXT,
+      messages_json TEXT,
       created_at TEXT DEFAULT (datetime('now')),
       updated_at TEXT DEFAULT (datetime('now'))
     );
   `);
+  try {
+    db.exec('ALTER TABLE staff_reports ADD COLUMN messages_json TEXT;');
+  } catch {}
 } catch (e) {
   console.warn('SQLite staff_reports init note:', e.message);
 }
@@ -7709,6 +7713,7 @@ router.post('/reports', async (req, res) => {
     reward_at: null,
     reward_by: null,
     manager_note: null,
+    messages: [],
     created_at: now,
     updated_at: now
   };
@@ -7934,8 +7939,28 @@ router.post('/reports/:id/status', async (req, res) => {
     if (!target) return res.status(404).json({ error: 'Laporan tidak ditemukan.' });
 
     const now = new Date().toISOString();
+    const prevNote = String(target.manager_note || '').trim();
     target.status = status || target.status;
-    if (managerNote != null) target.manager_note = managerNote;
+    if (managerNote != null) {
+      const cleanNote = String(managerNote).trim();
+      target.manager_note = managerNote;
+      if (cleanNote && cleanNote !== prevNote) {
+        if (!Array.isArray(target.messages)) target.messages = [];
+        const alreadyExists = target.messages.some(
+          (m) => m.sender_role === 'MANAGER' && String(m.message || '').trim() === cleanNote
+        );
+        if (!alreadyExists) {
+          target.messages.push({
+            id: `msg_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+            sender_role: 'MANAGER',
+            sender_name: auth.reviewerName || 'Manajemen',
+            is_anonymous: false,
+            message: cleanNote,
+            created_at: now
+          });
+        }
+      }
+    }
     target.updated_at = now;
 
     if (isSupabaseConfigured) {
@@ -7943,8 +7968,8 @@ router.post('/reports/:id/status', async (req, res) => {
     }
 
     try {
-      db.prepare('UPDATE staff_reports SET status = ?, manager_note = ?, updated_at = ? WHERE id = ?')
-        .run(target.status, target.manager_note, now, id);
+      db.prepare('UPDATE staff_reports SET status = ?, manager_note = ?, messages_json = ?, updated_at = ? WHERE id = ?')
+        .run(target.status, target.manager_note, JSON.stringify(Array.isArray(target.messages) ? target.messages : []), now, id);
     } catch {}
 
     broadcastEvent('REPORT_UPDATED', { id, status: target.status, manager_note: target.manager_note });
@@ -7952,6 +7977,125 @@ router.post('/reports/:id/status', async (req, res) => {
   } catch (err) {
     console.error('Error updating report status:', err);
     return res.status(500).json({ error: 'Gagal memperbarui status laporan: ' + err.message });
+  }
+});
+
+// 15d-2. Two-Way Anonymous Discussion Thread on a Report
+router.post('/reports/:id/messages', async (req, res) => {
+  const { id } = req.params;
+  const { senderRole, staffId, pin, managerPin, message, senderName } = req.body || {};
+  const cleanMessage = String(message || '').trim();
+
+  if (!cleanMessage) {
+    return res.status(400).json({ error: 'Pesan balasan tidak boleh kosong.' });
+  }
+
+  const effectivePin = String(pin || managerPin || req.headers['x-manager-pin'] || '').trim();
+  const isManagerAttempt = String(senderRole || '').toUpperCase() === 'MANAGER' || (Boolean(effectivePin) && !staffId);
+
+  let managerAuth = null;
+  if (isManagerAttempt) {
+    managerAuth = await verifyManagementAuth(effectivePin);
+    if (!managerAuth.authorized) {
+      return res.status(403).json({ error: 'PIN Otorisasi Manajer tidak valid.' });
+    }
+  } else if (!staffId) {
+    return res.status(400).json({ error: 'Identitas pelapor (staffId) wajib disertakan.' });
+  }
+
+  try {
+    let reports = [];
+    if (isSupabaseConfigured) {
+      const supaReports = await cloudDb.getSetting('staff_whistleblower_reports');
+      if (Array.isArray(supaReports)) reports = supaReports;
+    }
+    if (reports.length === 0) {
+      try {
+        const rows = db.prepare('SELECT * FROM staff_reports ORDER BY created_at DESC').all();
+        reports = rows.map((r) => {
+          let msgs = [];
+          try { if (r.messages_json) msgs = JSON.parse(r.messages_json); } catch {}
+          return { ...r, is_anonymous: Boolean(r.is_anonymous), messages: Array.isArray(msgs) ? msgs : [] };
+        });
+      } catch {}
+    }
+
+    const target = reports.find((r) => String(r.id) === String(id));
+    if (!target) {
+      return res.status(404).json({ error: 'Laporan tidak ditemukan.' });
+    }
+
+    if (!isManagerAttempt) {
+      const isOwner =
+        String(target.staff_id) === String(staffId) ||
+        (target.staff_uuid && String(target.staff_uuid) === String(staffId));
+      if (!isOwner) {
+        return res.status(403).json({ error: 'Akses ditolak: Anda hanya dapat membalas laporan milik Anda sendiri.' });
+      }
+    }
+
+    if (!Array.isArray(target.messages)) target.messages = [];
+
+    // Migrate legacy single manager_note into the thread so history stays intact
+    const legacyNote = String(target.manager_note || target.management_note || '').trim();
+    if (legacyNote && !target.messages.some((m) => m.sender_role === 'MANAGER' && String(m.message || '').trim() === legacyNote)) {
+      target.messages.unshift({
+        id: `msg_legacy_${target.id}`,
+        sender_role: 'MANAGER',
+        sender_name: 'Manajemen',
+        is_anonymous: false,
+        message: legacyNote,
+        created_at: target.updated_at || target.created_at || new Date().toISOString()
+      });
+    }
+
+    const now = new Date().toISOString();
+    const isAnon = Boolean(target.is_anonymous);
+    const newMsg = {
+      id: `msg_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+      sender_role: isManagerAttempt ? 'MANAGER' : 'STAFF',
+      sender_name: isManagerAttempt
+        ? (senderName || managerAuth?.reviewerName || 'Manajemen')
+        : (isAnon ? 'Pelapor (Anonim)' : (target.staff_name || 'Pelapor')),
+      is_anonymous: isManagerAttempt ? false : isAnon,
+      message: cleanMessage,
+      created_at: now
+    };
+
+    target.messages.push(newMsg);
+    if (isManagerAttempt) {
+      target.manager_note = cleanMessage;
+    }
+    target.updated_at = now;
+
+    if (isSupabaseConfigured) {
+      await cloudDb.saveSetting('staff_whistleblower_reports', reports, 'Whistleblower & Integrity Staff Reports');
+    }
+
+    try {
+      db.prepare('UPDATE staff_reports SET manager_note = ?, messages_json = ?, updated_at = ? WHERE id = ?')
+        .run(target.manager_note, JSON.stringify(target.messages), now, target.id);
+    } catch {}
+
+    broadcastEvent('REPORT_UPDATED', { id: target.id, status: target.status, hasNewMessage: true, senderRole: newMsg.sender_role });
+
+    if (isManagerAttempt) {
+      const targetStaffIds = [target.staff_uuid, target.staff_id].filter(Boolean);
+      if (targetStaffIds.length > 0) {
+        sendPushNotification({
+          staffIds: targetStaffIds,
+          title: 'Balasan Manajemen pada Aduan Anda',
+          body: 'Ada pesan baru di diskusi aduan Anda. Buka Pusat Laporan → Status & Tindak Lanjut untuk membalas (tetap anonim).',
+          url: '/',
+          tag: `report-reply-${target.id}`
+        }).catch(() => {});
+      }
+    }
+
+    return res.json({ success: true, message: newMsg, report: target });
+  } catch (err) {
+    console.error('Error sending report message:', err);
+    return res.status(500).json({ error: 'Gagal mengirim pesan diskusi: ' + err.message });
   }
 });
 
@@ -9011,9 +9155,19 @@ router.get('/reports/my-reports', async (req, res) => {
       } catch {}
     }
 
-    const myReports = (Array.isArray(reports) ? reports : []).filter(
-      r => String(r.staff_id) === String(staffId) || String(r.staff_uuid) === String(staffId)
-    );
+    const myReports = (Array.isArray(reports) ? reports : [])
+      .filter((r) => String(r.staff_id) === String(staffId) || String(r.staff_uuid) === String(staffId))
+      .map((r) => {
+        let msgs = Array.isArray(r.messages) ? r.messages : [];
+        if (msgs.length === 0 && r.messages_json) {
+          try { msgs = JSON.parse(r.messages_json); } catch {}
+        }
+        return {
+          ...r,
+          is_anonymous: Boolean(r.is_anonymous),
+          messages: Array.isArray(msgs) ? msgs : []
+        };
+      });
 
     return res.json(myReports);
   } catch (err) {

@@ -711,6 +711,8 @@ export function subscribeRealtimeEvents(onEvent) {
       .on('broadcast', { event: 'LEADERBOARD_UPDATE' }, handlePayload('LEADERBOARD_UPDATE'))
       .on('broadcast', { event: 'CHAT_MESSAGE_NEW' }, handlePayload('CHAT_MESSAGE_NEW'))
       .on('broadcast', { event: 'CHAT_PRESENCE_UPDATE' }, handlePayload('CHAT_PRESENCE_UPDATE'))
+      .on('broadcast', { event: 'REPORT_SUBMITTED' }, handlePayload('REPORT_SUBMITTED'))
+      .on('broadcast', { event: 'REPORT_UPDATED' }, handlePayload('REPORT_UPDATED'))
       .subscribe();
 
     return () => {
@@ -1113,6 +1115,27 @@ export async function getMyStaffReports(staffId) {
   const res = await fetchWithTimeout(`${API_BASE}/reports/my-reports?staffId=${encodeURIComponent(staffId)}`);
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || 'Gagal memuat status laporan');
+  return data;
+}
+
+export async function sendStaffReportMessage(reportId, { senderRole = 'STAFF', staffId, pin, message, senderName } = {}) {
+  const effectivePin = String(pin || (senderRole === 'MANAGER' ? sessionStorage.getItem('manager_pin') || '' : '')).trim();
+  const headers = { 'Content-Type': 'application/json' };
+  if (effectivePin) headers['x-manager-pin'] = effectivePin;
+
+  const res = await fetchWithTimeout(`${API_BASE}/reports/${encodeURIComponent(reportId)}/messages`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      senderRole,
+      staffId,
+      pin: effectivePin || undefined,
+      message,
+      senderName
+    })
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Gagal mengirim balasan');
   return data;
 }
 

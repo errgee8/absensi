@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Megaphone, X, ShieldAlert, Camera, Upload, AlertTriangle, CheckCircle2, Loader2, Lock, Eye, Clock, Award, History, MessageSquare, ChevronRight } from 'lucide-react';
-import { submitStaffReport, getMyStaffReports } from '../../utils/api';
+import { Megaphone, X, ShieldAlert, Camera, Upload, AlertTriangle, CheckCircle2, Loader2, Lock, Eye, Clock, Award, History, MessageSquare, ChevronRight, Send } from 'lucide-react';
+import { submitStaffReport, getMyStaffReports, sendStaffReportMessage, subscribeRealtimeEvents } from '../../utils/api';
 import { formatWitaDateTime } from '../../utils/time';
 import { compressImageFile } from '../../utils/watermark';
 
@@ -30,8 +30,51 @@ export default function StaffReportModal({ staff, isOpen, onClose, onSuccess }) 
   const [myReports, setMyReports] = useState([]);
   const [loadingReports, setLoadingReports] = useState(false);
   const [selectedPhoto, setSelectedPhoto] = useState(null);
+  const [chatDrafts, setChatDrafts] = useState({});
+  const [sendingChatId, setSendingChatId] = useState(null);
+  const [chatErrors, setChatErrors] = useState({});
 
   const fileInputRef = useRef(null);
+
+  const getReportThread = (report) => {
+    const msgs = Array.isArray(report?.messages) ? [...report.messages] : [];
+    const legacyNote = String(report?.manager_note || report?.management_note || '').trim();
+    if (legacyNote && !msgs.some((m) => m.sender_role === 'MANAGER' && String(m.message || '').trim() === legacyNote)) {
+      msgs.unshift({
+        id: `legacy_${report.id}`,
+        sender_role: 'MANAGER',
+        sender_name: 'Manajemen',
+        is_anonymous: false,
+        message: legacyNote,
+        created_at: report.updated_at || report.created_at
+      });
+    }
+    return msgs;
+  };
+
+  const handleSendStaffReply = async (report) => {
+    const draft = String(chatDrafts[report.id] || '').trim();
+    if (!draft || sendingChatId) return;
+    setSendingChatId(report.id);
+    setChatErrors((prev) => ({ ...prev, [report.id]: null }));
+    try {
+      const res = await sendStaffReportMessage(report.id, {
+        senderRole: 'STAFF',
+        staffId: staff.id,
+        message: draft
+      });
+      if (res?.report) {
+        setMyReports((prev) => prev.map((r) => (r.id === report.id ? { ...r, ...res.report } : r)));
+      } else {
+        await loadMyReports();
+      }
+      setChatDrafts((prev) => ({ ...prev, [report.id]: '' }));
+    } catch (err) {
+      setChatErrors((prev) => ({ ...prev, [report.id]: err.message || 'Gagal mengirim balasan.' }));
+    } finally {
+      setSendingChatId(null);
+    }
+  };
 
   const loadMyReports = async () => {
     if (!staff?.id) return;
@@ -48,6 +91,14 @@ export default function StaffReportModal({ staff, isOpen, onClose, onSuccess }) 
 
   useEffect(() => {
     loadMyReports();
+    const unsub = subscribeRealtimeEvents((eventType) => {
+      if (eventType === 'REPORT_UPDATED') {
+        loadMyReports();
+      }
+    });
+    return () => {
+      if (typeof unsub === 'function') unsub();
+    };
   }, [staff?.id]);
 
   const handlePhotoSelect = async (e) => {
@@ -458,18 +509,92 @@ export default function StaffReportModal({ staff, isOpen, onClose, onSuccess }) 
                           {r.description}
                         </p>
 
-                        {/* Manager Feedback / Note Alert */}
-                        {managerFeedback && (
-                          <div className="p-3 rounded-xl bg-indigo-950/50 border border-indigo-500/35 text-[11px] space-y-1">
-                            <div className="flex items-center gap-1.5 text-indigo-300 font-black">
-                              <MessageSquare className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
-                              <span>Tindak Lanjut &amp; Instruksi Manajer:</span>
+                        {/* Two-Way Anonymous Discussion Thread */}
+                        {(() => {
+                          const thread = getReportThread(r);
+                          const draftVal = chatDrafts[r.id] || '';
+                          const isSending = sendingChatId === r.id;
+                          const chatErr = chatErrors[r.id];
+                          return (
+                            <div className="p-3 rounded-xl bg-[#0e121a] border border-slate-700/80 text-[11px] space-y-2.5">
+                              <div className="flex flex-wrap items-center justify-between gap-1.5">
+                                <span className="flex items-center gap-1.5 text-sky-300 font-bold">
+                                  <MessageSquare className="w-3.5 h-3.5 shrink-0" />
+                                  Diskusi dengan Manajemen ({thread.length})
+                                </span>
+                                {r.is_anonymous && (
+                                  <span className="text-[9.5px] text-slate-400 flex items-center gap-1">
+                                    <Lock className="w-3 h-3" />
+                                    Tetap anonim ke rekan floor
+                                  </span>
+                                )}
+                              </div>
+
+                              {thread.length === 0 ? (
+                                <p className="text-[10.5px] text-slate-500 italic">
+                                  Belum ada balasan dari manajemen. Anda juga dapat menambahkan info lanjutan di bawah.
+                                </p>
+                              ) : (
+                                <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
+                                  {thread.map((msg) => {
+                                    const isMgr = msg.sender_role === 'MANAGER';
+                                    return (
+                                      <div key={msg.id} className={`flex flex-col ${isMgr ? 'items-start' : 'items-end'}`}>
+                                        <div
+                                          className={`max-w-[88%] rounded-2xl px-3 py-2 text-[11px] leading-relaxed whitespace-pre-wrap ${
+                                            isMgr
+                                              ? 'bg-sky-900/45 border border-sky-500/35 text-slate-100 rounded-bl-sm'
+                                              : 'bg-[#1a2232] border border-slate-600 text-slate-100 rounded-br-sm'
+                                          }`}
+                                        >
+                                          <div className="text-[9.5px] font-bold mb-0.5 text-slate-300">
+                                            {isMgr ? (msg.sender_name || 'Manajemen') : (r.is_anonymous ? 'Anda (Anonim)' : 'Anda')}
+                                          </div>
+                                          <div>{msg.message}</div>
+                                          {msg.created_at && (
+                                            <div className="text-[9px] text-slate-400 mt-1 text-right">
+                                              {formatWitaDateTime(msg.created_at)}
+                                            </div>
+                                          )}
+                                        </div>
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              )}
+
+                              {chatErr && (
+                                <div className="text-[10.5px] text-rose-300 font-medium">{chatErr}</div>
+                              )}
+
+                              <div className="flex items-center gap-2 pt-0.5">
+                                <input
+                                  type="text"
+                                  value={draftVal}
+                                  disabled={isSending}
+                                  onChange={(e) => setChatDrafts((prev) => ({ ...prev, [r.id]: e.target.value }))}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter' && !e.shiftKey) {
+                                      e.preventDefault();
+                                      handleSendStaffReply(r);
+                                    }
+                                  }}
+                                  placeholder={r.is_anonymous ? 'Balas pesan manajemen (tetap anonim)...' : 'Balas pesan manajemen...'}
+                                  className="flex-1 bg-[#161b26] border border-slate-700 focus:border-sky-400 rounded-xl px-3 py-2 text-[11px] text-white placeholder:text-slate-500 focus:outline-none disabled:opacity-60"
+                                />
+                                <button
+                                  type="button"
+                                  disabled={isSending || !draftVal.trim()}
+                                  onClick={() => handleSendStaffReply(r)}
+                                  className="px-3 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 disabled:opacity-50 text-white font-bold text-[11px] transition cursor-pointer flex items-center gap-1 shrink-0"
+                                >
+                                  {isSending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
+                                  <span>Kirim</span>
+                                </button>
+                              </div>
                             </div>
-                            <p className="text-slate-200 leading-relaxed font-medium pl-5">
-                              "{managerFeedback}"
-                            </p>
-                          </div>
-                        )}
+                          );
+                        })()}
 
                         {/* Reward Points Alert */}
                         {r.reward_points > 0 && (
