@@ -10,6 +10,7 @@ Thumbs.db
 
 .vercel
 backups/
+client-setup/
 DAFTAR_PIN_KARYAWAN.txt
 *.sqlite
 *.sqlite-wal
