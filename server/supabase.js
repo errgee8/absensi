@@ -16,6 +16,20 @@ export const supabase = isSupabaseConfigured
     })
   : null;
 
+export async function fetchAllSupabasePages(buildQuery, pageSize = 1000) {
+  const allRows = [];
+  let from = 0;
+  while (true) {
+    const { data: pageData, error: pageErr } = await buildQuery().range(from, from + pageSize - 1);
+    if (pageErr) return { data: null, error: pageErr };
+    const batch = Array.isArray(pageData) ? pageData : [];
+    allRows.push(...batch);
+    if (batch.length < pageSize) break;
+    from += pageSize;
+  }
+  return { data: allRows, error: null };
+}
+
 function getOperationalDateYMD(date = new Date(), cutoffHour = 6) {
   if (!date) return '';
   const d = typeof date === 'string' ? new Date(date) : date;
@@ -844,57 +858,7 @@ export const cloudDb = {
   async getShifts({ startDate, endDate, venue, department, flagFilter, search } = {}) {
     if (!supabase) return null;
 
-    let query = supabase
-      .from('attendance_logs')
-      .select(`
-        *,
-        staff:staff_id (
-          id,
-          name,
-          venue,
-          division,
-          role,
-          department,
-          standard_hours,
-          legacy_code,
-          shift_start,
-          shift_end
-        ),
-        break_logs (
-          id,
-          break_start,
-          break_start_photo_url,
-          break_end,
-          break_end_photo_url,
-          duration_minutes,
-          status
-        )
-      `)
-      .order('created_at', { ascending: false });
-
-    if (startDate) {
-      query = query.gte('shift_date', startDate);
-    }
-    if (endDate) {
-      query = query.lte('shift_date', endDate);
-    }
-
     const currentMonthKey = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Makassar' }).format(new Date()).slice(0, 7);
-
-    const fetchAllPages = async (buildQuery) => {
-      const PAGE_SIZE = 1000;
-      const allRows = [];
-      let from = 0;
-      while (true) {
-        const { data: pageData, error: pageErr } = await buildQuery().range(from, from + PAGE_SIZE - 1);
-        if (pageErr) return { data: null, error: pageErr };
-        const batch = Array.isArray(pageData) ? pageData : [];
-        allRows.push(...batch);
-        if (batch.length < PAGE_SIZE) break;
-        from += PAGE_SIZE;
-      }
-      return { data: allRows, error: null };
-    };
 
     const [
       { data, error },
@@ -904,7 +868,7 @@ export const cloudDb = {
       allDayAdjustments,
       leavesList
     ] = await Promise.all([
-      fetchAllPages(() => {
+      fetchAllSupabasePages(() => {
         let q = supabase
           .from('attendance_logs')
           .select(`
@@ -938,7 +902,7 @@ export const cloudDb = {
       }),
       this.getStaffProfilesMap().catch(() => ({})),
       this.getStaffPoints().catch(() => ([])),
-      fetchAllPages(() =>
+      fetchAllSupabasePages(() =>
         supabase
           .from('attendance_logs')
           .select('staff_id, shift_date, flags, notes, status')
@@ -2592,14 +2556,16 @@ export async function getCloudEgressHealth() {
 }
 
 // Automated Daily Monitor Log Check
-if (isSupabaseConfigured) {
-  setTimeout(() => {
+if (isSupabaseConfigured && !process.env.VERCEL && !globalThis.__egressMonitorStarted) {
+  globalThis.__egressMonitorStarted = true;
+  const initTimer = setTimeout(() => {
     getCloudEgressHealth().then(stats => {
       console.log(`📡 [SUPABASE EGRESS MONITOR] Status: ${stats.status} | DB Size: ${stats.appSettingsKb} KB | Est Monthly Egress: ~${stats.estMonthlyGb} GB (Batas Aman: ${stats.targetMaxGb} GB)`);
     }).catch(e => console.warn('[SUPABASE EGRESS MONITOR] Initial check note:', e.message));
   }, 4000);
+  initTimer.unref?.();
 
-  setInterval(() => {
+  const dailyTimer = setInterval(() => {
     getCloudEgressHealth().then(stats => {
       console.log(`📡 [SUPABASE EGRESS MONITOR - DAILY] Status: ${stats.status} | DB Size: ${stats.appSettingsKb} KB | Est Monthly Egress: ~${stats.estMonthlyGb} GB`);
       if (stats.status !== 'HEALTHY') {
@@ -2607,4 +2573,5 @@ if (isSupabaseConfigured) {
       }
     }).catch(e => console.warn('[SUPABASE EGRESS MONITOR] Daily check note:', e.message));
   }, 24 * 60 * 60 * 1000);
+  dailyTimer.unref?.();
 }

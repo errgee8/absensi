@@ -7,7 +7,7 @@ import { APP_SETTINGS_KEYS } from './settingsKeys.js';
 import { calculateDistanceMeters, isWithinGeofence } from './geofence.js';
 import { getClientIp, validateClientNetwork } from './network.js';
 import { evaluateCheckinFlags, evaluateCheckoutFlags, evaluateBreakFlags, auditOpenShifts, FLAG_TYPES } from './flags.js';
-import { isSupabaseConfigured, uploadPhotoToSupabase, resolveAttendancePhotoUrls, cloudDb, supabase, findStaffInSupabase, autoPurgeOldAttendancePhotos, getCloudEgressHealth } from './supabase.js';
+import { isSupabaseConfigured, uploadPhotoToSupabase, resolveAttendancePhotoUrls, cloudDb, supabase, findStaffInSupabase, autoPurgeOldAttendancePhotos, getCloudEgressHealth, fetchAllSupabasePages } from './supabase.js';
 import { detectShiftSchedule, getBreakCutoff, isBreakAllowedNow, getWitaTimeString, getWitaDateYMD, getOperationalDateYMD, getOperationalYesterdayYMD, getPointCycleInfo, getPointCycleFromKey, getRecentPointCycles } from './shifts.js';
 import { computeLeaderboard } from './leaderboard.js';
 import { readAuditLogs, recordAuditLog } from './auditLog.js';
@@ -78,7 +78,7 @@ const router = express.Router();
 // Real-Time Server-Sent Events (SSE) Client Pool & Supabase Realtime Broadcast
 const sseClients = new Set();
 let realtimeChannel = null;
-if (isSupabaseConfigured && supabase) {
+if (isSupabaseConfigured && supabase && !process.env.VERCEL) {
   try {
     realtimeChannel = supabase.channel('app-realtime');
     realtimeChannel.subscribe();
@@ -98,12 +98,17 @@ export function broadcastEvent(eventType, data = {}) {
   // Cross-instance Realtime Broadcast over Supabase (Zero Vercel provisioned memory cost)
   if (isSupabaseConfigured && supabase) {
     try {
-      const channel = realtimeChannel || supabase.channel('app-realtime');
-      channel.send({
-        type: 'broadcast',
-        event: eventType,
-        payload: { ...data, timestamp: Date.now() }
-      }).catch(() => {});
+      const payload = { ...data, timestamp: Date.now() };
+      if (realtimeChannel) {
+        realtimeChannel.send({
+          type: 'broadcast',
+          event: eventType,
+          payload
+        }).catch(() => {});
+      } else {
+        const httpChannel = supabase.channel('app-realtime');
+        httpChannel.httpSend(eventType, payload).catch(() => {});
+      }
     } catch {}
   }
 }
@@ -4736,11 +4741,19 @@ router.get('/shifts', async (req, res) => {
     await auditOpenShifts();
   }
 
+  const effectiveQuery = { ...req.query };
+  if (!effectiveQuery.startDate && !effectiveQuery.endDate && effectiveQuery.all !== 'true') {
+    const todayWita = getOperationalDateYMD();
+    const d = new Date(`${todayWita}T12:00:00Z`);
+    d.setUTCDate(d.getUTCDate() - 35);
+    effectiveQuery.startDate = d.toISOString().slice(0, 10);
+  }
+
   // Primary: Supabase Cloud (authoritative & persistent across serverless containers)
   if (isSupabaseConfigured) {
     try {
       const [cloudShifts, eligibleFlexIds] = await Promise.all([
-        cloudDb.getShifts(req.query),
+        cloudDb.getShifts(effectiveQuery),
         getEligibleFlexible9hStaff().catch(() => [])
       ]);
       if (cloudShifts !== null) {
@@ -8242,7 +8255,15 @@ try {
 async function refreshStaffWorkDaysCache() {
   try {
     if (isSupabaseConfigured && supabase) {
-      const { data: logs } = await supabase.from('attendance_logs').select('staff_id, shift_date');
+      const { data: logs, error: logsErr } = await fetchAllSupabasePages(() =>
+        supabase
+          .from('attendance_logs')
+          .select('staff_id, shift_date')
+          .order('id', { ascending: true })
+      );
+      if (logsErr) {
+        console.warn('refreshStaffWorkDaysCache supabase error:', logsErr.message);
+      }
       const byStaff = new Map();
       for (const l of logs || []) {
         if (!l.staff_id || !l.shift_date) continue;

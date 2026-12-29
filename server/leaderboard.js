@@ -1,4 +1,4 @@
-import { supabase, resolveAttendancePhotoUrls } from './supabase.js';
+import { supabase, resolveAttendancePhotoUrls, fetchAllSupabasePages } from './supabase.js';
 import { isPointPlus } from './metricsHelper.js';
 import { getSetting } from './db.js';
 
@@ -37,11 +37,14 @@ export async function computeLeaderboard(targetMonthStr) {
 
   if (staffErr) throw staffErr;
 
-  const { data: attendanceLogs, error: logErr } = await supabase
-    .from('attendance_logs')
-    .select('*, staff(*)')
-    .gte('shift_date', startDate)
-    .lte('shift_date', endDate);
+  const { data: attendanceLogs, error: logErr } = await fetchAllSupabasePages(() =>
+    supabase
+      .from('attendance_logs')
+      .select('*, staff(*)')
+      .gte('shift_date', startDate)
+      .lte('shift_date', endDate)
+      .order('id', { ascending: true })
+  );
 
   if (logErr) throw logErr;
 

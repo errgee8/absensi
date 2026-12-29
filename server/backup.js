@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { db, getSetting, setSetting } from './db.js';
-import { isSupabaseConfigured, supabase, cloudDb } from './supabase.js';
+import { isSupabaseConfigured, supabase, cloudDb, fetchAllSupabasePages } from './supabase.js';
 
 const BACKUP_DIR = path.resolve(process.cwd(), 'backups');
 try {
@@ -27,11 +27,16 @@ export async function createSystemSnapshot(createdBy = 'Operational Manager') {
   if (isSupabaseConfigured && supabase) {
     try {
       const [sRes, aRes, bRes, setRes] = await Promise.all([
-        supabase.from('staff').select('*'),
-        supabase.from('attendance_logs').select('*'),
-        supabase.from('break_logs').select('*'),
+        fetchAllSupabasePages(() => supabase.from('staff').select('*').order('id', { ascending: true })),
+        fetchAllSupabasePages(() => supabase.from('attendance_logs').select('*').order('id', { ascending: true })),
+        fetchAllSupabasePages(() => supabase.from('break_logs').select('*').order('id', { ascending: true })),
         supabase.from('app_settings').select('*')
       ]);
+
+      if (sRes.error) console.warn('Snapshot staff fetch error:', sRes.error.message);
+      if (aRes.error) console.warn('Snapshot attendance_logs fetch error:', aRes.error.message);
+      if (bRes.error) console.warn('Snapshot break_logs fetch error:', bRes.error.message);
+      if (setRes.error) console.warn('Snapshot app_settings fetch error:', setRes.error.message);
 
       staffList = sRes.data || [];
       attendanceList = aRes.data || [];
