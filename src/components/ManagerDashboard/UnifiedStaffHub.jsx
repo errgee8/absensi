@@ -30,6 +30,7 @@ import {
   toggleStaffStatus,
   deleteStaff,
   updateStaffAssignmentApi,
+  updateStaffNameApi,
   getAdminStaffBlocks,
   setStaffBlock,
   removeStaffBlock
@@ -76,6 +77,7 @@ export default function UnifiedStaffHub({
   const [drawerTab, setDrawerTab] = useState('JEJAK');
   const [busyId, setBusyId] = useState(null);
 
+  const [editName, setEditName] = useState('');
   const [editVenue, setEditVenue] = useState('');
   const [editDivision, setEditDivision] = useState('');
   const [editRole, setEditRole] = useState('Staff');
@@ -248,6 +250,7 @@ export default function UnifiedStaffHub({
   const openDrawer = (st, tab = 'JEJAK') => {
     setDrawerStaff(st);
     setDrawerTab(tab);
+    setEditName(st.name || '');
     setEditVenue(st.venue || 'LuckyCat');
     setEditDivision(st.division || 'Server');
     setEditRole(st.role || 'Staff');
@@ -255,6 +258,32 @@ export default function UnifiedStaffHub({
     setBlockStart(st.blockEntry?.startDate || todayOpYmd);
     setBlockEnd(st.blockEntry?.endDate || todayOpYmd);
     setBlockReason(st.blockEntry?.reason || '');
+  };
+
+  const handleSaveName = async () => {
+    if (!drawerStaff || isReadOnly) return;
+    const clean = editName.trim();
+    if (!clean || clean.length < 2) {
+      showToast('Nama staf minimal 2 karakter.', 'error');
+      return;
+    }
+    if (clean === (drawerStaff.name || '').trim()) {
+      showToast('Nama tidak berubah.', 'info');
+      return;
+    }
+    setBusyId('rename');
+    try {
+      const res = await updateStaffNameApi(drawerStaff.id, clean);
+      const synced = Number(res?.updatedSnapshots || 0);
+      showToast(`Nama "${drawerStaff.name}" diubah menjadi "${clean}"${synced > 0 ? ` (${synced} riwayat disinkronkan)` : ''}.`, 'success');
+      await loadAll();
+      setDrawerStaff((prev) => prev ? { ...prev, name: clean } : prev);
+      if (onDataChanged) onDataChanged();
+    } catch (err) {
+      showToast(err.message || 'Gagal mengubah nama staf.', 'error');
+    } finally {
+      setBusyId(null);
+    }
   };
 
   const handleSaveBlock = async () => {
@@ -720,6 +749,35 @@ export default function UnifiedStaffHub({
 
               {drawerTab === 'AKSES' && (
                 <div className="space-y-4">
+                  <div className="bg-white border border-[#E7E5DE] rounded-2xl p-4 sm:p-5 space-y-3 text-xs">
+                    <h4 className="text-sm font-black text-[#18181B]">Ubah Nama Staf</h4>
+                    <p className="text-[11px] text-[#71716A]">
+                      Nama baru otomatis disinkronkan ke seluruh riwayat (izin, poin, lembur, roster, audit log).
+                    </p>
+                    <div className="flex flex-col sm:flex-row gap-2">
+                      <input
+                        type="text"
+                        value={editName}
+                        onChange={(e) => setEditName(e.target.value)}
+                        onKeyDown={(e) => { if (e.key === 'Enter') handleSaveName(); }}
+                        maxLength={60}
+                        disabled={isReadOnly || busyId === 'rename'}
+                        className="flex-1 px-3 py-2 rounded-xl border border-[#E7E5DE] bg-[#FAF9F6] font-bold text-[#18181B]"
+                        placeholder="Masukkan nama baru staf"
+                      />
+                      {!isReadOnly && (
+                        <button
+                          type="button"
+                          disabled={busyId === 'rename'}
+                          onClick={handleSaveName}
+                          className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-black inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                        >
+                          <Pencil className="w-3.5 h-3.5" /> {busyId === 'rename' ? 'Menyimpan...' : 'Simpan Nama'}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
                   <div className="bg-white border border-[#E7E5DE] rounded-2xl p-4 sm:p-5 space-y-3 text-xs">
                     <h4 className="text-sm font-black text-[#18181B]">Penempatan &amp; Divisi</h4>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
