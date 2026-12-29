@@ -5,7 +5,6 @@ import ShiftTable from './ShiftTable';
 import PhotoDetailModal from './PhotoDetailModal';
 import LateReviewModal from './LateReviewModal';
 import PrintableTimesheet from './PrintableTimesheet';
-const StaffManagementTab = lazyWithRetry(() => import('./StaffManagementTab'));
 const UnifiedStaffHub = lazyWithRetry(() => import('./UnifiedStaffHub'));
 const ManagerAuditLogsTab = lazyWithRetry(() => import('./ManagerAuditLogsTab'));
 const ShiftSchedulesTab = lazyWithRetry(() => import('./ShiftSchedulesTab'));
