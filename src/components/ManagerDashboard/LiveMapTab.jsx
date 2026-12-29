@@ -45,17 +45,22 @@ function haversineMeters(lat1, lng1, lat2, lng2) {
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
-function createPinIcon(kind, isOutside, initials) {
+function createPinIcon(kind, isOutside, initials, isActiveBreak = false) {
   const palette = isOutside
     ? { bg: '#ef4444', ring: 'rgba(239,68,68,0.45)', tag: '!' }
     : kind === 'IN'
       ? { bg: '#2563eb', ring: 'rgba(37,99,235,0.35)', tag: 'IN' }
       : kind === 'OUT'
         ? { bg: '#059669', ring: 'rgba(5,150,105,0.35)', tag: 'OUT' }
-        : { bg: '#d97706', ring: 'rgba(217,119,6,0.38)', tag: 'BRK' };
+        : kind === 'BREAK_END'
+          ? { bg: '#0d9488', ring: 'rgba(13,148,136,0.35)', tag: 'B-OUT' }
+          : kind === 'BREAK_START'
+            ? { bg: '#b45309', ring: 'rgba(180,83,9,0.28)', tag: 'B-IN' }
+            : { bg: '#f59e0b', ring: 'rgba(245,158,11,0.48)', tag: 'BRK' };
 
-  const pulseRing = isOutside
-    ? `<span style="position:absolute;inset:-6px;border-radius:9999px;border:2px solid #ef4444;animation:lvMapPulse 1.6s ease-out infinite;"></span>`
+  const pulseColor = isOutside ? '#ef4444' : '#f59e0b';
+  const pulseRing = (isOutside || isActiveBreak)
+    ? `<span style="position:absolute;inset:-6px;border-radius:9999px;border:2px solid ${pulseColor};animation:lvMapPulse 1.6s ease-out infinite;"></span>`
     : '';
 
   const html = `
@@ -181,39 +186,97 @@ export default function LiveMapTab({
           isOutside: dist > geofenceRadius,
           isImprecise: acc != null && acc >= 500,
           timeStr: s.checkin_time ? formatWitaTimeOnly(s.checkin_time) : '-',
-          note: s.shift_name || s.scheduled_start || ''
+          note: (s.break_end_time && s.break_start_lat != null)
+            ? `Selesai istirahat ${formatWitaTimeOnly(s.break_end_time)}${s.break_start_distance != null ? ` (lokasi break ${Math.round(Number(s.break_start_distance))}m)` : ''}`
+            : (s.shift_name || s.scheduled_start || '')
         });
       }
 
-      // 2. Break point (uses REAL break_start GPS when stored; falls back honestly for legacy rows)
+      // 2. Break points: real-time active break (pulsing BRK) + completed break history (B-IN & B-OUT)
       const hasActiveBreak = s.break_status === 'ON_BREAK' || (s.break_start_time && !s.break_end_time);
-      const hasBreakGps = s.break_start_lat != null && s.break_start_lng != null;
-      if (hasActiveBreak || hasBreakGps) {
-        const bLat = hasBreakGps ? Number(s.break_start_lat) : inLat;
-        const bLng = hasBreakGps ? Number(s.break_start_lng) : inLng;
+      const hasBreakStartGps = s.break_start_lat != null && s.break_start_lng != null;
+      const hasBreakEndGps = s.break_end_lat != null && s.break_end_lng != null;
+
+      if (hasActiveBreak) {
+        const bLat = hasBreakStartGps ? Number(s.break_start_lat) : inLat;
+        const bLng = hasBreakStartGps ? Number(s.break_start_lng) : inLng;
         if (Number.isFinite(bLat) && Number.isFinite(bLng)) {
-          const dist = hasBreakGps && s.break_start_distance != null
+          const dist = hasBreakStartGps && s.break_start_distance != null
             ? Math.round(Number(s.break_start_distance))
             : Math.round(haversineMeters(venueLat, venueLng, bLat, bLng));
-          const acc = hasBreakGps && s.break_start_accuracy != null
+          const acc = hasBreakStartGps && s.break_start_accuracy != null
             ? Math.round(Number(s.break_start_accuracy))
             : (s.checkin_accuracy != null ? Math.round(Number(s.checkin_accuracy)) : null);
           out.push({
             id: `${s.id || baseName}-BRK`,
             kind: 'BREAK',
-            kindLabel: hasActiveBreak ? 'Sedang Istirahat' : 'Mulai Istirahat',
+            isActiveBreak: true,
+            kindLabel: 'Sedang Istirahat (Live)',
             name: baseName,
             initials,
             venue: baseVenue,
             division: baseDiv,
-            lat: hasBreakGps ? bLat : bLat + 0.00004,
-            lng: hasBreakGps ? bLng : bLng + 0.00004,
+            lat: hasBreakStartGps ? bLat : bLat + 0.00004,
+            lng: hasBreakStartGps ? bLng : bLng + 0.00004,
             distance: dist,
             accuracy: acc,
             isOutside: dist > geofenceRadius,
             isImprecise: acc != null && acc >= 500,
             timeStr: s.break_start_time ? formatWitaTimeOnly(s.break_start_time) : '-',
-            note: hasBreakGps ? 'GPS asli saat mulai istirahat' : 'Data lama (belum ada GPS istirahat — pakai titik check-in)'
+            note: hasBreakStartGps ? 'Real-time sedang break (GPS asli)' : 'Data lama (pakai titik check-in)'
+          });
+        }
+      } else {
+        if (hasBreakStartGps) {
+          const bLat = Number(s.break_start_lat);
+          const bLng = Number(s.break_start_lng);
+          const dist = s.break_start_distance != null
+            ? Math.round(Number(s.break_start_distance))
+            : Math.round(haversineMeters(venueLat, venueLng, bLat, bLng));
+          const acc = s.break_start_accuracy != null ? Math.round(Number(s.break_start_accuracy)) : null;
+          out.push({
+            id: `${s.id || baseName}-BIN`,
+            kind: 'BREAK_START',
+            isActiveBreak: false,
+            kindLabel: 'Mulai Istirahat (Riwayat)',
+            name: baseName,
+            initials,
+            venue: baseVenue,
+            division: baseDiv,
+            lat: bLat,
+            lng: bLng,
+            distance: dist,
+            accuracy: acc,
+            isOutside: dist > geofenceRadius,
+            isImprecise: acc != null && acc >= 500,
+            timeStr: s.break_start_time ? formatWitaTimeOnly(s.break_start_time) : '-',
+            note: s.break_end_time ? `Break selesai ${formatWitaTimeOnly(s.break_end_time)}` : 'GPS asli mulai istirahat'
+          });
+        }
+        if (hasBreakEndGps) {
+          const eLat = Number(s.break_end_lat);
+          const eLng = Number(s.break_end_lng);
+          const dist = s.break_end_distance != null
+            ? Math.round(Number(s.break_end_distance))
+            : Math.round(haversineMeters(venueLat, venueLng, eLat, eLng));
+          const acc = s.break_end_accuracy != null ? Math.round(Number(s.break_end_accuracy)) : null;
+          out.push({
+            id: `${s.id || baseName}-BOUT`,
+            kind: 'BREAK_END',
+            isActiveBreak: false,
+            kindLabel: 'Selesai Istirahat (Riwayat)',
+            name: baseName,
+            initials,
+            venue: baseVenue,
+            division: baseDiv,
+            lat: eLat,
+            lng: eLng,
+            distance: dist,
+            accuracy: acc,
+            isOutside: dist > geofenceRadius,
+            isImprecise: acc != null && acc >= 500,
+            timeStr: s.break_end_time ? formatWitaTimeOnly(s.break_end_time) : '-',
+            note: s.break_duration_minutes != null ? `Durasi break: ${s.break_duration_minutes} menit` : 'GPS asli selesai istirahat'
           });
         }
       }
@@ -248,8 +311,11 @@ export default function LiveMapTab({
     return out;
   }, [rows, venueFilter, venueLat, venueLng, geofenceRadius]);
 
+  const isBreakKind = (k) => k === 'BREAK' || k === 'BREAK_START' || k === 'BREAK_END';
+
   const filteredEvents = useMemo(() => {
     if (typeFilter === 'ALL') return events;
+    if (typeFilter === 'BREAK') return events.filter((e) => isBreakKind(e.kind));
     if (typeFilter === 'OUTSIDE') return events.filter((e) => e.isOutside);
     if (typeFilter === 'IMPRECISE') return events.filter((e) => e.isImprecise);
     return events.filter((e) => e.kind === typeFilter);
@@ -265,6 +331,7 @@ export default function LiveMapTab({
     checkIn: events.filter((e) => e.kind === 'IN').length,
     checkOut: events.filter((e) => e.kind === 'OUT').length,
     onBreak: events.filter((e) => e.kind === 'BREAK').length,
+    breakHistory: events.filter((e) => e.kind === 'BREAK_START' || e.kind === 'BREAK_END').length,
     outside: outsideEvents.length,
     imprecise: events.filter((e) => e.isImprecise).length
   }), [events, outsideEvents]);
@@ -349,7 +416,11 @@ export default function LiveMapTab({
           ? '#2563eb'
           : ev.kind === 'OUT'
             ? '#059669'
-            : '#d97706';
+            : ev.kind === 'BREAK_END'
+              ? '#0d9488'
+              : ev.kind === 'BREAK_START'
+                ? '#b45309'
+                : '#f59e0b';
 
       const popupHtml = `
         <div style="font-family:ui-sans-serif,system-ui;min-width:190px;font-size:12px;line-height:1.45;color:#0f172a;">
@@ -369,8 +440,8 @@ export default function LiveMapTab({
       `;
 
       const marker = L.marker([ev.lat, ev.lng], {
-        icon: createPinIcon(ev.kind, ev.isOutside, ev.initials),
-        zIndexOffset: ev.isOutside ? 500 : 100
+        icon: createPinIcon(ev.kind, ev.isOutside, ev.initials, Boolean(ev.isActiveBreak)),
+        zIndexOffset: ev.isOutside ? 500 : (ev.isActiveBreak ? 350 : 100)
       })
         .bindPopup(popupHtml)
         .on('click', () => setSelectedEventId(ev.id))
@@ -474,7 +545,7 @@ export default function LiveMapTab({
             { id: 'ALL', label: 'Total Titik', val: stats.total, color: 'var(--rz-ink)', bg: 'var(--rz-surface-muted)', activeBorder: 'var(--rz-brand)', icon: MapPin },
             { id: 'IN', label: 'On Duty', val: stats.checkIn, color: '#2563eb', bg: 'rgba(37,99,235,0.08)', activeBorder: '#2563eb', icon: LogIn },
             { id: 'OUT', label: 'Off Duty', val: stats.checkOut, color: '#059669', bg: 'rgba(5,150,105,0.08)', activeBorder: '#059669', icon: LogOut },
-            { id: 'BREAK', label: 'Istirahat', val: stats.onBreak, color: '#d97706', bg: 'rgba(217,119,6,0.08)', activeBorder: '#d97706', icon: Coffee },
+            { id: 'BREAK', label: 'Istirahat', val: stats.onBreak, sub: stats.breakHistory > 0 ? `+${stats.breakHistory} riwayat` : null, color: '#d97706', bg: 'rgba(217,119,6,0.08)', activeBorder: '#d97706', icon: Coffee },
             { id: 'OUTSIDE', label: `Luar ${geofenceRadius}m`, val: stats.outside, color: '#ef4444', bg: stats.outside > 0 ? 'rgba(239,68,68,0.12)' : 'var(--rz-surface-muted)', activeBorder: '#ef4444', icon: AlertTriangle },
             { id: 'IMPRECISE', label: 'Lokasi Perkiraan', val: stats.imprecise, color: '#d97706', bg: 'var(--rz-surface-muted)', activeBorder: '#d97706', icon: Navigation }
           ].map((k) => {
@@ -500,6 +571,11 @@ export default function LiveMapTab({
                   <div className="font-mono text-[16px] font-bold tabular-nums leading-tight" style={{ color: k.color }}>
                     {k.val}
                   </div>
+                  {k.sub && (
+                    <div className="text-[9.5px] font-semibold truncate" style={{ color: 'var(--rz-ink-muted)' }}>
+                      {k.sub}
+                    </div>
+                  )}
                 </div>
                 <Icon className="w-4 h-4 shrink-0 opacity-75" style={{ color: k.color }} />
               </button>
@@ -591,7 +667,9 @@ export default function LiveMapTab({
           >
             <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-blue-500" />On Duty</span>
             <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />Off Duty</span>
-            <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-amber-500" />Istirahat</span>
+            <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-amber-400 ring-2 ring-amber-400/50" />Break Aktif</span>
+            <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-amber-700" />B-IN</span>
+            <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-teal-600" />B-OUT</span>
             <span className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-red-500" />Luar {geofenceRadius}m</span>
           </div>
         </div>

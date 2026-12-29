@@ -2197,6 +2197,150 @@ router.put('/staff/:id/pin', requireManager, async (req, res) => {
   res.json({ success: true, message: 'PIN updated successfully.' });
 });
 
+// 8b. Manager Admin: Rename Staff & Sync All Name Snapshots
+router.put('/staff/:id/name', requireManager, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const newName = String(req.body?.name || '').trim();
+    if (!newName || newName.length < 2 || newName.length > 60) {
+      return res.status(400).json({ error: 'Nama staf harus antara 2 sampai 60 karakter.' });
+    }
+
+    let supaStaff = null;
+    if (isSupabaseConfigured) {
+      supaStaff = await findStaffInSupabase(id);
+    }
+    const localStaff = db.prepare('SELECT * FROM staff WHERE id = ? OR uuid = ? LIMIT 1').get(id, id);
+
+    if (!supaStaff && !localStaff) {
+      return res.status(404).json({ error: 'Staf tidak ditemukan.' });
+    }
+
+    const oldName = String(supaStaff?.name || localStaff?.name || '').trim();
+    const oldNameLower = oldName.toLowerCase();
+    const targetIds = new Set(
+      [id, supaStaff?.id, supaStaff?.legacy_code, localStaff?.id, localStaff?.uuid]
+        .filter(Boolean)
+        .map((v) => String(v).trim().toUpperCase())
+    );
+    const matchesAnyStaffId = (val) => val != null && targetIds.has(String(val).trim().toUpperCase());
+
+    if (oldName === newName) {
+      return res.json({ success: true, staff: supaStaff || localStaff, oldName, newName, updatedSnapshots: 0 });
+    }
+
+    // 1. Update primary Supabase staff.name (must succeed before reporting success)
+    if (isSupabaseConfigured && supaStaff) {
+      const { error: updErr } = await supabase
+        .from('staff')
+        .update({ name: newName, updated_at: new Date().toISOString() })
+        .eq('id', supaStaff.id);
+      if (updErr) {
+        return res.status(500).json({ error: 'Gagal memperbarui nama staf di Supabase: ' + updErr.message });
+      }
+    }
+
+    // 2. Update SQLite staff & fallback snapshot tables
+    try {
+      db.prepare('UPDATE staff SET name = ? WHERE id = ? OR uuid = ?').run(newName, localStaff?.id || id, supaStaff?.id || id);
+      const idArr = Array.from(targetIds);
+      for (const sid of idArr) {
+        try { db.prepare('UPDATE leave_requests SET staff_name = ? WHERE UPPER(staff_id) = ?').run(newName, sid); } catch {}
+        try { db.prepare('UPDATE staff_points SET staff_name = ? WHERE UPPER(staff_id) = ? OR UPPER(staff_uuid) = ?').run(newName, sid, sid); } catch {}
+        try { db.prepare('UPDATE point_deletion_logs SET staff_name = ? WHERE UPPER(staff_id) = ?').run(newName, sid); } catch {}
+        try { db.prepare('UPDATE announcement_reads SET staff_name = ? WHERE UPPER(staff_id) = ?').run(newName, sid); } catch {}
+        try { db.prepare('UPDATE staff_kudos SET from_staff_name = ? WHERE UPPER(from_staff_id) = ?').run(newName, sid); } catch {}
+        try { db.prepare('UPDATE staff_kudos SET to_staff_name = ? WHERE UPPER(to_staff_id) = ?').run(newName, sid); } catch {}
+        try { db.prepare('UPDATE lounge_chat_messages SET staff_name = ? WHERE UPPER(staff_id) = ?').run(newName, sid); } catch {}
+      }
+    } catch (sqlErr) {
+      console.warn('SQLite staff rename sync note:', sqlErr.message);
+    }
+
+    // 3. Synchronize all name snapshots stored inside Supabase app_settings JSON arrays
+    let updatedSnapshots = 0;
+    if (isSupabaseConfigured) {
+      const arrayKeys = [
+        { key: 'leave_requests', fields: [{ idFields: ['staff_id', 'staff_uuid'], nameField: 'staff_name' }] },
+        { key: 'staff_points', fields: [{ idFields: ['staff_id', 'staff_uuid'], nameField: 'staff_name' }] },
+        { key: 'point_deletion_logs', fields: [{ idFields: ['staff_id', 'staff_uuid'], nameField: 'staff_name' }] },
+        { key: 'staff_overtime_logs', fields: [{ idFields: ['staff_id', 'staff_uuid'], nameField: 'staff_name' }] },
+        { key: 'staff_day_adjustments', fields: [{ idFields: ['staff_id', 'staff_uuid'], nameField: 'staff_name' }] },
+        {
+          key: 'shift_swap_requests',
+          fields: [
+            { idFields: ['requester_id', 'requester_uuid'], nameField: 'requester_name' },
+            { idFields: ['target_id', 'target_uuid'], nameField: 'target_name' }
+          ]
+        },
+        { key: 'management_announcement_reads', fields: [{ idFields: ['staff_id', 'staff_uuid'], nameField: 'staff_name' }] },
+        {
+          key: 'staff_kudos_logs',
+          fields: [
+            { idFields: ['from_staff_id'], nameField: 'from_staff_name' },
+            { idFields: ['to_staff_id'], nameField: 'to_staff_name' }
+          ]
+        },
+        { key: 'staff_whistleblower_reports', fields: [{ idFields: ['staff_id', 'staff_uuid'], nameField: 'staff_name' }] },
+        { key: 'staff_suggestions_inbox', fields: [{ idFields: ['staff_id', 'staff_uuid'], nameField: 'staff_name' }] },
+        { key: 'staff_quiz_completions', fields: [{ idFields: ['staff_id', 'staff_uuid'], nameField: 'staff_name' }] },
+        { key: 'staff_audit_logs', fields: [{ idFields: ['staff_id', 'staff_uuid'], nameField: 'staff_name' }] },
+        { key: 'roster_captains', fields: [{ idFields: ['id', 'staff_id', 'staff_uuid'], nameField: 'name' }] },
+        { key: 'team_moments_posts', fields: [{ idFields: ['staff_id', 'author_id'], nameField: 'author_name' }] }
+      ];
+
+      await Promise.all(arrayKeys.map(async ({ key, fields }) => {
+        try {
+          const arr = await cloudDb.getSetting(key);
+          if (!Array.isArray(arr) || arr.length === 0) return;
+          let changed = 0;
+          const nextArr = arr.map((item) => {
+            if (!item || typeof item !== 'object') return item;
+            let copy = item;
+            let itemModified = false;
+            for (const f of fields) {
+              const idMatch = f.idFields.some((idF) => matchesAnyStaffId(item[idF]));
+              const exactOldNameMatch = oldNameLower && String(item[f.nameField] || '').trim().toLowerCase() === oldNameLower;
+              if ((idMatch || (exactOldNameMatch && f.idFields.every((idF) => !item[idF]))) && item[f.nameField] !== newName) {
+                if (!itemModified) { copy = { ...item }; itemModified = true; }
+                copy[f.nameField] = newName;
+              }
+            }
+            if (itemModified) changed++;
+            return copy;
+          });
+          if (changed > 0) {
+            await cloudDb.saveSetting(key, nextArr);
+            updatedSnapshots += changed;
+          }
+        } catch (err) {
+          console.warn(`Snapshot name sync note (${key}):`, err.message);
+        }
+      }));
+    }
+
+    staffPinCache.clear();
+    broadcastEvent('STAFF_UPDATE', { action: 'RENAMED', staffId: id, oldName, newName });
+    await recordAuditLog({
+      actor: req.headers['x-manager-name'] || 'Manager',
+      role: 'MANAGER',
+      action: 'UPDATE_STAFF_NAME',
+      target: newName,
+      detail: `Ubah nama staf: "${oldName}" -> "${newName}" (${updatedSnapshots} riwayat tersinkron).`
+    }).catch((err) => console.warn('Audit log rename note:', err.message));
+
+    return res.json({
+      success: true,
+      oldName,
+      newName,
+      updatedSnapshots,
+      staff: { ...(supaStaff || localStaff), name: newName }
+    });
+  } catch (err) {
+    return res.status(500).json({ error: 'Gagal mengubah nama staf: ' + err.message });
+  }
+});
+
 // 9. Manager Admin: Toggle Staff Active/Suspended Status
 router.put('/staff/:id/status', requireManager, async (req, res) => {
   const { id } = req.params;
@@ -3078,16 +3222,43 @@ router.post('/checkin', async (req, res) => {
   const clientIp = getClientIp(req);
   const wifiValidation = { isMatch: true, matchedSubnet: 'ALL_NETWORKS' };
 
-  // Geofence Check & Input Sanitization
-  const venueLat = getSetting('venue_lat');
-  const venueLng = getSetting('venue_lng');
-  const geofenceRadius = getSetting('geofence_radius') || 75;
+  // Geofence Check & Input Sanitization (read live Supabase settings when configured)
+  let venueLat = getSetting('venue_lat');
+  let venueLng = getSetting('venue_lng');
+  let geofenceRadius = Number(getSetting('geofence_radius')) || 75;
+  if (isSupabaseConfigured) {
+    try {
+      const [cloudLat, cloudLng, cloudRadius] = await Promise.all([
+        cloudDb.getSetting('venue_lat'),
+        cloudDb.getSetting('venue_lng'),
+        cloudDb.getSetting('geofence_radius')
+      ]);
+      if (cloudLat != null && Number.isFinite(Number(cloudLat))) venueLat = Number(cloudLat);
+      if (cloudLng != null && Number.isFinite(Number(cloudLng))) venueLng = Number(cloudLng);
+      if (cloudRadius != null && Number(cloudRadius) > 0) geofenceRadius = Number(cloudRadius);
+    } catch {}
+  }
   let userLat = lat != null ? parseFloat(lat) : null;
   let userLng = lng != null ? parseFloat(lng) : null;
   // Sanitize coordinates against out-of-range spoofing
   if (isNaN(userLat) || userLat < -90 || userLat > 90) userLat = null;
   if (isNaN(userLng) || userLng < -180 || userLng > 180) userLng = null;
   const distance = calculateDistanceMeters(userLat, userLng, venueLat, venueLng);
+
+  // Hard-block check-in outside geofence radius (kecuali Hendy/Hendi dan Doni)
+  const geoExemptCodes = new Set(['JP-SER-8978737', 'LC-SER-7857276']);
+  const geoExemptNames = new Set(['hendy', 'hendi', 'doni']);
+  const isGeoExempt =
+    geoExemptCodes.has(String(staff.legacy_code || staff.id || '').toUpperCase()) ||
+    geoExemptNames.has(String(staff.name || '').trim().toLowerCase());
+  if (!isGeoExempt && distance != null && geofenceRadius > 0 && distance > geofenceRadius) {
+    return res.status(403).json({
+      error: `Check-in ditolak: lokasi Anda (${Math.round(distance)} m) berada di luar radius geofence (${geofenceRadius} m). Pastikan Anda berada di lokasi kerja dan Lokasi Akurat (Precise Location) aktif.`,
+      outsideGeofence: true,
+      distance: Math.round(distance),
+      geofenceRadius
+    });
+  }
 
   const photoUrl = await savePhoto(photoBase64, `in_${staff.id}`);
   const now = new Date();
@@ -4079,10 +4250,17 @@ router.post('/break/end', async (req, res) => {
 
   if (updatedShift) {
     updatedShift.flags = updatedFlags;
+    updatedShift.status = 'ON_DUTY';
+    updatedShift.break_status = 'COMPLETED';
+    updatedShift.break_count = 1;
+    updatedShift.break_end_time = endTime;
+    updatedShift.break_duration_minutes = durationMinutes;
   } else {
     updatedShift = {
       ...shift,
+      status: 'ON_DUTY',
       break_status: 'COMPLETED',
+      break_count: 1,
       break_end_time: endTime,
       break_end_photo: photoUrl,
       break_duration_minutes: durationMinutes,
@@ -4220,10 +4398,22 @@ router.post('/checkout', async (req, res) => {
   const clientIp = getClientIp(req);
   const wifiValidation = { isMatch: true, matchedSubnet: 'ALL_NETWORKS' };
 
-  // Geofence Check & Input Sanitization
-  const venueLat = getSetting('venue_lat');
-  const venueLng = getSetting('venue_lng');
-  const geofenceRadius = getSetting('geofence_radius') || 75;
+  // Geofence Check & Input Sanitization (read live Supabase settings when configured)
+  let venueLat = getSetting('venue_lat');
+  let venueLng = getSetting('venue_lng');
+  let geofenceRadius = Number(getSetting('geofence_radius')) || 75;
+  if (isSupabaseConfigured) {
+    try {
+      const [cloudLat, cloudLng, cloudRadius] = await Promise.all([
+        cloudDb.getSetting('venue_lat'),
+        cloudDb.getSetting('venue_lng'),
+        cloudDb.getSetting('geofence_radius')
+      ]);
+      if (cloudLat != null && Number.isFinite(Number(cloudLat))) venueLat = Number(cloudLat);
+      if (cloudLng != null && Number.isFinite(Number(cloudLng))) venueLng = Number(cloudLng);
+      if (cloudRadius != null && Number(cloudRadius) > 0) geofenceRadius = Number(cloudRadius);
+    } catch {}
+  }
   let userLat = lat != null ? parseFloat(lat) : null;
   let userLng = lng != null ? parseFloat(lng) : null;
   // Sanitize coordinates against out-of-range spoofing

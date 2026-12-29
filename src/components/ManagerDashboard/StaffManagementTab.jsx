@@ -41,6 +41,7 @@ import {
   setRosterCaptainStatus,
   setStaffRosterDivisionApi,
   updateStaffAssignmentApi,
+  updateStaffNameApi,
   getManagerStaffBiodata
 } from '../../utils/api';
 import { showToast } from '../Common/Toast';
@@ -55,10 +56,46 @@ export default function StaffManagementTab({ onStaffUpdated, adminAuth, globalVe
   const [biodataMap, setBiodataMap] = useState({});
   const [savingCaptainId, setSavingCaptainId] = useState(null);
   const [savingDivId, setSavingDivId] = useState(null);
+  const [editingNameId, setEditingNameId] = useState(null);
+  const [editingNameValue, setEditingNameValue] = useState('');
+  const [savingNameId, setSavingNameId] = useState(null);
   const ROSTER_DIV_OPTIONS = ['Cashier', 'Server', 'Bar', 'Kitchen', 'Cleaning Service', 'Storage Staff', 'Sound / Operator', 'Management'];
   const VENUE_OPTIONS = ['LuckyCat', 'JP Karaoke'];
   const DIVISION_OPTIONS = ['Server', 'Cashier', 'Bar', 'Kitchen', 'Cleaning Service', 'Storage Staff', 'Sound / Operator', 'Management'];
   const ROLE_OPTIONS = ['Server', 'Cashier', 'Bar', 'Kitchen', 'Cleaning Service', 'Storage Staff', 'Sound / Operator', 'Assistant Manager', 'HOD / Fleksibel 9 Jam', 'Management', 'Viewer (View Only)'];
+
+  const handleStartRename = (staff) => {
+    setEditingNameId(staff.id);
+    setEditingNameValue(staff.name || '');
+  };
+
+  const handleSaveRename = async (staff) => {
+    const clean = editingNameValue.trim();
+    if (!clean || clean.length < 2) {
+      showToast('Nama staf minimal 2 karakter.', 'error');
+      return;
+    }
+    if (clean === (staff.name || '').trim()) {
+      setEditingNameId(null);
+      return;
+    }
+    if (savingNameId) return;
+    setSavingNameId(staff.id);
+    try {
+      const res = await updateStaffNameApi(staff.id, clean);
+      setStaffRoster((prev) =>
+        prev.map((s) => (s.id === staff.id ? { ...s, name: clean } : s))
+      );
+      setEditingNameId(null);
+      if (onStaffUpdated) onStaffUpdated();
+      const syncedCount = Number(res?.updatedSnapshots || 0);
+      showToast(`Nama "${staff.name}" diubah menjadi "${clean}"${syncedCount > 0 ? ` (${syncedCount} riwayat disinkronkan)` : ''}.`, 'success');
+    } catch (err) {
+      showToast(err.message || 'Gagal mengubah nama staf.', 'error');
+    } finally {
+      setSavingNameId(null);
+    }
+  };
 
   const handleUpdateStaffAssignment = async (staff, patch) => {
     setSavingDivId(staff.id);
@@ -745,7 +782,55 @@ export default function StaffManagementTab({ onStaffUpdated, adminAuth, globalVe
                       </select>
                     </td>
 
-                    <td className="py-3 px-3 font-black text-slate-100 text-sm">{staff.name}</td>
+                    <td className="py-3 px-3 font-black text-slate-100 text-sm min-w-[170px]">
+                      {editingNameId === staff.id ? (
+                        <div className="flex items-center gap-1">
+                          <input
+                            type="text"
+                            autoFocus
+                            value={editingNameValue}
+                            disabled={savingNameId === staff.id}
+                            onChange={(e) => setEditingNameValue(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') handleSaveRename(staff);
+                              if (e.key === 'Escape') setEditingNameId(null);
+                            }}
+                            className="w-full min-w-[110px] bg-[#12161f] border border-blue-500 rounded-lg px-2 py-1 text-xs font-bold text-slate-100 focus:outline-none"
+                            maxLength={60}
+                          />
+                          <button
+                            type="button"
+                            disabled={savingNameId === staff.id}
+                            onClick={() => handleSaveRename(staff)}
+                            className="p-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white cursor-pointer disabled:opacity-50"
+                            title="Simpan Nama"
+                          >
+                            <Check className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={savingNameId === staff.id}
+                            onClick={() => setEditingNameId(null)}
+                            className="p-1 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-200 cursor-pointer"
+                            title="Batal"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="flex items-center gap-1.5 group">
+                          <span>{staff.name}</span>
+                          <button
+                            type="button"
+                            onClick={() => handleStartRename(staff)}
+                            className="p-1 rounded-md text-slate-400 hover:text-blue-400 hover:bg-slate-800 transition cursor-pointer opacity-70 group-hover:opacity-100"
+                            title="Ubah Nama Staf (sinkron ke seluruh riwayat)"
+                          >
+                            <Edit3 className="w-3 h-3" />
+                          </button>
+                        </div>
+                      )}
+                    </td>
                     <td className="py-3 px-3 min-w-[155px]">
                       <select
                         disabled={savingDivId === staff.id}

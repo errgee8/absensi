@@ -1584,6 +1584,17 @@ export async function updateStaffAssignmentApi(staffId, { venue, division, role 
   return data;
 }
 
+export async function updateStaffNameApi(staffId, name) {
+  const res = await fetchWithTimeout(`${API_BASE}/staff/${encodeURIComponent(staffId)}/name`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name })
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Gagal mengubah nama staff');
+  return data;
+}
+
 export async function getExecutiveAnalytics({ month, venue = 'ALL' } = {}) {
   const params = new URLSearchParams();
   if (month) params.set('month', month);
