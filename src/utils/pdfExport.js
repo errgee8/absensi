@@ -3,6 +3,7 @@ import { formatWitaTimeOnly, formatDuration } from './time';
 import {
   isUnpaidLeaveRequest,
   computeEffectiveWorkDays,
+  computeUnpaidLeaveGap,
   computeLateDeduction,
   isExcludedTestAccount,
   resolveExportPayrollVenue
@@ -102,7 +103,8 @@ export async function exportAttendancePdfReport({
   periodEnd = '',
   exportTimestamp = '',
   venueFilter = 'ALL',
-  exportConfig = {}
+  exportConfig = {},
+  rosterAudit = null
 }) {
   const cfg = exportConfig?.include_all
     ? {
@@ -164,7 +166,7 @@ export async function exportAttendancePdfReport({
         })
         .reduce((acc, o) => acc + Number(o.approved_minutes ?? o.duration_minutes ?? 0), 0);
 
-      const leaveDays = (leaveRequests || [])
+      const approvedLeaveDays = (leaveRequests || [])
         .filter((lr) => {
           if (!isUnpaidLeaveRequest(lr)) return false;
           const sd = String(lr.approved_start_date || lr.start_date || '').slice(0, 10);
@@ -172,6 +174,24 @@ export async function exportAttendancePdfReport({
           return matchRec(lr) && (!periodStart || ed >= periodStart) && (!periodEnd || sd <= periodEnd);
         })
         .reduce((acc, lr) => acc + Number(lr.approved_days ?? lr.total_days ?? 1), 0);
+
+      const rosterRow = Array.isArray(rosterAudit?.rows)
+        ? rosterAudit.rows.find((r) => {
+            const rid = String(r.staffId || '').toUpperCase();
+            const rname = String(r.name || '').trim().toLowerCase();
+            return (sid && rid === sid) || (suuid && rid === suuid) || (sleg && rid === sleg) || (sname && rname === sname);
+          })
+        : null;
+      const expectedDays = rosterRow != null && Number.isFinite(Number(rosterRow.expectedDays))
+        ? Number(rosterRow.expectedDays)
+        : null;
+      const leaveDays = computeUnpaidLeaveGap({
+        expectedDays,
+        actualDays: workDays,
+        leaveDays: Math.max(approvedLeaveDays, Number(rosterRow?.leaveDays || 0)),
+        alpaDays: Number(rosterRow?.alpaDays || 0),
+        backupDays: Number(rosterRow?.backupDays || 0)
+      }).unpaidDays;
 
       const pts = 0;
       const lateDed = computeLateDeduction(lateMins);
@@ -206,7 +226,7 @@ export async function exportAttendancePdfReport({
     nextX += 60;
   }
   if (cfg.include_leave) {
-    sumCols.push({ key: 'leave', label: 'Unpaid (Izin)', x: nextX, w: 62 });
+    sumCols.push({ key: 'leave', label: 'Unpaid', x: nextX, w: 62 });
     nextX += 62;
   }
   if (cfg.include_points) {
@@ -229,7 +249,7 @@ export async function exportAttendancePdfReport({
     // Dark header bar
     cmds.push('0.09 0.09 0.11 rg 28 538 786 34 re f');
     cmds.push('1 1 1 rg BT /F2 12 Tf 38 557 Td (' + pdfEscape('JP KARAOKE & LUCKYCAT - REKAP ABSENSI & PERFORMA STAF') + ') Tj ET');
-    cmds.push('0.82 0.84 0.88 rg BT /F1 8 Tf 38 544 Td (' + pdfEscape(`Periode: ${periodStart} s/d ${periodEnd}  |  Outlet: ${venueFilter}  |  Izin/Sakit/Cuti = Unpaid Leave (tidak dihitung Hari Kerja)  |  Dicetak: ${exportTimestamp}`) + ') Tj ET');
+    cmds.push('0.82 0.84 0.88 rg BT /F1 8 Tf 38 544 Td (' + pdfEscape(`Periode: ${periodStart} s/d ${periodEnd}  |  Outlet: ${venueFilter}  |  Unpaid Leave = max(0, Expected - Hadir)  |  Dicetak: ${exportTimestamp}`) + ') Tj ET');
     cmds.push('0.1 0.1 0.12 rg BT /F2 10 Tf 32 520 Td (' + pdfEscape(sectionTitle) + ') Tj ET');
     y = 502;
   };

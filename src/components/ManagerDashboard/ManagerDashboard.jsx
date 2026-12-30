@@ -1134,13 +1134,14 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
       if (!monthKeys.includes(endYm)) monthKeys.push(endYm);
       yearKeys.add(endDate.slice(0, 4));
 
-      const [monthShifts, allStaffList, leaveResults, adjResults, overtimeData, pointsData] = await Promise.all([
+      const [monthShifts, allStaffList, leaveResults, adjResults, overtimeData, pointsData, rosterAuditData] = await Promise.all([
         getShifts({ startDate, endDate }),
         getStaffList('ALL'),
         Promise.all(Array.from(yearKeys).map((yr) => getLeaveRequests({ year: yr }).catch(() => []))),
         Promise.all(monthKeys.map((ym) => getStaffDayAdjustments(ym).catch(() => ({ adjustments: [] })))),
         getManagerOvertimeLogs().catch(() => ({ logs: [] })),
-        getPoints({ cycleKey: 'ALL' }).catch(() => null)
+        getPoints({ cycleKey: 'ALL' }).catch(() => null),
+        getRosterAudit({ startDate, endDate }).catch(() => null)
       ]);
 
       const completedShifts = (monthShifts || []).filter(
@@ -1160,7 +1161,8 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
         periodEnd: endDate,
         exportTimestamp,
         venueFilter: venue || 'ALL',
-        exportConfig
+        exportConfig,
+        rosterAudit: rosterAuditData
       });
       showToast(`PDF Rekap (${startDate} s/d ${endDate}) berhasil diunduh.`, 'success');
     } catch (err) {

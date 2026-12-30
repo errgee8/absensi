@@ -862,6 +862,8 @@ export function computeRosterAudit({
 
       if (!entry) {
         if (leaveType) {
+          expectedDays++;
+          leaveDays++;
           dailyMatrix[d] = { status: 'IZIN', label: leaveType, floor: '', startTime: '', note: '' };
         } else if (actualShift) {
           dailyMatrix[d] = { status: 'MATCH', label: actualShift.scheduled_start || 'Hadir', floor: '', startTime: actualShift.scheduled_start || '', note: '' };
@@ -874,6 +876,7 @@ export function computeRosterAudit({
       if (entry.isOff) {
         const isLeaveRoster = Boolean(entry.leaveType) || ['CUTI', 'IZIN', 'SAKIT'].includes(String(entry.label || '').toUpperCase());
         if (isLeaveRoster || leaveType) {
+          expectedDays++;
           leaveDays++;
           const lbl = leaveType || entry.leaveType || entry.label || 'IZIN';
           dailyMatrix[d] = { status: 'IZIN', label: lbl, floor: '', startTime: '', note: entry.note || '' };
@@ -902,6 +905,7 @@ export function computeRosterAudit({
         const expLabel = `${expFloor ? expFloor + ' • ' : ''}${expName}`;
 
         if (leaveType) {
+          expectedDays++;
           leaveDays++;
           findings.push({
             date: d,
@@ -1011,6 +1015,8 @@ export function computeRosterAudit({
       offDays,
       alpaDays,
       leaveDays,
+      unpaidLeaveDays: Math.max(0, expectedDays - realDays),
+      extraOffDays: Math.max(0, realDays - expectedDays),
       backupDays,
       diffShiftDays,
       diffDays: realDays - expectedDays,

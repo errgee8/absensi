@@ -42,6 +42,47 @@ export function computeEffectiveWorkDays(uniqueDatesCount, manualAdjSum = 0, max
   return raw;
 }
 
+export function computeUnpaidLeaveGap({
+  expectedDays = null,
+  actualDays = 0,
+  leaveDays = 0,
+  alpaDays = 0,
+  backupDays = 0
+} = {}) {
+  const actual = Math.max(0, Number(actualDays || 0));
+  const leave = Math.max(0, Number(leaveDays || 0));
+  const alpa = Math.max(0, Number(alpaDays || 0));
+  const backup = Math.max(0, Number(backupDays || 0));
+
+  if (expectedDays != null && Number.isFinite(Number(expectedDays))) {
+    const expected = Math.max(0, Number(expectedDays));
+    const unpaidDays = Math.max(0, expected - actual);
+    const extraOffDays = Math.max(0, actual - expected);
+    const summaryParts = [];
+    if (leave > 0) summaryParts.push(`${leave} Izin/Sakit/Cuti`);
+    if (alpa > 0) summaryParts.push(`${alpa} Alpha`);
+    if (extraOffDays > 0) summaryParts.push(`+${extraOffDays} backup/masuk hari OFF`);
+    else if (backup > 0 && unpaidDays === 0) summaryParts.push(`+${backup} backup/masuk hari OFF`);
+    return {
+      hasRoster: true,
+      expectedDays: expected,
+      actualDays: actual,
+      unpaidDays,
+      extraOffDays,
+      summaryParts
+    };
+  }
+
+  return {
+    hasRoster: false,
+    expectedDays: null,
+    actualDays: actual,
+    unpaidDays: leave,
+    extraOffDays: 0,
+    summaryParts: leave > 0 ? [`${leave} Izin/Sakit/Cuti`] : []
+  };
+}
+
 export function computeLateDeduction(totalLateMinutes, { negative = false } = {}) {
   const amount = Math.floor(Math.max(0, Number(totalLateMinutes || 0)) / 10) * 50000;
   return negative ? -amount : amount;

@@ -4,6 +4,7 @@ import { resolveShift } from './shiftResolver.js';
 import {
   isUnpaidLeaveRequest,
   getLeaveKindLabel,
+  computeUnpaidLeaveGap,
   computeLateDeduction,
   isLateFullyExcused,
   getShiftEffectiveLateMinutes,
@@ -167,8 +168,8 @@ function buildVenuePayrollSheet({
     { key: 'work_days', header: 'Hari Kerja (Hadir)', width: 17 },
     { key: 'late_mins', header: 'Total Telat (Menit)', width: 17 },
     { key: 'late_detail', header: 'Detail Tanggal & Menit Telat', width: 42 },
-    { key: 'izin_count', header: 'Unpaid Leave (Izin/Sakit)', width: 20, show: cfg.include_leave },
-    { key: 'izin_detail', header: 'Detail Unpaid Leave (Tidak Dihitung Hari Kerja)', width: 42, show: cfg.include_leave },
+    { key: 'izin_count', header: 'Unpaid Leave (Exp-Real)', width: 20, show: cfg.include_leave },
+    { key: 'izin_detail', header: 'Detail Unpaid Leave (Izin/Sakit/Cuti/Alpha)', width: 42, show: cfg.include_leave },
     { key: 'ot_total', header: 'Total Lembur (ACC)', width: 19, show: cfg.include_overtime },
     { key: 'ot_detail', header: 'Detail Lembur & Alasan Staff', width: 48, show: cfg.include_overtime },
     { key: 'late_deduction', header: 'Potongan Telat (Rp)', width: 20, show: cfg.include_deductions },
@@ -322,8 +323,8 @@ function buildVenuePayrollSheet({
       }
     });
 
-    // 3. Leave / Sakit / Cuti (Unpaid Leave — TIDAK dihitung Hari Kerja / THP)
-    let totalIzinDays = 0;
+    // 3. Leave / Sakit / Cuti / Alpha (Unpaid Leave = max(0, Expected - Actual))
+    let approvedLeaveDays = 0;
     const leaveDetails = [];
 
     (leaveRequests || []).forEach((req) => {
@@ -338,12 +339,29 @@ function buildVenuePayrollSheet({
       const days = Number(req.approved_days ?? req.requested_days ?? req.days ?? 1);
       const kind = getLeaveKindLabel(req);
 
-      totalIzinDays += days;
+      approvedLeaveDays += days;
       const dateLabel = eYmd && eYmd !== sYmd
         ? `${formatWitaDateOnly(sYmd)}–${formatWitaDateOnly(eYmd)}`
         : formatWitaDateOnly(sYmd);
       leaveDetails.push(`• ${dateLabel}: ${kind} (${days} hr - Unpaid)`);
     });
+
+    const unpaidGap = computeUnpaidLeaveGap({
+      expectedDays,
+      actualDays: totalHariKerja,
+      leaveDays: Math.max(approvedLeaveDays, Number(rosterRow?.leaveDays || 0)),
+      alpaDays: Number(rosterRow?.alpaDays || 0),
+      backupDays: Number(rosterRow?.backupDays || 0)
+    });
+    const totalIzinDays = unpaidGap.unpaidDays;
+    if (unpaidGap.hasRoster) {
+      if (Number(rosterRow?.alpaDays || 0) > 0) {
+        leaveDetails.push(`• ${Number(rosterRow.alpaDays)} hr Alpha (tidak hadir)`);
+      }
+      if (unpaidGap.extraOffDays > 0) {
+        leaveDetails.push(`• +${unpaidGap.extraOffDays} hr backup/masuk hari OFF`);
+      }
+    }
 
     // 4. Approved / Partial Overtime Logs (including staff's written reason!)
     let totalOvertimeMinutes = 0;
@@ -1630,6 +1648,13 @@ function buildVisualRosterSheet({
       ? (r.expectedDays > 0 ? 'CLEAR (100% Sesuai Roster)' : 'Belum ada jadwal roster')
       : r.findings.map((f) => `${f.date.slice(5)}: ${f.type} (${f.rosterLabel} -> ${f.actualLabel})`).join(' | ');
 
+    const unpaidGapRow = computeUnpaidLeaveGap({
+      expectedDays: r.expectedDays,
+      actualDays: r.realDays,
+      leaveDays: r.leaveDays,
+      alpaDays: r.alpaDays,
+      backupDays: r.backupDays
+    });
     const vals = [
       idx + 1,
       r.name,
@@ -1637,7 +1662,7 @@ function buildVisualRosterSheet({
       r.expectedDays,
       r.realDays,
       r.diffDays > 0 ? `+${r.diffDays}` : r.diffDays,
-      r.leaveDays,
+      unpaidGapRow.unpaidDays,
       r.alpaDays,
       r.backupDays,
       r.diffShiftDays,

@@ -7,6 +7,7 @@ import {
   isUnpaidLeaveRequest,
   getLeaveKindLabel,
   computeEffectiveWorkDays,
+  computeUnpaidLeaveGap,
   computeLateDeduction,
   computePointAdjustment,
   PAYROLL_DIVISOR_DAYS,
@@ -57,6 +58,31 @@ test('computeEffectiveWorkDays never goes negative and respects maxDays cap', ()
   assert.equal(computeEffectiveWorkDays(20, 2), 22);
   assert.equal(computeEffectiveWorkDays(2, -5), 0);
   assert.equal(computeEffectiveWorkDays(30, 5, 31), 31);
+});
+
+test('computeUnpaidLeaveGap uses Expected - Actual clamped at 0 (Rojes, Dio, backup OFF, fallback)', () => {
+  // Rojes: Expected 26, Actual 25 (1 Alpha) -> Unpaid 1
+  const rojes = computeUnpaidLeaveGap({ expectedDays: 26, actualDays: 25, leaveDays: 0, alpaDays: 1 });
+  assert.equal(rojes.unpaidDays, 1);
+  assert.equal(rojes.extraOffDays, 0);
+  assert.deepEqual(rojes.summaryParts, ['1 Alpha']);
+
+  // Dio: Expected 26, Actual 25 (1 Izin/Sakit/Cuti) -> Unpaid 1
+  const dio = computeUnpaidLeaveGap({ expectedDays: 26, actualDays: 25, leaveDays: 1, alpaDays: 0 });
+  assert.equal(dio.unpaidDays, 1);
+  assert.equal(dio.extraOffDays, 0);
+  assert.deepEqual(dio.summaryParts, ['1 Izin/Sakit/Cuti']);
+
+  // Staff working on OFF day: Expected 26, Actual 27 -> Unpaid 0 (never negative)
+  const backup = computeUnpaidLeaveGap({ expectedDays: 26, actualDays: 27, backupDays: 1 });
+  assert.equal(backup.unpaidDays, 0);
+  assert.equal(backup.extraOffDays, 1);
+  assert.ok(backup.summaryParts.some((p) => p.includes('backup/masuk hari OFF')));
+
+  // Fallback without roster
+  const noRoster = computeUnpaidLeaveGap({ expectedDays: null, actualDays: 24, leaveDays: 2 });
+  assert.equal(noRoster.hasRoster, false);
+  assert.equal(noRoster.unpaidDays, 2);
 });
 
 test('computeLateDeduction charges Rp 50.000 per full 10 late minutes', () => {
