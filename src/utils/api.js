@@ -688,41 +688,98 @@ export async function resendAnnouncementPush(id, pin) {
   return data;
 }
 
-export function subscribeRealtimeEvents(onEvent) {
-  // Use direct Supabase Realtime WebSocket (Zero Vercel serverless function invocation)
-  if (isSupabaseClientConfigured && supabase) {
-    const channel = supabase.channel('app-realtime');
+const REALTIME_EVENTS = [
+  'SHIFT_UPDATE',
+  'LEAVE_UPDATE',
+  'STAFF_UPDATE',
+  'SCHEDULES_UPDATE',
+  'ANNOUNCEMENT_UPDATE',
+  'ANNOUNCEMENT_READ',
+  'POINT_UPDATE',
+  'SETTINGS_UPDATE',
+  'LEADERBOARD_UPDATE',
+  'CHAT_MESSAGE_NEW',
+  'CHAT_PRESENCE_UPDATE',
+  'REPORT_SUBMITTED',
+  'REPORT_UPDATED'
+];
+const realtimeListeners = new Set();
+let sharedRealtimeChannel = null;
+let hiddenDisconnectTimer = null;
+let visibilityBound = false;
 
-    const handlePayload = (eventType) => ({ payload }) => {
-      try {
-        onEvent(eventType, payload);
-      } catch {}
-    };
+function disconnectSharedRealtime() {
+  if (!sharedRealtimeChannel || !supabase) return;
+  const ch = sharedRealtimeChannel;
+  sharedRealtimeChannel = null;
+  try {
+    supabase.removeChannel(ch);
+  } catch {}
+}
 
-    channel
-      .on('broadcast', { event: 'SHIFT_UPDATE' }, handlePayload('SHIFT_UPDATE'))
-      .on('broadcast', { event: 'LEAVE_UPDATE' }, handlePayload('LEAVE_UPDATE'))
-      .on('broadcast', { event: 'STAFF_UPDATE' }, handlePayload('STAFF_UPDATE'))
-      .on('broadcast', { event: 'SCHEDULES_UPDATE' }, handlePayload('SCHEDULES_UPDATE'))
-      .on('broadcast', { event: 'ANNOUNCEMENT_UPDATE' }, handlePayload('ANNOUNCEMENT_UPDATE'))
-      .on('broadcast', { event: 'ANNOUNCEMENT_READ' }, handlePayload('ANNOUNCEMENT_READ'))
-      .on('broadcast', { event: 'POINT_UPDATE' }, handlePayload('POINT_UPDATE'))
-      .on('broadcast', { event: 'SETTINGS_UPDATE' }, handlePayload('SETTINGS_UPDATE'))
-      .on('broadcast', { event: 'LEADERBOARD_UPDATE' }, handlePayload('LEADERBOARD_UPDATE'))
-      .on('broadcast', { event: 'CHAT_MESSAGE_NEW' }, handlePayload('CHAT_MESSAGE_NEW'))
-      .on('broadcast', { event: 'CHAT_PRESENCE_UPDATE' }, handlePayload('CHAT_PRESENCE_UPDATE'))
-      .on('broadcast', { event: 'REPORT_SUBMITTED' }, handlePayload('REPORT_SUBMITTED'))
-      .on('broadcast', { event: 'REPORT_UPDATED' }, handlePayload('REPORT_UPDATED'))
-      .subscribe();
+function ensureSharedRealtime() {
+  if (!isSupabaseClientConfigured || !supabase) return;
+  if (sharedRealtimeChannel) return;
+  if (realtimeListeners.size === 0) return;
+  if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
 
-    return () => {
-      try {
-        supabase.removeChannel(channel);
-      } catch {}
-    };
+  const channel = supabase.channel('app-realtime');
+  for (const eventType of REALTIME_EVENTS) {
+    channel.on('broadcast', { event: eventType }, ({ payload }) => {
+      for (const listener of Array.from(realtimeListeners)) {
+        try {
+          listener(eventType, payload);
+        } catch {}
+      }
+    });
   }
+  sharedRealtimeChannel = channel;
+  channel.subscribe();
+}
 
-  return () => {};
+function bindRealtimeVisibility() {
+  if (visibilityBound || typeof document === 'undefined') return;
+  visibilityBound = true;
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') {
+      if (hiddenDisconnectTimer) clearTimeout(hiddenDisconnectTimer);
+      hiddenDisconnectTimer = setTimeout(() => {
+        hiddenDisconnectTimer = null;
+        disconnectSharedRealtime();
+      }, 30000);
+    } else {
+      if (hiddenDisconnectTimer) {
+        clearTimeout(hiddenDisconnectTimer);
+        hiddenDisconnectTimer = null;
+      }
+      if (realtimeListeners.size > 0 && !sharedRealtimeChannel) {
+        ensureSharedRealtime();
+        try {
+          window.dispatchEvent(new CustomEvent('app:master-refresh'));
+        } catch {}
+      }
+    }
+  });
+}
+
+export function subscribeRealtimeEvents(onEvent) {
+  if (!isSupabaseClientConfigured || !supabase || typeof onEvent !== 'function') {
+    return () => {};
+  }
+  bindRealtimeVisibility();
+  realtimeListeners.add(onEvent);
+  ensureSharedRealtime();
+
+  return () => {
+    realtimeListeners.delete(onEvent);
+    if (realtimeListeners.size === 0) {
+      if (hiddenDisconnectTimer) {
+        clearTimeout(hiddenDisconnectTimer);
+        hiddenDisconnectTimer = null;
+      }
+      disconnectSharedRealtime();
+    }
+  };
 }
 
 export async function getAdminLoginLogs() {

@@ -107,7 +107,12 @@ export function broadcastEvent(eventType, data = {}) {
         }).catch(() => {});
       } else {
         const httpChannel = supabase.channel('app-realtime');
-        httpChannel.httpSend(eventType, payload).catch(() => {});
+        httpChannel
+          .httpSend(eventType, payload)
+          .catch(() => {})
+          .finally(() => {
+            try { supabase.removeChannel(httpChannel); } catch {}
+          });
       }
     } catch {}
   }
