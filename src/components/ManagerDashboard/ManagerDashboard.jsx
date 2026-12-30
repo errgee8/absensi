@@ -54,7 +54,7 @@ function readManagerUiState(isReadOnly, isStrictViewOnly) {
     if (isStrictViewOnly && activeTab === 'ANALYTICS') activeTab = 'AUDIT';
     let staffHubTab = ['DIRECTORY', 'JEJAK'].includes(saved.staffHubTab) ? saved.staffHubTab : 'DIRECTORY';
     if (!isReadOnly && saved.staffHubTab === 'MANAGE') staffHubTab = 'MANAGE';
-    const rosterHubTab = ['SUMMARY', 'ROSTER', 'PENDING_APPROVALS', 'BRIEFING', 'AUDIT', 'SWAPS'].includes(saved.rosterHubTab) ? saved.rosterHubTab : 'ROSTER';
+    const rosterHubTab = ['SUMMARY', 'ROSTER', 'PENDING_APPROVALS', 'BRIEFING', 'AUDIT', 'SWAPS', 'SCHEDULES'].includes(saved.rosterHubTab) ? saved.rosterHubTab : 'ROSTER';
     const auditHubTab = saved.auditHubTab === 'LATE' ? 'LATE' : 'LOG';
     let settingsHubTab = ['MASTER', 'SCHEDULES', 'SYSTEM'].includes(saved.settingsHubTab) ? saved.settingsHubTab : 'MASTER';
     if (isStrictViewOnly && settingsHubTab === 'MASTER') settingsHubTab = 'SCHEDULES';
@@ -2640,7 +2640,8 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                 { id: 'PENDING_APPROVALS', label: 'ACC Pengajuan Roster', badge: pendingRosterCount },
                 { id: 'BRIEFING', label: 'Ringkasan Shift Harian' },
                 { id: 'AUDIT', label: 'Auto-Audit (Expected vs Real)' },
-                { id: 'SWAPS', label: 'Tukar Shift Mendadak', badge: pendingSwapsCount }
+                { id: 'SWAPS', label: 'Tukar Shift Mendadak', badge: pendingSwapsCount },
+                { id: 'SCHEDULES', label: 'Jadwal Shift (Tambah/Edit)' }
               ].map((sub) => (
                 <button
                   key={sub.id}
@@ -2670,15 +2671,19 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                 <span>Cek Push Reminder</span>
               </button>
             </div>
-            <RosterAuditTab
-              key={rosterHubTab}
-              adminAuth={adminAuth}
-              initialSubTab={rosterHubTab}
-              hideSubNav
-              globalVenue={venue}
-              onPendingSwapsChange={setPendingSwapsCount}
-              onPendingApprovalsChange={setPendingRosterCount}
-            />
+            {rosterHubTab === 'SCHEDULES' ? (
+              <ShiftSchedulesTab globalVenue={venue} />
+            ) : (
+              <RosterAuditTab
+                key={rosterHubTab}
+                adminAuth={adminAuth}
+                initialSubTab={rosterHubTab}
+                hideSubNav
+                globalVenue={venue}
+                onPendingSwapsChange={setPendingSwapsCount}
+                onPendingApprovalsChange={setPendingRosterCount}
+              />
+            )}
           </div>
         )}
 
@@ -2700,7 +2705,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                 onClick={() => setSettingsHubTab('SCHEDULES')}
                 className={`px-3.5 py-2 rounded-xl text-xs font-black transition cursor-pointer ${settingsHubTab === 'SCHEDULES' ? 'bg-[#18181B] text-white shadow-md' : 'bg-white border border-[#E6E8EC] text-[#3D434D] hover:border-[#18181B]/50'}`}
               >
-                Divisi & Jam Kerja
+                Jadwal Shift (Tambah/Edit)
               </button>
               <button
                 type="button"
