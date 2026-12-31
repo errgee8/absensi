@@ -1678,6 +1678,17 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                     >
                       <HardDriveDownload className={`w-4 h-4 ${cachingAll ? 'animate-pulse text-[#D4AF37]' : ''}`} />
                     </button>
+                    {onOpenLeaderboard && (
+                      <button
+                        type="button"
+                        onClick={onOpenLeaderboard}
+                        className="mc-ghost"
+                        title="Buka Leaderboard"
+                      >
+                        <Trophy className="w-3.5 h-3.5" />
+                        <span className="hidden md:inline">Leaderboard</span>
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => {

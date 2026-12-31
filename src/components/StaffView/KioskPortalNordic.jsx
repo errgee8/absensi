@@ -142,7 +142,8 @@ export default function KioskPortalNordic({
   activeOvertime,
   onOpenOvertimeModal,
   onOpenKudosModal,
-  onOpenSuggestionModal
+  onOpenSuggestionModal,
+  onOpenLeaderboard
 }) {
   const [theme, setTheme] = useState(getStoredStaffTheme);
   const [activeTab, setActiveTab] = useState('HOME');
@@ -1171,6 +1172,7 @@ export default function KioskPortalNordic({
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 lg:gap-3.5">
               {[
+                ...(onOpenLeaderboard ? [{ label: 'Leaderboard', sub: 'Peringkat performa & poin bulanan', Icon: Trophy, onClick: onOpenLeaderboard }] : []),
                 { label: 'Lembur (Overtime)', sub: activeOvertime ? 'Ada sesi lembur aktif' : 'Catat & cek status lembur', Icon: Clock, onClick: onOpenOvertimeModal, badge: activeOvertime ? 1 : 0 },
                 ...(onOpenStaffQuizModal && isLuckyCat ? [{ label: 'Kuis Mingguan', sub: 'Bonus poin · Khusus LuckyCat', Icon: Trophy, onClick: onOpenStaffQuizModal }] : []),
                 ...(onOpenKudosModal ? [{ label: 'Beri Bintang Apresiasi', sub: 'Kirim kudos ke rekan kerja', Icon: Star, onClick: onOpenKudosModal }] : []),
