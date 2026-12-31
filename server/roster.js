@@ -1378,6 +1378,7 @@ export function computeExecutiveAnalytics({
   venueFilter = 'ALL',
   staffList = [],
   shiftsAll = [],
+  breakLogs = [],
   leaves = [],
   pointsList = [],
   overtimeLogs = [],
@@ -1391,8 +1392,30 @@ export function computeExecutiveAnalytics({
   const yesterdayYMD = addDaysYMD(todayYMD, -1);
   const auditEnd = curEnd < yesterdayYMD ? curEnd : yesterdayYMD;
 
+  const isMockName = (nm) => {
+    const low = String(nm || '').trim().toLowerCase();
+    return low === 'testt' || low.startsWith('test ') || low === 'test';
+  };
+
+  const formatWitaHM = (iso) => {
+    if (!iso) return '-';
+    try {
+      return new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Asia/Makassar',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false
+      }).format(new Date(iso));
+    } catch {
+      return '-';
+    }
+  };
+
+  const round1 = (v) => Math.round((Number(v) || 0) * 10) / 10;
+
   const filteredStaff = (staffList || []).filter((s) => {
     if (!s.is_active) return false;
+    if (isMockName(s.name)) return false;
     if (venueFilter !== 'ALL' && s.venue !== venueFilter) return false;
     return true;
   });
@@ -1412,56 +1435,267 @@ export function computeExecutiveAnalytics({
     return d >= prevStart && d <= prevEnd;
   });
 
+  // Deduplicate & index real break_logs by attendance_id
+  const breaksByAttendance = new Map();
+  const seenBreakIds = new Set();
+  for (const bl of breakLogs || []) {
+    if (!bl || !bl.attendance_id) continue;
+    const bid = String(bl.id || `${bl.attendance_id}:${bl.break_start || bl.break_start_time}`);
+    if (seenBreakIds.has(bid)) continue;
+    seenBreakIds.add(bid);
+    const aid = String(bl.attendance_id);
+    if (!breaksByAttendance.has(aid)) breaksByAttendance.set(aid, []);
+    breaksByAttendance.get(aid).push(bl);
+  }
+
+  const resolveBreakStatsForShifts = (list) => {
+    let totalLogs = 0;
+    let completed = 0;
+    let open = 0;
+    let overCount = 0;
+    let totalExcessMins = 0;
+    let totalDurMins = 0;
+    let jpPolicyViolations = 0;
+    const violatorsMap = new Map();
+    const samples = [];
+
+    for (const sh of list) {
+      const st = staffById.get(String(sh.staff_id));
+      const isJpVenue = String(st?.venue || '').toLowerCase().includes('jp');
+      const linked = breaksByAttendance.get(String(sh.id)) || [];
+      const notes = parseShiftNotesObj(sh.notes);
+      const flags = parseShiftFlags(sh.flags);
+      const shiftDate = String(sh.date || sh.shift_date || '').slice(0, 10);
+
+      if (linked.length > 0) {
+        for (const bl of linked) {
+          totalLogs++;
+          if (isJpVenue) jpPolicyViolations++;
+          const bStart = bl.break_start || bl.break_start_time || null;
+          const bEnd = bl.break_end || bl.break_end_time || null;
+          const allowed = Number(bl.allowed_minutes) > 0 ? Number(bl.allowed_minutes) : 60;
+          if (!bEnd) {
+            open++;
+            continue;
+          }
+          let dur = Number(bl.duration_minutes || 0);
+          if (dur <= 0 && bStart && bEnd) {
+            const bs = Date.parse(bStart);
+            const be = Date.parse(bEnd);
+            if (Number.isFinite(bs) && Number.isFinite(be) && be > bs) {
+              dur = Math.round((be - bs) / 60000);
+            }
+          }
+          if (dur < 0) dur = 0;
+          completed++;
+          totalDurMins += dur;
+
+          const excess = Number(bl.excess_minutes) > 0
+            ? Number(bl.excess_minutes)
+            : Math.max(0, dur - allowed);
+          const isOver = dur > allowed || excess > 0;
+
+          const vKey = String(st?.id || sh.staff_id);
+          if (!violatorsMap.has(vKey)) {
+            violatorsMap.set(vKey, {
+              staffId: st?.id || sh.staff_id,
+              name: st?.name || String(sh.staff_id),
+              venue: st?.venue || '-',
+              division: st?.roster_division || st?.division || '-',
+              totalBreaks: 0,
+              overCount: 0,
+              totalExcessMins: 0,
+              totalDurMins: 0,
+              maxDurMins: 0,
+              dates: []
+            });
+          }
+          const agg = violatorsMap.get(vKey);
+          agg.totalBreaks++;
+          agg.totalDurMins += dur;
+          if (dur > agg.maxDurMins) agg.maxDurMins = dur;
+
+          if (isOver) {
+            overCount++;
+            totalExcessMins += excess;
+            agg.overCount++;
+            agg.totalExcessMins += excess;
+            if (agg.dates.length < 5) agg.dates.push(shiftDate);
+            samples.push({
+              date: shiftDate,
+              staffId: st?.id || sh.staff_id,
+              name: st?.name || String(sh.staff_id),
+              venue: st?.venue || '-',
+              division: st?.roster_division || st?.division || '-',
+              startWita: formatWitaHM(bStart),
+              endWita: formatWitaHM(bEnd),
+              durMins: dur,
+              allowedMins: allowed,
+              excessMins: excess
+            });
+          }
+        }
+      } else {
+        // Fallback if legacy break info sits in notes/flags only
+        let dur = Number(notes.break_duration_minutes ?? sh.break_duration_minutes ?? 0);
+        const bStart = notes.break_start_time || sh.break_start_time || null;
+        const bEnd = notes.break_end_time || sh.break_end_time || null;
+        if (dur <= 0 && bStart && bEnd) {
+          const bs = Date.parse(bStart);
+          const be = Date.parse(bEnd);
+          if (Number.isFinite(bs) && Number.isFinite(be) && be > bs) {
+            dur = Math.round((be - bs) / 60000);
+          }
+        }
+        const hasBreakFlag = flags.some((f) => {
+          const fl = String(f).toLowerCase();
+          return fl.includes('break exceeded') || fl.includes('break past allowed') || fl.includes('break_over') || fl.includes('overbreak') || fl.includes('late_break') || fl.includes('over break');
+        });
+        if (dur > 0 || hasBreakFlag) {
+          totalLogs++;
+          completed++;
+          if (isJpVenue) jpPolicyViolations++;
+          totalDurMins += dur;
+          if (dur > 60 || hasBreakFlag) {
+            overCount++;
+            totalExcessMins += Math.max(0, dur - 60);
+          }
+        }
+      }
+    }
+
+    const compliancePct = completed > 0
+      ? round1(((completed - overCount) / completed) * 100)
+      : null;
+    const avgDurMins = completed > 0 ? round1(totalDurMins / completed) : null;
+
+    const topBreakViolators = Array.from(violatorsMap.values())
+      .filter((v) => v.overCount > 0)
+      .map((v) => ({
+        ...v,
+        avgDurMins: v.totalBreaks > 0 ? round1(v.totalDurMins / v.totalBreaks) : 0
+      }))
+      .sort((a, b) => b.totalExcessMins - a.totalExcessMins || b.overCount - a.overCount)
+      .slice(0, 10);
+
+    const breakLogSamples = samples
+      .sort((a, b) => b.excessMins - a.excessMins || b.date.localeCompare(a.date))
+      .slice(0, 12);
+
+    return {
+      totalLogs,
+      completed,
+      open,
+      overCount,
+      totalExcessMins,
+      avgDurMins,
+      compliancePct,
+      jpPolicyViolations,
+      topBreakViolators,
+      breakLogSamples
+    };
+  };
+
   const computeShiftMetrics = (list) => {
-    let total = 0, onTime = 0, lateCount = 0, lateMins = 0, breakOk = 0, inOutOk = 0, borderlineLate = 0;
+    let total = 0;
+    let onTime = 0;
+    let excusedLateCount = 0;
+    let partialLateCount = 0;
+    let unexcusedLateCount = 0;
+    let lateMins = 0;
+    let borderlineLate = 0;
+    let earlyCheckoutUnapproved = 0;
+    let missingCheckoutCount = 0;
+    let outsideGeofenceCount = 0;
+    let gpsImpreciseCount = 0;
+    let faceMismatchCount = 0;
+    let inOutOk = 0;
+    const uniqueDates = new Set();
+
     for (const sh of list) {
       total++;
+      const d = String(sh.date || sh.shift_date || '').slice(0, 10);
+      if (d) uniqueDates.add(d);
       const flags = parseShiftFlags(sh.flags);
       const notes = parseShiftNotesObj(sh.notes);
+      const lateStatusUpper = String(notes.late_status || notes.late_review_status || sh.late_status || '').toUpperCase();
+
       const hasLateFlag = flags.some((f) => {
         const fl = String(f).toLowerCase();
         return fl.includes('flag_late_checkin') || fl.includes('late check-in') || fl.includes('flag_late_partial');
       });
-      const isWaived = flags.includes('FLAG_LATE_EXCUSED')
-        || notes.late_review_status === 'WAIVED'
-        || notes.late_review_status === 'EXCUSED'
-        || notes.late_status === 'WAIVED'
-        || notes.late_status === 'EXCUSED'
-        || Boolean(notes.late_waived);
-      const isLate = hasLateFlag && !isWaived;
-      const lm = Number(notes.late_remaining_minutes ?? notes.late_minutes ?? notes.late_original_minutes ?? sh.late_minutes ?? 0);
-      if (isLate) {
-        lateCount++;
-        lateMins += lm;
+      const isFullyExcused =
+        flags.includes('FLAG_LATE_EXCUSED') ||
+        ['APPROVED', 'CLEARED_BY_MANAGER', 'WAIVED', 'EXCUSED'].includes(lateStatusUpper) ||
+        Boolean(notes.late_waived);
+      const isPartial =
+        !isFullyExcused &&
+        (lateStatusUpper === 'PARTIAL_APPROVED' || flags.includes('FLAG_LATE_PARTIAL'));
+
+      const lm = Number(
+        notes.late_remaining_minutes ??
+        (isFullyExcused ? 0 : (notes.late_minutes ?? notes.late_original_minutes ?? sh.late_minutes ?? 0))
+      );
+
+      let isCountedLate = false;
+      if (isFullyExcused) {
+        excusedLateCount++;
+        onTime++;
+      } else if (isPartial) {
+        partialLateCount++;
+        if (lm > 0) {
+          isCountedLate = true;
+          unexcusedLateCount++;
+          lateMins += lm;
+          if (lm <= 15) borderlineLate++;
+        } else {
+          onTime++;
+        }
+      } else if (hasLateFlag || lm > 0) {
+        isCountedLate = true;
+        unexcusedLateCount++;
+        lateMins += Math.max(0, lm);
         if (lm > 0 && lm <= 15) borderlineLate++;
       } else {
         onTime++;
       }
-      let breakMins = Number(notes.break_duration_minutes ?? sh.break_duration_minutes ?? 0);
-      if ((!breakMins || breakMins <= 0) && (notes.break_start_time || sh.break_start_time) && (notes.break_end_time || sh.break_end_time)) {
-        const bs = Date.parse(notes.break_start_time || sh.break_start_time);
-        const be = Date.parse(notes.break_end_time || sh.break_end_time);
-        if (Number.isFinite(bs) && Number.isFinite(be) && be > bs) {
-          breakMins = Math.round((be - bs) / 60000);
-        }
-      }
-      const breakBad = breakMins > 60 || flags.some((f) => {
-        const fl = String(f).toLowerCase();
-        return fl.includes('break_over') || fl.includes('overbreak') || fl.includes('late_break') || fl.includes('over break');
-      });
-      if (!breakBad) breakOk++;
-      const earlyOut = flags.some((f) => String(f).includes('EARLY_CHECKOUT')) && !flags.includes('FLAG_EARLY_CHECKOUT_APPROVED');
-      if (!isLate && !earlyOut) inOutOk++;
+
+      const earlyOut =
+        flags.includes('FLAG_EARLY_CHECKOUT') &&
+        !flags.includes('FLAG_EARLY_CHECKOUT_APPROVED') &&
+        !flags.includes('FLAG_EARLY_CHECKOUT_AUTHORIZED');
+      const missingOut = flags.includes('FLAG_MISSING_CHECKOUT');
+      if (earlyOut) earlyCheckoutUnapproved++;
+      if (missingOut) missingCheckoutCount++;
+      if (flags.includes('FLAG_OUTSIDE_GEOFENCE')) outsideGeofenceCount++;
+      if (flags.some((f) => String(f).includes('FLAG_GPS_IMPRECISE'))) gpsImpreciseCount++;
+      if (flags.includes('FLAG_FACE_MISMATCH')) faceMismatchCount++;
+
+      if (!isCountedLate && !earlyOut && !missingOut) inOutOk++;
     }
+
+    const breakAudit = resolveBreakStatsForShifts(list);
+
     return {
       total,
+      activeDays: uniqueDates.size,
       onTime,
-      lateCount,
+      excusedLateCount,
+      partialLateCount,
+      lateCount: unexcusedLateCount,
       lateMins,
       borderlineLate,
-      onTimePct: total > 0 ? Math.round((onTime / total) * 1000) / 10 : 100,
-      breakPct: total > 0 ? Math.round((breakOk / total) * 1000) / 10 : 100,
-      inOutPct: total > 0 ? Math.round((inOutOk / total) * 1000) / 10 : 100
+      earlyCheckoutUnapproved,
+      missingCheckoutCount,
+      outsideGeofenceCount,
+      gpsImpreciseCount,
+      faceMismatchCount,
+      onTimePct: total > 0 ? round1((onTime / total) * 100) : 0,
+      inOutPct: total > 0 ? round1((inOutOk / total) * 100) : 0,
+      missingOutPct: total > 0 ? round1((missingCheckoutCount / total) * 100) : 0,
+      outsideGeoPct: total > 0 ? round1((outsideGeofenceCount / total) * 100) : 0,
+      breakPct: breakAudit.compliancePct,
+      breakAudit
     };
   };
 
@@ -1483,7 +1717,7 @@ export function computeExecutiveAnalytics({
   const totalExpected = rosterAudit.rows.reduce((acc, r) => acc + r.expectedDays, 0);
   const totalReal = rosterAudit.rows.reduce((acc, r) => acc + r.realDays, 0);
   const totalAlpa = rosterAudit.rows.reduce((acc, r) => acc + r.alpaDays, 0);
-  const attendancePct = totalExpected > 0 ? Math.min(100, Math.round((totalReal / totalExpected) * 1000) / 10) : curM.onTimePct;
+  const attendancePct = totalExpected > 0 ? Math.min(100, round1((totalReal / totalExpected) * 100)) : curM.onTimePct;
 
   // Week-over-Week 4-week lateness trend
   const weeklyLate = [];
@@ -1500,6 +1734,7 @@ export function computeExecutiveAnalytics({
       range: `${wStart.slice(5)}..${wEnd.slice(5)}`,
       cnt: wm.lateCount,
       mins: wm.lateMins,
+      breakOver: wm.breakAudit.overCount,
       best: false
     });
   }
@@ -1516,7 +1751,7 @@ export function computeExecutiveAnalytics({
     if (ptStatus === 'REJECTED' || ptStatus === 'DELETED' || ptStatus === 'CANCELLED') continue;
     const ptStaffKey = String(pt.staff_id || pt.staff_uuid || '');
     if (!staffById.has(ptStaffKey)) continue;
-    const d = String(pt.created_at || pt.date || pt.point_date || '').slice(0, 10);
+    const d = String(pt.point_date || pt.date || pt.created_at || '').slice(0, 10);
     const rawVal = Number(pt.points ?? pt.amount ?? 0);
     const ptType = String(pt.point_type || pt.type || '').toUpperCase();
     const isMinusType = ptType.includes('MINUS') || ptType.includes('DEDUCT') || ptType.includes('PENALT') || ptType.includes('NEG') || ptType.includes('VIOLAT');
@@ -1534,13 +1769,14 @@ export function computeExecutiveAnalytics({
     }
   }
 
-  // Overtime Month-over-Month
+  // Overtime Month-over-Month (only APPROVED / PARTIAL)
   let curOtMins = 0, prevOtMins = 0;
   const otByDiv = new Map();
   for (const ot of overtimeLogs || []) {
     const st = staffById.get(String(ot.staff_id));
     if (!st) continue;
-    if (String(ot.status || '').toUpperCase() === 'REJECTED') continue;
+    const stOt = String(ot.status || '').toUpperCase();
+    if (stOt !== 'APPROVED' && stOt !== 'PARTIAL') continue;
     const d = String(ot.overtime_date || ot.date || '').slice(0, 10);
     const mins = Number(ot.approved_minutes ?? ot.duration_minutes ?? 0);
     if (d >= curStart && d <= curEnd) {
@@ -1565,9 +1801,12 @@ export function computeExecutiveAnalytics({
   for (const lv of leaves || []) {
     const st = staffById.get(String(lv.staff_id));
     if (!st) continue;
-    if (String(lv.status || '').toUpperCase() !== 'APPROVED') continue;
-    const sDate = String(lv.start_date || lv.date || '').slice(0, 10);
-    const eDate = String(lv.end_date || sDate).slice(0, 10);
+    const lvStatus = String(lv.status || '').toUpperCase();
+    if (lvStatus !== 'APPROVED' && lvStatus !== 'ADJUSTED') continue;
+    const lvCat = String(lv.category || lv.type || '').toUpperCase();
+    if (lvCat === 'IZIN_PULANG_AWAL' || lvCat === 'EARLY_DEPARTURE') continue;
+    const sDate = String(lv.approved_start_date || lv.start_date || lv.date || '').slice(0, 10);
+    const eDate = String(lv.approved_end_date || lv.end_date || sDate).slice(0, 10);
     if (!sDate || sDate > curEnd || eDate < curStart) continue;
 
     let c = sDate < curStart ? curStart : sDate;
@@ -1609,7 +1848,6 @@ export function computeExecutiveAnalytics({
     }
   }
 
-  // Reorder Mon..Sun
   const dayOrder = [1, 2, 3, 4, 5, 6, 0];
   const maxDow = Math.max(...dowCounts, 1);
   const daysDistribution = dayOrder.map((idx) => ({
@@ -1629,7 +1867,35 @@ export function computeExecutiveAnalytics({
       pct: Math.round((cnt / totalReasons) * 100)
     }));
 
-  // Per-staff risk score, bonus score, divisions & red flags
+  // Per-staff risk score, bonus score, divisions & red flags (NOW includes break violations & missing checkouts!)
+  const breakByStaffId = new Map();
+  for (const v of curM.breakAudit.topBreakViolators) {
+    breakByStaffId.set(String(v.staffId), v);
+  }
+  // Full map across all breaks, not just top 10
+  const allBreakByStaff = new Map();
+  for (const sh of curShifts) {
+    const st = staffById.get(String(sh.staff_id));
+    if (!st) continue;
+    const key = String(st.id);
+    const linked = breaksByAttendance.get(String(sh.id)) || [];
+    for (const bl of linked) {
+      const bEnd = bl.break_end || bl.break_end_time;
+      if (!bEnd) continue;
+      const bStart = bl.break_start || bl.break_start_time;
+      const allowed = Number(bl.allowed_minutes) > 0 ? Number(bl.allowed_minutes) : 60;
+      let dur = Number(bl.duration_minutes || 0);
+      if (dur <= 0 && bStart && bEnd) dur = Math.round((Date.parse(bEnd) - Date.parse(bStart)) / 60000);
+      const excess = Number(bl.excess_minutes) > 0 ? Number(bl.excess_minutes) : Math.max(0, dur - allowed);
+      if (dur > allowed || excess > 0) {
+        const cur = allBreakByStaff.get(key) || { overCount: 0, excessMins: 0 };
+        cur.overCount++;
+        cur.excessMins += excess;
+        allBreakByStaff.set(key, cur);
+      }
+    }
+  }
+
   const staffScores = filteredStaff
     .filter((s) => !isRosterExcludedStaff(s))
     .map((st) => {
@@ -1639,6 +1905,7 @@ export function computeExecutiveAnalytics({
       const auditRow = rosterAudit.rows.find((r) => ids.includes(String(r.staffId)));
       const alpa = auditRow?.alpaDays || 0;
       const backup = auditRow?.backupDays || 0;
+      const brk = allBreakByStaff.get(String(st.id)) || { overCount: 0, excessMins: 0 };
       const pts = ids.reduce((acc, id) => {
         const p = staffPointsAgg.get(id);
         return p ? { pos: acc.pos + p.pos, neg: acc.neg + p.neg } : acc;
@@ -1647,8 +1914,23 @@ export function computeExecutiveAnalytics({
         (sw) => ids.includes(String(sw.requesterId)) && String(sw.date || '').slice(0, 7) === monthKey
       ).length;
 
-      const riskScore = sm.lateCount * 12 + Math.round(sm.lateMins / 5) + alpa * 25 + Math.abs(pts.neg) * 2 + mySwaps * 5;
-      const bonusScore = sm.onTime * 4 + backup * 15 + pts.pos * 2 - sm.lateCount * 10 - alpa * 20;
+      const riskScore =
+        sm.lateCount * 12 +
+        Math.round(sm.lateMins / 5) +
+        alpa * 25 +
+        brk.overCount * 8 +
+        Math.round(brk.excessMins / 10) +
+        sm.missingCheckoutCount * 5 +
+        Math.abs(pts.neg) * 2 +
+        mySwaps * 4;
+      const bonusScore =
+        sm.onTime * 4 +
+        backup * 15 +
+        pts.pos * 2 -
+        sm.lateCount * 10 -
+        alpa * 20 -
+        brk.overCount * 6 -
+        sm.missingCheckoutCount * 3;
 
       return {
         staffId: st.id,
@@ -1657,9 +1939,14 @@ export function computeExecutiveAnalytics({
         division: st.roster_division || st.division,
         lateCount: sm.lateCount,
         lateMins: sm.lateMins,
+        excusedLateCount: sm.excusedLateCount,
         borderlineLate: sm.borderlineLate,
         onTime: sm.onTime,
         totalShifts: sm.total,
+        breakOverCount: brk.overCount,
+        breakExcessMins: brk.excessMins,
+        missingCheckoutCount: sm.missingCheckoutCount,
+        outsideGeofenceCount: sm.outsideGeofenceCount,
         alpa,
         backup,
         posPts: pts.pos,
@@ -1673,28 +1960,43 @@ export function computeExecutiveAnalytics({
   const topRisks = [...staffScores]
     .filter((s) => s.riskScore > 0)
     .sort((a, b) => b.riskScore - a.riskScore)
-    .slice(0, 5);
+    .slice(0, 8);
 
   const topBonusCandidates = [...staffScores]
     .filter((s) => s.totalShifts > 0)
     .sort((a, b) => b.bonusScore - a.bonusScore)
-    .slice(0, 3);
+    .slice(0, 5);
 
   const topEvalCandidates = [...staffScores]
     .filter((s) => s.riskScore > 0)
     .sort((a, b) => b.riskScore - a.riskScore)
-    .slice(0, 3);
+    .slice(0, 5);
 
-  // Division compliance
+  // Division compliance (with break compliance & missing checkout!)
   const divMap = new Map();
   for (const s of staffScores) {
-    if (String(s.name || '').toLowerCase().startsWith('test')) continue;
+    if (isMockName(s.name)) continue;
     const key = `${s.division} (${(s.venue || '').toLowerCase().includes('jp') ? 'JP' : 'LC'})`;
-    const cur = divMap.get(key) || { div: key, total: 0, onTime: 0, staffCount: 0, lateStaffCount: 0, bestHero: null };
+    const cur = divMap.get(key) || {
+      div: key,
+      total: 0,
+      onTime: 0,
+      lateCount: 0,
+      breakOverCount: 0,
+      breakExcessMins: 0,
+      missingCheckoutCount: 0,
+      staffCount: 0,
+      lateStaffCount: 0,
+      bestHero: null
+    };
     cur.staffCount += 1;
     if (s.lateCount > 0) cur.lateStaffCount += 1;
     cur.total += s.totalShifts;
     cur.onTime += s.onTime;
+    cur.lateCount += s.lateCount;
+    cur.breakOverCount += s.breakOverCount;
+    cur.breakExcessMins += s.breakExcessMins;
+    cur.missingCheckoutCount += s.missingCheckoutCount;
     if (s.totalShifts > 0 && (!cur.bestHero || s.bonusScore > cur.bestHero.bonusScore)) {
       cur.bestHero = s;
     }
@@ -1705,9 +2007,14 @@ export function computeExecutiveAnalytics({
       div: dv.div,
       staffCount: dv.staffCount,
       lateStaffCount: dv.lateStaffCount,
-      pct: dv.total > 0 ? Math.round((dv.onTime / dv.total) * 100) : 100,
+      totalShifts: dv.total,
+      lateCount: dv.lateCount,
+      breakOverCount: dv.breakOverCount,
+      breakExcessMins: dv.breakExcessMins,
+      missingCheckoutCount: dv.missingCheckoutCount,
+      pct: dv.total > 0 ? round1((dv.onTime / dv.total) * 100) : 100,
       hero: dv.bestHero
-        ? `${dv.bestHero.name} (${dv.bestHero.backup > 0 ? `${dv.bestHero.backup}x Backup OFF` : `${dv.bestHero.lateCount}x Telat`})`
+        ? `${dv.bestHero.name} (${dv.bestHero.backup > 0 ? `${dv.bestHero.backup}x Backup` : `${dv.bestHero.lateCount}x Telat`})`
         : '-'
     }))
     .sort((a, b) => b.pct - a.pct);
@@ -1729,57 +2036,272 @@ export function computeExecutiveAnalytics({
 
   // Smart Red Flags
   const redFlags = [];
+  for (const v of curM.breakAudit.topBreakViolators) {
+    if (v.overCount >= 3 || v.totalExcessMins >= 60) {
+      redFlags.push({
+        type: 'BREAK_REPEAT',
+        severity: v.totalExcessMins >= 90 ? 'HIGH' : 'MEDIUM',
+        title: `${v.name}: ${v.overCount}x break melebihi batas (+${v.totalExcessMins} mnt total, max ${v.maxDurMins}m)`
+      });
+    }
+  }
   for (const [name, cnt] of weekendLeaveByStaff.entries()) {
-    if (cnt >= 2) redFlags.push({ type: 'WEEKEND_LEAVE', title: `${name}: ${cnt} hari izin/cuti di akhir pekan (Jum–Min)` });
+    if (cnt >= 2) redFlags.push({ type: 'WEEKEND_LEAVE', severity: 'MEDIUM', title: `${name}: ${cnt} hari izin/cuti di akhir pekan (Jum–Min)` });
   }
   for (const s of staffScores) {
-    if (s.swapsCount >= 2) redFlags.push({ type: 'FREQUENT_SWAP', title: `${s.name}: ${s.swapsCount}x mengajukan tukar shift bulan ini` });
-    if (s.borderlineLate >= 2) redFlags.push({ type: 'BORDERLINE_LATE', title: `${s.name}: ${s.borderlineLate}x telat tipis (1–15 mnt setelah grace period)` });
+    if (s.missingCheckoutCount >= 3) redFlags.push({ type: 'MISSING_CHECKOUT', severity: 'HIGH', title: `${s.name}: ${s.missingCheckoutCount}x lupa check-out bulan ini` });
+    if (s.swapsCount >= 2) redFlags.push({ type: 'FREQUENT_SWAP', severity: 'MEDIUM', title: `${s.name}: ${s.swapsCount}x mengajukan tukar shift bulan ini` });
+    if (s.borderlineLate >= 2) redFlags.push({ type: 'BORDERLINE_LATE', severity: 'LOW', title: `${s.name}: ${s.borderlineLate}x telat tipis (1–15 mnt setelah grace period)` });
   }
 
-  // Toilet QR summary for current month
+  // Toilet QR v2 summary (from app_settings.toilet_inspections_v2)
   const curToilets = (toiletInspections || []).filter((t) => {
     const d = String(t.created_at || t.inspected_at || '').slice(0, 10);
     return d >= curStart && d <= curEnd;
   });
+  const prevToilets = (toiletInspections || []).filter((t) => {
+    const d = String(t.created_at || t.inspected_at || '').slice(0, 10);
+    return d >= prevStart && d <= prevEnd;
+  });
+  const curToiletPass = curToilets.filter((t) => String(t.overall_status || '').toLowerCase() === 'pass').length;
+  const curToiletPassPct = curToilets.length > 0 ? round1((curToiletPass / curToilets.length) * 100) : null;
+
+  // Fair MoM Comparison (rate-normalized + volume context)
+  const curNegRate = curM.total > 0 ? round1((Math.abs(curNegPts) / curM.total) * 100) : 0;
+  const prevNegRate = prevM.total > 0 ? round1((Math.abs(prevNegPts) / prevM.total) * 100) : 0;
+  const curOtHours = round1(curOtMins / 60);
+  const prevOtHours = round1(prevOtMins / 60);
+  const curOtRate = curM.total > 0 ? round1((curOtHours / curM.total) * 100) : 0;
+  const prevOtRate = prevM.total > 0 ? round1((prevOtHours / prevM.total) * 100) : 0;
+
+  const breakDiff = curM.breakPct != null && prevM.breakPct != null ? round1(curM.breakPct - prevM.breakPct) : null;
+  const onTimeDiff = round1(curM.onTimePct - prevM.onTimePct);
+  const inOutDiff = round1(curM.inOutPct - prevM.inOutPct);
+  const missDiff = round1(curM.missingOutPct - prevM.missingOutPct);
+  const geoDiff = round1(curM.outsideGeoPct - prevM.outsideGeoPct);
+  const avgBreakDiff = curM.breakAudit.avgDurMins != null && prevM.breakAudit.avgDurMins != null
+    ? round1(curM.breakAudit.avgDurMins - prevM.breakAudit.avgDurMins)
+    : null;
+
+  const prevMonthDays = new Date(Date.UTC(Number(prevKey.slice(0, 4)), Number(prevKey.slice(5, 7)), 0)).getUTCDate();
+  const isPartialPrevMonth = prevM.activeDays > 0 && prevM.activeDays < prevMonthDays - 3;
+
+  const momComparison = [
+    {
+      title: 'Kepatuhan Istirahat (Break ≤ Batas)',
+      prev: prevM.breakPct != null ? `${prevM.breakPct}% (${prevM.breakAudit.completed - prevM.breakAudit.overCount}/${prevM.breakAudit.completed})` : 'N/A',
+      cur: curM.breakPct != null ? `${curM.breakPct}% (${curM.breakAudit.completed - curM.breakAudit.overCount}/${curM.breakAudit.completed})` : 'N/A',
+      deltaLabel: breakDiff != null ? `${breakDiff >= 0 ? '+' : ''}${breakDiff}%` : '-',
+      improved: breakDiff == null ? true : breakDiff >= 0,
+      basis: `Sumber: tabel break_logs (hanya shift yang break). Kelebihan: +${curM.breakAudit.totalExcessMins} mnt vs +${prevM.breakAudit.totalExcessMins} mnt`
+    },
+    {
+      title: 'Rata-rata Durasi Break',
+      prev: prevM.breakAudit.avgDurMins != null ? `${prevM.breakAudit.avgDurMins} mnt` : 'N/A',
+      cur: curM.breakAudit.avgDurMins != null ? `${curM.breakAudit.avgDurMins} mnt` : 'N/A',
+      deltaLabel: avgBreakDiff != null ? `${avgBreakDiff >= 0 ? '+' : ''}${avgBreakDiff} mnt` : '-',
+      improved: avgBreakDiff == null ? true : avgBreakDiff <= 0,
+      basis: 'Semakin rendah & stabil semakin baik (batas standar 60 mnt)'
+    },
+    {
+      title: 'Ketepatan Waktu Masuk (On-Time)',
+      prev: `${prevM.onTimePct}% (${prevM.onTime}/${prevM.total})`,
+      cur: `${curM.onTimePct}% (${curM.onTime}/${curM.total})`,
+      deltaLabel: `${onTimeDiff >= 0 ? '+' : ''}${onTimeDiff}%`,
+      improved: onTimeDiff >= 0,
+      basis: `Telat Di-ACC Manager (${curM.excusedLateCount}x) dihitung tepat waktu; unexcused/partial: ${curM.lateCount}x`
+    },
+    {
+      title: 'Integritas Check-In & Check-Out',
+      prev: `${prevM.inOutPct}%`,
+      cur: `${curM.inOutPct}%`,
+      deltaLabel: `${inOutDiff >= 0 ? '+' : ''}${inOutDiff}%`,
+      improved: inOutDiff >= 0,
+      basis: 'Shift tanpa telat unexcused, pulang awal tanpa izin, atau missing checkout'
+    },
+    {
+      title: 'Rasio Missing Checkout',
+      prev: `${prevM.missingOutPct}% (${prevM.missingCheckoutCount}x)`,
+      cur: `${curM.missingOutPct}% (${curM.missingCheckoutCount}x)`,
+      deltaLabel: `${missDiff >= 0 ? '+' : ''}${missDiff}%`,
+      improved: missDiff <= 0,
+      basis: 'Persentase shift dengan FLAG_MISSING_CHECKOUT'
+    },
+    {
+      title: 'Rasio Check-In Luar Geofence',
+      prev: `${prevM.outsideGeoPct}% (${prevM.outsideGeofenceCount}x)`,
+      cur: `${curM.outsideGeoPct}% (${curM.outsideGeofenceCount}x)`,
+      deltaLabel: `${geoDiff >= 0 ? '+' : ''}${geoDiff}%`,
+      improved: geoDiff <= 0,
+      basis: 'Persentase shift dengan FLAG_OUTSIDE_GEOFENCE'
+    },
+    {
+      title: 'Poin Minus (Normalisasi / 100 Shift)',
+      prev: `${prevNegRate} (${prevNegPts} pt)`,
+      cur: `${curNegRate} (${curNegPts} pt)`,
+      deltaLabel: `${curNegRate - prevNegRate >= 0 ? '+' : ''}${round1(curNegRate - prevNegRate)}`,
+      improved: curNegRate <= prevNegRate,
+      basis: 'Dinormalisasi per 100 shift agar adil dibanding bulan parsial'
+    },
+    {
+      title: 'Lembur ACC (Jam / 100 Shift)',
+      prev: `${prevOtRate} j (${prevOtHours} j)`,
+      cur: `${curOtRate} j (${curOtHours} j)`,
+      deltaLabel: `${curOtRate - prevOtRate >= 0 ? '+' : ''}${round1(curOtRate - prevOtRate)} j`,
+      improved: curOtRate <= prevOtRate,
+      basis: 'Hanya status APPROVED / PARTIAL'
+    },
+    {
+      title: 'Inspeksi QR Toilet',
+      prev: `${prevToilets.length}x`,
+      cur: `${curToilets.length}x${curToiletPassPct != null ? ` (${curToiletPassPct}% pass)` : ''}`,
+      deltaLabel: `${curToilets.length - prevToilets.length >= 0 ? '+' : ''}${curToilets.length - prevToilets.length}x`,
+      improved: curToilets.length >= prevToilets.length,
+      basis: 'Sumber: app_settings.toilet_inspections_v2'
+    }
+  ];
+
+  // Auditor-grade prioritized findings
+  const auditFindings = [];
+  if (curM.breakAudit.overCount > 0) {
+    auditFindings.push({
+      severity: (curM.breakPct ?? 100) < 80 ? 'CRITICAL' : 'HIGH',
+      category: 'BREAK',
+      title: `Kepatuhan Break hanya ${curM.breakPct}% (${curM.breakAudit.overCount} dari ${curM.breakAudit.completed} break melebihi batas)`,
+      detail: `Total kelebihan +${curM.breakAudit.totalExcessMins} menit (rata-rata durasi ${curM.breakAudit.avgDurMins} mnt). Pelanggar terbesar: ${curM.breakAudit.topBreakViolators.slice(0, 3).map((v) => `${v.name} (${v.overCount}x/+${v.totalExcessMins}m)`).join(', ')}.`,
+      targetTab: 'AUDIT'
+    });
+  }
+  if (curM.breakAudit.jpPolicyViolations > 0) {
+    auditFindings.push({
+      severity: 'HIGH',
+      category: 'POLICY',
+      title: `Ditemukan ${curM.breakAudit.jpPolicyViolations} log break di JP Karaoke`,
+      detail: 'Kebijakan JP Karaoke melarang istirahat tercatat; perlu verifikasi apakah salah klik atau pelanggaran SOP.',
+      targetTab: 'AUDIT'
+    });
+  }
+  if (curM.missingCheckoutCount > 0) {
+    auditFindings.push({
+      severity: curM.missingOutPct >= 5 ? 'HIGH' : 'MEDIUM',
+      category: 'CHECKOUT',
+      title: `${curM.missingCheckoutCount} shift tanpa check-out (${curM.missingOutPct}% dari ${curM.total} shift)`,
+      detail: 'Berisiko menyulitkan verifikasi jam kerja & lembur. Perlu disiplin check-out atau konfirmasi supervisor.',
+      targetTab: 'AUDIT'
+    });
+  }
+  if (curM.faceMismatchCount > 0 || curM.outsideGeofenceCount > 0) {
+    auditFindings.push({
+      severity: curM.outsideGeofenceCount >= 20 ? 'HIGH' : 'MEDIUM',
+      category: 'INTEGRITY',
+      title: `${curM.faceMismatchCount} Face Mismatch · ${curM.outsideGeofenceCount} Luar Geofence · ${curM.gpsImpreciseCount} GPS Perkiraan`,
+      detail: 'Verifikasi sampel foto selfie & akurasi lokasi GPS perangkat untuk mencegah anomali presensi.',
+      targetTab: 'LIVE_MAP'
+    });
+  }
+  if (totalAlpa > 0) {
+    auditFindings.push({
+      severity: 'HIGH',
+      category: 'ATTENDANCE',
+      title: `${totalAlpa} hari Alpha tercatat pada periode audit (${curStart} s/d ${auditEnd})`,
+      detail: `Tingkat kehadiran vs roster: ${attendancePct}% (${totalReal}/${totalExpected} hari terjadwal).`,
+      targetTab: 'ROSTER'
+    });
+  }
+  if (isPartialPrevMonth) {
+    auditFindings.push({
+      severity: 'INFO',
+      category: 'SCOPE',
+      title: `Basis pembanding ${prevKey} bersifat parsial (${prevM.activeDays} hari aktif, ${prevM.total} shift)`,
+      detail: `Perbandingan MoM memakai persentase & rasio per 100 shift agar tidak bias terhadap perbedaan jumlah hari.`,
+      targetTab: 'REPORTS'
+    });
+  }
 
   const bestDiv = divisions[0];
   const executiveSummary = [
-    `Ketepatan waktu bulan ini: ${curM.onTimePct}% (${curM.onTimePct >= prevM.onTimePct ? '+' : ''}${Math.round((curM.onTimePct - prevM.onTimePct) * 10) / 10}% vs bulan lalu).`,
-    peakDayObj.n > 0 ? `Hari paling sering izin/alpa: ${peakDayObj.d} (${peakDayObj.n} kejadian).` : 'Belum ada lonjakan izin/alpa di hari tertentu.',
-    bestDiv ? `Divisi paling disiplin: ${bestDiv.div} (${bestDiv.pct}% On-Time).` : 'Data divisi sedang dikumpulkan.'
+    curM.breakPct != null
+      ? `Kepatuhan Break REAL (break_logs): ${curM.breakPct}% (${curM.breakAudit.overCount}/${curM.breakAudit.completed} > batas, +${curM.breakAudit.totalExcessMins} mnt excess; bulan lalu ${prevM.breakPct ?? 'N/A'}%).`
+      : 'Belum ada data break_logs tercatat pada periode ini.',
+    `Ketepatan waktu masuk: ${curM.onTimePct}% (${onTimeDiff >= 0 ? '+' : ''}${onTimeDiff}% vs ${prevKey}; ${curM.excusedLateCount}x telat di-ACC Manager).`,
+    `Integritas presensi: ${curM.missingCheckoutCount} missing checkout (${curM.missingOutPct}%), ${curM.outsideGeofenceCount} luar geofence, ${curM.faceMismatchCount} face mismatch.`,
+    bestDiv ? `Divisi paling disiplin On-Time: ${bestDiv.div} (${bestDiv.pct}%).` : 'Data divisi sedang dikumpulkan.'
   ];
 
   return {
     monthKey,
     prevKey,
+    dataScope: {
+      curStart,
+      curEnd,
+      auditEnd,
+      curShiftCount: curM.total,
+      curActiveDays: curM.activeDays,
+      prevStart,
+      prevEnd,
+      prevShiftCount: prevM.total,
+      prevActiveDays: prevM.activeDays,
+      prevMonthDays,
+      isPartialPrevMonth
+    },
     executiveSummary,
+    auditFindings,
     kpis: {
       attendancePct,
+      totalExpected,
+      totalReal,
       onTimePct: curM.onTimePct,
-      onTimeDiff: Math.round((curM.onTimePct - prevM.onTimePct) * 10) / 10,
+      onTimeDiff,
+      excusedLateCount: curM.excusedLateCount,
+      unexcusedLateCount: curM.lateCount,
+      lateMins: curM.lateMins,
+      breakPct: curM.breakPct,
+      breakDiff,
+      breakOverCount: curM.breakAudit.overCount,
+      breakCompleted: curM.breakAudit.completed,
+      breakOpen: curM.breakAudit.open,
+      breakExcessMins: curM.breakAudit.totalExcessMins,
+      breakAvgMins: curM.breakAudit.avgDurMins,
+      missingCheckoutCount: curM.missingCheckoutCount,
+      missingOutPct: curM.missingOutPct,
       totalLeaveDays: curLeaveDays,
       scheduledFutureLeaveDays,
       totalAlpa,
-      toiletCount: curToilets.length
+      toiletCount: curToilets.length,
+      toiletPassPct: curToiletPassPct
+    },
+    breakAudit: curM.breakAudit,
+    prevBreakAudit: {
+      totalLogs: prevM.breakAudit.totalLogs,
+      completed: prevM.breakAudit.completed,
+      overCount: prevM.breakAudit.overCount,
+      totalExcessMins: prevM.breakAudit.totalExcessMins,
+      avgDurMins: prevM.breakAudit.avgDurMins,
+      compliancePct: prevM.breakAudit.compliancePct
+    },
+    integrityExceptions: {
+      faceMismatchCount: curM.faceMismatchCount,
+      missingCheckoutCount: curM.missingCheckoutCount,
+      gpsImpreciseCount: curM.gpsImpreciseCount,
+      outsideGeofenceCount: curM.outsideGeofenceCount,
+      earlyCheckoutUnapproved: curM.earlyCheckoutUnapproved,
+      excusedLateCount: curM.excusedLateCount,
+      partialLateCount: curM.partialLateCount,
+      unexcusedLateCount: curM.lateCount,
+      totalShifts: curM.total
     },
     wowBadge: wowPct <= 0
-      ? `📉 Telat Minggu Ini Turun ${wowPct}% vs Minggu Lalu`
-      : `📈 Telat Minggu Ini Naik +${wowPct}% vs Minggu Lalu`,
+      ? `Telat Minggu Ini ${wowPct}% vs Minggu Lalu`
+      : `Telat Minggu Ini +${wowPct}% vs Minggu Lalu`,
     weeklyLate,
-    momComparison: [
-      { title: 'Istirahat Sesuai Jam (Break Compliance)', prev: `${prevM.breakPct}%`, cur: `${curM.breakPct}%`, improved: curM.breakPct >= prevM.breakPct },
-      { title: 'Check-In & Check-Out Sesuai Jam Kerja', prev: `${prevM.inOutPct}%`, cur: `${curM.inOutPct}%`, improved: curM.inOutPct >= prevM.inOutPct },
-      { title: 'Pelanggaran / Poin Minus Tim', prev: `${prevNegPts} Poin`, cur: `${curNegPts} Poin`, improved: Math.abs(curNegPts) <= Math.abs(prevNegPts) },
-      { title: 'Total Lembur Tercatat', prev: `${Math.round(prevOtMins / 60 * 10) / 10} Jam`, cur: `${Math.round(curOtMins / 60 * 10) / 10} Jam`, improved: true }
-    ],
+    momComparison,
     topRisks,
     daysDistribution,
     topReasons,
     divisions,
-    overtimeByDivision: Array.from(otByDiv.entries()).map(([div, mins]) => ({ div, hours: Math.round((mins / 60) * 10) / 10 })),
+    overtimeByDivision: Array.from(otByDiv.entries()).map(([div, mins]) => ({ div, hours: round1(mins / 60) })),
     floorStats,
-    redFlags: redFlags.slice(0, 8),
+    redFlags: redFlags.slice(0, 12),
     topBonusCandidates,
     topEvalCandidates
   };

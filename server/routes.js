@@ -11463,6 +11463,7 @@ router.get('/manager/executive-analytics', async (req, res) => {
     ]);
 
     let shiftsAll = [];
+    let breakLogsAll = [];
     if (isSupabaseConfigured) {
       try {
         const pageSize = 1000;
@@ -11493,29 +11494,56 @@ router.get('/manager/executive-analytics', async (req, res) => {
             ...s,
             date: s.shift_date,
             scheduled_start: n.scheduled_start || null,
-            break_duration_minutes: n.break_duration_minutes ?? s.break_duration_minutes ?? null,
-            break_start_time: n.break_start_time || s.break_start_time || null,
-            break_end_time: n.break_end_time || s.break_end_time || null
+            break_duration_minutes: n.break_duration_minutes ?? null,
+            break_start_time: n.break_start_time || null,
+            break_end_time: n.break_end_time || null
           };
         });
       } catch {}
+
+      try {
+        const prevStartIso = `${addDaysYMD(prevStart, -1)}T00:00:00Z`;
+        const curEndIso = `${addDaysYMD(curEnd, 1)}T23:59:59Z`;
+        const pageSize = 1000;
+        let offset = 0;
+        for (let page = 0; page < 15; page++) {
+          const { data: bData, error: bErr } = await supabase
+            .from('break_logs')
+            .select('id, attendance_id, staff_id, break_start, break_end, allowed_minutes, excess_minutes, duration_minutes, status, created_at')
+            .gte('created_at', prevStartIso)
+            .lte('created_at', curEndIso)
+            .order('created_at', { ascending: true })
+            .order('id', { ascending: true })
+            .range(offset, offset + pageSize - 1);
+          if (bErr) {
+            console.warn('analytics break_logs err:', bErr.message);
+            break;
+          }
+          if (!Array.isArray(bData) || bData.length === 0) break;
+          breakLogsAll.push(...bData);
+          if (bData.length < pageSize) break;
+          offset += pageSize;
+        }
+      } catch {}
     } else {
       shiftsAll = db.prepare('SELECT id, staff_id, date, scheduled_start, status, flags, notes, break_duration_minutes, break_start_time, break_end_time FROM shifts WHERE date >= ? AND date <= ?').all(prevStart, curEnd);
+      try {
+        breakLogsAll = db.prepare('SELECT * FROM break_logs WHERE created_at >= ?').all(`${prevStart}T00:00:00`);
+      } catch {}
     }
 
     let pointsList = [];
     let overtimeLogs = [];
     let toiletInspections = [];
     if (isSupabaseConfigured) {
-      try {
-        const storedPoints = await cloudDb.getSetting('staff_points');
-        if (Array.isArray(storedPoints)) pointsList = storedPoints;
-      } catch {}
-      try { overtimeLogs = (await cloudDb.getSetting('staff_overtime_logs')) || []; } catch {}
-      try {
-        const { data: tData } = await supabase.from('toilet_inspections').select('id, created_at').gte('created_at', `${monthKey}-01`);
-        if (Array.isArray(tData)) toiletInspections = tData;
-      } catch {}
+      const [storedPoints, storedOt, storedToilets] = await Promise.all([
+        cloudDb.getSetting('staff_points').catch(() => null),
+        cloudDb.getSetting('staff_overtime_logs').catch(() => null),
+        cloudDb.getSetting('toilet_inspections_v2').catch(() => null)
+      ]);
+      if (Array.isArray(storedPoints)) pointsList = storedPoints;
+      if (Array.isArray(storedOt)) overtimeLogs = storedOt;
+      if (Array.isArray(storedToilets)) toiletInspections = storedToilets;
     } else {
       try {
         pointsList = db.prepare('SELECT * FROM staff_points WHERE created_at >= ?').all(`${prevStart}T00:00:00`);
@@ -11523,6 +11551,7 @@ router.get('/manager/executive-analytics', async (req, res) => {
         pointsList = getSetting('staff_points') || [];
       }
       overtimeLogs = getSetting('staff_overtime_logs') || [];
+      toiletInspections = getSetting('toilet_inspections_v2') || [];
     }
 
     const analytics = computeExecutiveAnalytics({
@@ -11530,6 +11559,7 @@ router.get('/manager/executive-analytics', async (req, res) => {
       venueFilter,
       staffList: allStaff,
       shiftsAll,
+      breakLogs: breakLogsAll,
       leaves,
       pointsList: Array.isArray(pointsList) ? pointsList : [],
       overtimeLogs: Array.isArray(overtimeLogs) ? overtimeLogs : [],

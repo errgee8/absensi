@@ -5,7 +5,12 @@ import {
   RefreshCw,
   X,
   ArrowUpRight,
-  ChevronRight
+  ChevronRight,
+  AlertTriangle,
+  CheckCircle2,
+  Info,
+  Coffee,
+  ShieldCheck
 } from 'lucide-react';
 import {
   getExecutiveAnalytics,
@@ -13,6 +18,14 @@ import {
   saveStaffDayAdjustment
 } from '../../utils/api';
 import { showToast } from '../Common/Toast';
+
+const SEV_BADGE = {
+  CRITICAL: { bg: 'rgba(220, 38, 38, 0.14)', border: 'rgba(239, 68, 68, 0.45)', color: '#f87171', label: 'KRITIS' },
+  HIGH: { bg: 'rgba(234, 88, 12, 0.14)', border: 'rgba(249, 115, 22, 0.45)', color: '#fb923c', label: 'TINGGI' },
+  MEDIUM: { bg: 'rgba(217, 119, 6, 0.14)', border: 'rgba(245, 158, 11, 0.4)', color: '#fbbf24', label: 'SEDANG' },
+  LOW: { bg: 'rgba(100, 116, 139, 0.16)', border: 'rgba(148, 163, 184, 0.35)', color: '#cbd5e1', label: 'RENDAH' },
+  INFO: { bg: 'var(--rz-soft)', border: 'var(--rz-border)', color: 'var(--rz-brand)', label: 'CATATAN' }
+};
 
 export default function ExecutiveAnalyticsTab({
   globalVenue = 'ALL',
@@ -93,7 +106,7 @@ export default function ExecutiveAnalyticsTab({
       showToast('Alasan override wajib diisi untuk Audit Log.', 'error');
       return;
     }
-    const staffId = drawer.staff?.id || drawer.staff?.staff_id || drawer.staff?.uuid;
+    const staffId = drawer.staff?.staffId || drawer.staff?.id || drawer.staff?.staff_id || drawer.staff?.uuid;
     if (!staffId) {
       if (onNavigate && drawer.targetTab) {
         onNavigate(drawer.targetTab);
@@ -114,7 +127,7 @@ export default function ExecutiveAnalyticsTab({
           staffName: drawer.staff.name,
           points: pts,
           category: ovAction === 'ADD_POINT' ? 'BONUS' : 'VIOLATION',
-          reason: `[Override Executive Analysis] ${note}`,
+          reason: `[Override Executive Audit] ${note}`,
           createdBy: managerName,
           pin: adminAuth?.pin
         });
@@ -127,7 +140,7 @@ export default function ExecutiveAnalyticsTab({
           staffId,
           staffName: drawer.staff.name,
           adjustmentDays: days,
-          reason: `[Override Executive Analysis] ${note}`
+          reason: `[Override Executive Audit] ${note}`
         });
         showToast(`Koreksi hari kerja (${days > 0 ? `+${days}` : days}) untuk ${drawer.staff.name} tersimpan.`, 'success');
       }
@@ -142,26 +155,37 @@ export default function ExecutiveAnalyticsTab({
 
   const handleCopyWhatsApp = async () => {
     if (!data) return;
+    const sc = data.dataScope || {};
+    const ba = data.breakAudit || {};
+    const ie = data.integrityExceptions || {};
     const lines = [
-      `*LAPORAN BULANAN STAFF PORTAL (${data.monthKey})*`,
-      `Outlet: ${venue === 'ALL' ? 'Semua Outlet (JP & LuckyCat)' : venue}`,
+      `*LAPORAN AUDIT EKSEKUTIF — ${data.monthKey}*`,
+      `Outlet: ${venue === 'ALL' ? 'Semua Outlet (JP Karaoke & LuckyCat)' : venue}`,
+      `Cakupan: ${sc.curShiftCount ?? 0} shift (${sc.curActiveDays ?? 0} hari aktif) vs ${data.prevKey}: ${sc.prevShiftCount ?? 0} shift (${sc.prevActiveDays ?? 0} hari aktif${sc.isPartialPrevMonth ? ' — parsial' : ''})`,
       '',
-      '*Ringkasan Utama:*',
+      '*Ringkasan Temuan Utama:*',
       ...(data.executiveSummary || []).map((s) => `- ${s}`),
       '',
-      '*Tren Mingguan & Bulan Lalu vs Bulan Ini:*',
-      `- ${data.wowBadge || '-'}`,
-      ...(data.momComparison || []).map((m) => `- ${m.title}: ${m.prev} -> ${m.cur}`),
+      '*Audit Istirahat (Sumber: break_logs):*',
+      `- Kepatuhan Break: ${data.kpis?.breakPct != null ? `${data.kpis.breakPct}%` : 'N/A'} (${ba.overCount ?? 0}/${ba.completed ?? 0} break > batas)`,
+      `- Total Kelebihan Waktu: +${ba.totalExcessMins ?? 0} mnt (rata-rata ${ba.avgDurMins ?? '-'} mnt)`,
+      ...(ba.topBreakViolators || []).slice(0, 5).map((v, i) => `  ${i + 1}. ${v.name}: ${v.overCount}x (+${v.totalExcessMins}m, max ${v.maxDurMins}m)`),
       '',
-      '*Top 3 Kandidat Bonus:*',
-      ...(data.topBonusCandidates || []).map((b, i) => `${i + 1}. ${b.name} (${b.division}) — ${b.onTime}x On-Time, ${b.backup}x Backup OFF`),
+      '*Perbandingan MoM (Normalisasi):*',
+      ...(data.momComparison || []).map((m) => `- ${m.title}: ${m.prev} -> ${m.cur} (${m.deltaLabel})`),
       '',
-      '*Perlu Pembinaan / Evaluasi:*',
-      ...(data.topEvalCandidates || []).map((e, i) => `${i + 1}. ${e.name} (${e.division}) — ${e.lateCount}x Telat (${e.lateMins}m), ${e.alpa}x Alpa`)
+      '*Integritas Data:*',
+      `- Missing Checkout: ${ie.missingCheckoutCount ?? 0}x | Luar Geofence: ${ie.outsideGeofenceCount ?? 0}x | Face Mismatch: ${ie.faceMismatchCount ?? 0}x | GPS BTS: ${ie.gpsImpreciseCount ?? 0}x`,
+      '',
+      '*Perlu Evaluasi / Pembinaan:*',
+      ...(data.topEvalCandidates || []).slice(0, 5).map((e, i) => `${i + 1}. ${e.name} (${e.division}) — ${e.lateCount}x Telat (${e.lateMins}m), ${e.breakOverCount ?? 0}x Over Break, ${e.alpa} Alpa`),
+      '',
+      '*Top Kandidat Bonus:*',
+      ...(data.topBonusCandidates || []).slice(0, 3).map((b, i) => `${i + 1}. ${b.name} (${b.division}) — ${b.onTime}x On-Time, ${b.backup}x Backup`)
     ];
     try {
       await navigator.clipboard.writeText(lines.join('\n'));
-      showToast('Ringkasan laporan siap paste ke WhatsApp Owner berhasil disalin.', 'success');
+      showToast('Ringkasan audit siap paste ke WhatsApp berhasil disalin.', 'success');
     } catch {
       showToast('Gagal menyalin ke clipboard.', 'error');
     }
@@ -170,109 +194,104 @@ export default function ExecutiveAnalyticsTab({
   const handleDownloadPng = async () => {
     if (!data) return;
     try {
-      let logoImg = null;
-      try {
-        logoImg = await new Promise((resolve) => {
-          const img = new Image();
-          img.onload = () => resolve(img);
-          img.onerror = () => resolve(null);
-          img.src = '/staff-portal-logo-light.png';
-        });
-      } catch {}
-
       const c = document.createElement('canvas');
-      c.width = 1400;
-      c.height = 900;
+      c.width = 1480;
+      c.height = 1040;
       const ctx = c.getContext('2d');
       ctx.fillStyle = '#0c1017';
-      ctx.fillRect(0, 0, 1400, 900);
+      ctx.fillRect(0, 0, c.width, c.height);
 
       ctx.fillStyle = '#f1f5f9';
       ctx.font = 'bold 26px Figtree, Inter, system-ui, sans-serif';
-      ctx.fillText(`EXECUTIVE ANALYSIS — ${data.monthKey}`, 40, 52);
+      ctx.fillText(`EXECUTIVE AUDIT REPORT — ${data.monthKey}`, 40, 50);
       ctx.fillStyle = '#8b96a6';
-      ctx.font = '600 14px Figtree, Inter, system-ui, sans-serif';
-      ctx.fillText(`Outlet: ${venue === 'ALL' ? 'Semua Outlet (JP Karaoke & LuckyCat)' : venue}   •   ${data.wowBadge || ''}`, 40, 80);
-
-      if (logoImg) {
-        const lh = 44;
-        const lw = Math.round(lh * (logoImg.width / Math.max(1, logoImg.height)));
-        ctx.drawImage(logoImg, 1360 - lw, 28, lw, lh);
-      }
+      ctx.font = '600 13px Figtree, Inter, system-ui, sans-serif';
+      const sc = data.dataScope || {};
+      ctx.fillText(
+        `Outlet: ${venue === 'ALL' ? 'Semua Outlet (JP Karaoke & LuckyCat)' : venue}   •   Basis: ${sc.curShiftCount ?? 0} shift (${sc.curActiveDays ?? 0} hr) vs ${data.prevKey}: ${sc.prevShiftCount ?? 0} shift (${sc.prevActiveDays ?? 0} hr${sc.isPartialPrevMonth ? ' parsial' : ''})`,
+        40,
+        76
+      );
 
       const kpis = [
-        ['KEHADIRAN (VS ROSTER)', `${data.kpis?.attendancePct ?? 0}%`],
-        ['KETEPATAN WAKTU', `${data.kpis?.onTimePct ?? 0}%`],
-        ['IZIN / ALPA', `${data.kpis?.totalLeaveDays ?? 0} Hr (${data.kpis?.totalAlpa ?? 0} Alpa)`],
-        ['INSPEKSI QR TOILET', `${data.kpis?.toiletCount ?? 0}x`]
+        ['KEHADIRAN ROSTER', `${data.kpis?.attendancePct ?? 0}%`, `${data.kpis?.totalReal ?? 0}/${data.kpis?.totalExpected ?? 0} hr`],
+        ['ON-TIME MASUK', `${data.kpis?.onTimePct ?? 0}%`, `MoM ${(data.kpis?.onTimeDiff ?? 0) >= 0 ? '+' : ''}${data.kpis?.onTimeDiff ?? 0}%`],
+        ['KEPATUHAN BREAK', data.kpis?.breakPct != null ? `${data.kpis.breakPct}%` : 'N/A', `${data.kpis?.breakOverCount ?? 0}/${data.kpis?.breakCompleted ?? 0} > batas`],
+        ['MISSING CHECKOUT', `${data.kpis?.missingCheckoutCount ?? 0}x`, `${data.kpis?.missingOutPct ?? 0}% shift`],
+        ['IZIN / ALPA', `${data.kpis?.totalLeaveDays ?? 0} / ${data.kpis?.totalAlpa ?? 0}`, 'Hari berjalan'],
+        ['QR TOILET V2', `${data.kpis?.toiletCount ?? 0}x`, data.kpis?.toiletPassPct != null ? `${data.kpis.toiletPassPct}% pass` : '-']
       ];
       kpis.forEach((k, i) => {
-        const x = 40 + i * 335;
-        ctx.fillStyle = '#161c25';
-        ctx.fillRect(x, 110, 315, 100);
+        const x = 40 + i * 236;
+        ctx.fillStyle = '#151c27';
+        ctx.fillRect(x, 102, 224, 96);
         ctx.fillStyle = '#8b96a6';
-        ctx.font = '600 12px monospace';
-        ctx.fillText(k[0], x + 20, 140);
-        ctx.fillStyle = '#7fa7d6';
-        ctx.font = 'bold 30px Figtree, system-ui, sans-serif';
-        ctx.fillText(k[1], x + 20, 185);
+        ctx.font = '600 10.5px monospace';
+        ctx.fillText(k[0], x + 16, 130);
+        ctx.fillStyle = i === 2 && (data.kpis?.breakPct ?? 100) < 85 ? '#f87171' : '#7fa7d6';
+        ctx.font = 'bold 26px Figtree, system-ui, sans-serif';
+        ctx.fillText(k[1], x + 16, 164);
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '500 11px monospace';
+        ctx.fillText(k[2], x + 16, 185);
       });
 
-      ctx.fillStyle = '#161c25';
-      ctx.fillRect(40, 235, 650, 310);
+      // MoM Table Box
+      ctx.fillStyle = '#151c27';
+      ctx.fillRect(40, 218, 700, 390);
       ctx.fillStyle = '#7fa7d6';
-      ctx.font = 'bold 15px Figtree, system-ui, sans-serif';
-      ctx.fillText('PERBANDINGAN BULAN LALU VS BULAN INI', 60, 270);
-      let y = 305;
+      ctx.font = 'bold 14px Figtree, system-ui, sans-serif';
+      ctx.fillText(`PERBANDINGAN BULAN LALU (${data.prevKey}) VS ${data.monthKey}`, 60, 248);
+      let y = 282;
       (data.momComparison || []).forEach((m) => {
         ctx.fillStyle = '#cbd5e1';
-        ctx.font = '600 13px Figtree, system-ui, sans-serif';
-        ctx.fillText(`• ${m.title}: ${m.prev}  ->  ${m.cur}`, 60, y);
-        y += 32;
+        ctx.font = '600 12px Figtree, system-ui, sans-serif';
+        ctx.fillText(m.title, 60, y);
+        ctx.fillStyle = m.improved ? '#4ade80' : '#f87171';
+        ctx.font = '600 11.5px monospace';
+        ctx.fillText(`${m.prev}  ->  ${m.cur} (${m.deltaLabel})`, 390, y);
+        y += 34;
       });
 
-      ctx.fillStyle = '#161c25';
-      ctx.fillRect(710, 235, 650, 310);
-      ctx.fillStyle = '#eb7663';
-      ctx.font = 'bold 15px Figtree, system-ui, sans-serif';
-      ctx.fillText('PERLU TINDAK LANJUT & EVALUASI', 730, 270);
-      let ry = 305;
-      (data.topRisks || []).slice(0, 4).forEach((r, i) => {
+      // Break Violations Box
+      ctx.fillStyle = '#151c27';
+      ctx.fillRect(760, 218, 680, 390);
+      ctx.fillStyle = '#f87171';
+      ctx.font = 'bold 14px Figtree, system-ui, sans-serif';
+      ctx.fillText(`TOP PELANGGAR BREAK (Total +${data.breakAudit?.totalExcessMins ?? 0} mnt)`, 780, 248);
+      let by = 282;
+      (data.breakAudit?.topBreakViolators || []).slice(0, 9).forEach((v, i) => {
         ctx.fillStyle = '#f1f5f9';
-        ctx.font = '600 13px Figtree, system-ui, sans-serif';
-        ctx.fillText(`#${i + 1} ${r.name} (${r.division}) — ${r.lateCount}x Telat, ${r.alpa} Alpa`, 730, ry);
-        ry += 28;
-      });
-      ry += 16;
-      ctx.fillStyle = '#7fa7d6';
-      ctx.font = 'bold 15px Figtree, system-ui, sans-serif';
-      ctx.fillText('TOP 3 KANDIDAT BONUS', 730, ry);
-      ry += 28;
-      (data.topBonusCandidates || []).forEach((b, i) => {
-        ctx.fillStyle = '#f1f5f9';
-        ctx.font = '600 13px Figtree, system-ui, sans-serif';
-        ctx.fillText(`#${i + 1} ${b.name} (${b.division}) — ${b.onTime}x On-Time, ${b.backup}x Backup`, 730, ry);
-        ry += 26;
+        ctx.font = '600 12px Figtree, system-ui, sans-serif';
+        ctx.fillText(`#${i + 1} ${v.name} (${v.division})`, 780, by);
+        ctx.fillStyle = '#fca5a5';
+        ctx.font = '600 11.5px monospace';
+        ctx.fillText(`${v.overCount}/${v.totalBreaks}x  +${v.totalExcessMins}m  max ${v.maxDurMins}m`, 1120, by);
+        by += 33;
       });
 
-      ctx.fillStyle = '#161c25';
-      ctx.fillRect(40, 565, 1320, 295);
+      // Integrity & Findings Box
+      ctx.fillStyle = '#151c27';
+      ctx.fillRect(40, 628, 1400, 370);
       ctx.fillStyle = '#f1f5f9';
-      ctx.font = 'bold 15px Figtree, system-ui, sans-serif';
-      ctx.fillText('RINGKASAN EKSEKUTIF & POLA IZIN', 60, 600);
-      let sy = 635;
-      (data.executiveSummary || []).forEach((line) => {
-        ctx.fillStyle = '#cbd5e1';
-        ctx.font = '14px Figtree, system-ui, sans-serif';
-        ctx.fillText(`• ${line}`, 60, sy);
-        sy += 30;
+      ctx.font = 'bold 14px Figtree, system-ui, sans-serif';
+      ctx.fillText('RINGKASAN TEMUAN & PENGECEKAN INTEGRITAS AUDIT', 60, 658);
+      let sy = 692;
+      (data.auditFindings || []).slice(0, 6).forEach((f) => {
+        ctx.fillStyle = f.severity === 'CRITICAL' ? '#f87171' : f.severity === 'HIGH' ? '#fb923c' : '#7fa7d6';
+        ctx.font = 'bold 12px monospace';
+        ctx.fillText(`[${f.severity}] ${f.title}`, 60, sy);
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '500 11.5px Figtree, system-ui, sans-serif';
+        ctx.fillText(f.detail.slice(0, 125), 80, sy + 18);
+        sy += 46;
       });
 
       const a = document.createElement('a');
-      a.download = `Executive_Analytics_${data.monthKey}_${venue}.png`;
+      a.download = `Executive_Audit_${data.monthKey}_${venue}.png`;
       a.href = c.toDataURL('image/png');
       a.click();
-      showToast('Laporan PNG berhasil diunduh.', 'success');
+      showToast('Laporan PNG Audit berhasil diunduh.', 'success');
     } catch (err) {
       showToast('Gagal membuat PNG report: ' + err.message, 'error');
     }
@@ -280,27 +299,36 @@ export default function ExecutiveAnalyticsTab({
 
   const weeklyLate = Array.isArray(data?.weeklyLate) ? data.weeklyLate : [];
   const maxWeeklyCnt = Math.max(...weeklyLate.map((w) => Number(w.cnt) || 0), 1);
+  const daysDist = Array.isArray(data?.daysDistribution) ? data.daysDistribution : [];
+  const maxDowCnt = Math.max(...daysDist.map((d) => Number(d.n) || 0), 1);
   const topReasons = Array.isArray(data?.topReasons) ? data.topReasons : [];
   const topRisks = Array.isArray(data?.topRisks) ? data.topRisks : [];
   const topBonus = Array.isArray(data?.topBonusCandidates) ? data.topBonusCandidates : [];
   const momList = Array.isArray(data?.momComparison) ? data.momComparison : [];
-  const summaryList = Array.isArray(data?.executiveSummary) ? data.executiveSummary : [];
+  const findings = Array.isArray(data?.auditFindings) ? data.auditFindings : [];
+  const divisions = Array.isArray(data?.divisions) ? data.divisions : [];
+  const redFlags = Array.isArray(data?.redFlags) ? data.redFlags : [];
+  const breakAudit = data?.breakAudit || {};
+  const breakViolators = Array.isArray(breakAudit.topBreakViolators) ? breakAudit.topBreakViolators : [];
+  const breakSamples = Array.isArray(breakAudit.breakLogSamples) ? breakAudit.breakLogSamples : [];
+  const ie = data?.integrityExceptions || {};
+  const sc = data?.dataScope || {};
 
   const kpiCards = data
     ? [
         {
           id: 'att',
-          label: 'Kehadiran (vs Roster)',
+          label: 'Kehadiran vs Roster',
           val: `${data.kpis?.attendancePct ?? 0}%`,
-          foot: `Periode ${data.monthKey}`,
-          tag: 'Audit ›',
-          coral: false,
-          targetTab: 'AUDIT',
-          targetLabel: 'Buka Audit Kehadiran',
+          foot: `${data.kpis?.totalReal ?? 0} / ${data.kpis?.totalExpected ?? 0} hari`,
+          tag: `${data.kpis?.totalAlpa ?? 0} Alpa`,
+          bad: (data.kpis?.totalAlpa ?? 0) > 0,
+          targetTab: 'ROSTER',
+          targetLabel: 'Buka Roster & Audit',
           evidence: {
-            Periode: data.monthKey,
-            Outlet: venue === 'ALL' ? 'Semua Outlet' : venue,
-            Kehadiran: `${data.kpis?.attendancePct ?? 0}%`,
+            PeriodeAudit: `${sc.curStart || ''} s/d ${sc.auditEnd || ''}`,
+            Realisasi: `${data.kpis?.totalReal ?? 0} hari`,
+            JadwalExpected: `${data.kpis?.totalExpected ?? 0} hari`,
             TotalAlpa: `${data.kpis?.totalAlpa ?? 0} hari`
           }
         },
@@ -308,60 +336,78 @@ export default function ExecutiveAnalyticsTab({
           id: 'ontime',
           label: 'Ketepatan Waktu',
           val: `${data.kpis?.onTimePct ?? 0}%`,
-          foot: `vs ${data.prevKey || 'bulan lalu'}`,
+          foot: `Di-ACC: ${data.kpis?.excusedLateCount ?? 0}x · Telat: ${data.kpis?.unexcusedLateCount ?? 0}x`,
           tag: `${(data.kpis?.onTimeDiff ?? 0) >= 0 ? '+' : ''}${data.kpis?.onTimeDiff ?? 0}%`,
-          coral: (data.kpis?.onTimeDiff ?? 0) < 0,
+          bad: (data.kpis?.onTimeDiff ?? 0) < 0,
           targetTab: 'AUDIT',
           targetLabel: 'Buka Review Keterlambatan',
           evidence: {
-            KetepatanWaktu: `${data.kpis?.onTimePct ?? 0}%`,
+            OnTime: `${data.kpis?.onTimePct ?? 0}%`,
             PerubahanMoM: `${(data.kpis?.onTimeDiff ?? 0) >= 0 ? '+' : ''}${data.kpis?.onTimeDiff ?? 0}%`,
-            Pembanding: data.prevKey || '-'
+            TelatDiAccManager: `${data.kpis?.excusedLateCount ?? 0}x`,
+            TelatUnexcused: `${data.kpis?.unexcusedLateCount ?? 0}x (${data.kpis?.lateMins ?? 0} mnt)`
+          }
+        },
+        {
+          id: 'break',
+          label: 'Kepatuhan Break (Real)',
+          val: data.kpis?.breakPct != null ? `${data.kpis.breakPct}%` : 'N/A',
+          foot: `${breakAudit.overCount ?? 0}/${breakAudit.completed ?? 0} > batas (+${breakAudit.totalExcessMins ?? 0}m)`,
+          tag: data.kpis?.breakDiff != null ? `${data.kpis.breakDiff >= 0 ? '+' : ''}${data.kpis.breakDiff}%` : 'break_logs',
+          bad: (data.kpis?.breakPct ?? 100) < 85 || (data.kpis?.breakDiff ?? 0) < 0,
+          targetTab: 'AUDIT',
+          targetLabel: 'Buka Audit Kehadiran',
+          evidence: {
+            Sumber: 'Tabel Supabase break_logs',
+            TotalBreakSelesai: `${breakAudit.completed ?? 0}x`,
+            MelebihiBatas: `${breakAudit.overCount ?? 0}x`,
+            TotalKelebihan: `+${breakAudit.totalExcessMins ?? 0} menit`,
+            RataRataDurasi: `${breakAudit.avgDurMins ?? '-'} menit`
+          }
+        },
+        {
+          id: 'miss',
+          label: 'Missing Checkout',
+          val: `${data.kpis?.missingCheckoutCount ?? 0}x`,
+          foot: `${data.kpis?.missingOutPct ?? 0}% dari ${sc.curShiftCount ?? 0} shift`,
+          tag: 'Audit',
+          bad: (data.kpis?.missingCheckoutCount ?? 0) > 0,
+          targetTab: 'AUDIT',
+          targetLabel: 'Cek Log Shift',
+          evidence: {
+            MissingCheckout: `${data.kpis?.missingCheckoutCount ?? 0}x`,
+            Persentase: `${data.kpis?.missingOutPct ?? 0}%`,
+            TotalShift: `${sc.curShiftCount ?? 0}`
           }
         },
         {
           id: 'leave',
-          label: 'Total Izin & Alpa',
-          val: `${data.kpis?.totalLeaveDays ?? 0} Hr`,
-          foot: `${data.kpis?.totalAlpa ?? 0} hari Alpa`,
-          tag: 'Override ›',
-          coral: (data.kpis?.totalAlpa ?? 0) > 0,
+          label: 'Izin / Cuti & Alpa',
+          val: `${data.kpis?.totalLeaveDays ?? 0} / ${data.kpis?.totalAlpa ?? 0}`,
+          foot: data.kpis?.scheduledFutureLeaveDays ? `+${data.kpis.scheduledFutureLeaveDays} hr terjadwal` : 'Hari berjalan',
+          tag: 'Unpaid',
+          bad: (data.kpis?.totalAlpa ?? 0) > 0,
           targetTab: 'LEAVE',
           targetLabel: 'Buka Izin & Cuti',
           evidence: {
             TotalIzinCuti: `${data.kpis?.totalLeaveDays ?? 0} hari`,
             TotalAlpa: `${data.kpis?.totalAlpa ?? 0} hari`,
-            AturanPayroll: 'Unpaid Leave (tidak tambah hari kerja)'
+            TerjadwalMendatang: `${data.kpis?.scheduledFutureLeaveDays ?? 0} hari`
           }
         },
         {
           id: 'toilet',
           label: 'Inspeksi QR Toilet',
           val: `${data.kpis?.toiletCount ?? 0}x`,
-          foot: 'Patroli bulan ini',
-          tag: 'Cek ›',
-          coral: false,
+          foot: data.kpis?.toiletPassPct != null ? `${data.kpis.toiletPassPct}% lulus` : 'toilet_inspections_v2',
+          tag: 'Cek',
+          bad: false,
           targetTab: 'TOILET',
           targetLabel: 'Buka Inspeksi Toilet',
           evidence: {
+            Sumber: 'app_settings.toilet_inspections_v2',
             TotalScan: `${data.kpis?.toiletCount ?? 0}x`,
-            Outlet: venue === 'ALL' ? 'Semua Outlet' : venue,
-            Periode: data.monthKey
-          }
-        },
-        {
-          id: 'trend',
-          label: 'Tren Mingguan',
-          val: data.wowBadge || 'Stabil',
-          foot: '4 minggu terakhir',
-          tag: 'Detail ›',
-          coral: false,
-          targetTab: 'REPORTS',
-          targetLabel: 'Buka Laporan Lengkap',
-          evidence: {
-            StatusTren: data.wowBadge || '-',
-            Outlet: venue === 'ALL' ? 'Semua Outlet' : venue,
-            Bulan: data.monthKey
+            PassRate: data.kpis?.toiletPassPct != null ? `${data.kpis.toiletPassPct}%` : '-'
           }
         }
       ]
@@ -369,16 +415,25 @@ export default function ExecutiveAnalyticsTab({
 
   return (
     <div className="space-y-4">
+      {/* Header & Filter Controls */}
       <div
         className="rounded-[22px] p-4 sm:p-5 flex flex-col xl:flex-row xl:items-center justify-between gap-3"
         style={{ background: 'var(--rz-surface)', border: '1px solid var(--rz-border)' }}
       >
         <div>
-          <h2 className="text-[17px] sm:text-[18px] font-bold tracking-[-0.02em]" style={{ color: 'var(--rz-ink)' }}>
-            Executive Analysis
-          </h2>
+          <div className="flex items-center gap-2">
+            <h2 className="text-[17px] sm:text-[18px] font-bold tracking-[-0.02em]" style={{ color: 'var(--rz-ink)' }}>
+              Executive Audit Report
+            </h2>
+            <span
+              className="font-mono text-[10px] font-semibold px-2 py-0.5 rounded-full"
+              style={{ background: 'var(--rz-soft)', color: 'var(--rz-brand)' }}
+            >
+              REAL DATA · BREAK_LOGS
+            </span>
+          </div>
           <p className="text-[12px] mt-0.5" style={{ color: 'var(--rz-ink-muted)' }}>
-            Semua angka, grafik, temuan, dan baris staf dapat diklik langsung untuk Management Override (tercatat di Audit Log).
+            Audit presisi dari tabel attendance_logs, break_logs, roster, izin, lembur, poin, dan inspeksi QR v2.
           </p>
         </div>
 
@@ -450,38 +505,74 @@ export default function ExecutiveAnalyticsTab({
           className="rounded-[22px] p-12 text-center text-xs"
           style={{ background: 'var(--rz-surface)', border: '1px solid var(--rz-border)', color: 'var(--rz-ink-muted)' }}
         >
-          Menghitung analitik eksekutif dari data live…
+          Menjalankan audit penuh dari data live Supabase…
         </div>
       ) : data && (
         <>
-          <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3">
+          {/* Data Scope & Baseline Banner */}
+          <div
+            className="rounded-2xl px-4 py-3 flex flex-wrap items-start justify-between gap-2 text-[11.5px]"
+            style={{
+              background: sc.isPartialPrevMonth ? 'rgba(217, 119, 6, 0.1)' : 'var(--rz-surface)',
+              border: `1px solid ${sc.isPartialPrevMonth ? 'rgba(245, 158, 11, 0.35)' : 'var(--rz-border)'}`,
+              color: 'var(--rz-ink)'
+            }}
+          >
+            <div className="flex items-start gap-2">
+              <Info className="w-4 h-4 shrink-0 mt-0.5" style={{ color: sc.isPartialPrevMonth ? '#fbbf24' : 'var(--rz-brand)' }} />
+              <div>
+                <span className="font-bold">Cakupan Audit: </span>
+                <span className="font-mono">
+                  {data.monthKey}: {sc.curShiftCount ?? 0} shift ({sc.curActiveDays ?? 0} hari aktif)
+                </span>
+                <span> · Pembanding </span>
+                <span className="font-mono">
+                  {data.prevKey}: {sc.prevShiftCount ?? 0} shift ({sc.prevActiveDays ?? 0} hari aktif{sc.isPartialPrevMonth ? ' — basis parsial' : ''})
+                </span>
+                {sc.isPartialPrevMonth && (
+                  <span style={{ color: '#fbbf24' }}>
+                    {' '}— karena jumlah hari berbeda, perbandingan MoM dinormalisasi ke persentase &amp; rasio per 100 shift.
+                  </span>
+                )}
+              </div>
+            </div>
+            <span className="font-mono text-[10.5px] shrink-0" style={{ color: 'var(--rz-ink-muted)' }}>
+              Akun test dikecualikan
+            </span>
+          </div>
+
+          {/* 6 Auditor KPI Cards */}
+          <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
             {kpiCards.map((k) => (
               <button
                 key={k.id}
                 type="button"
                 onClick={() => openDrawer({
-                  type: 'OVERRIDE KPI EKSEKUTIF',
+                  type: 'DETAIL KPI AUDIT',
                   title: k.label,
                   sub: `${k.val} · ${k.foot}`,
                   evidence: k.evidence,
                   targetTab: k.targetTab,
                   targetLabel: k.targetLabel
                 })}
-                className="text-left p-4 rounded-[20px] flex flex-col justify-between gap-3 cursor-pointer transition hover:-translate-y-[1px]"
+                className="text-left p-4 rounded-[20px] flex flex-col justify-between gap-2.5 cursor-pointer transition hover:-translate-y-[1px]"
                 style={{ background: 'var(--rz-surface)', border: '1px solid var(--rz-border)' }}
               >
                 <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.06em]" style={{ color: 'var(--rz-ink-muted)' }}>
                   {k.label}
                 </div>
-                <div className="text-[22px] font-bold tracking-[-0.025em] tabular-nums leading-tight truncate" style={{ color: 'var(--rz-ink)' }}>
+                <div
+                  className="text-[22px] font-bold tracking-[-0.025em] tabular-nums leading-tight"
+                  style={{ color: k.bad ? '#f87171' : 'var(--rz-ink)' }}
+                >
                   {k.val}
                 </div>
-                <div className="flex items-center justify-between gap-2 text-[11px]" style={{ color: 'var(--rz-ink-muted)' }}>
+                <div className="flex items-center justify-between gap-1.5 text-[10.5px]" style={{ color: 'var(--rz-ink-muted)' }}>
                   <span className="truncate">{k.foot}</span>
                   <span
-                    className="font-mono text-[10px] font-semibold px-2 py-0.5 rounded-full shrink-0"
-                    style={k.coral
-                      ? { background: 'transparent', border: '1px solid rgba(235, 118, 99, 0.55)', color: '#eb7663' }
+                    className="font-mono text-[9.5px] font-semibold px-1.5 py-0.5 rounded-full shrink-0"
+                    style={k.bad
+                      ? { background: 'rgba(220,38,38,0.12)', border: '1px solid rgba(239,68,68,0.4)', color: '#f87171' }
                       : { background: 'var(--rz-soft)', color: 'var(--rz-brand)' }}
                   >
                     {k.tag}
@@ -491,48 +582,317 @@ export default function ExecutiveAnalyticsTab({
             ))}
           </div>
 
+          {/* Prioritized Audit Findings */}
           <div
             className="rounded-[22px] p-4 sm:p-5 space-y-3"
             style={{ background: 'var(--rz-surface)', border: '1px solid var(--rz-border)' }}
           >
             <div className="flex items-center justify-between gap-2">
               <div>
-                <h3 className="text-[14px] font-bold" style={{ color: 'var(--rz-ink)' }}>Sorotan Eksekutif &amp; Rekomendasi</h3>
-                <p className="text-[11.5px]" style={{ color: 'var(--rz-ink-muted)' }}>Klik temuan untuk melihat konteks &amp; menuju modul override terkait.</p>
+                <h3 className="text-[14px] font-bold" style={{ color: 'var(--rz-ink)' }}>
+                  Temuan Audit Utama &amp; Prioritas Tindak Lanjut
+                </h3>
+                <p className="text-[11.5px]" style={{ color: 'var(--rz-ink-muted)' }}>
+                  Disusun berdasarkan tingkat risiko operasional &amp; dampak integritas data.
+                </p>
               </div>
               <span className="font-mono text-[10px] font-semibold px-2.5 py-1 rounded-full" style={{ background: 'var(--rz-soft)', color: 'var(--rz-brand)' }}>
-                {summaryList.length} Temuan
+                {findings.length} Temuan
               </span>
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
-              {summaryList.map((s, idx) => (
-                <button
-                  key={idx}
-                  type="button"
-                  onClick={() => openDrawer({
-                    type: `SOROTAN ${idx + 1}`,
-                    title: 'Tindak Lanjut Temuan',
-                    sub: s,
-                    evidence: { Periode: data.monthKey, Outlet: venue === 'ALL' ? 'Semua Outlet' : venue },
-                    targetTab: idx === 0 ? 'AUDIT' : idx === 1 ? 'LEAVE' : 'POINT',
-                    targetLabel: idx === 0 ? 'Buka Audit Kehadiran' : idx === 1 ? 'Buka Izin & Cuti' : 'Buka Kelola Poin'
-                  })}
-                  className="text-left p-3.5 rounded-[14px] flex flex-col gap-1.5 cursor-pointer transition hover:opacity-90"
-                  style={{ background: 'var(--rz-surface-muted)', border: '1px solid var(--rz-border)' }}
-                >
-                  <div className="flex items-center justify-between text-[10.5px] font-mono font-semibold" style={{ color: 'var(--rz-brand)' }}>
-                    <span>PRIORITAS {idx + 1}</span>
-                    <span>Override ›</span>
-                  </div>
-                  <div className="text-[12.5px] leading-relaxed font-medium" style={{ color: 'var(--rz-ink)' }}>
-                    {s}
-                  </div>
-                </button>
-              ))}
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5">
+              {findings.map((f, idx) => {
+                const sty = SEV_BADGE[f.severity] || SEV_BADGE.INFO;
+                return (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => openDrawer({
+                      type: `TEMUAN AUDIT · ${sty.label}`,
+                      title: f.title,
+                      sub: f.detail,
+                      evidence: { Kategori: f.category, Tingkat: sty.label, Periode: data.monthKey },
+                      targetTab: f.targetTab,
+                      targetLabel: `Buka Modul ${f.targetTab}`
+                    })}
+                    className="text-left p-3.5 rounded-[14px] flex flex-col gap-1.5 cursor-pointer transition hover:opacity-90"
+                    style={{ background: 'var(--rz-surface-muted)', border: '1px solid var(--rz-border)' }}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span
+                        className="font-mono text-[9.5px] font-bold px-2 py-0.5 rounded-full"
+                        style={{ background: sty.bg, border: `1px solid ${sty.border}`, color: sty.color }}
+                      >
+                        {sty.label} · {f.category}
+                      </span>
+                      <span className="font-mono text-[10px]" style={{ color: 'var(--rz-ink-muted)' }}>Tindak ›</span>
+                    </div>
+                    <div className="text-[12.5px] font-semibold leading-snug" style={{ color: 'var(--rz-ink)' }}>
+                      {f.title}
+                    </div>
+                    <div className="text-[11px] leading-relaxed" style={{ color: 'var(--rz-ink-muted)' }}>
+                      {f.detail}
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
+          {/* FULL BREAK COMPLIANCE DEEP-DIVE */}
+          <div
+            className="rounded-[22px] p-4 sm:p-5 space-y-4"
+            style={{ background: 'var(--rz-surface)', border: '1px solid var(--rz-border)' }}
+          >
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div
+                  className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
+                  style={{ background: 'rgba(248, 113, 113, 0.14)', border: '1px solid rgba(248, 113, 113, 0.35)', color: '#f87171' }}
+                >
+                  <Coffee className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="text-[14.5px] font-bold" style={{ color: 'var(--rz-ink)' }}>
+                    Audit Kepatuhan Istirahat (Sumber Langsung: Tabel break_logs)
+                  </h3>
+                  <p className="text-[11.5px]" style={{ color: 'var(--rz-ink-muted)' }}>
+                    Hanya menghitung shift yang benar-benar mengambil break — tidak dicampur dengan shift tanpa break / JP Karaoke.
+                  </p>
+                </div>
+              </div>
+              <span
+                className="font-mono text-[11px] font-bold px-3 py-1 rounded-full"
+                style={{
+                  background: (breakAudit.compliancePct ?? 100) < 85 ? 'rgba(220,38,38,0.14)' : 'rgba(16,185,129,0.14)',
+                  border: `1px solid ${(breakAudit.compliancePct ?? 100) < 85 ? 'rgba(239,68,68,0.45)' : 'rgba(16,185,129,0.4)'}`,
+                  color: (breakAudit.compliancePct ?? 100) < 85 ? '#f87171' : '#34d399'
+                }}
+              >
+                {breakAudit.compliancePct != null ? `${breakAudit.compliancePct}% Patuh` : 'Belum Ada Data'}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 text-[11.5px]">
+              {[
+                { k: 'Break Selesai', v: `${breakAudit.completed ?? 0}x` },
+                { k: 'Melebihi Batas', v: `${breakAudit.overCount ?? 0}x`, red: (breakAudit.overCount ?? 0) > 0 },
+                { k: 'Total Kelebihan', v: `+${breakAudit.totalExcessMins ?? 0} mnt`, red: (breakAudit.totalExcessMins ?? 0) > 0 },
+                { k: 'Rata-rata Durasi', v: breakAudit.avgDurMins != null ? `${breakAudit.avgDurMins} mnt` : '-' },
+                { k: 'Belum Ditutup', v: `${breakAudit.open ?? 0}x`, red: (breakAudit.open ?? 0) > 0 },
+                { k: 'Break di JP (SOP)', v: `${breakAudit.jpPolicyViolations ?? 0}x`, red: (breakAudit.jpPolicyViolations ?? 0) > 0 }
+              ].map((t) => (
+                <div
+                  key={t.k}
+                  className="rounded-xl px-3 py-2.5"
+                  style={{ background: 'var(--rz-surface-muted)', border: '1px solid var(--rz-border)' }}
+                >
+                  <div className="font-mono text-[9.5px] uppercase" style={{ color: 'var(--rz-ink-muted)' }}>{t.k}</div>
+                  <div className="font-mono text-[15px] font-bold mt-0.5 tabular-nums" style={{ color: t.red ? '#f87171' : 'var(--rz-ink)' }}>
+                    {t.v}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <div className="font-mono text-[10.5px] font-bold uppercase tracking-[0.06em]" style={{ color: 'var(--rz-ink-muted)' }}>
+                  Top Pelanggar Durasi Break ({breakViolators.length})
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-[12px]">
+                    <thead>
+                      <tr className="font-mono text-[10px] uppercase" style={{ color: 'var(--rz-ink-muted)', borderBottom: '1px solid var(--rz-border)' }}>
+                        <th className="py-2 pr-2">Staf</th>
+                        <th className="py-2 px-2 text-center">Over / Total</th>
+                        <th className="py-2 px-2 text-right">Kelebihan</th>
+                        <th className="py-2 pl-2 text-right">Max</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {breakViolators.length === 0 ? (
+                        <tr>
+                          <td colSpan={4} className="py-5 text-center text-xs" style={{ color: 'var(--rz-ink-muted)' }}>
+                            Tidak ada pelanggaran durasi break bulan ini.
+                          </td>
+                        </tr>
+                      ) : breakViolators.map((v) => (
+                        <tr
+                          key={v.staffId || v.name}
+                          onClick={() => openDrawer({
+                            type: 'AUDIT PELANGGAR BREAK',
+                            title: v.name,
+                            sub: `${v.venue} · ${v.division}`,
+                            staff: v,
+                            defaultAction: 'DEDUCT_POINT',
+                            defaultPoints: 2,
+                            evidence: {
+                              BreakMelebihiBatas: `${v.overCount} dari ${v.totalBreaks} break`,
+                              TotalKelebihan: `+${v.totalExcessMins} menit`,
+                              DurasiTerlama: `${v.maxDurMins} menit`,
+                              RataRata: `${v.avgDurMins} menit`,
+                              ContohTanggal: (v.dates || []).join(', ') || '-'
+                            },
+                            targetTab: 'STAFF',
+                            targetLabel: 'Buka Staf 360'
+                          })}
+                          className="cursor-pointer hover:opacity-90"
+                          style={{ borderBottom: '1px solid var(--rz-border)' }}
+                        >
+                          <td className="py-2 pr-2">
+                            <div className="font-semibold" style={{ color: 'var(--rz-ink)' }}>{v.name}</div>
+                            <div className="text-[10.5px]" style={{ color: 'var(--rz-ink-muted)' }}>{v.division}</div>
+                          </td>
+                          <td className="py-2 px-2 text-center font-mono" style={{ color: 'var(--rz-ink)' }}>
+                            {v.overCount}/{v.totalBreaks}x
+                          </td>
+                          <td className="py-2 px-2 text-right font-mono font-semibold" style={{ color: '#f87171' }}>
+                            +{v.totalExcessMins}m
+                          </td>
+                          <td className="py-2 pl-2 text-right font-mono" style={{ color: 'var(--rz-ink-muted)' }}>
+                            {v.maxDurMins}m
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <div className="font-mono text-[10.5px] font-bold uppercase tracking-[0.06em]" style={{ color: 'var(--rz-ink-muted)' }}>
+                  Sampel Bukti Break Terlama (WITA)
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-[12px]">
+                    <thead>
+                      <tr className="font-mono text-[10px] uppercase" style={{ color: 'var(--rz-ink-muted)', borderBottom: '1px solid var(--rz-border)' }}>
+                        <th className="py-2 pr-2">Tanggal</th>
+                        <th className="py-2 px-2">Staf</th>
+                        <th className="py-2 px-2 text-center">Jam Break</th>
+                        <th className="py-2 pl-2 text-right">Durasi</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {breakSamples.length === 0 ? (
+                        <tr>
+                          <td colSpan={4} className="py-5 text-center text-xs" style={{ color: 'var(--rz-ink-muted)' }}>
+                            Tidak ada sampel pelanggaran break.
+                          </td>
+                        </tr>
+                      ) : breakSamples.slice(0, 10).map((s, idx) => (
+                        <tr key={`${s.staffId}-${s.date}-${idx}`} style={{ borderBottom: '1px solid var(--rz-border)' }}>
+                          <td className="py-2 pr-2 font-mono text-[11px]" style={{ color: 'var(--rz-ink-muted)' }}>
+                            {s.date.slice(5)}
+                          </td>
+                          <td className="py-2 px-2 font-semibold" style={{ color: 'var(--rz-ink)' }}>
+                            {s.name}
+                          </td>
+                          <td className="py-2 px-2 text-center font-mono text-[11px]" style={{ color: 'var(--rz-ink-muted)' }}>
+                            {s.startWita}–{s.endWita}
+                          </td>
+                          <td className="py-2 pl-2 text-right font-mono font-semibold" style={{ color: '#f87171' }}>
+                            {s.durMins}m (+{s.excessMins}m)
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* FULL MoM COMPARISON TABLE */}
+          <div
+            className="rounded-[22px] p-4 sm:p-5 space-y-3"
+            style={{ background: 'var(--rz-surface)', border: '1px solid var(--rz-border)' }}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-[14px] font-bold" style={{ color: 'var(--rz-ink)' }}>
+                  Perbandingan Bulan Lalu ({data.prevKey}) vs Bulan Ini ({data.monthKey})
+                </h3>
+                <p className="text-[11.5px]" style={{ color: 'var(--rz-ink-muted)' }}>
+                  Metrik berbasis persentase &amp; normalisasi per 100 shift agar perbandingan tetap objektif.
+                </p>
+              </div>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-[12px]">
+                <thead>
+                  <tr className="font-mono text-[10px] uppercase tracking-[0.05em]" style={{ color: 'var(--rz-ink-muted)', borderBottom: '1px solid var(--rz-border)' }}>
+                    <th className="py-2.5 pr-3">Indikator Audit</th>
+                    <th className="py-2.5 px-3">{data.prevKey}</th>
+                    <th className="py-2.5 px-3">{data.monthKey}</th>
+                    <th className="py-2.5 px-3 text-center">Delta</th>
+                    <th className="py-2.5 pl-3">Basis &amp; Catatan Auditor</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {momList.map((m, idx) => (
+                    <tr key={idx} style={{ borderBottom: '1px solid var(--rz-border)' }}>
+                      <td className="py-2.5 pr-3 font-semibold" style={{ color: 'var(--rz-ink)' }}>{m.title}</td>
+                      <td className="py-2.5 px-3 font-mono" style={{ color: 'var(--rz-ink-muted)' }}>{m.prev}</td>
+                      <td className="py-2.5 px-3 font-mono font-semibold" style={{ color: 'var(--rz-ink)' }}>{m.cur}</td>
+                      <td className="py-2.5 px-3 text-center">
+                        <span
+                          className="font-mono text-[10.5px] font-bold px-2 py-0.5 rounded-full inline-flex items-center gap-1"
+                          style={{
+                            background: m.improved ? 'rgba(16,185,129,0.14)' : 'rgba(220,38,38,0.14)',
+                            color: m.improved ? '#34d399' : '#f87171'
+                          }}
+                        >
+                          {m.improved ? <CheckCircle2 className="w-3 h-3" /> : <AlertTriangle className="w-3 h-3" />}
+                          {m.deltaLabel || '-'}
+                        </span>
+                      </td>
+                      <td className="py-2.5 pl-3 text-[11px]" style={{ color: 'var(--rz-ink-muted)' }}>{m.basis || '-'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* INTEGRITY EXCEPTIONS & WEEKLY TREND */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <div
+              className="lg:col-span-5 rounded-[22px] p-4 sm:p-5 space-y-3"
+              style={{ background: 'var(--rz-surface)', border: '1px solid var(--rz-border)' }}
+            >
+              <div className="flex items-center gap-2">
+                <ShieldCheck className="w-4 h-4" style={{ color: 'var(--rz-brand)' }} />
+                <h3 className="text-[14px] font-bold" style={{ color: 'var(--rz-ink)' }}>
+                  Pengecualian Integritas Presensi
+                </h3>
+              </div>
+              <div className="grid grid-cols-2 gap-2 text-[11.5px]">
+                {[
+                  { k: 'Face Mismatch', v: ie.faceMismatchCount ?? 0, warn: true },
+                  { k: 'Missing Checkout', v: ie.missingCheckoutCount ?? 0, warn: true },
+                  { k: 'Luar Geofence 75m', v: ie.outsideGeofenceCount ?? 0, warn: true },
+                  { k: 'GPS Perkiraan BTS', v: ie.gpsImpreciseCount ?? 0, warn: false },
+                  { k: 'Pulang Awal Tanpa Izin', v: ie.earlyCheckoutUnapproved ?? 0, warn: true },
+                  { k: 'Telat Di-ACC Manager', v: ie.excusedLateCount ?? 0, warn: false },
+                  { k: 'Telat Partial ACC', v: ie.partialLateCount ?? 0, warn: false },
+                  { k: 'Telat Unexcused', v: ie.unexcusedLateCount ?? 0, warn: true }
+                ].map((it) => (
+                  <div
+                    key={it.k}
+                    className="rounded-xl px-3 py-2.5 flex items-center justify-between"
+                    style={{ background: 'var(--rz-surface-muted)', border: '1px solid var(--rz-border)' }}
+                  >
+                    <span className="truncate pr-2" style={{ color: 'var(--rz-ink-muted)' }}>{it.k}</span>
+                    <span className="font-mono font-bold tabular-nums" style={{ color: it.warn && it.v > 0 ? '#fb923c' : 'var(--rz-ink)' }}>
+                      {it.v}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
             <div
               className="lg:col-span-7 rounded-[22px] p-4 sm:p-5 space-y-3"
               style={{ background: 'var(--rz-surface)', border: '1px solid var(--rz-border)' }}
@@ -540,112 +900,153 @@ export default function ExecutiveAnalyticsTab({
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <h3 className="text-[14px] font-bold" style={{ color: 'var(--rz-ink)' }}>Tren Keterlambatan Mingguan</h3>
-                  <p className="text-[11.5px]" style={{ color: 'var(--rz-ink-muted)' }}>Klik batang minggu untuk membedah &amp; melakukan override.</p>
+                  <p className="text-[11.5px]" style={{ color: 'var(--rz-ink-muted)' }}>4 minggu terakhir (telat unexcused + partial sisa menit).</p>
                 </div>
                 <span className="font-mono text-[10px] font-semibold px-2.5 py-1 rounded-full shrink-0" style={{ background: 'var(--rz-soft)', color: 'var(--rz-brand)' }}>
                   {data.wowBadge || 'Live'}
                 </span>
               </div>
-              <svg viewBox="0 0 540 185" className="w-full" style={{ overflow: 'visible' }}>
+              <svg viewBox="0 0 540 175" className="w-full" style={{ overflow: 'visible' }}>
                 {weeklyLate.map((w, i) => {
                   const cnt = Number(w.cnt) || 0;
                   const barW = 72;
                   const gap = 46;
                   const x = 44 + i * (barW + gap);
-                  const h = Math.max(10, Math.round((cnt / maxWeeklyCnt) * 116));
+                  const h = Math.max(10, Math.round((cnt / maxWeeklyCnt) * 108));
                   return (
                     <g
                       key={w.label || i}
                       style={{ cursor: 'pointer' }}
                       onClick={() => openDrawer({
                         type: 'BREAKDOWN MINGGUAN',
-                        title: w.label || `Minggu ${i + 1}`,
-                        sub: `${cnt} kasus telat · ${w.mins || 0} total menit`,
-                        evidence: { JumlahTelat: `${cnt}x`, TotalMenit: `${w.mins || 0} menit`, Bulan: data.monthKey },
+                        title: w.label,
+                        sub: `${cnt} kasus telat · ${w.mins || 0} mnt · ${w.breakOver || 0}x over break`,
+                        evidence: { Rentang: w.range, JumlahTelat: `${cnt}x`, TotalMenit: `${w.mins || 0} mnt`, OverBreak: `${w.breakOver || 0}x` },
                         targetTab: 'AUDIT',
                         targetLabel: 'Buka Review Keterlambatan'
                       })}
                     >
-                      <rect
-                        x={x}
-                        y={148 - h}
-                        width={barW}
-                        height={h}
-                        rx="10"
-                        fill="var(--rz-brand)"
-                        opacity={cnt === maxWeeklyCnt && cnt > 0 ? 0.95 : 0.65}
-                      />
-                      <text x={x + barW / 2} y={140 - h} textAnchor="middle" fill="var(--rz-ink)" fontSize="11" fontFamily="JetBrains Mono, monospace" fontWeight="700">
+                      <rect x={x} y={140 - h} width={barW} height={h} rx="10" fill="var(--rz-brand)" opacity={cnt === maxWeeklyCnt && cnt > 0 ? 0.95 : 0.65} />
+                      <text x={x + barW / 2} y={132 - h} textAnchor="middle" fill="var(--rz-ink)" fontSize="11" fontFamily="JetBrains Mono, monospace" fontWeight="700">
                         {cnt}x
                       </text>
-                      <text x={x + barW / 2} y="168" textAnchor="middle" fill="var(--rz-ink-muted)" fontSize="10.5" fontFamily="JetBrains Mono, monospace">
+                      <text x={x + barW / 2} y="160" textAnchor="middle" fill="var(--rz-ink-muted)" fontSize="10.5" fontFamily="JetBrains Mono, monospace">
                         {w.label}
                       </text>
                     </g>
                   );
                 })}
-                <line x1="20" y1="148" x2="520" y2="148" stroke="var(--rz-border)" />
+                <line x1="20" y1="140" x2="520" y2="140" stroke="var(--rz-border)" />
               </svg>
+            </div>
+          </div>
+
+          {/* DIVISIONS COMPLIANCE & DAY-OF-WEEK + REASONS */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <div
+              className="lg:col-span-7 rounded-[22px] p-4 sm:p-5 space-y-3"
+              style={{ background: 'var(--rz-surface)', border: '1px solid var(--rz-border)' }}
+            >
+              <h3 className="text-[14px] font-bold" style={{ color: 'var(--rz-ink)' }}>
+                Kepatuhan Per Divisi
+              </h3>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-[12px]">
+                  <thead>
+                    <tr className="font-mono text-[10px] uppercase" style={{ color: 'var(--rz-ink-muted)', borderBottom: '1px solid var(--rz-border)' }}>
+                      <th className="py-2 pr-2">Divisi</th>
+                      <th className="py-2 px-2 text-center">Shift</th>
+                      <th className="py-2 px-2 text-center">On-Time</th>
+                      <th className="py-2 px-2 text-center">Over Break</th>
+                      <th className="py-2 pl-2 text-center">Miss CO</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {divisions.map((dv) => (
+                      <tr key={dv.div} style={{ borderBottom: '1px solid var(--rz-border)' }}>
+                        <td className="py-2 pr-2 font-semibold" style={{ color: 'var(--rz-ink)' }}>
+                          {dv.div}
+                          <div className="text-[10px] font-normal" style={{ color: 'var(--rz-ink-muted)' }}>{dv.staffCount} staf · Terbaik: {dv.hero}</div>
+                        </td>
+                        <td className="py-2 px-2 text-center font-mono" style={{ color: 'var(--rz-ink-muted)' }}>{dv.totalShifts ?? '-'}</td>
+                        <td className="py-2 px-2 text-center font-mono font-semibold" style={{ color: dv.pct >= 90 ? '#34d399' : '#fbbf24' }}>{dv.pct}%</td>
+                        <td className="py-2 px-2 text-center font-mono" style={{ color: (dv.breakOverCount ?? 0) > 0 ? '#f87171' : 'var(--rz-ink-muted)' }}>
+                          {dv.breakOverCount ?? 0}x {(dv.breakExcessMins ?? 0) > 0 ? `(+${dv.breakExcessMins}m)` : ''}
+                        </td>
+                        <td className="py-2 pl-2 text-center font-mono" style={{ color: (dv.missingCheckoutCount ?? 0) > 0 ? '#fb923c' : 'var(--rz-ink-muted)' }}>
+                          {dv.missingCheckoutCount ?? 0}x
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
 
             <div
               className="lg:col-span-5 rounded-[22px] p-4 sm:p-5 space-y-3"
               style={{ background: 'var(--rz-surface)', border: '1px solid var(--rz-border)' }}
             >
-              <div>
-                <h3 className="text-[14px] font-bold" style={{ color: 'var(--rz-ink)' }}>Perbandingan MoM &amp; Pola Izin</h3>
-                <p className="text-[11.5px]" style={{ color: 'var(--rz-ink-muted)' }}>Klik baris untuk membuka audit / penyesuaian terkait.</p>
+              <h3 className="text-[14px] font-bold" style={{ color: 'var(--rz-ink)' }}>
+                Pola Hari Rawan &amp; Alasan Izin/Telat
+              </h3>
+              <div className="grid grid-cols-7 gap-1.5 text-center pt-1">
+                {daysDist.map((item) => {
+                  const pctH = Math.max(10, Math.round((Number(item.n) / maxDowCnt) * 48));
+                  return (
+                    <div key={item.d} className="flex flex-col items-center gap-1">
+                      <span className="font-mono text-[10px]" style={{ color: 'var(--rz-ink-muted)' }}>{item.n}</span>
+                      <div className="w-full h-12 rounded-md flex items-end overflow-hidden" style={{ background: 'var(--rz-surface-muted)' }}>
+                        <div className="w-full rounded-md" style={{ height: `${pctH}px`, background: item.peak ? '#f87171' : 'var(--rz-brand)' }} />
+                      </div>
+                      <span className="font-mono text-[10px] font-semibold" style={{ color: item.peak ? '#f87171' : 'var(--rz-ink-muted)' }}>{item.d}</span>
+                    </div>
+                  );
+                })}
               </div>
-              <div className="space-y-2">
-                {momList.map((m, idx) => (
-                  <button
-                    key={idx}
-                    type="button"
-                    onClick={() => openDrawer({
-                      type: 'PERBANDINGAN BULANAN',
-                      title: m.title,
-                      sub: `${m.prev} → ${m.cur}`,
-                      evidence: { BulanLalu: m.prev, BulanIni: m.cur, Outlet: venue },
-                      targetTab: 'AUDIT',
-                      targetLabel: 'Buka Audit & Rekap'
-                    })}
-                    className="w-full px-3.5 py-2.5 rounded-xl flex items-center justify-between gap-2 text-left text-[12px] cursor-pointer transition hover:opacity-90"
-                    style={{ background: 'var(--rz-surface-muted)', border: '1px solid var(--rz-border)' }}
-                  >
-                    <span className="font-medium truncate" style={{ color: 'var(--rz-ink)' }}>{m.title}</span>
-                    <span className="font-mono text-[11px] font-semibold shrink-0" style={{ color: 'var(--rz-brand)' }}>
-                      {m.prev} → {m.cur}
-                    </span>
-                  </button>
-                ))}
-                {topReasons.slice(0, 3).map((rs, idx) => (
-                  <button
-                    key={`rs-${idx}`}
-                    type="button"
-                    onClick={() => openDrawer({
-                      type: 'POLA ALASAN IZIN',
-                      title: rs.label,
-                      sub: `${rs.cnt}x pengajuan (${rs.pct}%)`,
-                      evidence: { Alasan: rs.label, Frekuensi: `${rs.cnt}x`, Proporsi: `${rs.pct}%` },
-                      targetTab: 'LEAVE',
-                      targetLabel: 'Buka Izin & Cuti'
-                    })}
-                    className="w-full px-3.5 py-2.5 rounded-xl space-y-1.5 text-left cursor-pointer transition hover:opacity-90"
-                    style={{ background: 'var(--rz-surface-muted)', border: '1px solid var(--rz-border)' }}
-                  >
-                    <div className="flex items-center justify-between text-[12px]">
-                      <span className="font-medium truncate" style={{ color: 'var(--rz-ink)' }}>{rs.label}</span>
-                      <span className="font-mono text-[11px] font-semibold shrink-0" style={{ color: 'var(--rz-ink-muted)' }}>{rs.pct}% ({rs.cnt}x)</span>
+              <div className="space-y-1.5 pt-2">
+                {topReasons.slice(0, 4).map((rs, idx) => (
+                  <div key={idx} className="space-y-1">
+                    <div className="flex items-center justify-between text-[11.5px]">
+                      <span style={{ color: 'var(--rz-ink)' }}>{rs.label}</span>
+                      <span className="font-mono text-[10.5px]" style={{ color: 'var(--rz-ink-muted)' }}>{rs.pct}% ({rs.cnt}x)</span>
                     </div>
                     <div className="w-full h-1.5 rounded-full overflow-hidden" style={{ background: 'var(--rz-soft)' }}>
                       <div className="h-full rounded-full" style={{ width: `${rs.pct}%`, background: 'var(--rz-brand)' }} />
                     </div>
-                  </button>
+                  </div>
                 ))}
               </div>
             </div>
           </div>
 
+          {/* RED FLAGS */}
+          {redFlags.length > 0 && (
+            <div
+              className="rounded-[22px] p-4 sm:p-5 space-y-2.5"
+              style={{ background: 'var(--rz-surface)', border: '1px solid var(--rz-border)' }}
+            >
+              <h3 className="text-[14px] font-bold" style={{ color: 'var(--rz-ink)' }}>
+                Sinyal Risiko Otomatis (Red Flags — {redFlags.length})
+              </h3>
+              <div className="flex flex-wrap gap-2">
+                {redFlags.map((rf, i) => {
+                  const sty = SEV_BADGE[rf.severity] || SEV_BADGE.MEDIUM;
+                  return (
+                    <span
+                      key={i}
+                      className="text-[11.5px] font-medium px-3 py-1.5 rounded-xl"
+                      style={{ background: sty.bg, border: `1px solid ${sty.border}`, color: sty.color }}
+                    >
+                      {rf.title}
+                    </span>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* EVALUATION & BONUS TABLES */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <div
               className="rounded-[22px] p-4 sm:p-5 space-y-3"
@@ -654,21 +1055,18 @@ export default function ExecutiveAnalyticsTab({
               <div className="flex items-center justify-between gap-2">
                 <div>
                   <h3 className="text-[14px] font-bold" style={{ color: 'var(--rz-ink)' }}>Perlu Tindak Lanjut &amp; Evaluasi</h3>
-                  <p className="text-[11.5px]" style={{ color: 'var(--rz-ink-muted)' }}>Klik baris untuk koreksi poin, hari kerja, atau buka audit staf.</p>
+                  <p className="text-[11.5px]" style={{ color: 'var(--rz-ink-muted)' }}>Skor risiko gabungan: telat, alpha, over break, missing checkout, poin minus.</p>
                 </div>
-                <span
-                  className="font-mono text-[10px] font-semibold px-2.5 py-1 rounded-full shrink-0"
-                  style={{ border: '1px solid rgba(235, 118, 99, 0.55)', color: '#eb7663' }}
-                >
+                <span className="font-mono text-[10px] font-semibold px-2.5 py-1 rounded-full shrink-0" style={{ border: '1px solid rgba(235, 118, 99, 0.55)', color: '#eb7663' }}>
                   {topRisks.length} Staf
                 </span>
               </div>
               <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse text-[12.5px]">
+                <table className="w-full text-left border-collapse text-[12px]">
                   <thead>
-                    <tr className="font-mono text-[10px] uppercase tracking-[0.06em]" style={{ color: 'var(--rz-ink-muted)', borderBottom: '1px solid var(--rz-border)' }}>
+                    <tr className="font-mono text-[10px] uppercase" style={{ color: 'var(--rz-ink-muted)', borderBottom: '1px solid var(--rz-border)' }}>
                       <th className="py-2 pr-2">Staf</th>
-                      <th className="py-2 px-2">Temuan</th>
+                      <th className="py-2 px-2">Rincian Temuan</th>
                       <th className="py-2 pl-2 text-right">Aksi</th>
                     </tr>
                   </thead>
@@ -681,7 +1079,7 @@ export default function ExecutiveAnalyticsTab({
                       </tr>
                     ) : topRisks.map((r, idx) => (
                       <tr
-                        key={r.id || r.name || idx}
+                        key={r.staffId || r.name || idx}
                         onClick={() => openDrawer({
                           type: 'OVERRIDE EVALUASI STAF',
                           title: r.name,
@@ -690,7 +1088,9 @@ export default function ExecutiveAnalyticsTab({
                           defaultAction: 'DEDUCT_POINT',
                           defaultPoints: 2,
                           evidence: {
-                            Telat: `${r.lateCount ?? 0}x (${r.lateMins ?? 0} mnt)`,
+                            TelatUnexcused: `${r.lateCount ?? 0}x (${r.lateMins ?? 0} mnt)`,
+                            OverBreak: `${r.breakOverCount ?? 0}x (+${r.breakExcessMins ?? 0} mnt)`,
+                            MissingCheckout: `${r.missingCheckoutCount ?? 0}x`,
                             Alpha: `${r.alpa ?? 0} hari`,
                             SkorRisiko: String(r.riskScore ?? 0)
                           },
@@ -702,17 +1102,13 @@ export default function ExecutiveAnalyticsTab({
                       >
                         <td className="py-2.5 pr-2">
                           <div className="font-semibold" style={{ color: 'var(--rz-ink)' }}>{r.name}</div>
-                          <div className="text-[11px]" style={{ color: 'var(--rz-ink-muted)' }}>{r.division || '-'}</div>
+                          <div className="text-[10.5px]" style={{ color: 'var(--rz-ink-muted)' }}>{r.division || '-'}</div>
                         </td>
-                        <td className="py-2.5 px-2 font-mono text-[11.5px]" style={{ color: 'var(--rz-ink-muted)' }}>
-                          {r.lateCount ?? 0}x Telat ({r.lateMins ?? 0}m) · {r.alpa ?? 0} Alpa
+                        <td className="py-2.5 px-2 font-mono text-[11px]" style={{ color: 'var(--rz-ink-muted)' }}>
+                          {r.lateCount ?? 0}x Telat · {r.breakOverCount ?? 0}x Break · {r.missingCheckoutCount ?? 0}x Miss CO · {r.alpa ?? 0} Alpa
                         </td>
                         <td className="py-2.5 pl-2 text-right">
-                          <button
-                            type="button"
-                            className="px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer"
-                            style={{ background: 'transparent', border: '1px solid rgba(235, 118, 99, 0.55)', color: '#eb7663' }}
-                          >
+                          <button type="button" className="px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer" style={{ background: 'transparent', border: '1px solid rgba(235, 118, 99, 0.55)', color: '#eb7663' }}>
                             Override
                           </button>
                         </td>
@@ -737,9 +1133,9 @@ export default function ExecutiveAnalyticsTab({
                 </span>
               </div>
               <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse text-[12.5px]">
+                <table className="w-full text-left border-collapse text-[12px]">
                   <thead>
-                    <tr className="font-mono text-[10px] uppercase tracking-[0.06em]" style={{ color: 'var(--rz-ink-muted)', borderBottom: '1px solid var(--rz-border)' }}>
+                    <tr className="font-mono text-[10px] uppercase" style={{ color: 'var(--rz-ink-muted)', borderBottom: '1px solid var(--rz-border)' }}>
                       <th className="py-2 pr-2">Staf</th>
                       <th className="py-2 px-2">Performa</th>
                       <th className="py-2 pl-2 text-right">Aksi</th>
@@ -754,7 +1150,7 @@ export default function ExecutiveAnalyticsTab({
                       </tr>
                     ) : topBonus.map((b, idx) => (
                       <tr
-                        key={b.id || b.name || idx}
+                        key={b.staffId || b.name || idx}
                         onClick={() => openDrawer({
                           type: 'OVERRIDE BONUS DISIPLIN',
                           title: b.name,
@@ -763,7 +1159,8 @@ export default function ExecutiveAnalyticsTab({
                           defaultAction: 'ADD_POINT',
                           defaultPoints: 5,
                           evidence: {
-                            OnTime: `${b.onTime ?? 0}x`,
+                            OnTime: `${b.onTime ?? 0}/${b.totalShifts ?? 0} shift`,
+                            OverBreak: `${b.breakOverCount ?? 0}x`,
                             BackupOFF: `${b.backup ?? 0}x`,
                             Divisi: b.division || '-'
                           },
@@ -775,10 +1172,10 @@ export default function ExecutiveAnalyticsTab({
                       >
                         <td className="py-2.5 pr-2">
                           <div className="font-semibold" style={{ color: 'var(--rz-ink)' }}>{b.name}</div>
-                          <div className="text-[11px]" style={{ color: 'var(--rz-ink-muted)' }}>{b.division || '-'}</div>
+                          <div className="text-[10.5px]" style={{ color: 'var(--rz-ink-muted)' }}>{b.division || '-'}</div>
                         </td>
-                        <td className="py-2.5 px-2 font-mono text-[11.5px]" style={{ color: 'var(--rz-ink-muted)' }}>
-                          {b.onTime ?? 0}x On-Time · {b.backup ?? 0}x Backup
+                        <td className="py-2.5 px-2 font-mono text-[11px]" style={{ color: 'var(--rz-ink-muted)' }}>
+                          {b.onTime ?? 0}x On-Time · {b.breakOverCount ?? 0}x Over Break · {b.backup ?? 0}x Backup
                         </td>
                         <td className="py-2.5 pl-2 text-right">
                           <button type="button" className="rz-outline-primary px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer">
@@ -795,6 +1192,7 @@ export default function ExecutiveAnalyticsTab({
         </>
       )}
 
+      {/* Override Drawer */}
       {drawer && (
         <div
           className="fixed inset-0 z-50 flex justify-end bg-black/60 backdrop-blur-sm"
@@ -848,7 +1246,7 @@ export default function ExecutiveAnalyticsTab({
                   style={{ background: 'var(--rz-surface-muted)', border: '1px solid var(--rz-border)', color: 'var(--rz-ink)' }}
                 >
                   <option value="OPEN_MODULE">{drawer.targetLabel || 'Buka Modul Terkait'}</option>
-                  {drawer.staff?.id || drawer.staff?.staff_id || drawer.staff?.uuid ? (
+                  {(drawer.staff?.staffId || drawer.staff?.id || drawer.staff?.staff_id || drawer.staff?.uuid) ? (
                     <>
                       <option value="ADD_POINT">Tambah Bonus Poin (+)</option>
                       <option value="DEDUCT_POINT">Catat Potongan Poin (-)</option>
