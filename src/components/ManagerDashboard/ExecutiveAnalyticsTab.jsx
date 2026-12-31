@@ -20,10 +20,10 @@ import {
 import { showToast } from '../Common/Toast';
 
 const SEV_BADGE = {
-  CRITICAL: { bg: 'rgba(220, 38, 38, 0.14)', border: 'rgba(239, 68, 68, 0.45)', color: '#f87171', label: 'KRITIS' },
-  HIGH: { bg: 'rgba(234, 88, 12, 0.14)', border: 'rgba(249, 115, 22, 0.45)', color: '#fb923c', label: 'TINGGI' },
-  MEDIUM: { bg: 'rgba(217, 119, 6, 0.14)', border: 'rgba(245, 158, 11, 0.4)', color: '#fbbf24', label: 'SEDANG' },
-  LOW: { bg: 'rgba(100, 116, 139, 0.16)', border: 'rgba(148, 163, 184, 0.35)', color: '#cbd5e1', label: 'RENDAH' },
+  CRITICAL: { bg: 'transparent', border: 'rgba(235, 118, 99, 0.6)', color: '#eb7663', label: 'KRITIS' },
+  HIGH: { bg: 'transparent', border: 'rgba(235, 118, 99, 0.45)', color: '#eb7663', label: 'TINGGI' },
+  MEDIUM: { bg: 'var(--rz-soft)', border: 'var(--rz-border)', color: 'var(--rz-brand)', label: 'SEDANG' },
+  LOW: { bg: 'var(--rz-surface-muted)', border: 'var(--rz-border)', color: 'var(--rz-ink-muted)', label: 'RENDAH' },
   INFO: { bg: 'var(--rz-soft)', border: 'var(--rz-border)', color: 'var(--rz-brand)', label: 'CATATAN' }
 };
 
@@ -228,7 +228,7 @@ export default function ExecutiveAnalyticsTab({
         ctx.fillStyle = '#8b96a6';
         ctx.font = '600 10.5px monospace';
         ctx.fillText(k[0], x + 16, 130);
-        ctx.fillStyle = i === 2 && (data.kpis?.breakPct ?? 100) < 85 ? '#f87171' : '#7fa7d6';
+        ctx.fillStyle = i === 2 && (data.kpis?.breakPct ?? 100) < 85 ? '#eb7663' : '#7fa7d6';
         ctx.font = 'bold 26px Figtree, system-ui, sans-serif';
         ctx.fillText(k[1], x + 16, 164);
         ctx.fillStyle = '#94a3b8';
@@ -247,7 +247,7 @@ export default function ExecutiveAnalyticsTab({
         ctx.fillStyle = '#cbd5e1';
         ctx.font = '600 12px Figtree, system-ui, sans-serif';
         ctx.fillText(m.title, 60, y);
-        ctx.fillStyle = m.improved ? '#4ade80' : '#f87171';
+        ctx.fillStyle = m.improved ? '#7fa7d6' : '#eb7663';
         ctx.font = '600 11.5px monospace';
         ctx.fillText(`${m.prev}  ->  ${m.cur} (${m.deltaLabel})`, 390, y);
         y += 34;
@@ -256,7 +256,7 @@ export default function ExecutiveAnalyticsTab({
       // Break Violations Box
       ctx.fillStyle = '#151c27';
       ctx.fillRect(760, 218, 680, 390);
-      ctx.fillStyle = '#f87171';
+      ctx.fillStyle = '#eb7663';
       ctx.font = 'bold 14px Figtree, system-ui, sans-serif';
       ctx.fillText(`TOP PELANGGAR BREAK (Total +${data.breakAudit?.totalExcessMins ?? 0} mnt)`, 780, 248);
       let by = 282;
@@ -264,7 +264,7 @@ export default function ExecutiveAnalyticsTab({
         ctx.fillStyle = '#f1f5f9';
         ctx.font = '600 12px Figtree, system-ui, sans-serif';
         ctx.fillText(`#${i + 1} ${v.name} (${v.division})`, 780, by);
-        ctx.fillStyle = '#fca5a5';
+        ctx.fillStyle = '#eb7663';
         ctx.font = '600 11.5px monospace';
         ctx.fillText(`${v.overCount}/${v.totalBreaks}x  +${v.totalExcessMins}m  max ${v.maxDurMins}m`, 1120, by);
         by += 33;
@@ -278,7 +278,7 @@ export default function ExecutiveAnalyticsTab({
       ctx.fillText('RINGKASAN TEMUAN & PENGECEKAN INTEGRITAS AUDIT', 60, 658);
       let sy = 692;
       (data.auditFindings || []).slice(0, 6).forEach((f) => {
-        ctx.fillStyle = f.severity === 'CRITICAL' ? '#f87171' : f.severity === 'HIGH' ? '#fb923c' : '#7fa7d6';
+        ctx.fillStyle = f.severity === 'CRITICAL' || f.severity === 'HIGH' ? '#eb7663' : '#7fa7d6';
         ctx.font = 'bold 12px monospace';
         ctx.fillText(`[${f.severity}] ${f.title}`, 60, sy);
         ctx.fillStyle = '#94a3b8';
@@ -437,7 +437,7 @@ export default function ExecutiveAnalyticsTab({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap xl:flex-nowrap items-center gap-2 shrink-0">
           <div
             className="inline-flex items-center p-1 rounded-xl gap-1"
             style={{ background: 'var(--rz-surface-muted)', border: '1px solid var(--rz-border)' }}
@@ -511,32 +511,33 @@ export default function ExecutiveAnalyticsTab({
         <>
           {/* Data Scope & Baseline Banner */}
           <div
-            className="rounded-2xl px-4 py-3 flex flex-wrap items-start justify-between gap-2 text-[11.5px]"
+            className="rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-[11.5px]"
             style={{
-              background: sc.isPartialPrevMonth ? 'rgba(217, 119, 6, 0.1)' : 'var(--rz-surface)',
-              border: `1px solid ${sc.isPartialPrevMonth ? 'rgba(245, 158, 11, 0.35)' : 'var(--rz-border)'}`,
+              background: 'var(--rz-surface)',
+              border: '1px solid var(--rz-border)',
               color: 'var(--rz-ink)'
             }}
           >
             <div className="flex items-start gap-2">
-              <Info className="w-4 h-4 shrink-0 mt-0.5" style={{ color: sc.isPartialPrevMonth ? '#fbbf24' : 'var(--rz-brand)' }} />
-              <div>
-                <span className="font-bold">Cakupan Audit: </span>
-                <span className="font-mono">
-                  {data.monthKey}: {sc.curShiftCount ?? 0} shift ({sc.curActiveDays ?? 0} hari aktif)
+              <Info className="w-4 h-4 shrink-0 mt-0.5" style={{ color: 'var(--rz-brand)' }} />
+              <div style={{ color: 'var(--rz-ink-muted)' }}>
+                <span className="font-semibold" style={{ color: 'var(--rz-ink)' }}>Cakupan Audit: </span>
+                <span className="font-mono" style={{ color: 'var(--rz-ink)' }}>
+                  {data.monthKey}: {sc.curShiftCount ?? 0} shift ({sc.curActiveDays ?? 0} hr)
                 </span>
                 <span> · Pembanding </span>
-                <span className="font-mono">
-                  {data.prevKey}: {sc.prevShiftCount ?? 0} shift ({sc.prevActiveDays ?? 0} hari aktif{sc.isPartialPrevMonth ? ' — basis parsial' : ''})
+                <span className="font-mono" style={{ color: 'var(--rz-ink)' }}>
+                  {data.prevKey}: {sc.prevShiftCount ?? 0} shift ({sc.prevActiveDays ?? 0} hr{sc.isPartialPrevMonth ? ' · parsial' : ''})
                 </span>
                 {sc.isPartialPrevMonth && (
-                  <span style={{ color: '#fbbf24' }}>
-                    {' '}— karena jumlah hari berbeda, perbandingan MoM dinormalisasi ke persentase &amp; rasio per 100 shift.
-                  </span>
+                  <span> — perbandingan MoM dinormalisasi ke persentase &amp; rasio per 100 shift.</span>
                 )}
               </div>
             </div>
-            <span className="font-mono text-[10.5px] shrink-0" style={{ color: 'var(--rz-ink-muted)' }}>
+            <span
+              className="font-mono text-[10px] px-2 py-0.5 rounded-full shrink-0"
+              style={{ background: 'var(--rz-soft)', color: 'var(--rz-brand)' }}
+            >
               Akun test dikecualikan
             </span>
           </div>
@@ -563,7 +564,7 @@ export default function ExecutiveAnalyticsTab({
                 </div>
                 <div
                   className="text-[22px] font-bold tracking-[-0.025em] tabular-nums leading-tight"
-                  style={{ color: k.bad ? '#f87171' : 'var(--rz-ink)' }}
+                  style={{ color: 'var(--rz-ink)' }}
                 >
                   {k.val}
                 </div>
@@ -572,7 +573,7 @@ export default function ExecutiveAnalyticsTab({
                   <span
                     className="font-mono text-[9.5px] font-semibold px-1.5 py-0.5 rounded-full shrink-0"
                     style={k.bad
-                      ? { background: 'rgba(220,38,38,0.12)', border: '1px solid rgba(239,68,68,0.4)', color: '#f87171' }
+                      ? { background: 'transparent', border: '1px solid rgba(235, 118, 99, 0.5)', color: '#eb7663' }
                       : { background: 'var(--rz-soft)', color: 'var(--rz-brand)' }}
                   >
                     {k.tag}
@@ -648,7 +649,7 @@ export default function ExecutiveAnalyticsTab({
               <div className="flex items-center gap-2.5">
                 <div
                   className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
-                  style={{ background: 'rgba(248, 113, 113, 0.14)', border: '1px solid rgba(248, 113, 113, 0.35)', color: '#f87171' }}
+                  style={{ background: 'var(--rz-soft)', border: '1px solid var(--rz-border)', color: 'var(--rz-brand)' }}
                 >
                   <Coffee className="w-4 h-4" />
                 </div>
@@ -664,9 +665,9 @@ export default function ExecutiveAnalyticsTab({
               <span
                 className="font-mono text-[11px] font-bold px-3 py-1 rounded-full"
                 style={{
-                  background: (breakAudit.compliancePct ?? 100) < 85 ? 'rgba(220,38,38,0.14)' : 'rgba(16,185,129,0.14)',
-                  border: `1px solid ${(breakAudit.compliancePct ?? 100) < 85 ? 'rgba(239,68,68,0.45)' : 'rgba(16,185,129,0.4)'}`,
-                  color: (breakAudit.compliancePct ?? 100) < 85 ? '#f87171' : '#34d399'
+                  background: (breakAudit.compliancePct ?? 100) < 85 ? 'transparent' : 'var(--rz-soft)',
+                  border: `1px solid ${(breakAudit.compliancePct ?? 100) < 85 ? 'rgba(235, 118, 99, 0.55)' : 'var(--rz-border)'}`,
+                  color: (breakAudit.compliancePct ?? 100) < 85 ? '#eb7663' : 'var(--rz-brand)'
                 }}
               >
                 {breakAudit.compliancePct != null ? `${breakAudit.compliancePct}% Patuh` : 'Belum Ada Data'}
@@ -688,7 +689,7 @@ export default function ExecutiveAnalyticsTab({
                   style={{ background: 'var(--rz-surface-muted)', border: '1px solid var(--rz-border)' }}
                 >
                   <div className="font-mono text-[9.5px] uppercase" style={{ color: 'var(--rz-ink-muted)' }}>{t.k}</div>
-                  <div className="font-mono text-[15px] font-bold mt-0.5 tabular-nums" style={{ color: t.red ? '#f87171' : 'var(--rz-ink)' }}>
+                  <div className="font-mono text-[15px] font-bold mt-0.5 tabular-nums" style={{ color: t.red ? '#eb7663' : 'var(--rz-ink)' }}>
                     {t.v}
                   </div>
                 </div>
@@ -747,7 +748,7 @@ export default function ExecutiveAnalyticsTab({
                           <td className="py-2 px-2 text-center font-mono" style={{ color: 'var(--rz-ink)' }}>
                             {v.overCount}/{v.totalBreaks}x
                           </td>
-                          <td className="py-2 px-2 text-right font-mono font-semibold" style={{ color: '#f87171' }}>
+                          <td className="py-2 px-2 text-right font-mono font-semibold" style={{ color: '#eb7663' }}>
                             +{v.totalExcessMins}m
                           </td>
                           <td className="py-2 pl-2 text-right font-mono" style={{ color: 'var(--rz-ink-muted)' }}>
@@ -792,7 +793,7 @@ export default function ExecutiveAnalyticsTab({
                           <td className="py-2 px-2 text-center font-mono text-[11px]" style={{ color: 'var(--rz-ink-muted)' }}>
                             {s.startWita}–{s.endWita}
                           </td>
-                          <td className="py-2 pl-2 text-right font-mono font-semibold" style={{ color: '#f87171' }}>
+                          <td className="py-2 pl-2 text-right font-mono font-semibold" style={{ color: '#eb7663' }}>
                             {s.durMins}m (+{s.excessMins}m)
                           </td>
                         </tr>
@@ -840,8 +841,9 @@ export default function ExecutiveAnalyticsTab({
                         <span
                           className="font-mono text-[10.5px] font-bold px-2 py-0.5 rounded-full inline-flex items-center gap-1"
                           style={{
-                            background: m.improved ? 'rgba(16,185,129,0.14)' : 'rgba(220,38,38,0.14)',
-                            color: m.improved ? '#34d399' : '#f87171'
+                            background: m.improved ? 'var(--rz-soft)' : 'transparent',
+                            border: m.improved ? '1px solid transparent' : '1px solid rgba(235, 118, 99, 0.5)',
+                            color: m.improved ? 'var(--rz-brand)' : '#eb7663'
                           }}
                         >
                           {m.improved ? <CheckCircle2 className="w-3 h-3" /> : <AlertTriangle className="w-3 h-3" />}
@@ -885,7 +887,7 @@ export default function ExecutiveAnalyticsTab({
                     style={{ background: 'var(--rz-surface-muted)', border: '1px solid var(--rz-border)' }}
                   >
                     <span className="truncate pr-2" style={{ color: 'var(--rz-ink-muted)' }}>{it.k}</span>
-                    <span className="font-mono font-bold tabular-nums" style={{ color: it.warn && it.v > 0 ? '#fb923c' : 'var(--rz-ink)' }}>
+                    <span className="font-mono font-bold tabular-nums" style={{ color: it.warn && it.v > 0 ? '#eb7663' : 'var(--rz-ink)' }}>
                       {it.v}
                     </span>
                   </div>
@@ -969,11 +971,11 @@ export default function ExecutiveAnalyticsTab({
                           <div className="text-[10px] font-normal" style={{ color: 'var(--rz-ink-muted)' }}>{dv.staffCount} staf · Terbaik: {dv.hero}</div>
                         </td>
                         <td className="py-2 px-2 text-center font-mono" style={{ color: 'var(--rz-ink-muted)' }}>{dv.totalShifts ?? '-'}</td>
-                        <td className="py-2 px-2 text-center font-mono font-semibold" style={{ color: dv.pct >= 90 ? '#34d399' : '#fbbf24' }}>{dv.pct}%</td>
-                        <td className="py-2 px-2 text-center font-mono" style={{ color: (dv.breakOverCount ?? 0) > 0 ? '#f87171' : 'var(--rz-ink-muted)' }}>
+                        <td className="py-2 px-2 text-center font-mono font-semibold" style={{ color: dv.pct >= 90 ? 'var(--rz-brand)' : '#eb7663' }}>{dv.pct}%</td>
+                        <td className="py-2 px-2 text-center font-mono" style={{ color: (dv.breakOverCount ?? 0) > 0 ? '#eb7663' : 'var(--rz-ink-muted)' }}>
                           {dv.breakOverCount ?? 0}x {(dv.breakExcessMins ?? 0) > 0 ? `(+${dv.breakExcessMins}m)` : ''}
                         </td>
-                        <td className="py-2 pl-2 text-center font-mono" style={{ color: (dv.missingCheckoutCount ?? 0) > 0 ? '#fb923c' : 'var(--rz-ink-muted)' }}>
+                        <td className="py-2 pl-2 text-center font-mono" style={{ color: (dv.missingCheckoutCount ?? 0) > 0 ? '#eb7663' : 'var(--rz-ink-muted)' }}>
                           {dv.missingCheckoutCount ?? 0}x
                         </td>
                       </tr>
@@ -997,9 +999,9 @@ export default function ExecutiveAnalyticsTab({
                     <div key={item.d} className="flex flex-col items-center gap-1">
                       <span className="font-mono text-[10px]" style={{ color: 'var(--rz-ink-muted)' }}>{item.n}</span>
                       <div className="w-full h-12 rounded-md flex items-end overflow-hidden" style={{ background: 'var(--rz-surface-muted)' }}>
-                        <div className="w-full rounded-md" style={{ height: `${pctH}px`, background: item.peak ? '#f87171' : 'var(--rz-brand)' }} />
+                        <div className="w-full rounded-md" style={{ height: `${pctH}px`, background: item.peak ? '#eb7663' : 'var(--rz-brand)' }} />
                       </div>
-                      <span className="font-mono text-[10px] font-semibold" style={{ color: item.peak ? '#f87171' : 'var(--rz-ink-muted)' }}>{item.d}</span>
+                      <span className="font-mono text-[10px] font-semibold" style={{ color: item.peak ? '#eb7663' : 'var(--rz-ink-muted)' }}>{item.d}</span>
                     </div>
                   );
                 })}

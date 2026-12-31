@@ -65,6 +65,7 @@ import {
   getToiletPicketAlerts,
   runShiftRemindersCycle,
   getMondayOfWeekYMD,
+  addDaysYMD,
   getDefaultRosterStartYMD,
   getRosterWeekApprovals,
   saveRosterWeekApprovals,
@@ -11524,7 +11525,9 @@ router.get('/manager/executive-analytics', async (req, res) => {
           if (bData.length < pageSize) break;
           offset += pageSize;
         }
-      } catch {}
+      } catch (bCatchErr) {
+        console.warn('analytics break_logs fetch err:', bCatchErr.message);
+      }
     } else {
       shiftsAll = db.prepare('SELECT id, staff_id, date, scheduled_start, status, flags, notes, break_duration_minutes, break_start_time, break_end_time FROM shifts WHERE date >= ? AND date <= ?').all(prevStart, curEnd);
       try {
