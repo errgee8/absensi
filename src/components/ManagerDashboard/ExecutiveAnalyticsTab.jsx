@@ -175,7 +175,7 @@ export default function ExecutiveAnalyticsTab({
       ...(data.momComparison || []).map((m) => `- ${m.title}: ${m.prev} -> ${m.cur} (${m.deltaLabel})`),
       '',
       '*Integritas Data:*',
-      `- Missing Checkout: ${ie.missingCheckoutCount ?? 0}x | Luar Geofence: ${ie.outsideGeofenceCount ?? 0}x | Face Mismatch: ${ie.faceMismatchCount ?? 0}x | GPS BTS: ${ie.gpsImpreciseCount ?? 0}x`,
+      `- Missing Checkout: ${ie.missingCheckoutCount ?? 0}x | Over Break: ${ie.breakOverCount ?? 0}x | Luar Geofence: ${ie.outsideGeofenceCount ?? 0}x | GPS BTS: ${ie.gpsImpreciseCount ?? 0}x`,
       '',
       '*Perlu Evaluasi / Pembinaan:*',
       ...(data.topEvalCandidates || []).slice(0, 5).map((e, i) => `${i + 1}. ${e.name} (${e.division}) — ${e.lateCount}x Telat (${e.lateMins}m), ${e.breakOverCount ?? 0}x Over Break, ${e.alpa} Alpa`),
@@ -872,7 +872,7 @@ export default function ExecutiveAnalyticsTab({
               </div>
               <div className="grid grid-cols-2 gap-2 text-[11.5px]">
                 {[
-                  { k: 'Face Mismatch', v: ie.faceMismatchCount ?? 0, warn: true },
+                  { k: 'Break > Batas', v: ie.breakOverCount ?? 0, warn: true },
                   { k: 'Missing Checkout', v: ie.missingCheckoutCount ?? 0, warn: true },
                   { k: 'Luar Geofence 75m', v: ie.outsideGeofenceCount ?? 0, warn: true },
                   { k: 'GPS Perkiraan BTS', v: ie.gpsImpreciseCount ?? 0, warn: false },

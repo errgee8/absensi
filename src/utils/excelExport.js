@@ -243,7 +243,6 @@ function buildVenuePayrollSheet({
     staffShifts.forEach((s) => {
       const sFlags = Array.isArray(s.flags) ? s.flags : [];
       if (
-        s.face_recog_status === 'MISMATCH' ||
         sFlags.includes('FLAG_MISSING_CHECKOUT') ||
         sFlags.includes('FLAG_OUTSIDE_GEOFENCE')
       ) {

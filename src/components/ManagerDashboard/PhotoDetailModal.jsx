@@ -300,29 +300,12 @@ export default function PhotoDetailModal({ shift, type = 'in', onClose, onShiftU
               <div className="flex items-center space-x-2">
                 <ShieldCheck className="w-4 h-4 text-emerald-400 stroke-[2.5]" />
                 <span className="font-black text-slate-100 text-xs uppercase tracking-wide">
-                  Audit Face Recognition (Biometrik Wajah)
+                  Foto Bukti Absensi Masuk
                 </span>
               </div>
-              {shift.face_recog_status === 'MATCH' && (
-                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
-                  ✓ LOLOS FACE RECOG ({shift.face_recog_similarity}%)
-                </span>
-              )}
-              {shift.face_recog_status === 'MISMATCH' && (
-                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/15 text-rose-300 border border-rose-500/30">
-                  WAJAH TIDAK COCOK ({shift.face_recog_similarity}%)
-                </span>
-              )}
-              {shift.face_recog_status === 'NO_REFERENCE' && (
-                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold text-slate-400 bg-slate-800 border border-slate-700">
-                  Belum Ada Foto Profil Referensi
-                </span>
-              )}
-              {!shift.face_recog_status && (
-                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold text-slate-400 bg-slate-800 border border-slate-700">
-                  Tidak Ada Data Biometrik
-                </span>
-              )}
+              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold text-slate-400 bg-slate-800 border border-slate-700">
+                Pencocokan Wajah Nonaktif
+              </span>
             </div>
 
             {/* Comparison Grid: Selfie Masuk vs Profile Photo */}
@@ -370,26 +353,9 @@ export default function PhotoDetailModal({ shift, type = 'in', onClose, onShiftU
 
             {/* Verification Narrative */}
             <div className="text-[11px] leading-relaxed bg-[#181d28] p-3 rounded-xl border border-slate-800">
-              {shift.face_recog_status === 'MATCH' && (
-                <p className="text-emerald-300 font-medium">
-                  <strong>Status Cocok:</strong> Vektor biometrik wajah selfie masuk memiliki tingkat kemiripan <strong>{shift.face_recog_similarity}%</strong> dengan foto profil resmi karyawan. Terverifikasi identitas asli dan bukan titip absen.
-                </p>
-              )}
-              {shift.face_recog_status === 'MISMATCH' && (
-                <p className="text-rose-300 font-medium">
-                  <strong>Peringatan Verifikasi Wajah:</strong> Tingkat kemiripan biometrik <strong>{shift.face_recog_similarity}%</strong> (di bawah batas toleransi). Sistem mendeteksi kemungkinan wajah kurang sesuai atau pencahayaan selfie tidak mencukupi dibanding data biometrik master. Karyawan disarankan memperbarui master wajah di tempat terang.
-                </p>
-              )}
-              {shift.face_recog_status === 'NO_REFERENCE' && (
-                <p className="text-slate-400">
-                  Staff belum mengunggah foto profil asli di aplikasi. Begitu staff memperbarui foto profil dari galeri HP, sistem face recognition akan otomatis aktif dan memverifikasi setiap absensi masuk.
-                </p>
-              )}
-              {!shift.face_recog_status && (
-                <p className="text-slate-400">
-                  Data absensi ini dibuat sebelum modul face recognition aktif.
-                </p>
-              )}
+              <p className="text-slate-400">
+                Foto selfie absensi tetap wajib diambil sebagai bukti kehadiran manual. Fitur pencocokan biometrik wajah sudah dinonaktifkan.
+              </p>
             </div>
           </div>
 

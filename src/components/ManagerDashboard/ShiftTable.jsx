@@ -78,15 +78,6 @@ export default function ShiftTable({
       });
     }
 
-    if (shift.face_recog_status === 'MISMATCH') {
-      actions.push({
-        type: 'FACE_MISMATCH',
-        label: 'Wajah Beda',
-        severity: 'danger',
-        description: 'Sistem mendeteksi foto selfie masuk tidak cocok dengan biometrik referensi.'
-      });
-    }
-
     if (shift.break_status === 'ON_BREAK' && flags.some(f => String(f).includes('Break Exceeded'))) {
       actions.push({
         type: 'OVERDUE_BREAK',
@@ -865,23 +856,11 @@ export default function ShiftTable({
                                 <button
                                   type="button"
                                   onClick={() => onInspectPhoto?.(shift, shift.checkout_photo ? 'out' : 'in')}
-                                  className={`px-2.5 py-1.5 rounded-lg font-black text-[9.5px] uppercase tracking-wider transition cursor-pointer shadow-xs flex items-center space-x-1.5 ${
-                                    shift.face_recog_status === 'MISMATCH'
-                                      ? 'bg-rose-600 hover:bg-rose-500 text-white'
-                                      : 'bg-indigo-600 hover:bg-indigo-500 text-white'
-                                  }`}
-                                  title="Buka audit lengkap shift, foto selfie, GPS, dan verifikasi biometrik"
+                                  className="px-2.5 py-1.5 rounded-lg font-black text-[9.5px] uppercase tracking-wider transition cursor-pointer shadow-xs flex items-center space-x-1.5 bg-indigo-600 hover:bg-indigo-500 text-white"
+                                  title="Buka audit lengkap shift, foto selfie, dan GPS"
                                 >
-                                  {shift.face_recog_status === 'MISMATCH' ? (
-                                    <ShieldAlert className="w-3 h-3 text-white" />
-                                  ) : (
-                                    <FileText className="w-3 h-3 text-indigo-200" />
-                                  )}
-                                  <span>
-                                    {shift.face_recog_status === 'MISMATCH'
-                                      ? 'Audit & Cek Wajah ➔'
-                                      : 'Audit Shift ➔'}
-                                  </span>
+                                  <FileText className="w-3 h-3 text-indigo-200" />
+                                  <span>Audit Shift ➔</span>
                                 </button>
 
                                 {/* Otorisasi Checkout Awal jika shift masih berjalan */}

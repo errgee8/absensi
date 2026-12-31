@@ -19,7 +19,6 @@ import {
 import { isPointPlus } from './metricsHelper.js';
 import { getVapidPublicKey, savePushSubscription, sendPushNotification, getSubscriptions } from './push.js';
 import { createSystemSnapshot, listSystemBackups, restoreSystemSnapshot } from './backup.js';
-import { verifyFaceMatch } from './faceBiometrics.js';
 import { LUCKYCAT_QUESTION_BANK, generateRandomWeeklyQuiz } from './quizBank.js';
 import {
   MOMENTS_MAX_PHOTOS_PER_DAY,
@@ -4192,12 +4191,15 @@ router.post('/break/end', async (req, res) => {
   }
 
   const masterCfg = await readMasterSettings().catch(() => ({}));
+  const maxBreakDurationMinutes = Number(masterCfg?.break_max_duration_minutes) > 0
+    ? Number(masterCfg.break_max_duration_minutes)
+    : 60;
   const updatedFlags = evaluateBreakFlags({
     durationMinutes,
     maxBreakEnd,
     breakEndTime: endTime,
     existingFlags: flags,
-    maxBreakDurationMinutes: Number(masterCfg?.break_max_duration_minutes) || 60
+    maxBreakDurationMinutes
   });
 
   try {
@@ -4281,13 +4283,105 @@ router.post('/break/end', async (req, res) => {
 
   if (updatedShift) await resolveAttendancePhotoUrls([updatedShift]);
 
+  // Automatic -1 point penalty if break duration exceeds allowed limit (default 60 minutes)
+  let overBreakPenalty = null;
+  if (durationMinutes > maxBreakDurationMinutes && staff) {
+    const excessMinutes = durationMinutes - maxBreakDurationMinutes;
+    const endDateObj = new Date(endTime);
+    const witaDate = getWitaDateYMD(endDateObj);
+    const cycle = getPointCycleInfo(endDateObj);
+    const refBreakShiftId = String(shift.supabase_id || shift.id).replace(/[^a-zA-Z0-9_-]/g, '');
+    const autoPointId = `pt_overbreak_${refBreakShiftId}_${witaDate}`;
+    const penaltyMessage = `Kamu mendapatkan -1 poin karena break lebih dari ${maxBreakDurationMinutes} menit (${durationMinutes} menit, lebih ${excessMinutes} menit).`;
+    const autoPointRecord = {
+      id: autoPointId,
+      staff_id: String(staff.id),
+      staff_uuid: String(staff.uuid || staff.id),
+      staff_name: staff.name || shift.staff_name || 'Staff',
+      staff_role: staff.role || 'Staff',
+      staff_venue: staff.venue || shift.venue || 'LuckyCat',
+      staff_division: staff.division || shift.division || 'Staff',
+      points: 1,
+      point_type: 'MINUS',
+      reason: `Otomatis: Istirahat melebihi ${maxBreakDurationMinutes} menit (${durationMinutes} menit, +${excessMinutes} menit)`,
+      proof_photo_url: photoUrl || null,
+      cycle_key: cycle.cycleKey,
+      cycle_label: cycle.label,
+      wita_date: witaDate,
+      given_by: 'Sistem (Otomatis)',
+      given_by_role: 'SYSTEM',
+      status: 'ACKNOWLEDGED',
+      agreed_pledge: null,
+      acknowledged_at: new Date().toISOString(),
+      acknowledged_by: 'Sistem (Otomatis)',
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString()
+    };
+
+    try {
+      let alreadyExists = false;
+      if (isSupabaseConfigured) {
+        const existingPts = await cloudDb.getSetting('staff_points').catch(() => []);
+        if (Array.isArray(existingPts) && existingPts.some((p) => String(p?.id) === autoPointId)) {
+          alreadyExists = true;
+        } else {
+          await cloudDb.createStaffPoints([autoPointRecord]);
+        }
+      }
+      if (!alreadyExists) {
+        try {
+          db.prepare(`
+            INSERT OR IGNORE INTO staff_points (
+              id, staff_id, staff_uuid, staff_name, staff_role, staff_venue, staff_division,
+              points, reason, proof_photo_url, cycle_key, cycle_label, wita_date, given_by, given_by_role,
+              status, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ACKNOWLEDGED', ?, ?)
+          `).run(
+            autoPointRecord.id,
+            autoPointRecord.staff_id,
+            autoPointRecord.staff_uuid,
+            autoPointRecord.staff_name,
+            autoPointRecord.staff_role,
+            autoPointRecord.staff_venue,
+            autoPointRecord.staff_division,
+            autoPointRecord.points,
+            autoPointRecord.reason,
+            autoPointRecord.proof_photo_url,
+            autoPointRecord.cycle_key,
+            autoPointRecord.cycle_label,
+            autoPointRecord.wita_date,
+            autoPointRecord.given_by,
+            autoPointRecord.given_by_role,
+            autoPointRecord.created_at,
+            autoPointRecord.updated_at
+          );
+        } catch {}
+        broadcastEvent('POINT_UPDATE', { action: 'AUTO_OVER_BREAK', staffId: autoPointRecord.staff_id, pointId: autoPointId });
+      }
+      overBreakPenalty = {
+        points: -1,
+        pointId: autoPointId,
+        durationMinutes,
+        maxBreakDurationMinutes,
+        excessMinutes,
+        message: penaltyMessage,
+        alreadyRecorded: alreadyExists
+      };
+    } catch (ptErr) {
+      console.warn('Auto over-break point error:', ptErr.message);
+    }
+  }
+
   broadcastEvent('SHIFT_UPDATE', { action: 'BREAK_END', shift: updatedShift });
 
   res.json({
     success: true,
-    message: `Istirahat Selesai! Durasi: ${durationMinutes} menit. Selamat kembali bertugas!`,
+    message: overBreakPenalty
+      ? `Istirahat Selesai (${durationMinutes} menit). ${overBreakPenalty.message}`
+      : `Istirahat Selesai! Durasi: ${durationMinutes} menit. Selamat kembali bertugas!`,
     shift: updatedShift,
-    durationMinutes
+    durationMinutes,
+    ...(overBreakPenalty ? { overBreakPenalty } : {})
   });
 });
 

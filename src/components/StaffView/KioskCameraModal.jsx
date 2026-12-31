@@ -366,12 +366,10 @@ export default function KioskCameraModal({
         res = await checkIn(payload);
       }
 
-      const isMismatch = res?.faceRecog?.status === 'MISMATCH' || (res?.flags || []).includes('FLAG_FACE_MISMATCH');
-      if (isMismatch) {
-        setFaceMismatchAlert(true);
-        if (res?.faceRecog?.similarity != null) {
-          setFaceSimilarity(res.faceRecog.similarity);
-        }
+      const isMismatch = false;
+      const hasOverBreakPenalty = Boolean(actionType === 'break_end' && res?.overBreakPenalty);
+      if (hasOverBreakPenalty) {
+        showToast(res.overBreakPenalty.message, 'error', 7000);
       }
 
       lastResponseRef.current = res;
@@ -420,7 +418,7 @@ export default function KioskCameraModal({
         });
 
         // If checkout, pause briefly before triggering celebration modal
-        let count = isMismatch ? 5 : (actionType === 'checkout' ? 2 : 3);
+        let count = hasOverBreakPenalty ? 5 : (actionType === 'checkout' ? 2 : 3);
         setCountdown(count);
         if (countdownTimerRef.current != null) clearInterval(countdownTimerRef.current);
         countdownTimerRef.current = setInterval(() => {

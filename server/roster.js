@@ -1608,7 +1608,6 @@ export function computeExecutiveAnalytics({
     let missingCheckoutCount = 0;
     let outsideGeofenceCount = 0;
     let gpsImpreciseCount = 0;
-    let faceMismatchCount = 0;
     let inOutOk = 0;
     const uniqueDates = new Set();
 
@@ -1669,7 +1668,6 @@ export function computeExecutiveAnalytics({
       if (missingOut) missingCheckoutCount++;
       if (flags.includes('FLAG_OUTSIDE_GEOFENCE')) outsideGeofenceCount++;
       if (flags.some((f) => String(f).includes('FLAG_GPS_IMPRECISE'))) gpsImpreciseCount++;
-      if (flags.includes('FLAG_FACE_MISMATCH')) faceMismatchCount++;
 
       if (!isCountedLate && !earlyOut && !missingOut) inOutOk++;
     }
@@ -1689,7 +1687,6 @@ export function computeExecutiveAnalytics({
       missingCheckoutCount,
       outsideGeofenceCount,
       gpsImpreciseCount,
-      faceMismatchCount,
       onTimePct: total > 0 ? round1((onTime / total) * 100) : 0,
       inOutPct: total > 0 ? round1((inOutOk / total) * 100) : 0,
       missingOutPct: total > 0 ? round1((missingCheckoutCount / total) * 100) : 0,
@@ -2190,12 +2187,12 @@ export function computeExecutiveAnalytics({
       targetTab: 'AUDIT'
     });
   }
-  if (curM.faceMismatchCount > 0 || curM.outsideGeofenceCount > 0) {
+  if (curM.outsideGeofenceCount > 0 || curM.gpsImpreciseCount > 0) {
     auditFindings.push({
       severity: curM.outsideGeofenceCount >= 20 ? 'HIGH' : 'MEDIUM',
       category: 'INTEGRITY',
-      title: `${curM.faceMismatchCount} Face Mismatch · ${curM.outsideGeofenceCount} Luar Geofence · ${curM.gpsImpreciseCount} GPS Perkiraan`,
-      detail: 'Verifikasi sampel foto selfie & akurasi lokasi GPS perangkat untuk mencegah anomali presensi.',
+      title: `${curM.outsideGeofenceCount} Luar Geofence · ${curM.gpsImpreciseCount} GPS Perkiraan`,
+      detail: 'Verifikasi akurasi lokasi GPS perangkat untuk mencegah anomali presensi.',
       targetTab: 'LIVE_MAP'
     });
   }
@@ -2224,7 +2221,7 @@ export function computeExecutiveAnalytics({
       ? `Kepatuhan Break REAL (break_logs): ${curM.breakPct}% (${curM.breakAudit.overCount}/${curM.breakAudit.completed} > batas, +${curM.breakAudit.totalExcessMins} mnt excess; bulan lalu ${prevM.breakPct ?? 'N/A'}%).`
       : 'Belum ada data break_logs tercatat pada periode ini.',
     `Ketepatan waktu masuk: ${curM.onTimePct}% (${onTimeDiff >= 0 ? '+' : ''}${onTimeDiff}% vs ${prevKey}; ${curM.excusedLateCount}x telat di-ACC Manager).`,
-    `Integritas presensi: ${curM.missingCheckoutCount} missing checkout (${curM.missingOutPct}%), ${curM.outsideGeofenceCount} luar geofence, ${curM.faceMismatchCount} face mismatch.`,
+    `Integritas presensi: ${curM.missingCheckoutCount} missing checkout (${curM.missingOutPct}%), ${curM.outsideGeofenceCount} luar geofence, ${curM.gpsImpreciseCount} GPS perkiraan.`,
     bestDiv ? `Divisi paling disiplin On-Time: ${bestDiv.div} (${bestDiv.pct}%).` : 'Data divisi sedang dikumpulkan.'
   ];
 
@@ -2280,8 +2277,8 @@ export function computeExecutiveAnalytics({
       compliancePct: prevM.breakAudit.compliancePct
     },
     integrityExceptions: {
-      faceMismatchCount: curM.faceMismatchCount,
       missingCheckoutCount: curM.missingCheckoutCount,
+      breakOverCount: curM.breakAudit.overCount,
       gpsImpreciseCount: curM.gpsImpreciseCount,
       outsideGeofenceCount: curM.outsideGeofenceCount,
       earlyCheckoutUnapproved: curM.earlyCheckoutUnapproved,
