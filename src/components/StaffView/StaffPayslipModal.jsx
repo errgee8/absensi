@@ -1,15 +1,138 @@
 import React, { useState, useEffect } from 'react';
-import { X, Wallet, Printer, FileText } from 'lucide-react';
+import { X, Wallet, Printer, FileText, Download } from 'lucide-react';
 import { getMyPayslips } from '../../utils/api';
+import { showToast } from '../Common/Toast';
 
 function formatRp(n) {
   return `Rp ${Math.round(Number(n) || 0).toLocaleString('id-ID')}`;
+}
+
+async function exportPayslipToGallery(slip) {
+  const b = slip?.breakdown || {};
+  const m = slip?.metrics || {};
+  const rows = [
+    [`Gaji Pokok (${m.paidWorkDays ?? b.workDays ?? 0} / ${b.divisorDays ?? 26} hr)`, formatRp(b.grossByWorkDays), '#e6ecf5']
+  ];
+  if (Number(b.allowance) > 0) rows.push(['Tunjangan', formatRp(b.allowance), '#cbd5e1']);
+  if (Number(b.attendanceAllowance) > 0) {
+    rows.push([
+      `Uang Kehadiran${b.attendedDays != null ? ` (${b.attendedDays} / ${b.divisorDays ?? 26} hr)` : ''}`,
+      formatRp(b.attendanceAllowance),
+      '#cbd5e1'
+    ]);
+  }
+  if (Number(b.mealAllowance) > 0) rows.push(['Uang Makan', formatRp(b.mealAllowance), '#cbd5e1']);
+  if (Number(b.lateDeduction) !== 0) rows.push([`Potongan Telat (${b.totalLateMinutes || 0} mnt)`, formatRp(b.lateDeduction), '#eb7663']);
+  if (Number(b.kasbon) > 0) rows.push(['Kasbon', `-${formatRp(b.kasbon)}`, '#eb7663']);
+
+  const width = 900;
+  const lineH = 52;
+  const height = 340 + rows.length * lineH + (slip?.notes ? 60 : 0) + (Number(b.totalPoints || 0) !== 0 ? 44 : 0);
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+
+  ctx.fillStyle = '#0f141c';
+  ctx.fillRect(0, 0, width, height);
+
+  ctx.strokeStyle = '#2b3545';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(24, 24, width - 48, height - 48);
+
+  ctx.fillStyle = '#7fa7d6';
+  ctx.font = 'bold 20px system-ui, sans-serif';
+  ctx.fillText('SLIP GAJI KARYAWAN', 56, 78);
+
+  ctx.fillStyle = '#e6ecf5';
+  ctx.font = 'bold 34px system-ui, sans-serif';
+  ctx.fillText(String(slip?.staffName || 'Staf'), 56, 126);
+
+  ctx.fillStyle = '#8ea0b8';
+  ctx.font = '20px system-ui, sans-serif';
+  ctx.fillText(`${slip?.venue || ''} · ${slip?.division || ''} · Periode ${slip?.periodKey || ''}`, 56, 160);
+
+  ctx.strokeStyle = '#242c38';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(56, 186);
+  ctx.lineTo(width - 56, 186);
+  ctx.stroke();
+
+  let y = 232;
+  ctx.font = '22px system-ui, sans-serif';
+  for (const [label, value, color] of rows) {
+    ctx.fillStyle = '#94a3b8';
+    ctx.textAlign = 'left';
+    ctx.fillText(label, 56, y);
+    ctx.fillStyle = color;
+    ctx.textAlign = 'right';
+    ctx.fillText(value, width - 56, y);
+    y += lineH;
+  }
+
+  ctx.strokeStyle = '#242c38';
+  ctx.beginPath();
+  ctx.moveTo(56, y - 16);
+  ctx.lineTo(width - 56, y - 16);
+  ctx.stroke();
+
+  y += 28;
+  ctx.fillStyle = '#cbd5e1';
+  ctx.textAlign = 'left';
+  ctx.font = 'bold 26px system-ui, sans-serif';
+  ctx.fillText('Total Diterima (THP)', 56, y);
+  ctx.fillStyle = '#9ec4ed';
+  ctx.textAlign = 'right';
+  ctx.font = 'bold 34px system-ui, sans-serif';
+  ctx.fillText(formatRp(b.thp), width - 56, y);
+
+  if (Number(b.totalPoints || 0) !== 0) {
+    y += 42;
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#8292a8';
+    ctx.font = '18px system-ui, sans-serif';
+    ctx.fillText('Info Poin (tidak mempengaruhi THP)', 56, y);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = Number(b.totalPoints) < 0 ? '#eb7663' : '#9ec4ed';
+    ctx.fillText(`${b.totalPoints > 0 ? `+${b.totalPoints}` : b.totalPoints} poin (${formatRp(b.pointAdjustment)})`, width - 56, y);
+  }
+
+  if (slip?.notes) {
+    y += 46;
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '18px system-ui, sans-serif';
+    ctx.fillText(`Catatan: ${String(slip.notes).slice(0, 72)}`, 56, y);
+  }
+
+  const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+  if (!blob) throw new Error('Gagal membuat gambar slip gaji.');
+  const safeName = String(slip?.staffName || 'staf').replace(/[^a-zA-Z0-9_-]/g, '_');
+  const filename = `Slip_Gaji_${safeName}_${slip?.periodKey || 'periode'}.png`;
+  const file = new File([blob], filename, { type: 'image/png' });
+
+  if (typeof navigator !== 'undefined' && navigator.canShare && navigator.canShare({ files: [file] })) {
+    await navigator.share({ files: [file], title: filename });
+    return 'shared';
+  }
+
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  return 'downloaded';
 }
 
 export default function StaffPayslipModal({ isOpen, onClose, staff, staffPin = '' }) {
   const [payslips, setPayslips] = useState([]);
   const [selectedId, setSelectedId] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [savingImage, setSavingImage] = useState(false);
   const [error, setError] = useState('');
 
   const effectivePin = String(staffPin || staff?.pin || '').trim();
@@ -42,6 +165,26 @@ export default function StaffPayslipModal({ isOpen, onClose, staff, staffPin = '
   const activeSlip = payslips.find((p) => p.id === selectedId) || payslips[0] || null;
   const b = activeSlip?.breakdown || {};
   const m = activeSlip?.metrics || {};
+
+  const handleSaveToGallery = async () => {
+    if (!activeSlip || savingImage) return;
+    setSavingImage(true);
+    try {
+      const mode = await exportPayslipToGallery(activeSlip);
+      showToast(
+        mode === 'shared'
+          ? 'Pilih "Simpan Gambar" untuk menyimpan ke galeri.'
+          : 'Gambar slip gaji berhasil diunduh.',
+        'success'
+      );
+    } catch (e) {
+      if (e?.name !== 'AbortError') {
+        showToast(e.message || 'Gagal menyimpan gambar slip gaji', 'error');
+      }
+    } finally {
+      setSavingImage(false);
+    }
+  };
 
   return (
     <div className="fixed inset-0 z-[75] flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
@@ -109,7 +252,7 @@ export default function StaffPayslipModal({ isOpen, onClose, staff, staffPin = '
 
                   <div className="space-y-1.5">
                     <div className="flex justify-between">
-                      <span className="text-[#8ea0b8]">Gaji Pokok ({m.effectiveWorkDays ?? b.workDays ?? 0} / {b.divisorDays ?? 26} hari)</span>
+                      <span className="text-[#8ea0b8]">Gaji Pokok ({m.paidWorkDays ?? b.workDays ?? 0} / {b.divisorDays ?? 26} hari)</span>
                       <span className="tabular-nums font-semibold">{formatRp(b.grossByWorkDays)}</span>
                     </div>
                     {Number(b.allowance) > 0 && (
@@ -136,12 +279,6 @@ export default function StaffPayslipModal({ isOpen, onClose, staff, staffPin = '
                       <div className="flex justify-between">
                         <span className="text-[#8ea0b8]">Potongan Telat ({b.totalLateMinutes} mnt)</span>
                         <span className="tabular-nums text-[#eb7663]">{formatRp(b.lateDeduction)}</span>
-                      </div>
-                    )}
-                    {Number(b.cutiDeduction) !== 0 && (
-                      <div className="flex justify-between">
-                        <span className="text-[#8ea0b8]">Potongan Cuti ({b.paidLeaveDays} hr × Rp 15.000)</span>
-                        <span className="tabular-nums text-[#eb7663]">{formatRp(b.cutiDeduction)}</span>
                       </div>
                     )}
                     {Number(b.kasbon) > 0 && (
@@ -173,13 +310,24 @@ export default function StaffPayslipModal({ isOpen, onClose, staff, staffPin = '
                 </div>
               )}
 
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className="w-full py-2.5 rounded-xl bg-[#1e293b] hover:bg-[#2a3952] border border-[#334155] text-xs font-semibold text-[#e2e8f0] flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                <Printer className="w-3.5 h-3.5" /> Cetak Slip Gaji
-              </button>
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  disabled={savingImage || !activeSlip}
+                  onClick={handleSaveToGallery}
+                  className="w-full py-2.5 rounded-xl bg-[#3b699e] hover:bg-[#4b7cb5] text-xs font-bold text-white flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>{savingImage ? 'Menyimpan...' : 'Simpan ke Galeri'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="w-full py-2.5 rounded-xl bg-[#1e293b] hover:bg-[#2a3952] border border-[#334155] text-xs font-semibold text-[#e2e8f0] flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <Printer className="w-3.5 h-3.5" /> Cetak
+                </button>
+              </div>
             </>
           )}
         </div>
