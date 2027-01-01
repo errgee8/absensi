@@ -397,7 +397,7 @@ export default function PayrollPayslipTab({ adminAuth, globalVenue = 'ALL' }) {
                 <span className="tabular-nums text-[#cbd5e1]">{formatRp(db.dailyRate)} / hari</span>
               </div>
               <div className="flex justify-between font-semibold">
-                <span className="text-[#cbd5e1]">× Hari Kerja Hadir ({dm.effectiveWorkDays ?? db.workDays ?? 0} hari)</span>
+                <span className="text-[#cbd5e1]">× Hari Dibayar ({dm.paidWorkDays ?? dm.effectiveWorkDays ?? db.workDays ?? 0} hari{dm.paidLeaveDays > 0 ? ` · termasuk ${dm.paidLeaveDays} hr Cuti` : ''})</span>
                 <span className="tabular-nums">{formatRp(db.grossByWorkDays)}</span>
               </div>
               <div className="flex justify-between text-[#94a3b8]">
@@ -432,7 +432,7 @@ export default function PayrollPayslipTab({ adminAuth, globalVenue = 'ALL' }) {
               </div>
             </div>
 
-            {(dm.lateItems?.length > 0 || dm.pointItems?.length > 0 || dm.unpaidLeaveItems?.length > 0) && (
+            {(dm.lateItems?.length > 0 || dm.pointItems?.length > 0 || dm.unpaidLeaveItems?.length > 0 || dm.paidLeaveItems?.length > 0) && (
               <div className="space-y-3">
                 {dm.lateItems?.length > 0 && (
                   <div className="rounded-xl border border-[#242c38] bg-[#0f141c] p-3 space-y-1.5">
@@ -458,13 +458,24 @@ export default function PayrollPayslipTab({ adminAuth, globalVenue = 'ALL' }) {
                     ))}
                   </div>
                 )}
+                {dm.paidLeaveItems?.length > 0 && (
+                  <div className="rounded-xl border border-[#242c38] bg-[#0f141c] p-3 space-y-1.5">
+                    <div className="font-semibold text-[#9ec4ed]">Cuti — Paid Leave ({dm.paidLeaveDays} hari)</div>
+                    {dm.paidLeaveItems.map((it, i) => (
+                      <div key={i} className="flex justify-between gap-2 text-[11px] text-[#94a3b8]">
+                        <span>{it.startDate === it.endDate ? it.startDate : `${it.startDate} s/d ${it.endDate}`} · {it.kind} ({it.status})</span>
+                        <span className="tabular-nums shrink-0 text-[#9ec4ed]">{it.days} hr</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
                 {dm.unpaidLeaveItems?.length > 0 && (
                   <div className="rounded-xl border border-[#242c38] bg-[#0f141c] p-3 space-y-1.5">
-                    <div className="font-semibold text-[#cbd5e1]">Izin / Sakit / Cuti Disetujui ({dm.unpaidLeaveDays} hari)</div>
+                    <div className="font-semibold text-[#cbd5e1]">Izin / Sakit — Unpaid Leave ({dm.unpaidLeaveDays} hari)</div>
                     {dm.unpaidLeaveItems.map((it, i) => (
                       <div key={i} className="flex justify-between gap-2 text-[11px] text-[#94a3b8]">
-                        <span>{it.startDate === it.endDate ? it.startDate : `${it.startDate} s/d ${it.endDate}`} · {it.kind}</span>
-                        <span className="tabular-nums shrink-0">{it.days} hr</span>
+                        <span>{it.startDate === it.endDate ? it.startDate : `${it.startDate} s/d ${it.endDate}`} · {it.kind} ({it.status})</span>
+                        <span className="tabular-nums shrink-0 text-[#eb7663]">{it.days} hr</span>
                       </div>
                     ))}
                   </div>

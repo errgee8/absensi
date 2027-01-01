@@ -39,13 +39,15 @@ test('IZIN_PULANG_AWAL / EARLY_DEPARTURE / PULANG_AWAL / TELAT are excluded from
   assert.equal(isUnpaidLeaveRequest({ type: 'TELAT', status: 'APPROVED' }), false);
 });
 
-test('IZIN / SAKIT / CUTI count as Unpaid Leave when approved (or adjusted when enabled)', () => {
+test('IZIN / SAKIT count as Unpaid Leave regardless of status; CUTI is Paid Leave', () => {
   assert.equal(isUnpaidLeaveRequest({ category: 'SAKIT', status: 'APPROVED' }), true);
-  assert.equal(isUnpaidLeaveRequest({ type: 'CUTI', status: 'APPROVED' }), true);
+  assert.equal(isUnpaidLeaveRequest({ category: 'SAKIT', status: 'PENDING' }), true);
+  assert.equal(isUnpaidLeaveRequest({ category: 'SAKIT', status: 'REJECTED' }), true);
   assert.equal(isUnpaidLeaveRequest({ category: 'IZIN_BIASA', status: 'APPROVED' }), true);
-  assert.equal(isUnpaidLeaveRequest({ category: 'SAKIT', status: 'PENDING' }), false);
-  assert.equal(isUnpaidLeaveRequest({ category: 'SAKIT', status: 'ADJUSTED' }), false);
-  assert.equal(isUnpaidLeaveRequest({ category: 'SAKIT', status: 'ADJUSTED' }, { includeAdjusted: true }), true);
+  assert.equal(isUnpaidLeaveRequest({ category: 'IZIN_BIASA', status: 'PENDING' }), true);
+  assert.equal(isUnpaidLeaveRequest({ category: 'IZIN_BIASA', status: 'REJECTED' }), true);
+  assert.equal(isUnpaidLeaveRequest({ type: 'CUTI', status: 'APPROVED' }), false);
+  assert.equal(isUnpaidLeaveRequest({ category: 'CUTI', status: 'PENDING' }), false);
 });
 
 test('getLeaveKindLabel returns expected Indonesian labels', () => {
@@ -139,9 +141,10 @@ test('aggregatePeriodPayrollMetrics enforces SPLIT=1, early checkout=1, flex 9h>
     { staff_id: 'u1', category: 'IZIN_PULANG_AWAL', status: 'APPROVED', start_date: '2026-12-02', end_date: '2026-12-02' }
   ];
   const points = [
-    { staff_id: 'u1', point_date: '2026-12-02', points: 2 },
-    { staff_id: 'u1', point_date: '2026-12-04', points: 1 },
-    { staff_id: 'u1', point_date: '2026-12-05', points: -1 }
+    { staff_id: 'u1', point_date: '2026-12-02', points: 2, point_type: 'PLUS' },
+    { staff_id: 'u1', point_date: '2026-12-04', points: 1, point_type: 'PLUS' },
+    { staff_id: 'u1', point_date: '2026-12-05', points: 1, point_type: 'VIOLATION' },
+    { staff_id: 'u1', point_date: '2026-12-06', points: 2, point_type: 'MINUS' }
   ];
   const metrics = aggregatePeriodPayrollMetrics({
     staff,
@@ -159,9 +162,9 @@ test('aggregatePeriodPayrollMetrics enforces SPLIT=1, early checkout=1, flex 9h>
   assert.equal(metrics.unpaidLeaveDays, 2);
   assert.equal(metrics.accumulatedLateMinutes, 30);
   assert.equal(metrics.lateIncidentCount, 2);
-  assert.equal(metrics.accumulatedPoints, 2);
+  assert.equal(metrics.accumulatedPoints, 0);
   assert.equal(metrics.lateItems.length, 2);
-  assert.equal(metrics.pointItems.length, 3);
+  assert.equal(metrics.pointItems.length, 4);
   assert.equal(metrics.unpaidLeaveItems.length, 1);
   assert.equal(metrics.unpaidLeaveItems[0].kind, 'Sakit');
   assert.equal(metrics.flexibleIncompleteItems.length, 1);

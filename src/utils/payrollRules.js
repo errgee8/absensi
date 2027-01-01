@@ -17,13 +17,18 @@ export function isEarlyCheckoutOrLateLeave(req) {
   );
 }
 
-export function isUnpaidLeaveRequest(req, { includeAdjusted = false } = {}) {
+export function isPaidLeaveRequest(req) {
+  if (!req) return false;
+  const cat = String(req?.category || '').trim().toUpperCase();
+  const typ = String(req?.type || '').trim().toUpperCase();
+  return cat === 'CUTI' || typ === 'CUTI';
+}
+
+export function isUnpaidLeaveRequest(req) {
   if (!req) return false;
   if (isEarlyCheckoutOrLateLeave(req)) return false;
-  const st = String(req.status || '').trim().toUpperCase();
-  if (st === 'APPROVED') return true;
-  if (includeAdjusted && st === 'ADJUSTED') return true;
-  return false;
+  if (isPaidLeaveRequest(req)) return false;
+  return true;
 }
 
 export function getLeaveKindLabel(req) {
@@ -363,10 +368,12 @@ export function aggregatePeriodPayrollMetrics({
   }
 
   let unpaidLeaveDays = 0;
+  let paidLeaveDays = 0;
   const unpaidLeaveItems = [];
+  const paidLeaveItems = [];
   for (const lv of Array.isArray(leaveRequests) ? leaveRequests : []) {
     if (!matchesStaff(lv, idSet, staffNameLower)) continue;
-    if (!isUnpaidLeaveRequest(lv, { includeAdjusted: true })) continue;
+    if (isEarlyCheckoutOrLateLeave(lv)) continue;
     const lvStart = String(lv.approved_start_date || lv.start_date || lv.date || '').slice(0, 10);
     const lvEnd = String(lv.approved_end_date || lv.end_date || lvStart).slice(0, 10);
     if (!lvStart) continue;
@@ -375,33 +382,48 @@ export function aggregatePeriodPayrollMetrics({
     if (effEnd < effStart) continue;
     const diffMs = Date.parse(`${effEnd}T00:00:00Z`) - Date.parse(`${effStart}T00:00:00Z`);
     const days = Math.max(1, Math.round(diffMs / 86400000) + 1);
-    unpaidLeaveDays += days;
-    unpaidLeaveItems.push({
+    const lvStatus = String(lv.status || 'PENDING').toUpperCase();
+    const item = {
       startDate: effStart,
       endDate: effEnd,
       days,
       kind: getLeaveKindLabel(lv),
-      status: String(lv.status || 'APPROVED').toUpperCase(),
+      status: lvStatus,
       reason: String(lv.reason || lv.manager_notes || '').trim()
-    });
+    };
+    if (isPaidLeaveRequest(lv)) {
+      if (lvStatus === 'APPROVED' || lvStatus === 'ADJUSTED') {
+        paidLeaveDays += days;
+        paidLeaveItems.push(item);
+      }
+      continue;
+    }
+    unpaidLeaveDays += days;
+    unpaidLeaveItems.push(item);
   }
 
   let accumulatedPoints = 0;
   const pointItems = [];
   for (const pt of Array.isArray(points) ? points : []) {
     if (!matchesStaff(pt, idSet, staffNameLower)) continue;
-    const pDate = String(pt.point_date || pt.date || pt.created_at || '').slice(0, 10);
+    const ptStatus = String(pt.status || '').trim().toUpperCase();
+    if (ptStatus === 'REVOKED' || ptStatus === 'DELETED') continue;
+    const pDate = String(pt.wita_date || pt.point_date || pt.date || pt.created_at || '').slice(0, 10);
     if (pDate && ((sDate && pDate < sDate) || (eDate && pDate > eDate))) continue;
-    const val = Number(pt.points ?? pt.value ?? pt.amount ?? 0);
-    if (Number.isFinite(val)) {
-      accumulatedPoints += val;
-      pointItems.push({
-        date: pDate,
-        points: val,
-        type: val >= 0 ? 'PLUS' : 'MINUS',
-        reason: String(pt.reason || pt.description || pt.category || pt.note || '').trim()
-      });
-    }
+    const rawVal = Number(pt.points ?? pt.value ?? pt.amount ?? 0);
+    if (!Number.isFinite(rawVal) || rawVal === 0) continue;
+    const pType = String(pt.point_type || pt.type || '').trim().toUpperCase();
+    const isPlus = pType === 'PLUS' || (pType === '' && rawVal > 0 && !String(pt.reason || '').toLowerCase().includes('tidak'));
+    const signedVal = pType
+      ? (pType === 'PLUS' ? Math.abs(rawVal) : -Math.abs(rawVal))
+      : (rawVal < 0 ? rawVal : (isPlus ? Math.abs(rawVal) : -Math.abs(rawVal)));
+    accumulatedPoints += signedVal;
+    pointItems.push({
+      date: pDate,
+      points: signedVal,
+      type: signedVal >= 0 ? 'PLUS' : 'MINUS',
+      reason: String(pt.reason || pt.description || pt.category || pt.note || '').trim()
+    });
   }
 
   const targetMonth = sDate.slice(0, 7);
@@ -419,13 +441,18 @@ export function aggregatePeriodPayrollMetrics({
   lateItems.sort((a, b) => a.date.localeCompare(b.date));
   pointItems.sort((a, b) => a.date.localeCompare(b.date));
   unpaidLeaveItems.sort((a, b) => a.startDate.localeCompare(b.startDate));
+  paidLeaveItems.sort((a, b) => a.startDate.localeCompare(b.startDate));
   flexibleIncompleteItems.sort((a, b) => a.date.localeCompare(b.date));
   workDayItems.sort((a, b) => a.date.localeCompare(b.date));
+
+  const paidWorkDays = effectiveWorkDays + paidLeaveDays;
 
   return {
     qualifiedWorkDays,
     manualAdjSum,
     effectiveWorkDays,
+    paidLeaveDays,
+    paidWorkDays,
     splitDays,
     authorizedEarlyDays,
     flexibleIncompleteDays,
@@ -436,6 +463,7 @@ export function aggregatePeriodPayrollMetrics({
     lateItems,
     pointItems,
     unpaidLeaveItems,
+    paidLeaveItems,
     flexibleIncompleteItems,
     workDayItems
   };
