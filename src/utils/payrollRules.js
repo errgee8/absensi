@@ -477,6 +477,7 @@ export function computePayslipBreakdown({
   mealAllowance = 0,
   serviceCharge = 0,
   workDays = 0,
+  attendedDays = null,
   paidLeaveDays = 0,
   totalPoints = 0,
   totalLateMinutes = 0,
@@ -485,31 +486,39 @@ export function computePayslipBreakdown({
 } = {}) {
   const safeBase = Math.max(0, Math.round(Number(baseSalary) || 0));
   const safeAllowance = Math.max(0, Math.round(Number(allowance) || 0));
-  const safeAttendanceAllowance = Math.max(0, Math.round(Number(attendanceAllowance) || 0));
+  const safeAttendanceAllowanceBase = Math.max(0, Math.round(Number(attendanceAllowance) || 0));
   const safeMealAllowance = Math.max(0, Math.round(Number(mealAllowance) || 0));
   const safeServiceCharge = Math.max(0, Math.round(Number(serviceCharge) || 0));
   const safeDivisor = Math.max(1, Number(divisorDays) || PAYROLL_DIVISOR_DAYS);
   const safeWorkDays = Math.max(0, Number(workDays) || 0);
   const safePaidLeaveDays = Math.max(0, Number(paidLeaveDays) || 0);
+  const safeAttendedDays = attendedDays != null && Number.isFinite(Number(attendedDays))
+    ? Math.max(0, Number(attendedDays))
+    : Math.max(0, safeWorkDays - safePaidLeaveDays);
   const safePoints = Number(totalPoints) || 0;
   const safeLateMins = Math.max(0, Math.round(Number(totalLateMinutes) || 0));
   const safeKasbon = Math.max(0, Math.round(Number(kasbon) || 0));
 
   const dailyRateExact = safeBase / safeDivisor;
   const grossByWorkDays = Math.round(dailyRateExact * safeWorkDays);
-  const totalAllowances = safeAllowance + safeAttendanceAllowance + safeMealAllowance + safeServiceCharge;
+  const dailyAttendanceRateExact = safeAttendanceAllowanceBase / safeDivisor;
+  const attendanceAllowanceEarned = Math.round(dailyAttendanceRateExact * safeAttendedDays);
+  const totalAllowances = safeAllowance + attendanceAllowanceEarned + safeMealAllowance + safeServiceCharge;
   const pointAdjustment = computePointAdjustment(safePoints);
   const pointBonus = pointAdjustment > 0 ? pointAdjustment : 0;
   const pointDeduction = pointAdjustment < 0 ? pointAdjustment : 0;
   const lateDeduction = computeLateDeduction(safeLateMins, { negative: true });
-  const cutiDeduction = -(safePaidLeaveDays * CUTI_DEDUCTION_PER_DAY);
+  const cutiDeduction = 0;
 
-  const thp = Math.max(0, grossByWorkDays + totalAllowances + lateDeduction + cutiDeduction - safeKasbon);
+  const thp = Math.max(0, grossByWorkDays + totalAllowances + lateDeduction - safeKasbon);
 
   return {
     baseSalary: safeBase,
     allowance: safeAllowance,
-    attendanceAllowance: safeAttendanceAllowance,
+    attendanceAllowanceBase: safeAttendanceAllowanceBase,
+    dailyAttendanceRate: Math.round(dailyAttendanceRateExact),
+    attendedDays: safeAttendedDays,
+    attendanceAllowance: attendanceAllowanceEarned,
     mealAllowance: safeMealAllowance,
     serviceCharge: safeServiceCharge,
     totalAllowances,

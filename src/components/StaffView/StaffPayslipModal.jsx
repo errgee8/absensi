@@ -6,18 +6,20 @@ function formatRp(n) {
   return `Rp ${Math.round(Number(n) || 0).toLocaleString('id-ID')}`;
 }
 
-export default function StaffPayslipModal({ isOpen, onClose, staff }) {
+export default function StaffPayslipModal({ isOpen, onClose, staff, staffPin = '' }) {
   const [payslips, setPayslips] = useState([]);
   const [selectedId, setSelectedId] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
+  const effectivePin = String(staffPin || staff?.pin || '').trim();
+
   useEffect(() => {
-    if (!isOpen || !staff?.pin) return;
+    if (!isOpen || !effectivePin) return;
     let active = true;
     setLoading(true);
     setError('');
-    getMyPayslips(staff.pin)
+    getMyPayslips(effectivePin)
       .then((list) => {
         if (!active) return;
         const arr = Array.isArray(list) ? list : [];
@@ -33,7 +35,7 @@ export default function StaffPayslipModal({ isOpen, onClose, staff }) {
     return () => {
       active = false;
     };
-  }, [isOpen, staff?.pin]);
+  }, [isOpen, effectivePin]);
 
   if (!isOpen) return null;
 
@@ -118,7 +120,9 @@ export default function StaffPayslipModal({ isOpen, onClose, staff }) {
                     )}
                     {Number(b.attendanceAllowance) > 0 && (
                       <div className="flex justify-between">
-                        <span className="text-[#8ea0b8]">Kehadiran</span>
+                        <span className="text-[#8ea0b8]">
+                          Uang Kehadiran{b.attendedDays != null ? ` (${b.attendedDays} / ${b.divisorDays ?? 26} hr)` : ''}
+                        </span>
                         <span className="tabular-nums">{formatRp(b.attendanceAllowance)}</span>
                       </div>
                     )}

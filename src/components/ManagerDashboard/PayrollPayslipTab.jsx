@@ -405,7 +405,7 @@ export default function PayrollPayslipTab({ adminAuth, globalVenue = 'ALL' }) {
                 <span className="tabular-nums">{formatRp(db.allowance)}</span>
               </div>
               <div className="flex justify-between text-[#94a3b8]">
-                <span>+ Kehadiran</span>
+                <span>+ Uang Kehadiran ({formatRp(db.attendanceAllowanceBase ?? db.attendanceAllowance)} ÷ {db.divisorDays || 26} × {db.attendedDays ?? dm.effectiveWorkDays ?? 0} hr hadir)</span>
                 <span className="tabular-nums">{formatRp(db.attendanceAllowance)}</span>
               </div>
               <div className="flex justify-between text-[#94a3b8]">
@@ -416,12 +416,6 @@ export default function PayrollPayslipTab({ adminAuth, globalVenue = 'ALL' }) {
                 <span className="text-[#94a3b8]">− Potongan Telat ({db.totalLateMinutes || 0} menit)</span>
                 <span className="tabular-nums text-[#eb7663]">{formatRp(db.lateDeduction)}</span>
               </div>
-              {(db.paidLeaveDays || 0) > 0 && (
-                <div className="flex justify-between">
-                  <span className="text-[#94a3b8]">− Potongan Cuti ({db.paidLeaveDays} hari × Rp 15.000)</span>
-                  <span className="tabular-nums text-[#eb7663]">{formatRp(db.cutiDeduction)}</span>
-                </div>
-              )}
               <div className="flex justify-between">
                 <span className="text-[#94a3b8]">− Kasbon</span>
                 <span className="tabular-nums text-[#eb7663]">{(db.kasbon || 0) > 0 ? `-${formatRp(db.kasbon)}` : 'Rp 0'}</span>

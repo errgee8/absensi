@@ -926,6 +926,7 @@ export default function StaffView({
           isOpen={payslipModalOpen}
           onClose={() => setPayslipModalOpen(false)}
           staff={loggedInStaff}
+          staffPin={pin || (typeof sessionStorage !== 'undefined' ? (sessionStorage.getItem('staff_pin') || sessionStorage.getItem('kiosk_staff_pin') || '') : '')}
         />
       )}
 

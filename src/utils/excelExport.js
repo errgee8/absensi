@@ -1835,6 +1835,7 @@ function buildManagerSalaryReviewSheet({
       mealAllowance: prof.mealAllowance || 0,
       serviceCharge: 0,
       workDays: metrics.paidWorkDays ?? metrics.effectiveWorkDays,
+      attendedDays: metrics.effectiveWorkDays,
       paidLeaveDays: metrics.paidLeaveDays || 0,
       totalPoints: metrics.accumulatedPoints,
       totalLateMinutes: metrics.accumulatedLateMinutes,
