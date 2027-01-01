@@ -12714,9 +12714,7 @@ router.post('/admin/master-settings', async (req, res) => {
     } catch {}
 
     if (isSupabaseConfigured && supabase) {
-      await supabase
-        .from('app_settings')
-        .upsert({ key: 'master_settings', value: JSON.stringify(merged) }, { onConflict: 'key' });
+      await cloudDb.saveSetting('master_settings', merged, 'Centralized Master Settings');
     }
     broadcastEvent('SETTINGS_UPDATE', { source: 'master_settings' });
     await recordAuditLog({
@@ -14129,7 +14127,11 @@ async function loadPayrollSourceData(periodKey) {
     overtimeLogs = Array.isArray(ot) ? ot : [];
     dayAdjustments = Array.isArray(adj) ? adj : [];
     flexibleStaffIds = Array.isArray(flex) ? flex : [];
-    masterSettings = ms && typeof ms === 'object' ? ms : null;
+    if (typeof ms === 'string') {
+      try { masterSettings = JSON.parse(ms); } catch { masterSettings = null; }
+    } else {
+      masterSettings = ms && typeof ms === 'object' ? ms : null;
+    }
   }
 
   if (staffList.length === 0) {
@@ -14163,7 +14165,10 @@ async function loadPayrollSourceData(periodKey) {
     } catch {}
   }
   if (!masterSettings) {
-    try { masterSettings = getSetting('master_settings'); } catch {}
+    try {
+      const localMs = getSetting('master_settings');
+      masterSettings = typeof localMs === 'string' ? JSON.parse(localMs) : localMs;
+    } catch {}
   }
 
   const payrollConfig = normalizePayrollConfig(masterSettings);
