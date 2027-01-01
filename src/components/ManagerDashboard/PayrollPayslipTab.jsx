@@ -422,31 +422,43 @@ export default function PayrollPayslipTab({ adminAuth, globalVenue = 'ALL' }) {
             </div>
 
             <div className="rounded-xl border border-[#242c38] bg-[#0f141c] p-3.5 space-y-2">
-              <div className="flex justify-between">
-                <span className="text-[#94a3b8]">Gaji Pokok ({formatRp(db.baseSalary)} ÷ {db.divisorDays || 26} hari)</span>
-                <span className="tabular-nums text-[#cbd5e1]">{formatRp(db.dailyRate)} / hari</span>
-              </div>
-              <div className="flex justify-between font-semibold">
-                <span className="text-[#cbd5e1]">
-                  × Hari Dibayar ({db.workDays ?? dm.paidWorkDays ?? 0} hr
-                  {(db.cappedDays || 0) > 0 ? ` · dibatasi dari ${db.rawWorkDays} hr` : ''}
-                  {(db.approvedUnpaidLeaveDays || 0) > 0 ? ` · −${db.approvedUnpaidLeaveDays} hr Izin ACC` : ''}
-                  {dm.paidLeaveDays > 0 ? ` · +${dm.paidLeaveDays} hr Cuti` : ''})
-                </span>
-                <span className="tabular-nums">{formatRp(db.grossByWorkDays)}</span>
+              <div className="flex justify-between text-[#cbd5e1]">
+                <span>Gaji Pokok ({db.divisorDays || 26} hr)</span>
+                <span className="tabular-nums">{formatRp(db.baseSalary)}</span>
               </div>
               <div className="flex justify-between text-[#94a3b8]">
                 <span>+ Tunjangan</span>
                 <span className="tabular-nums">{formatRp(db.allowance)}</span>
               </div>
               <div className="flex justify-between text-[#94a3b8]">
-                <span>+ Uang Kehadiran ({formatRp(db.attendanceAllowanceBase ?? db.attendanceAllowance)} ÷ {db.divisorDays || 26} × {db.attendedDays ?? dm.effectiveWorkDays ?? 0} hr hadir)</span>
-                <span className="tabular-nums">{formatRp(db.attendanceAllowance)}</span>
+                <span>+ Uang Kehadiran ({db.divisorDays || 26} hr × {formatRp(db.dailyAttendanceRate || 15000)})</span>
+                <span className="tabular-nums">{formatRp(db.attendanceAllowanceBase ?? db.attendanceAllowance)}</span>
               </div>
-              <div className="flex justify-between text-[#94a3b8]">
-                <span>+ Uang Makan</span>
-                <span className="tabular-nums">{formatRp(db.mealAllowance)}</span>
+              {(db.mealAllowance || 0) > 0 && (
+                <div className="flex justify-between text-[#94a3b8]">
+                  <span>+ Uang Makan</span>
+                  <span className="tabular-nums">{formatRp(db.mealAllowance)}</span>
+                </div>
+              )}
+              <div className="pt-1.5 pb-1.5 border-y border-[#1f2733] flex justify-between font-bold text-[#e6ecf5]">
+                <span>= Total Gaji (Expected)</span>
+                <span className="tabular-nums">{formatRp(db.expectedTotalSalary ?? ((db.baseSalary || 0) + (db.allowance || 0) + (db.attendanceAllowanceBase ?? db.attendanceAllowance ?? 0) + (db.mealAllowance || 0)))}</span>
               </div>
+              {(db.unpaidLeaveDeduction || 0) < 0 && (
+                <div className="flex justify-between">
+                  <span className="text-[#94a3b8]">
+                    − Potongan Unpaid Leave (Pokok {db.unpaidLeaveDaysGap ?? 0} hr
+                    {(db.attendanceLeaveDaysGap || 0) !== (db.unpaidLeaveDaysGap || 0) ? `, Hadir ${db.attendanceLeaveDaysGap} hr` : ''})
+                  </span>
+                  <span className="tabular-nums text-[#eb7663]">{formatRp(db.unpaidLeaveDeduction)}</span>
+                </div>
+              )}
+              {(db.cappedDays || 0) > 0 && (
+                <div className="text-[10.5px] text-[#7fa7d6]">
+                  Catatan: {db.rawWorkDays} hr hadir dibatasi maks {db.maxPaidDays ?? 26} hr
+                  {(db.approvedUnpaidLeaveDays || 0) > 0 ? ` − ${db.approvedUnpaidLeaveDays} hr Izin ACC = ${db.workDays} hr dibayar` : ` = ${db.workDays} hr dibayar`}
+                </div>
+              )}
               {(db.overtimeMinutes || 0) > 0 && (
                 <div className="flex justify-between">
                   <span className="text-[#94a3b8]">+ Lembur ({db.overtimeHours} jam × {formatRp(db.overtimeRatePerHour || 15000)})</span>

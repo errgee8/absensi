@@ -253,5 +253,8 @@ test('computePayslipBreakdown prorates only baseSalary/26, adds allowances in fu
   assert.equal(andre.attendedDays, 24);
   assert.equal(andre.grossByWorkDays, 1763077);
   assert.equal(andre.attendanceAllowance, 360000);
+  assert.equal(andre.expectedTotalSalary, 2800000);
+  assert.equal(andre.unpaidLeaveDeduction, -176923);
+  assert.equal(andre.expectedTotalSalary + andre.unpaidLeaveDeduction, 2623077);
   assert.equal(andre.thp, 2623077);
 });

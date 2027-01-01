@@ -621,6 +621,13 @@ export function computePayslipBreakdown({
   const cutiDeduction = 0;
   const pointInThp = cfg.includePointsInThp ? pointAdjustment : 0;
 
+  const expectedTotalSalary = safeBase + safeAllowance + safeAttendanceAllowanceBase + safeMealAllowance + safeServiceCharge;
+  const baseUnpaidDeduction = Math.min(0, grossByWorkDays - safeBase);
+  const attendanceUnpaidDeduction = Math.min(0, attendanceAllowanceEarned - safeAttendanceAllowanceBase);
+  const unpaidLeaveDeduction = baseUnpaidDeduction + attendanceUnpaidDeduction;
+  const unpaidLeaveDaysGap = Math.max(0, safeDivisor - safeWorkDays);
+  const attendanceLeaveDaysGap = Math.max(0, safeDivisor - safeAttendedDays);
+
   const thp = Math.max(0, grossByWorkDays + totalAllowances + overtimePay + pointInThp + lateDeduction - safeKasbon);
 
   return {
@@ -633,6 +640,12 @@ export function computePayslipBreakdown({
     attendanceAllowance: attendanceAllowanceEarned,
     mealAllowance: safeMealAllowance,
     serviceCharge: safeServiceCharge,
+    expectedTotalSalary,
+    baseUnpaidDeduction,
+    attendanceUnpaidDeduction,
+    unpaidLeaveDeduction,
+    unpaidLeaveDaysGap,
+    attendanceLeaveDaysGap,
     totalAllowances,
     overtimeMinutes: safeOvertimeMinutes,
     overtimeHours,

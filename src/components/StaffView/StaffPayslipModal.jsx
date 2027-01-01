@@ -9,22 +9,22 @@ function formatRp(n) {
 
 async function exportPayslipToGallery(slip) {
   const b = slip?.breakdown || {};
-  const m = slip?.metrics || {};
+  const div = b.divisorDays ?? 26;
+  const attendBase = b.attendanceAllowanceBase ?? b.attendanceAllowance ?? 0;
+  const expectedTotal = b.expectedTotalSalary ?? ((b.baseSalary || 0) + (b.allowance || 0) + attendBase + (b.mealAllowance || 0));
+  const ulDed = Number(b.unpaidLeaveDeduction || 0);
+
   const rows = [
-    [`Gaji Pokok (${m.paidWorkDays ?? b.workDays ?? 0} / ${b.divisorDays ?? 26} hr)`, formatRp(b.grossByWorkDays), '#e6ecf5']
+    [`Gaji Pokok (${div} hr)`, formatRp(b.baseSalary), '#e6ecf5']
   ];
-  if (Number(b.allowance) > 0) rows.push(['Tunjangan', formatRp(b.allowance), '#cbd5e1']);
-  if (Number(b.attendanceAllowance) > 0) {
-    rows.push([
-      `Uang Kehadiran${b.attendedDays != null ? ` (${b.attendedDays} / ${b.divisorDays ?? 26} hr)` : ''}`,
-      formatRp(b.attendanceAllowance),
-      '#cbd5e1'
-    ]);
-  }
-  if (Number(b.mealAllowance) > 0) rows.push(['Uang Makan', formatRp(b.mealAllowance), '#cbd5e1']);
-  if (Number(b.overtimePay) > 0) rows.push([`Lembur (${b.overtimeHours || 0} jam)`, formatRp(b.overtimePay), '#9ec4ed']);
-  if (Number(b.lateDeduction) !== 0) rows.push([`Potongan Telat (${b.totalLateMinutes || 0} mnt)`, formatRp(b.lateDeduction), '#eb7663']);
-  if (Number(b.kasbon) > 0) rows.push(['Kasbon', `-${formatRp(b.kasbon)}`, '#eb7663']);
+  if (Number(b.allowance) > 0) rows.push(['+ Tunjangan', formatRp(b.allowance), '#cbd5e1']);
+  if (Number(attendBase) > 0) rows.push([`+ Uang Kehadiran (${div} hr)`, formatRp(attendBase), '#cbd5e1']);
+  if (Number(b.mealAllowance) > 0) rows.push(['+ Uang Makan', formatRp(b.mealAllowance), '#cbd5e1']);
+  rows.push(['= Total Gaji (Expected)', formatRp(expectedTotal), '#9ec4ed']);
+  if (ulDed < 0) rows.push([`− Unpaid Leave (${b.unpaidLeaveDaysGap ?? 0} hr)`, formatRp(ulDed), '#eb7663']);
+  if (Number(b.overtimePay) > 0) rows.push([`+ Lembur (${b.overtimeHours || 0} jam)`, formatRp(b.overtimePay), '#9ec4ed']);
+  if (Number(b.lateDeduction) !== 0) rows.push([`− Potongan Telat (${b.totalLateMinutes || 0} mnt)`, formatRp(b.lateDeduction), '#eb7663']);
+  if (Number(b.kasbon) > 0) rows.push(['− Kasbon', `-${formatRp(b.kasbon)}`, '#eb7663']);
 
   const width = 900;
   const lineH = 52;
@@ -253,44 +253,57 @@ export default function StaffPayslipModal({ isOpen, onClose, staff, staffPin = '
 
                   <div className="space-y-1.5">
                     <div className="flex justify-between">
-                      <span className="text-[#8ea0b8]">Gaji Pokok ({m.paidWorkDays ?? b.workDays ?? 0} / {b.divisorDays ?? 26} hari)</span>
-                      <span className="tabular-nums font-semibold">{formatRp(b.grossByWorkDays)}</span>
+                      <span className="text-[#8ea0b8]">Gaji Pokok ({b.divisorDays ?? 26} hr)</span>
+                      <span className="tabular-nums">{formatRp(b.baseSalary)}</span>
                     </div>
                     {Number(b.allowance) > 0 && (
                       <div className="flex justify-between">
-                        <span className="text-[#8ea0b8]">Tunjangan</span>
+                        <span className="text-[#8ea0b8]">+ Tunjangan</span>
                         <span className="tabular-nums">{formatRp(b.allowance)}</span>
                       </div>
                     )}
-                    {Number(b.attendanceAllowance) > 0 && (
+                    {Number(b.attendanceAllowanceBase ?? b.attendanceAllowance) > 0 && (
                       <div className="flex justify-between">
-                        <span className="text-[#8ea0b8]">
-                          Uang Kehadiran{b.attendedDays != null ? ` (${b.attendedDays} / ${b.divisorDays ?? 26} hr)` : ''}
-                        </span>
-                        <span className="tabular-nums">{formatRp(b.attendanceAllowance)}</span>
+                        <span className="text-[#8ea0b8]">+ Uang Kehadiran ({b.divisorDays ?? 26} hr)</span>
+                        <span className="tabular-nums">{formatRp(b.attendanceAllowanceBase ?? b.attendanceAllowance)}</span>
                       </div>
                     )}
                     {Number(b.mealAllowance) > 0 && (
                       <div className="flex justify-between">
-                        <span className="text-[#8ea0b8]">Uang Makan</span>
+                        <span className="text-[#8ea0b8]">+ Uang Makan</span>
                         <span className="tabular-nums">{formatRp(b.mealAllowance)}</span>
+                      </div>
+                    )}
+                    <div className="py-1.5 my-1 border-y border-[#1f2733] flex justify-between font-bold text-[#e6ecf5]">
+                      <span>= Total Gaji (Expected)</span>
+                      <span className="tabular-nums">
+                        {formatRp(b.expectedTotalSalary ?? ((b.baseSalary || 0) + (b.allowance || 0) + (b.attendanceAllowanceBase ?? b.attendanceAllowance ?? 0) + (b.mealAllowance || 0)))}
+                      </span>
+                    </div>
+                    {Number(b.unpaidLeaveDeduction || 0) < 0 && (
+                      <div className="flex justify-between">
+                        <span className="text-[#8ea0b8]">
+                          − Potongan Unpaid Leave (Pokok {b.unpaidLeaveDaysGap ?? 0} hr
+                          {(b.attendanceLeaveDaysGap || 0) !== (b.unpaidLeaveDaysGap || 0) ? `, Hadir ${b.attendanceLeaveDaysGap} hr` : ''})
+                        </span>
+                        <span className="tabular-nums text-[#eb7663]">{formatRp(b.unpaidLeaveDeduction)}</span>
                       </div>
                     )}
                     {Number(b.overtimePay) > 0 && (
                       <div className="flex justify-between">
-                        <span className="text-[#8ea0b8]">Lembur ({b.overtimeHours || 0} jam)</span>
+                        <span className="text-[#8ea0b8]">+ Lembur ({b.overtimeHours || 0} jam)</span>
                         <span className="tabular-nums text-[#9ec4ed]">{formatRp(b.overtimePay)}</span>
                       </div>
                     )}
                     {Number(b.lateDeduction) !== 0 && (
                       <div className="flex justify-between">
-                        <span className="text-[#8ea0b8]">Potongan Telat ({b.totalLateMinutes} mnt)</span>
+                        <span className="text-[#8ea0b8]">− Potongan Telat ({b.totalLateMinutes} mnt)</span>
                         <span className="tabular-nums text-[#eb7663]">{formatRp(b.lateDeduction)}</span>
                       </div>
                     )}
                     {Number(b.kasbon) > 0 && (
                       <div className="flex justify-between">
-                        <span className="text-[#8ea0b8]">Kasbon</span>
+                        <span className="text-[#8ea0b8]">− Kasbon</span>
                         <span className="tabular-nums text-[#eb7663]">-{formatRp(b.kasbon)}</span>
                       </div>
                     )}
