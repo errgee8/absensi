@@ -142,6 +142,12 @@ export default function StaffPayslipModal({ isOpen, onClose, staff }) {
                         <span className="tabular-nums text-[#eb7663]">{formatRp(b.lateDeduction)}</span>
                       </div>
                     )}
+                    {Number(b.cutiDeduction) !== 0 && (
+                      <div className="flex justify-between">
+                        <span className="text-[#8ea0b8]">Potongan Cuti ({b.paidLeaveDays} hr × Rp 15.000)</span>
+                        <span className="tabular-nums text-[#eb7663]">{formatRp(b.cutiDeduction)}</span>
+                      </div>
+                    )}
                     {Number(b.kasbon) > 0 && (
                       <div className="flex justify-between">
                         <span className="text-[#8ea0b8]">Kasbon</span>

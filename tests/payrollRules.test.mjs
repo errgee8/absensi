@@ -197,13 +197,15 @@ test('computePayslipBreakdown prorates only baseSalary/26, adds allowances in fu
     mealAllowance: 390000,
     serviceCharge: 850000,
     workDays: 20,
+    paidLeaveDays: 3,
     totalPoints: 0,
     totalLateMinutes: 0,
     kasbon: 0
   });
   assert.equal(partial.grossByWorkDays, 2000000);
   assert.equal(partial.totalAllowances, 2130000);
-  assert.equal(partial.thp, 4130000);
+  assert.equal(partial.cutiDeduction, -45000);
+  assert.equal(partial.thp, 4085000);
 
   const neg = computePayslipBreakdown({
     baseSalary: 2600000,

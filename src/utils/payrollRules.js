@@ -102,6 +102,7 @@ export function computePointAdjustment(totalPoints) {
 
 export const PAYROLL_DIVISOR_DAYS = 26;
 export const FLEXIBLE_9H_MIN_MINUTES = 540;
+export const CUTI_DEDUCTION_PER_DAY = 15000;
 
 const EXCLUDED_TEST_STAFF_IDS = new Set([
   '0F5CFF9C-1950-48E2-A9DB-3E8B7F3D6D43',
@@ -476,6 +477,7 @@ export function computePayslipBreakdown({
   mealAllowance = 0,
   serviceCharge = 0,
   workDays = 0,
+  paidLeaveDays = 0,
   totalPoints = 0,
   totalLateMinutes = 0,
   kasbon = 0,
@@ -488,6 +490,7 @@ export function computePayslipBreakdown({
   const safeServiceCharge = Math.max(0, Math.round(Number(serviceCharge) || 0));
   const safeDivisor = Math.max(1, Number(divisorDays) || PAYROLL_DIVISOR_DAYS);
   const safeWorkDays = Math.max(0, Number(workDays) || 0);
+  const safePaidLeaveDays = Math.max(0, Number(paidLeaveDays) || 0);
   const safePoints = Number(totalPoints) || 0;
   const safeLateMins = Math.max(0, Math.round(Number(totalLateMinutes) || 0));
   const safeKasbon = Math.max(0, Math.round(Number(kasbon) || 0));
@@ -499,8 +502,9 @@ export function computePayslipBreakdown({
   const pointBonus = pointAdjustment > 0 ? pointAdjustment : 0;
   const pointDeduction = pointAdjustment < 0 ? pointAdjustment : 0;
   const lateDeduction = computeLateDeduction(safeLateMins, { negative: true });
+  const cutiDeduction = -(safePaidLeaveDays * CUTI_DEDUCTION_PER_DAY);
 
-  const thp = Math.max(0, grossByWorkDays + totalAllowances + pointAdjustment + lateDeduction - safeKasbon);
+  const thp = Math.max(0, grossByWorkDays + totalAllowances + pointAdjustment + lateDeduction + cutiDeduction - safeKasbon);
 
   return {
     baseSalary: safeBase,
@@ -512,6 +516,8 @@ export function computePayslipBreakdown({
     divisorDays: safeDivisor,
     dailyRate: Math.round(dailyRateExact),
     workDays: safeWorkDays,
+    paidLeaveDays: safePaidLeaveDays,
+    cutiDeduction,
     grossByWorkDays,
     totalPoints: safePoints,
     pointAdjustment,
