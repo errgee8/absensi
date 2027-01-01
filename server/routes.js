@@ -14,7 +14,8 @@ import { readAuditLogs, recordAuditLog } from './auditLog.js';
 import {
   getMonthPeriodBounds,
   aggregatePeriodPayrollMetrics,
-  computePayslipBreakdown
+  computePayslipBreakdown,
+  normalizePayrollConfig
 } from '../src/utils/payrollRules.js';
 import { isPointPlus } from './metricsHelper.js';
 import { getVapidPublicKey, savePushSubscription, sendPushNotification, getSubscriptions } from './push.js';
@@ -14105,24 +14106,30 @@ async function loadPayrollSourceData(periodKey) {
   let shifts = [];
   let leaveRequests = [];
   let points = [];
+  let overtimeLogs = [];
   let dayAdjustments = [];
   let flexibleStaffIds = [];
+  let masterSettings = null;
 
   if (isSupabaseConfigured) {
-    const [st, sh, lv, pt, adj, flex] = await Promise.all([
+    const [st, sh, lv, pt, ot, adj, flex, ms] = await Promise.all([
       cloudDb.getStaff().catch(() => []),
       cloudDb.getShifts({ startDate: bounds.startDate, endDate: bounds.endDate }).catch(() => []),
       cloudDb.getLeaveRequests().catch(() => []),
       cloudDb.getStaffPoints().catch(() => []),
+      cloudDb.getSetting('staff_overtime_logs').catch(() => []),
       cloudDb.getStaffDayAdjustments(bounds.periodKey).catch(() => []),
-      cloudDb.getSetting('flexible_9h_staff_ids').catch(() => [])
+      cloudDb.getSetting('flexible_9h_staff_ids').catch(() => []),
+      cloudDb.getSetting('master_settings').catch(() => null)
     ]);
     staffList = Array.isArray(st) ? st : [];
     shifts = Array.isArray(sh) ? sh : [];
     leaveRequests = Array.isArray(lv) ? lv : [];
     points = Array.isArray(pt) ? pt : [];
+    overtimeLogs = Array.isArray(ot) ? ot : [];
     dayAdjustments = Array.isArray(adj) ? adj : [];
     flexibleStaffIds = Array.isArray(flex) ? flex : [];
+    masterSettings = ms && typeof ms === 'object' ? ms : null;
   }
 
   if (staffList.length === 0) {
@@ -14137,6 +14144,12 @@ async function loadPayrollSourceData(periodKey) {
   if (points.length === 0) {
     try { points = db.prepare('SELECT * FROM staff_points').all(); } catch {}
   }
+  if (overtimeLogs.length === 0) {
+    try {
+      const localOt = getSetting('staff_overtime_logs');
+      if (Array.isArray(localOt)) overtimeLogs = localOt;
+    } catch {}
+  }
   if (dayAdjustments.length === 0) {
     try {
       const localAdj = getSetting('staff_day_adjustments');
@@ -14149,17 +14162,22 @@ async function loadPayrollSourceData(periodKey) {
       if (Array.isArray(localFlex)) flexibleStaffIds = localFlex;
     } catch {}
   }
+  if (!masterSettings) {
+    try { masterSettings = getSetting('master_settings'); } catch {}
+  }
 
-  return { bounds, staffList, shifts, leaveRequests, points, dayAdjustments, flexibleStaffIds };
+  const payrollConfig = normalizePayrollConfig(masterSettings);
+  return { bounds, staffList, shifts, leaveRequests, points, overtimeLogs, dayAdjustments, flexibleStaffIds, payrollConfig };
 }
 
 function buildPayslipSnapshot({ staff, baseSalary, allowance = 0, attendanceAllowance = 0, mealAllowance = 0, serviceCharge = 0, kasbon = 0, notes = '', status = 'DRAFT', actor = 'Manager', sourceData }) {
-  const { bounds, shifts, leaveRequests, points, dayAdjustments, flexibleStaffIds } = sourceData;
+  const { bounds, shifts, leaveRequests, points, overtimeLogs, dayAdjustments, flexibleStaffIds, payrollConfig } = sourceData;
   const metrics = aggregatePeriodPayrollMetrics({
     staff,
     shifts,
     leaveRequests,
     points,
+    overtimeLogs,
     dayAdjustments,
     flexibleStaffIds,
     startDate: bounds.startDate,
@@ -14174,9 +14192,11 @@ function buildPayslipSnapshot({ staff, baseSalary, allowance = 0, attendanceAllo
     workDays: metrics.paidWorkDays ?? metrics.effectiveWorkDays,
     attendedDays: metrics.effectiveWorkDays,
     paidLeaveDays: metrics.paidLeaveDays || 0,
+    overtimeMinutes: metrics.overtimeMinutes || 0,
     totalPoints: metrics.accumulatedPoints,
     totalLateMinutes: metrics.accumulatedLateMinutes,
-    kasbon
+    kasbon,
+    payrollConfig
   });
   const staffKey = getPayrollStaffKey(staff);
   const nowIso = new Date().toISOString();
@@ -14300,7 +14320,7 @@ router.get('/payroll/preview', requireFullManager, async (req, res) => {
         savedId: saved?.id || null
       };
     });
-    return res.json({ success: true, periodKey: sourceData.bounds.periodKey, previews });
+    return res.json({ success: true, periodKey: sourceData.bounds.periodKey, config: sourceData.payrollConfig, previews });
   } catch (err) {
     return res.status(500).json({ error: 'Gagal menghitung preview gaji: ' + err.message });
   }
@@ -14460,6 +14480,38 @@ router.post('/payroll/payslips/publish-all', requireFullManager, async (req, res
     });
   } catch (err) {
     return res.status(500).json({ error: 'Gagal publish massal slip gaji: ' + err.message });
+  }
+});
+
+router.post('/payroll/payslips/:id/unpublish', requireFullManager, async (req, res) => {
+  try {
+    const id = String(req.params.id || '').trim();
+    const existing = await loadPayslips();
+    const idx = existing.findIndex((p) => p && p.id === id);
+    if (idx === -1) return res.status(404).json({ error: 'Slip gaji tidak ditemukan.' });
+    const target = existing[idx];
+    const actor = req.adminAuth?.reviewerName || 'Manager';
+    const updated = {
+      ...target,
+      status: 'DRAFT',
+      publishedAt: null,
+      updatedBy: actor,
+      updatedAt: new Date().toISOString()
+    };
+    const next = [...existing];
+    next[idx] = updated;
+    await savePayslips(next);
+    try { broadcastEvent('PAYROLL_UPDATE', { periodKey: updated.periodKey, staffId: updated.staffId }); } catch {}
+    await recordAuditLog({
+      actor,
+      role: req.adminAuth?.role || 'MANAGER',
+      action: 'PAYROLL_UNPUBLISH',
+      target: updated.staffName || id,
+      detail: `Tarik kembali slip gaji periode ${updated.periodKey} ke status DRAFT`
+    }).catch(() => {});
+    return res.json({ success: true, payslip: updated });
+  } catch (err) {
+    return res.status(500).json({ error: 'Gagal menarik kembali slip gaji: ' + err.message });
   }
 });
 

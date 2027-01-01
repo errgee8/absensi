@@ -2225,7 +2225,7 @@ export async function getPayrollPreview(periodKey, pin) {
   });
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || 'Gagal menghitung preview gaji');
-  return data.previews || [];
+  return { previews: data.previews || [], config: data.config || null };
 }
 
 export async function getPayslips({ periodKey = '', staffId = '' } = {}, pin) {
@@ -2260,6 +2260,16 @@ export async function publishAllPayslips({ periodKey, kasbonMap = {} }, pin) {
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || 'Gagal menerbitkan slip gaji massal');
   return data;
+}
+
+export async function unpublishPayslip(id, pin) {
+  const res = await fetchWithTimeout(`${API_BASE}/payroll/payslips/${encodeURIComponent(id)}/unpublish`, {
+    method: 'POST',
+    headers: { 'x-manager-pin': String(pin || '') }
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Gagal menarik kembali slip gaji');
+  return data.payslip;
 }
 
 export async function deletePayslip(id, pin) {

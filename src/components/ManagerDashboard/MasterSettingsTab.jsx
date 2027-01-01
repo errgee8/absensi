@@ -13,7 +13,8 @@ import {
   Save,
   RotateCcw,
   RefreshCw,
-  Check
+  Check,
+  Wallet
 } from 'lucide-react';
 import { getMasterSettings, saveMasterSettings, getAdminBreakAuthSettings, saveAdminBreakAuthSettings, getStaffList } from '../../utils/api';
 import { showToast } from '../Common/Toast';
@@ -24,6 +25,7 @@ const CATEGORIES = [
   { id: 'CUTOFF', label: 'Siklus Cut-Off', icon: Calendar, desc: 'Tanggal cut-off poin, leaderboard, payroll, dan jam reset harian.' },
   { id: 'ATTENDANCE', label: 'Absensi & Keamanan', icon: Clock, desc: 'Aturan selfie, kecocokan wajah, shift fleksibel, istirahat, dan arsip foto.' },
   { id: 'PENALTY', label: 'Denda & SC', icon: AlertTriangle, desc: 'Toleransi telat, potongan keterlambatan, potongan poin, dan kelayakan SC.' },
+  { id: 'PAYROLL', label: 'Slip Gaji', icon: Wallet, desc: 'Pembagi hari kerja, batas maks hari dibayar, tarif lembur, dan aturan slip gaji.' },
   { id: 'ROSTER', label: 'Roster & Perizinan', icon: Users, desc: 'Alur persetujuan roster, tukar shift, cuti tahunan, dan lembur.' },
   { id: 'PORTAL', label: 'Portal & Gamifikasi', icon: Sparkles, desc: 'Aktif/nonaktifkan fitur Staff Portal, kuis, Portalgram, dan companion.' },
   { id: 'NOTIF_EXPORT', label: 'Notifikasi & Export', icon: Bell, desc: 'Pengaturan push notification dan format export Excel terpadu.' }
@@ -734,6 +736,35 @@ export default function MasterSettingsTab({ adminAuth }) {
                 </SettingRow>
                 <SettingRow title="Masa Kerja Minimum Berhak SC" description="Staf berlabel Berhak SC jika masa kerja strictly lebih dari jumlah bulan ini.">
                   <NumberUnit value={settings.sc_eligibility_months ?? 3} onChange={(v) => updateField('sc_eligibility_months', v)} min={0} max={24} unit="bulan" width="w-16" />
+                </SettingRow>
+              </div>
+            )}
+
+            {activeCat === 'PAYROLL' && (
+              <div>
+                <SettingRow title="Pembagi Hari Kerja" description="Dipakai untuk menghitung gaji harian pokok & uang kehadiran per hari (default: 26).">
+                  <NumberUnit value={settings.payroll_divisor_days ?? 26} onChange={(v) => updateField('payroll_divisor_days', v)} min={1} max={31} unit="hari" width="w-16" />
+                </SettingRow>
+                <SettingRow title="Batasi Maksimal Hari Dibayar" description="Jika aktif, hari hadir + cuti di atas batas tidak melebihi gaji pokok/kehadiran penuh.">
+                  <Toggle checked={settings.payroll_cap_paid_days_enabled !== false} onChange={(v) => updateField('payroll_cap_paid_days_enabled', v)} />
+                </SettingRow>
+                <SettingRow title="Maksimal Hari Dibayar / Bulan" description="Batas atas hari kerja dibayar ketika fitur batas aktif (default: 26 hari).">
+                  <NumberUnit value={settings.payroll_max_paid_days ?? 26} onChange={(v) => updateField('payroll_max_paid_days', v)} min={1} max={31} unit="hari" width="w-16" />
+                </SettingRow>
+                <SettingRow title="Masukkan Lembur ke Slip Gaji" description="Menjumlahkan lembur berstatus APPROVED / PARTIAL ke dalam THP.">
+                  <Toggle checked={settings.payroll_include_overtime !== false} onChange={(v) => updateField('payroll_include_overtime', v)} />
+                </SettingRow>
+                <SettingRow title="Tarif Lembur per Jam" description="Nominal upah lembur per 60 menit lembur yang disetujui (default: Rp 15.000 / jam).">
+                  <NumberUnit value={settings.payroll_overtime_rate_per_hour ?? 15000} onChange={(v) => updateField('payroll_overtime_rate_per_hour', v)} min={0} step={1000} unit="Rp/jam" width="w-24" />
+                </SettingRow>
+                <SettingRow title="Interval Kelipatan Denda Telat" description="Sinkron dengan tab Denda & SC — setiap kelipatan menit ini dikenakan potongan.">
+                  <NumberUnit value={settings.late_penalty_interval_minutes ?? 10} onChange={(v) => updateField('late_penalty_interval_minutes', v)} min={1} max={60} unit="menit" width="w-16" />
+                </SettingRow>
+                <SettingRow title="Nominal Potongan Telat" description="Sinkron dengan tab Denda & SC — nominal potongan per kelipatan telat.">
+                  <NumberUnit value={settings.late_penalty_amount_rp ?? 50000} onChange={(v) => updateField('late_penalty_amount_rp', v)} min={0} step={5000} unit="Rp" width="w-24" />
+                </SettingRow>
+                <SettingRow title="Sertakan Poin ke Perhitungan THP" description="Biarkan NONAKTIF jika poin dipisahkan dari gaji & hanya ditampilkan sebagai evaluasi.">
+                  <Toggle checked={Boolean(settings.payroll_include_points_in_thp)} onChange={(v) => updateField('payroll_include_points_in_thp', v)} />
                 </SettingRow>
               </div>
             )}

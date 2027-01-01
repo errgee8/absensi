@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Wallet, Send, Save, RefreshCw, Search, Trash2, CheckCircle2, Clock, AlertCircle, Lock, X, Calculator } from 'lucide-react';
-import { getPayrollProfiles, savePayrollProfile, getPayrollPreview, savePayslip, publishAllPayslips, deletePayslip, getStaffList } from '../../utils/api';
+import { Wallet, Send, Save, RefreshCw, Search, Trash2, CheckCircle2, Clock, AlertCircle, Lock, X, Calculator, Undo2 } from 'lucide-react';
+import { getPayrollProfiles, savePayrollProfile, getPayrollPreview, savePayslip, publishAllPayslips, unpublishPayslip, deletePayslip, getStaffList } from '../../utils/api';
 import { showToast } from '../Common/Toast';
 
 function formatRp(n) {
@@ -24,6 +24,7 @@ export default function PayrollPayslipTab({ adminAuth, globalVenue = 'ALL' }) {
   const [staffList, setStaffList] = useState([]);
   const [profiles, setProfiles] = useState({});
   const [previews, setPreviews] = useState([]);
+  const [payrollConfig, setPayrollConfig] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
@@ -45,11 +46,13 @@ export default function PayrollPayslipTab({ adminAuth, globalVenue = 'ALL' }) {
     setLoading(true);
     setError('');
     try {
-      const [st, profs, prevList] = await Promise.all([
+      const [st, profs, prevRes] = await Promise.all([
         getStaffList().catch(() => []),
         getPayrollProfiles(managerPin),
         getPayrollPreview(periodKey, managerPin)
       ]);
+      const prevList = Array.isArray(prevRes) ? prevRes : (prevRes?.previews || []);
+      if (prevRes?.config) setPayrollConfig(prevRes.config);
       const active = (Array.isArray(st) ? st : []).filter(
         (s) => s && s.is_active !== false && s.is_active !== 0 && String(s.name || '').toLowerCase() !== 'testt' && !String(s.division || '').toLowerCase().includes('view only')
       );
@@ -187,6 +190,19 @@ export default function PayrollPayslipTab({ adminAuth, globalVenue = 'ALL' }) {
     }
   };
 
+  const handleUnpublishPayslip = async (ps) => {
+    const targetId = ps?.savedId || ps?.id;
+    if (!ps?.isSaved || !targetId || !window.confirm(`Tarik kembali slip gaji ${ps.staffName} (${ps.periodKey}) agar tidak lagi tampil di dashboard staf?`)) return;
+    try {
+      await unpublishPayslip(targetId, managerPin);
+      showToast(`Slip gaji ${ps.staffName} ditarik kembali ke status Draft.`, 'success');
+      setDetailTarget(null);
+      await loadAll();
+    } catch (e) {
+      showToast(e.message || 'Gagal menarik kembali slip gaji', 'error');
+    }
+  };
+
   const handleDeletePayslip = async (ps) => {
     const targetId = ps?.savedId || ps?.id;
     if (!ps?.isSaved || !targetId || !window.confirm(`Hapus slip tersimpan ${ps.staffName} (${ps.periodKey})?`)) return;
@@ -216,7 +232,7 @@ export default function PayrollPayslipTab({ adminAuth, globalVenue = 'ALL' }) {
               </span>
             </div>
             <p className="text-xs text-[#94a3b8]">
-              Rumus: <span className="text-[#cbd5e1]">(Gaji Pokok ÷ 26 × Hari Dibayar)</span> + Tunjangan + Kehadiran + Uang Makan − Telat − Cuti (15rb/hr) − Kasbon. <span className="text-[#7fa7d6]">Poin &amp; SC tidak mempengaruhi THP.</span>
+              Rumus: <span className="text-[#cbd5e1]">(Pokok ÷ {payrollConfig?.divisorDays ?? 26} × Hari{payrollConfig?.capPaidDaysEnabled !== false ? `, maks ${payrollConfig?.maxPaidDays ?? 26}` : ''})</span> + Tunjangan + Kehadiran + Makan{payrollConfig?.includeOvertime !== false ? ` + Lembur (${formatRp(payrollConfig?.overtimeRatePerHour ?? 15000)}/jam)` : ''} − Telat − Kasbon. <span className="text-[#7fa7d6]">Atur di Pengaturan → Slip Gaji.</span>
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -321,7 +337,10 @@ export default function PayrollPayslipTab({ adminAuth, globalVenue = 'ALL' }) {
                       </button>
                     </td>
                     <td className="py-2.5 px-2.5 text-center tabular-nums text-[#cbd5e1]">
-                      {ps?.metrics?.effectiveWorkDays ?? 0} hr
+                      <div>{ps?.breakdown?.workDays ?? ps?.metrics?.effectiveWorkDays ?? 0} hr</div>
+                      {(ps?.breakdown?.cappedDays || 0) > 0 && (
+                        <div className="text-[9.5px] text-[#7fa7d6]">aktual {ps.breakdown.rawWorkDays} hr</div>
+                      )}
                     </td>
                     <td className="py-2.5 px-2.5 text-right tabular-nums text-[#cbd5e1]">
                       {hasBase ? formatRp(prof.baseSalary) : <span className="text-[#eb7663]">Belum diisi</span>}
@@ -356,6 +375,17 @@ export default function PayrollPayslipTab({ adminAuth, globalVenue = 'ALL' }) {
                         >
                           Atur / Terbitkan
                         </button>
+                        {ps?.status === 'PUBLISHED' && ps?.isSaved && (
+                          <button
+                            type="button"
+                            onClick={() => handleUnpublishPayslip(ps)}
+                            title="Tarik kembali (Unpublish) ke Draft"
+                            className="px-2 py-1.5 rounded-lg border border-[#3c638c] bg-[#17283b] hover:bg-[#1f354f] text-[11px] font-semibold text-[#9ec4ed] flex items-center gap-1 cursor-pointer"
+                          >
+                            <Undo2 className="w-3 h-3" />
+                            <span>Tarik</span>
+                          </button>
+                        )}
                         {ps?.isSaved && (
                           <button
                             type="button"
@@ -397,7 +427,11 @@ export default function PayrollPayslipTab({ adminAuth, globalVenue = 'ALL' }) {
                 <span className="tabular-nums text-[#cbd5e1]">{formatRp(db.dailyRate)} / hari</span>
               </div>
               <div className="flex justify-between font-semibold">
-                <span className="text-[#cbd5e1]">× Hari Dibayar ({dm.paidWorkDays ?? dm.effectiveWorkDays ?? db.workDays ?? 0} hari{dm.paidLeaveDays > 0 ? ` · termasuk ${dm.paidLeaveDays} hr Cuti` : ''})</span>
+                <span className="text-[#cbd5e1]">
+                  × Hari Dibayar ({db.workDays ?? dm.paidWorkDays ?? 0} hr
+                  {(db.cappedDays || 0) > 0 ? ` · dibatasi dari ${db.rawWorkDays} hr` : ''}
+                  {dm.paidLeaveDays > 0 ? ` · termasuk ${dm.paidLeaveDays} hr Cuti` : ''})
+                </span>
                 <span className="tabular-nums">{formatRp(db.grossByWorkDays)}</span>
               </div>
               <div className="flex justify-between text-[#94a3b8]">
@@ -412,6 +446,12 @@ export default function PayrollPayslipTab({ adminAuth, globalVenue = 'ALL' }) {
                 <span>+ Uang Makan</span>
                 <span className="tabular-nums">{formatRp(db.mealAllowance)}</span>
               </div>
+              {(db.overtimeMinutes || 0) > 0 && (
+                <div className="flex justify-between">
+                  <span className="text-[#94a3b8]">+ Lembur ({db.overtimeHours} jam × {formatRp(db.overtimeRatePerHour || 15000)})</span>
+                  <span className="tabular-nums text-[#9ec4ed]">{formatRp(db.overtimePay)}</span>
+                </div>
+              )}
               <div className="flex justify-between">
                 <span className="text-[#94a3b8]">− Potongan Telat ({db.totalLateMinutes || 0} menit)</span>
                 <span className="tabular-nums text-[#eb7663]">{formatRp(db.lateDeduction)}</span>
@@ -432,8 +472,19 @@ export default function PayrollPayslipTab({ adminAuth, globalVenue = 'ALL' }) {
               </div>
             </div>
 
-            {(dm.lateItems?.length > 0 || dm.pointItems?.length > 0 || dm.unpaidLeaveItems?.length > 0 || dm.paidLeaveItems?.length > 0) && (
+            {(dm.overtimeItems?.length > 0 || dm.lateItems?.length > 0 || dm.pointItems?.length > 0 || dm.unpaidLeaveItems?.length > 0 || dm.paidLeaveItems?.length > 0) && (
               <div className="space-y-3">
+                {dm.overtimeItems?.length > 0 && (
+                  <div className="rounded-xl border border-[#242c38] bg-[#0f141c] p-3 space-y-1.5">
+                    <div className="font-semibold text-[#9ec4ed]">Rincian Lembur ({dm.overtimeHours} jam)</div>
+                    {dm.overtimeItems.map((it, i) => (
+                      <div key={i} className="flex justify-between gap-2 text-[11px] text-[#94a3b8]">
+                        <span className="truncate">{it.date} · {it.reason || '-'} ({it.status})</span>
+                        <span className="text-[#9ec4ed] tabular-nums shrink-0">{it.hours} jam</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
                 {dm.lateItems?.length > 0 && (
                   <div className="rounded-xl border border-[#242c38] bg-[#0f141c] p-3 space-y-1.5">
                     <div className="font-semibold text-[#cbd5e1]">Rincian Keterlambatan ({dm.lateItems.length}x)</div>
@@ -484,6 +535,15 @@ export default function PayrollPayslipTab({ adminAuth, globalVenue = 'ALL' }) {
             )}
 
             <div className="flex justify-end gap-2 pt-2 border-t border-[#242c38]">
+              {detailSnap.status === 'PUBLISHED' && detailSnap.isSaved && (
+                <button
+                  type="button"
+                  onClick={() => handleUnpublishPayslip(detailSnap)}
+                  className="px-3.5 py-2 rounded-xl border border-[#3c638c] bg-[#17283b] text-xs font-semibold text-[#9ec4ed] flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Undo2 className="w-3.5 h-3.5" /> Tarik Slip
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => setDetailTarget(null)}

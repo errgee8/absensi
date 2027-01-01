@@ -1052,7 +1052,8 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
         exportConfig,
         payrollProfiles,
         payslips: exportPayslips || [],
-        pointsList: Array.isArray(exportPointsRes?.points) ? exportPointsRes.points : (Array.isArray(exportPointsRes) ? exportPointsRes : [])
+        pointsList: Array.isArray(exportPointsRes?.points) ? exportPointsRes.points : (Array.isArray(exportPointsRes) ? exportPointsRes : []),
+        payrollConfig: masterSettings || cachedMaster || null
       });
     } catch (err) {
       console.error('Failed to export Excel payroll recap:', err);

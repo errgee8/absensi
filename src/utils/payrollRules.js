@@ -103,6 +103,42 @@ export function computePointAdjustment(totalPoints) {
 export const PAYROLL_DIVISOR_DAYS = 26;
 export const FLEXIBLE_9H_MIN_MINUTES = 540;
 export const CUTI_DEDUCTION_PER_DAY = 15000;
+export const DEFAULT_OVERTIME_RATE_PER_HOUR = 15000;
+
+export const DEFAULT_PAYROLL_CONFIG = {
+  divisorDays: 26,
+  capPaidDaysEnabled: true,
+  maxPaidDays: 26,
+  includeOvertime: true,
+  overtimeRatePerHour: 15000,
+  latePenaltyIntervalMinutes: 10,
+  latePenaltyAmountRp: 50000,
+  includePointsInThp: false
+};
+
+export function normalizePayrollConfig(masterSettings = null) {
+  const s = masterSettings && typeof masterSettings === 'object' ? masterSettings : {};
+  const toNum = (v, fb, min = 0) => {
+    const n = Number(v);
+    return Number.isFinite(n) && n >= min ? n : fb;
+  };
+  return {
+    divisorDays: Math.max(1, Math.round(toNum(s.payroll_divisor_days ?? s.divisorDays, DEFAULT_PAYROLL_CONFIG.divisorDays, 1))),
+    capPaidDaysEnabled: s.payroll_cap_paid_days_enabled !== undefined
+      ? Boolean(s.payroll_cap_paid_days_enabled)
+      : (s.capPaidDaysEnabled !== undefined ? Boolean(s.capPaidDaysEnabled) : DEFAULT_PAYROLL_CONFIG.capPaidDaysEnabled),
+    maxPaidDays: Math.max(1, Math.round(toNum(s.payroll_max_paid_days ?? s.maxPaidDays, DEFAULT_PAYROLL_CONFIG.maxPaidDays, 1))),
+    includeOvertime: s.payroll_include_overtime !== undefined
+      ? Boolean(s.payroll_include_overtime)
+      : (s.includeOvertime !== undefined ? Boolean(s.includeOvertime) : DEFAULT_PAYROLL_CONFIG.includeOvertime),
+    overtimeRatePerHour: Math.round(toNum(s.payroll_overtime_rate_per_hour ?? s.overtimeRatePerHour, DEFAULT_PAYROLL_CONFIG.overtimeRatePerHour, 0)),
+    latePenaltyIntervalMinutes: Math.max(1, Math.round(toNum(s.late_penalty_interval_minutes ?? s.latePenaltyIntervalMinutes, DEFAULT_PAYROLL_CONFIG.latePenaltyIntervalMinutes, 1))),
+    latePenaltyAmountRp: Math.round(toNum(s.late_penalty_amount_rp ?? s.latePenaltyAmountRp, DEFAULT_PAYROLL_CONFIG.latePenaltyAmountRp, 0)),
+    includePointsInThp: s.payroll_include_points_in_thp !== undefined
+      ? Boolean(s.payroll_include_points_in_thp)
+      : Boolean(s.includePointsInThp)
+  };
+}
 
 const EXCLUDED_TEST_STAFF_IDS = new Set([
   '0F5CFF9C-1950-48E2-A9DB-3E8B7F3D6D43',
@@ -295,6 +331,7 @@ export function aggregatePeriodPayrollMetrics({
   shifts = [],
   leaveRequests = [],
   points = [],
+  overtimeLogs = [],
   dayAdjustments = [],
   flexibleStaffIds = [],
   startDate,
@@ -446,6 +483,28 @@ export function aggregatePeriodPayrollMetrics({
   flexibleIncompleteItems.sort((a, b) => a.date.localeCompare(b.date));
   workDayItems.sort((a, b) => a.date.localeCompare(b.date));
 
+  let overtimeMinutes = 0;
+  const overtimeItems = [];
+  for (const ot of Array.isArray(overtimeLogs) ? overtimeLogs : []) {
+    if (!matchesStaff(ot, idSet, staffNameLower)) continue;
+    const otStatus = String(ot.status || '').trim().toUpperCase();
+    if (otStatus !== 'APPROVED' && otStatus !== 'PARTIAL') continue;
+    const otDate = String(ot.overtime_date || ot.date || ot.start_time || ot.created_at || '').slice(0, 10);
+    if (!otDate || (sDate && otDate < sDate) || (eDate && otDate > eDate)) continue;
+    const mins = Math.max(0, Math.round(Number(ot.approved_minutes ?? ot.requested_minutes ?? 0) || 0));
+    if (mins <= 0) continue;
+    overtimeMinutes += mins;
+    overtimeItems.push({
+      date: otDate,
+      minutes: mins,
+      hours: Number((mins / 60).toFixed(2)),
+      status: otStatus,
+      reason: String(ot.reason || '').trim()
+    });
+  }
+  overtimeItems.sort((a, b) => a.date.localeCompare(b.date));
+  const overtimeHours = Number((overtimeMinutes / 60).toFixed(2));
+
   const paidWorkDays = effectiveWorkDays + paidLeaveDays;
 
   return {
@@ -454,6 +513,8 @@ export function aggregatePeriodPayrollMetrics({
     effectiveWorkDays,
     paidLeaveDays,
     paidWorkDays,
+    overtimeMinutes,
+    overtimeHours,
     splitDays,
     authorizedEarlyDays,
     flexibleIncompleteDays,
@@ -463,6 +524,7 @@ export function aggregatePeriodPayrollMetrics({
     accumulatedPoints,
     lateItems,
     pointItems,
+    overtimeItems,
     unpaidLeaveItems,
     paidLeaveItems,
     flexibleIncompleteItems,
@@ -479,22 +541,36 @@ export function computePayslipBreakdown({
   workDays = 0,
   attendedDays = null,
   paidLeaveDays = 0,
+  overtimeMinutes = 0,
   totalPoints = 0,
   totalLateMinutes = 0,
   kasbon = 0,
-  divisorDays = PAYROLL_DIVISOR_DAYS
+  divisorDays = null,
+  payrollConfig = null
 } = {}) {
+  const cfg = normalizePayrollConfig({
+    ...(payrollConfig || {}),
+    ...(divisorDays != null ? { payroll_divisor_days: divisorDays } : {})
+  });
   const safeBase = Math.max(0, Math.round(Number(baseSalary) || 0));
   const safeAllowance = Math.max(0, Math.round(Number(allowance) || 0));
   const safeAttendanceAllowanceBase = Math.max(0, Math.round(Number(attendanceAllowance) || 0));
   const safeMealAllowance = Math.max(0, Math.round(Number(mealAllowance) || 0));
   const safeServiceCharge = Math.max(0, Math.round(Number(serviceCharge) || 0));
-  const safeDivisor = Math.max(1, Number(divisorDays) || PAYROLL_DIVISOR_DAYS);
-  const safeWorkDays = Math.max(0, Number(workDays) || 0);
+  const safeDivisor = cfg.divisorDays;
+  const rawWorkDays = Math.max(0, Number(workDays) || 0);
   const safePaidLeaveDays = Math.max(0, Number(paidLeaveDays) || 0);
-  const safeAttendedDays = attendedDays != null && Number.isFinite(Number(attendedDays))
+  const rawAttendedDays = attendedDays != null && Number.isFinite(Number(attendedDays))
     ? Math.max(0, Number(attendedDays))
-    : Math.max(0, safeWorkDays - safePaidLeaveDays);
+    : Math.max(0, rawWorkDays - safePaidLeaveDays);
+  const safeWorkDays = cfg.capPaidDaysEnabled ? Math.min(cfg.maxPaidDays, rawWorkDays) : rawWorkDays;
+  const safeAttendedDays = cfg.capPaidDaysEnabled ? Math.min(cfg.maxPaidDays, rawAttendedDays) : rawAttendedDays;
+  const cappedDays = Math.max(0, rawWorkDays - safeWorkDays);
+  const safeOvertimeMinutes = Math.max(0, Math.round(Number(overtimeMinutes) || 0));
+  const overtimeHours = Number((safeOvertimeMinutes / 60).toFixed(2));
+  const overtimePay = cfg.includeOvertime
+    ? Math.round((safeOvertimeMinutes / 60) * cfg.overtimeRatePerHour)
+    : 0;
   const safePoints = Number(totalPoints) || 0;
   const safeLateMins = Math.max(0, Math.round(Number(totalLateMinutes) || 0));
   const safeKasbon = Math.max(0, Math.round(Number(kasbon) || 0));
@@ -507,22 +583,33 @@ export function computePayslipBreakdown({
   const pointAdjustment = computePointAdjustment(safePoints);
   const pointBonus = pointAdjustment > 0 ? pointAdjustment : 0;
   const pointDeduction = pointAdjustment < 0 ? pointAdjustment : 0;
-  const lateDeduction = computeLateDeduction(safeLateMins, { negative: true });
+  const lateDeduction = -(Math.floor(safeLateMins / cfg.latePenaltyIntervalMinutes) * cfg.latePenaltyAmountRp);
   const cutiDeduction = 0;
+  const pointInThp = cfg.includePointsInThp ? pointAdjustment : 0;
 
-  const thp = Math.max(0, grossByWorkDays + totalAllowances + lateDeduction - safeKasbon);
+  const thp = Math.max(0, grossByWorkDays + totalAllowances + overtimePay + pointInThp + lateDeduction - safeKasbon);
 
   return {
     baseSalary: safeBase,
     allowance: safeAllowance,
     attendanceAllowanceBase: safeAttendanceAllowanceBase,
     dailyAttendanceRate: Math.round(dailyAttendanceRateExact),
+    rawAttendedDays,
     attendedDays: safeAttendedDays,
     attendanceAllowance: attendanceAllowanceEarned,
     mealAllowance: safeMealAllowance,
     serviceCharge: safeServiceCharge,
     totalAllowances,
+    overtimeMinutes: safeOvertimeMinutes,
+    overtimeHours,
+    overtimeRatePerHour: cfg.overtimeRatePerHour,
+    includeOvertime: cfg.includeOvertime,
+    overtimePay,
     divisorDays: safeDivisor,
+    capPaidDaysEnabled: cfg.capPaidDaysEnabled,
+    maxPaidDays: cfg.maxPaidDays,
+    rawWorkDays,
+    cappedDays,
     dailyRate: Math.round(dailyRateExact),
     workDays: safeWorkDays,
     paidLeaveDays: safePaidLeaveDays,
@@ -532,7 +619,10 @@ export function computePayslipBreakdown({
     pointAdjustment,
     pointBonus,
     pointDeduction,
+    includePointsInThp: cfg.includePointsInThp,
     totalLateMinutes: safeLateMins,
+    latePenaltyIntervalMinutes: cfg.latePenaltyIntervalMinutes,
+    latePenaltyAmountRp: cfg.latePenaltyAmountRp,
     lateDeduction,
     kasbon: safeKasbon,
     thp

@@ -1700,11 +1700,13 @@ function buildManagerSalaryReviewSheet({
   leaveRequests = [],
   dayAdjustments = [],
   pointsList = [],
+  overtimeLogs = [],
   payrollProfiles = null,
   payslips = [],
   rosterAudit = null,
   periodStart = '',
-  periodEnd = ''
+  periodEnd = '',
+  payrollConfig = null
 }) {
   if (!payrollProfiles || typeof payrollProfiles !== 'object') return;
   const ws = workbook.addWorksheet('Review Gaji & THP', {
@@ -1712,7 +1714,7 @@ function buildManagerSalaryReviewSheet({
   });
 
   const periodLabel = periodStart && periodEnd ? `${periodStart} s/d ${periodEnd}` : 'Periode Berjalan';
-  ws.mergeCells('A1:S1');
+  ws.mergeCells('A1:U1');
   const titleCell = ws.getCell('A1');
   titleCell.value = `REVIEW GAJI & TAKE HOME PAY (THP) — ${periodLabel}`;
   titleCell.font = { name: 'Calibri', size: 14, bold: true, color: { argb: 'FFFFFFFF' } };
@@ -1720,9 +1722,9 @@ function buildManagerSalaryReviewSheet({
   titleCell.alignment = { vertical: 'middle', horizontal: 'left' };
   ws.getRow(1).height = 28;
 
-  ws.mergeCells('A2:S2');
+  ws.mergeCells('A2:U2');
   const subCell = ws.getCell('A2');
-  subCell.value = 'Rumus: (Gaji Pokok ÷ 26 × Hari Dibayar) + Tunjangan + Kehadiran + Uang Makan - Pot. Telat - Pot. Cuti (15rb/hr) - Kasbon = THP | Poin & SC dipisahkan dari THP';
+  subCell.value = 'Rumus: (Pokok ÷ Pembagi × Hari Dibayar) + Tunjangan + Kehadiran + Makan + Lembur - Pot. Telat - Kasbon = THP | Poin & SC dipisahkan dari THP';
   subCell.font = { name: 'Calibri', size: 9.5, italic: true, color: { argb: 'FFCBD5E1' } };
   subCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E293B' } };
   subCell.alignment = { vertical: 'middle', horizontal: 'left' };
@@ -1740,11 +1742,13 @@ function buildManagerSalaryReviewSheet({
     'Hadir',
     'Unpaid Leave (Hari)',
     'Gaji Pokok',
-    'Prorata Pokok (÷26×Hadir)',
+    'Prorata Pokok',
     'Pot. Unpaid Leave',
     'Tunjangan',
     'Kehadiran',
     'Uang Makan',
+    'Jam Lembur',
+    'Upah Lembur',
     'Pot. Cuti (15rb/hr)',
     'Telat (Mnt)',
     'Pot. Telat',
@@ -1757,7 +1761,7 @@ function buildManagerSalaryReviewSheet({
   headerRow.height = 30;
   headerRow.eachCell((cell, colNumber) => {
     cell.font = { name: 'Calibri', size: 9.5, bold: true, color: { argb: 'FFFFFFFF' } };
-    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: colNumber === 19 ? 'FF1D4ED8' : 'FF1E3A8A' } };
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: colNumber === 21 ? 'FF1D4ED8' : 'FF1E3A8A' } };
     cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
     cell.border = {
       top: { style: 'thin', color: { argb: 'FF94A3B8' } },
@@ -1808,6 +1812,7 @@ function buildManagerSalaryReviewSheet({
       shifts,
       leaveRequests,
       points: pointsList,
+      overtimeLogs,
       dayAdjustments,
       startDate: periodStart,
       endDate: periodEnd
@@ -1837,9 +1842,11 @@ function buildManagerSalaryReviewSheet({
       workDays: metrics.paidWorkDays ?? metrics.effectiveWorkDays,
       attendedDays: metrics.effectiveWorkDays,
       paidLeaveDays: metrics.paidLeaveDays || 0,
+      overtimeMinutes: metrics.overtimeMinutes || 0,
       totalPoints: metrics.accumulatedPoints,
       totalLateMinutes: metrics.accumulatedLateMinutes,
-      kasbon: kasbonVal
+      kasbon: kasbonVal,
+      payrollConfig
     });
 
     const unpaidDed = b.baseSalary > 0 ? Math.min(0, b.grossByWorkDays - b.baseSalary) : 0;
@@ -1850,6 +1857,8 @@ function buildManagerSalaryReviewSheet({
     totals.allowance += b.allowance;
     totals.attend += b.attendanceAllowance;
     totals.meal += b.mealAllowance;
+    totals.otHrs = (totals.otHrs || 0) + b.overtimeHours;
+    totals.otPay = (totals.otPay || 0) + b.overtimePay;
     totals.cutiDed = (totals.cutiDed || 0) + b.cutiDeduction;
     totals.lateMin += b.totalLateMinutes;
     totals.lateDed += b.lateDeduction;
@@ -1872,6 +1881,8 @@ function buildManagerSalaryReviewSheet({
       b.allowance,
       b.attendanceAllowance,
       b.mealAllowance,
+      b.overtimeHours,
+      b.overtimePay,
       b.cutiDeduction,
       b.totalLateMinutes,
       b.lateDeduction,
@@ -1881,11 +1892,11 @@ function buildManagerSalaryReviewSheet({
     row.height = 20;
     const isAlt = idx % 2 === 1;
     row.eachCell((cell, colNumber) => {
-      cell.font = { name: 'Calibri', size: 9.5, bold: colNumber === 3 || colNumber === 19 };
+      cell.font = { name: 'Calibri', size: 9.5, bold: colNumber === 3 || colNumber === 21 };
       if (isAlt) {
         cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } };
       }
-      if (colNumber === 19) {
+      if (colNumber === 21) {
         cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFDBEAFE' } };
       }
       cell.border = {
@@ -1894,9 +1905,9 @@ function buildManagerSalaryReviewSheet({
         left: { style: 'thin', color: { argb: 'FFE2E8F0' } },
         right: { style: 'thin', color: { argb: 'FFE2E8F0' } }
       };
-      if ([1, 6, 7, 8, 16].includes(colNumber)) {
+      if ([1, 6, 7, 8, 15, 18].includes(colNumber)) {
         cell.alignment = { vertical: 'middle', horizontal: 'center' };
-      } else if ([9, 10, 11, 12, 13, 14, 15, 17, 18, 19].includes(colNumber)) {
+      } else if ([9, 10, 11, 12, 13, 14, 16, 17, 19, 20, 21].includes(colNumber)) {
         cell.alignment = { vertical: 'middle', horizontal: 'right' };
         cell.numFmt = rpFmt;
       } else {
@@ -1920,6 +1931,8 @@ function buildManagerSalaryReviewSheet({
     totals.allowance,
     totals.attend,
     totals.meal,
+    Number((totals.otHrs || 0).toFixed(2)),
+    totals.otPay || 0,
     totals.cutiDed || 0,
     totals.lateMin,
     totals.lateDed,
@@ -1929,24 +1942,24 @@ function buildManagerSalaryReviewSheet({
   totalRow.height = 24;
   totalRow.eachCell((cell, colNumber) => {
     cell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF0F172A' } };
-    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: colNumber === 19 ? 'FFBFDBFE' : 'FFE2E8F0' } };
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: colNumber === 21 ? 'FFBFDBFE' : 'FFE2E8F0' } };
     cell.border = {
       top: { style: 'medium', color: { argb: 'FF0F172A' } },
       bottom: { style: 'double', color: { argb: 'FF0F172A' } },
       left: { style: 'thin', color: { argb: 'FF94A3B8' } },
       right: { style: 'thin', color: { argb: 'FF94A3B8' } }
     };
-    if ([9, 10, 11, 12, 13, 14, 15, 17, 18, 19].includes(colNumber)) {
+    if ([9, 10, 11, 12, 13, 14, 16, 17, 19, 20, 21].includes(colNumber)) {
       cell.alignment = { vertical: 'middle', horizontal: 'right' };
       cell.numFmt = rpFmt;
-    } else if (colNumber === 16) {
+    } else if ([15, 18].includes(colNumber)) {
       cell.alignment = { vertical: 'middle', horizontal: 'center' };
     } else {
       cell.alignment = { vertical: 'middle', horizontal: 'left' };
     }
   });
 
-  const widths = [5, 16, 20, 14, 17, 12, 9, 12, 14, 16, 14, 13, 13, 13, 15, 10, 13, 13, 18];
+  const widths = [5, 16, 20, 14, 17, 12, 9, 12, 14, 15, 14, 13, 13, 13, 11, 13, 15, 10, 13, 13, 18];
   widths.forEach((w, i) => { ws.getColumn(i + 1).width = w; });
 }
 
@@ -2051,7 +2064,8 @@ export async function exportMonthlyPayrollReport({
   exportConfig = null,
   payrollProfiles = null,
   payslips = [],
-  pointsList = []
+  pointsList = [],
+  payrollConfig = null
 }) {
   const cfg = !exportConfig || exportConfig.include_all
     ? {
@@ -2246,11 +2260,13 @@ export async function exportMonthlyPayrollReport({
       leaveRequests,
       dayAdjustments,
       pointsList: Array.isArray(pointsList) ? pointsList : [],
+      overtimeLogs: Array.isArray(overtimeLogs) ? overtimeLogs : [],
       payrollProfiles,
       payslips: Array.isArray(payslips) ? payslips : [],
       rosterAudit,
       periodStart,
-      periodEnd
+      periodEnd,
+      payrollConfig
     });
     buildSeparatePointsSheet({
       workbook,

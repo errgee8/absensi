@@ -22,6 +22,7 @@ async function exportPayslipToGallery(slip) {
     ]);
   }
   if (Number(b.mealAllowance) > 0) rows.push(['Uang Makan', formatRp(b.mealAllowance), '#cbd5e1']);
+  if (Number(b.overtimePay) > 0) rows.push([`Lembur (${b.overtimeHours || 0} jam)`, formatRp(b.overtimePay), '#9ec4ed']);
   if (Number(b.lateDeduction) !== 0) rows.push([`Potongan Telat (${b.totalLateMinutes || 0} mnt)`, formatRp(b.lateDeduction), '#eb7663']);
   if (Number(b.kasbon) > 0) rows.push(['Kasbon', `-${formatRp(b.kasbon)}`, '#eb7663']);
 
@@ -273,6 +274,12 @@ export default function StaffPayslipModal({ isOpen, onClose, staff, staffPin = '
                       <div className="flex justify-between">
                         <span className="text-[#8ea0b8]">Uang Makan</span>
                         <span className="tabular-nums">{formatRp(b.mealAllowance)}</span>
+                      </div>
+                    )}
+                    {Number(b.overtimePay) > 0 && (
+                      <div className="flex justify-between">
+                        <span className="text-[#8ea0b8]">Lembur ({b.overtimeHours || 0} jam)</span>
+                        <span className="tabular-nums text-[#9ec4ed]">{formatRp(b.overtimePay)}</span>
                       </div>
                     )}
                     {Number(b.lateDeduction) !== 0 && (

@@ -221,4 +221,22 @@ test('computePayslipBreakdown prorates only baseSalary/26, adds allowances in fu
   assert.equal(neg.pointDeduction, -15000);
   assert.equal(neg.lateDeduction, -250000);
   assert.equal(neg.thp, 0);
+
+  // Jessica scenario: 27 attended days capped at maxPaidDays 26 -> exact Rp 2.800.000
+  const jessica = computePayslipBreakdown({
+    baseSalary: 1910000,
+    allowance: 500000,
+    attendanceAllowance: 390000,
+    workDays: 27,
+    attendedDays: 27,
+    overtimeMinutes: 120
+  });
+  assert.equal(jessica.rawWorkDays, 27);
+  assert.equal(jessica.workDays, 26);
+  assert.equal(jessica.cappedDays, 1);
+  assert.equal(jessica.grossByWorkDays, 1910000);
+  assert.equal(jessica.attendanceAllowance, 390000);
+  assert.equal(jessica.overtimeHours, 2);
+  assert.equal(jessica.overtimePay, 30000);
+  assert.equal(jessica.thp, 2830000);
 });
