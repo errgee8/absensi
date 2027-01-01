@@ -22,8 +22,10 @@ import {
   Pencil,
   X,
   Compass,
-  Wallet
+  Wallet,
+  Camera
 } from 'lucide-react';
+import ProfilePhotoLightboxModal from './ProfilePhotoLightboxModal';
 import { getMyRoster, getBreakAuthCode, isLuckyCatServer, getStaffBiodata, saveStaffBiodata } from '../../utils/api';
 import { getNotificationPermission, checkStaffPushStatus, subscribeStaffToPush } from '../../utils/pushNotifications';
 import { getOperationalDateYMD } from '../../utils/time';
@@ -145,11 +147,14 @@ export default function KioskPortalNordic({
   onOpenKudosModal,
   onOpenSuggestionModal,
   onOpenPayslipModal,
-  onOpenLeaderboard
+  onOpenLeaderboard,
+  onProfilePhotoUpdated
 }) {
   const [theme, setTheme] = useState(getStoredStaffTheme);
   const [activeTab, setActiveTab] = useState('HOME');
   const [showTour, setShowTour] = useState(false);
+  const [photoLightboxOpen, setPhotoLightboxOpen] = useState(false);
+  const avatarUrl = staff?.profile_photo_url || staff?.photo_url || null;
   const [todayRosterEntry, setTodayRosterEntry] = useState(null);
   const [now, setNow] = useState(() => new Date());
 
@@ -535,21 +540,34 @@ export default function KioskPortalNordic({
       <div className="relative z-10 w-full max-w-[460px] md:max-w-[820px] lg:max-w-[1080px] flex-1 flex flex-col px-4 sm:px-6 lg:px-8 pt-5 pb-28 md:pb-12 gap-4 lg:gap-5">
         <header className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            {staff?.photo_url ? (
-              <img
-                src={staff.photo_url}
-                alt={staff?.name || 'Staf'}
-                className="w-11 h-11 rounded-[14px] object-cover shrink-0"
-                style={{ border: '1px solid var(--sp-border)' }}
-              />
-            ) : (
-              <div
-                className="w-11 h-11 rounded-[14px] flex items-center justify-center font-bold text-sm text-white shrink-0"
-                style={{ background: 'linear-gradient(135deg, #4f739e 0%, #243b5a 100%)' }}
+            <button
+              type="button"
+              onClick={() => setPhotoLightboxOpen(true)}
+              title="Lihat / Ganti Foto Profil"
+              className="relative shrink-0 cursor-pointer"
+            >
+              {avatarUrl ? (
+                <img
+                  src={avatarUrl}
+                  alt={staff?.name || 'Staf'}
+                  className="w-11 h-11 rounded-[14px] object-cover"
+                  style={{ border: '1px solid var(--sp-border)' }}
+                />
+              ) : (
+                <div
+                  className="w-11 h-11 rounded-[14px] flex items-center justify-center font-bold text-sm text-white"
+                  style={{ background: 'linear-gradient(135deg, #4f739e 0%, #243b5a 100%)' }}
+                >
+                  {getInitials(staff?.name)}
+                </div>
+              )}
+              <span
+                className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full flex items-center justify-center text-white"
+                style={{ background: '#2563eb', border: '1.5px solid var(--sp-surface)' }}
               >
-                {getInitials(staff?.name)}
-              </div>
-            )}
+                <Camera className="w-2.5 h-2.5" />
+              </span>
+            </button>
             <div className="min-w-0">
               <div className="flex items-center gap-2 min-w-0">
                 <div className="text-[16px] font-bold tracking-[-0.02em] truncate" style={{ color: 'var(--sp-ink)' }}>
@@ -1211,34 +1229,58 @@ export default function KioskPortalNordic({
         {activeTab === 'PROFILE' && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6 items-start">
             <div className="lg:col-span-5 flex flex-col gap-3.5">
-            <div className="p-5 rounded-[24px] flex items-center gap-3.5" style={{ background: 'var(--sp-surface)', border: '1px solid var(--sp-border)' }}>
-              {staff?.photo_url ? (
-                <img
-                  src={staff.photo_url}
-                  alt={staff?.name || 'Staf'}
-                  className="w-14 h-14 rounded-[18px] object-cover shrink-0"
-                  style={{ border: '1px solid var(--sp-border)' }}
-                />
-              ) : (
-                <div
-                  className="w-14 h-14 rounded-[18px] flex items-center justify-center font-bold text-lg text-white shrink-0"
-                  style={{ background: 'linear-gradient(135deg, #4f739e 0%, #243b5a 100%)' }}
+            <div className="p-5 rounded-[24px] flex flex-col gap-3.5" style={{ background: 'var(--sp-surface)', border: '1px solid var(--sp-border)' }}>
+              <div className="flex items-center gap-3.5">
+                <button
+                  type="button"
+                  onClick={() => setPhotoLightboxOpen(true)}
+                  className="relative shrink-0 cursor-pointer"
+                  title="Ganti Foto Profil"
                 >
-                  {getInitials(staff?.name)}
+                  {avatarUrl ? (
+                    <img
+                      src={avatarUrl}
+                      alt={staff?.name || 'Staf'}
+                      className="w-14 h-14 rounded-[18px] object-cover"
+                      style={{ border: '1px solid var(--sp-border)' }}
+                    />
+                  ) : (
+                    <div
+                      className="w-14 h-14 rounded-[18px] flex items-center justify-center font-bold text-lg text-white"
+                      style={{ background: 'linear-gradient(135deg, #4f739e 0%, #243b5a 100%)' }}
+                    >
+                      {getInitials(staff?.name)}
+                    </div>
+                  )}
+                  <span
+                    className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full flex items-center justify-center text-white"
+                    style={{ background: '#2563eb', border: '1.5px solid var(--sp-surface)' }}
+                  >
+                    <Camera className="w-2.5 h-2.5" />
+                  </span>
+                </button>
+                <div className="flex-1 min-w-0">
+                  <div className="text-[17px] font-bold truncate" style={{ color: 'var(--sp-ink)' }}>{staff?.name || 'Staf'}</div>
+                  <div className="text-[12px] truncate" style={{ color: 'var(--sp-muted)' }}>{divisionLabel}</div>
                 </div>
-              )}
-              <div className="flex-1 min-w-0">
-                <div className="text-[17px] font-bold truncate" style={{ color: 'var(--sp-ink)' }}>{staff?.name || 'Staf'}</div>
-                <div className="text-[12px] truncate" style={{ color: 'var(--sp-muted)' }}>{divisionLabel}</div>
+                <button
+                  type="button"
+                  onClick={openBiodataEdit}
+                  className="px-3 py-1.5 rounded-full text-[11.5px] font-semibold flex items-center gap-1.5 cursor-pointer shrink-0"
+                  style={{ background: 'var(--sp-soft)', color: 'var(--sp-accent)' }}
+                >
+                  <Pencil className="w-3 h-3" />
+                  <span>Edit</span>
+                </button>
               </div>
               <button
                 type="button"
-                onClick={openBiodataEdit}
-                className="px-3 py-1.5 rounded-full text-[11.5px] font-semibold flex items-center gap-1.5 cursor-pointer shrink-0"
-                style={{ background: 'var(--sp-soft)', color: 'var(--sp-accent)' }}
+                onClick={() => setPhotoLightboxOpen(true)}
+                className="w-full py-2.5 px-3 rounded-xl text-[12px] font-semibold flex items-center justify-center gap-2 cursor-pointer transition hover:opacity-90"
+                style={{ background: 'var(--sp-soft)', color: 'var(--sp-accent)', border: '1px solid var(--sp-border)' }}
               >
-                <Pencil className="w-3 h-3" />
-                <span>Edit</span>
+                <Camera className="w-3.5 h-3.5" />
+                <span>Ganti Foto Profil</span>
               </button>
             </div>
 
@@ -1425,6 +1467,15 @@ export default function KioskPortalNordic({
         isLuckyCatServer={showFloorPlanTile}
         onSwitchTab={(t) => setActiveTab(t)}
         onFinish={() => setShowTour(false)}
+      />
+      <ProfilePhotoLightboxModal
+        isOpen={photoLightboxOpen}
+        onClose={() => setPhotoLightboxOpen(false)}
+        staff={staff}
+        onProfilePhotoUpdated={(url) => {
+          onProfilePhotoUpdated?.(url);
+          showToast('Foto profil berhasil diperbarui.', 'success');
+        }}
       />
     </div>
   );

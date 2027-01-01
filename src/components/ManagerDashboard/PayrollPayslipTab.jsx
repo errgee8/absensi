@@ -338,9 +338,6 @@ export default function PayrollPayslipTab({ adminAuth, globalVenue = 'ALL' }) {
                     </td>
                     <td className="py-2.5 px-2.5 text-center tabular-nums text-[#cbd5e1]">
                       <div>{ps?.breakdown?.workDays ?? ps?.metrics?.effectiveWorkDays ?? 0} hr</div>
-                      {(ps?.breakdown?.cappedDays || 0) > 0 && (
-                        <div className="text-[9.5px] text-[#7fa7d6]">aktual {ps.breakdown.rawWorkDays} hr</div>
-                      )}
                     </td>
                     <td className="py-2.5 px-2.5 text-right tabular-nums text-[#cbd5e1]">
                       {hasBase ? formatRp(prof.baseSalary) : <span className="text-[#eb7663]">Belum diisi</span>}
@@ -451,12 +448,6 @@ export default function PayrollPayslipTab({ adminAuth, globalVenue = 'ALL' }) {
                     {(db.attendanceLeaveDaysGap || 0) !== (db.unpaidLeaveDaysGap || 0) ? `, Hadir ${db.attendanceLeaveDaysGap} hr` : ''})
                   </span>
                   <span className="tabular-nums text-[#eb7663]">{formatRp(db.unpaidLeaveDeduction)}</span>
-                </div>
-              )}
-              {(db.cappedDays || 0) > 0 && (
-                <div className="text-[10.5px] text-[#7fa7d6]">
-                  Catatan: {db.rawWorkDays} hr hadir dibatasi maks {db.maxPaidDays ?? 26} hr
-                  {(db.approvedUnpaidLeaveDays || 0) > 0 ? ` − ${db.approvedUnpaidLeaveDays} hr Izin ACC = ${db.workDays} hr dibayar` : ` = ${db.workDays} hr dibayar`}
                 </div>
               )}
               {(db.overtimeMinutes || 0) > 0 && (

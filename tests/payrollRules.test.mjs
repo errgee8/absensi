@@ -257,4 +257,20 @@ test('computePayslipBreakdown prorates only baseSalary/26, adds allowances in fu
   assert.equal(andre.unpaidLeaveDeduction, -176923);
   assert.equal(andre.expectedTotalSalary + andre.unpaidLeaveDeduction, 2623077);
   assert.equal(andre.thp, 2623077);
+
+  // Alex scenario (Opsi 2): 24 attended + 3 approved Cuti -> Pokok capped at 26, Uang Kehadiran flat -3*15k = -45k
+  const alex = computePayslipBreakdown({
+    baseSalary: 2010000,
+    allowance: 500000,
+    attendanceAllowance: 390000,
+    workDays: 27,
+    attendedDays: 24,
+    paidLeaveDays: 3
+  });
+  assert.equal(alex.workDays, 26);
+  assert.equal(alex.attendedDays, 23);
+  assert.equal(alex.grossByWorkDays, 2010000);
+  assert.equal(alex.attendanceAllowance, 345000);
+  assert.equal(alex.unpaidLeaveDeduction, -45000);
+  assert.equal(alex.thp, 2855000);
 });
