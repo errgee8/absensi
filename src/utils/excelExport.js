@@ -1712,7 +1712,7 @@ function buildManagerSalaryReviewSheet({
   });
 
   const periodLabel = periodStart && periodEnd ? `${periodStart} s/d ${periodEnd}` : 'Periode Berjalan';
-  ws.mergeCells('A1:U1');
+  ws.mergeCells('A1:T1');
   const titleCell = ws.getCell('A1');
   titleCell.value = `REVIEW GAJI & TAKE HOME PAY (THP) — ${periodLabel}`;
   titleCell.font = { name: 'Calibri', size: 14, bold: true, color: { argb: 'FFFFFFFF' } };
@@ -1720,9 +1720,9 @@ function buildManagerSalaryReviewSheet({
   titleCell.alignment = { vertical: 'middle', horizontal: 'left' };
   ws.getRow(1).height = 28;
 
-  ws.mergeCells('A2:U2');
+  ws.mergeCells('A2:T2');
   const subCell = ws.getCell('A2');
-  subCell.value = 'Rumus: (Gaji Pokok ÷ 26 × Hari Kerja Hadir) + Tunjangan + Kehadiran + Uang Makan + Bonus SC + Bonus/Pot. Poin - Pot. Telat - Kasbon = THP | KHUSUS FULL MANAGER / OWNER';
+  subCell.value = 'Rumus: (Gaji Pokok ÷ 26 × Hari Kerja Hadir) + Tunjangan + Kehadiran + Uang Makan + Bonus/Pot. Poin - Pot. Telat - Kasbon = THP | SC tidak termasuk gaji | KHUSUS FULL MANAGER / OWNER';
   subCell.font = { name: 'Calibri', size: 9.5, italic: true, color: { argb: 'FFCBD5E1' } };
   subCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E293B' } };
   subCell.alignment = { vertical: 'middle', horizontal: 'left' };
@@ -1745,7 +1745,6 @@ function buildManagerSalaryReviewSheet({
     'Tunjangan',
     'Kehadiran',
     'Uang Makan',
-    'Bonus SC',
     'Telat (Mnt)',
     'Pot. Telat',
     'Poin (+/-)',
@@ -1759,7 +1758,7 @@ function buildManagerSalaryReviewSheet({
   headerRow.height = 30;
   headerRow.eachCell((cell, colNumber) => {
     cell.font = { name: 'Calibri', size: 9.5, bold: true, color: { argb: 'FFFFFFFF' } };
-    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: colNumber === 21 ? 'FF1D4ED8' : 'FF1E3A8A' } };
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: colNumber === 20 ? 'FF1D4ED8' : 'FF1E3A8A' } };
     cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
     cell.border = {
       top: { style: 'thin', color: { argb: 'FF94A3B8' } },
@@ -1835,7 +1834,7 @@ function buildManagerSalaryReviewSheet({
       allowance: prof.allowance || 0,
       attendanceAllowance: prof.attendanceAllowance || 0,
       mealAllowance: prof.mealAllowance || 0,
-      serviceCharge: prof.serviceCharge || 0,
+      serviceCharge: 0,
       workDays: metrics.effectiveWorkDays,
       totalPoints: metrics.accumulatedPoints,
       totalLateMinutes: metrics.accumulatedLateMinutes,
@@ -1850,7 +1849,6 @@ function buildManagerSalaryReviewSheet({
     totals.allowance += b.allowance;
     totals.attend += b.attendanceAllowance;
     totals.meal += b.mealAllowance;
-    totals.sc += b.serviceCharge;
     totals.lateMin += b.totalLateMinutes;
     totals.lateDed += b.lateDeduction;
     totals.ptAdj += b.pointAdjustment;
@@ -1872,7 +1870,6 @@ function buildManagerSalaryReviewSheet({
       b.allowance,
       b.attendanceAllowance,
       b.mealAllowance,
-      b.serviceCharge,
       b.totalLateMinutes,
       b.lateDeduction,
       b.totalPoints,
@@ -1883,11 +1880,11 @@ function buildManagerSalaryReviewSheet({
     row.height = 20;
     const isAlt = idx % 2 === 1;
     row.eachCell((cell, colNumber) => {
-      cell.font = { name: 'Calibri', size: 9.5, bold: colNumber === 3 || colNumber === 21 };
+      cell.font = { name: 'Calibri', size: 9.5, bold: colNumber === 3 || colNumber === 20 };
       if (isAlt) {
         cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } };
       }
-      if (colNumber === 21) {
+      if (colNumber === 20) {
         cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFDBEAFE' } };
       }
       cell.border = {
@@ -1896,9 +1893,9 @@ function buildManagerSalaryReviewSheet({
         left: { style: 'thin', color: { argb: 'FFE2E8F0' } },
         right: { style: 'thin', color: { argb: 'FFE2E8F0' } }
       };
-      if ([1, 6, 7, 8, 16, 18].includes(colNumber)) {
+      if ([1, 6, 7, 8, 15, 17].includes(colNumber)) {
         cell.alignment = { vertical: 'middle', horizontal: 'center' };
-      } else if ([9, 10, 11, 12, 13, 14, 15, 17, 19, 20, 21].includes(colNumber)) {
+      } else if ([9, 10, 11, 12, 13, 14, 16, 18, 19, 20].includes(colNumber)) {
         cell.alignment = { vertical: 'middle', horizontal: 'right' };
         cell.numFmt = rpFmt;
       } else {
@@ -1922,7 +1919,6 @@ function buildManagerSalaryReviewSheet({
     totals.allowance,
     totals.attend,
     totals.meal,
-    totals.sc,
     totals.lateMin,
     totals.lateDed,
     '',
@@ -1933,24 +1929,24 @@ function buildManagerSalaryReviewSheet({
   totalRow.height = 24;
   totalRow.eachCell((cell, colNumber) => {
     cell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF0F172A' } };
-    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: colNumber === 21 ? 'FFBFDBFE' : 'FFE2E8F0' } };
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: colNumber === 20 ? 'FFBFDBFE' : 'FFE2E8F0' } };
     cell.border = {
       top: { style: 'medium', color: { argb: 'FF0F172A' } },
       bottom: { style: 'double', color: { argb: 'FF0F172A' } },
       left: { style: 'thin', color: { argb: 'FF94A3B8' } },
       right: { style: 'thin', color: { argb: 'FF94A3B8' } }
     };
-    if ([9, 10, 11, 12, 13, 14, 15, 17, 19, 20, 21].includes(colNumber)) {
+    if ([9, 10, 11, 12, 13, 14, 16, 18, 19, 20].includes(colNumber)) {
       cell.alignment = { vertical: 'middle', horizontal: 'right' };
       cell.numFmt = rpFmt;
-    } else if (colNumber === 16) {
+    } else if (colNumber === 15) {
       cell.alignment = { vertical: 'middle', horizontal: 'center' };
     } else {
       cell.alignment = { vertical: 'middle', horizontal: 'left' };
     }
   });
 
-  const widths = [5, 16, 20, 14, 17, 12, 9, 12, 14, 16, 14, 13, 13, 13, 13, 10, 13, 9, 14, 13, 18];
+  const widths = [5, 16, 20, 14, 17, 12, 9, 12, 14, 16, 14, 13, 13, 13, 10, 13, 9, 14, 13, 18];
   widths.forEach((w, i) => { ws.getColumn(i + 1).width = w; });
 }
 

@@ -128,12 +128,6 @@ export default function StaffPayslipModal({ isOpen, onClose, staff }) {
                         <span className="tabular-nums">{formatRp(b.mealAllowance)}</span>
                       </div>
                     )}
-                    {Number(b.serviceCharge) > 0 && (
-                      <div className="flex justify-between">
-                        <span className="text-[#8ea0b8]">Bonus Service Charge</span>
-                        <span className="tabular-nums">{formatRp(b.serviceCharge)}</span>
-                      </div>
-                    )}
                     {Number(b.pointAdjustment) !== 0 && (
                       <div className="flex justify-between">
                         <span className="text-[#8ea0b8]">Poin ({b.totalPoints > 0 ? `+${b.totalPoints}` : b.totalPoints})</span>

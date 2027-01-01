@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Wallet, Send, Save, RefreshCw, Search, Trash2, CheckCircle2, Clock, AlertCircle, Lock } from 'lucide-react';
-import { getPayrollProfiles, savePayrollProfile, getPayslips, savePayslip, publishAllPayslips, deletePayslip, getStaffList } from '../../utils/api';
+import { Wallet, Send, Save, RefreshCw, Search, Trash2, CheckCircle2, Clock, AlertCircle, Lock, X, Calculator } from 'lucide-react';
+import { getPayrollProfiles, savePayrollProfile, getPayrollPreview, savePayslip, publishAllPayslips, deletePayslip, getStaffList } from '../../utils/api';
 import { showToast } from '../Common/Toast';
 
 function formatRp(n) {
@@ -23,20 +23,20 @@ export default function PayrollPayslipTab({ adminAuth, globalVenue = 'ALL' }) {
   const [periodKey, setPeriodKey] = useState(getDefaultPeriod);
   const [staffList, setStaffList] = useState([]);
   const [profiles, setProfiles] = useState({});
-  const [payslips, setPayslips] = useState([]);
+  const [previews, setPreviews] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   const [savingKey, setSavingKey] = useState('');
   const [publishingAll, setPublishingAll] = useState(false);
 
+  const [detailTarget, setDetailTarget] = useState(null);
   const [editingStaff, setEditingStaff] = useState(null);
   const [formState, setFormState] = useState({
     baseSalary: 0,
     allowance: 0,
     attendanceAllowance: 0,
     mealAllowance: 0,
-    serviceCharge: 0,
     kasbon: 0,
     notes: ''
   });
@@ -45,17 +45,17 @@ export default function PayrollPayslipTab({ adminAuth, globalVenue = 'ALL' }) {
     setLoading(true);
     setError('');
     try {
-      const [st, profs, slips] = await Promise.all([
+      const [st, profs, prevList] = await Promise.all([
         getStaffList().catch(() => []),
         getPayrollProfiles(managerPin),
-        getPayslips({ periodKey }, managerPin)
+        getPayrollPreview(periodKey, managerPin)
       ]);
       const active = (Array.isArray(st) ? st : []).filter(
         (s) => s && s.is_active !== false && s.is_active !== 0 && String(s.name || '').toLowerCase() !== 'testt' && !String(s.division || '').toLowerCase().includes('view only')
       );
       setStaffList(active);
       setProfiles(profs || {});
-      setPayslips(Array.isArray(slips) ? slips : []);
+      setPreviews(Array.isArray(prevList) ? prevList : []);
     } catch (e) {
       setError(e.message || 'Gagal memuat data gaji');
     } finally {
@@ -67,14 +67,14 @@ export default function PayrollPayslipTab({ adminAuth, globalVenue = 'ALL' }) {
     loadAll();
   }, [periodKey]);
 
-  const payslipMap = useMemo(() => {
+  const previewMap = useMemo(() => {
     const map = {};
-    for (const ps of payslips) {
+    for (const ps of previews) {
       if (ps?.staffId) map[String(ps.staffId)] = ps;
       if (ps?.staffUuid) map[String(ps.staffUuid)] = ps;
     }
     return map;
-  }, [payslips]);
+  }, [previews]);
 
   const filteredStaff = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -103,24 +103,24 @@ export default function PayrollPayslipTab({ adminAuth, globalVenue = 'ALL' }) {
       const key = getStaffKey(s);
       const prof = profiles[key] || profiles[s.id] || null;
       if (Number(prof?.baseSalary) > 0) configured += 1;
-      const ps = payslipMap[key] || payslipMap[s.id];
+      const ps = previewMap[key] || previewMap[s.id];
       if (ps?.status === 'PUBLISHED') published += 1;
-      if (ps?.breakdown?.thp) totalThp += Number(ps.breakdown.thp);
+      if (Number(prof?.baseSalary) > 0 && ps?.breakdown?.thp != null) totalThp += Number(ps.breakdown.thp);
     }
     return { total: filteredStaff.length, configured, published, totalThp };
-  }, [filteredStaff, profiles, payslipMap]);
+  }, [filteredStaff, profiles, previewMap]);
 
   const openEditor = (staff) => {
     const key = getStaffKey(staff);
     const prof = profiles[key] || profiles[staff.id] || {};
-    const ps = payslipMap[key] || payslipMap[staff.id] || null;
+    const ps = previewMap[key] || previewMap[staff.id] || null;
+    setDetailTarget(null);
     setEditingStaff(staff);
     setFormState({
       baseSalary: Number(prof.baseSalary || 0),
       allowance: Number(prof.allowance || 0),
       attendanceAllowance: Number(prof.attendanceAllowance || 0),
       mealAllowance: Number(prof.mealAllowance || 0),
-      serviceCharge: Number(prof.serviceCharge || 0),
       kasbon: Number(ps?.breakdown?.kasbon || 0),
       notes: String(ps?.notes || prof.notes || '')
     });
@@ -139,7 +139,7 @@ export default function PayrollPayslipTab({ adminAuth, globalVenue = 'ALL' }) {
           allowance: Number(formState.allowance) || 0,
           attendanceAllowance: Number(formState.attendanceAllowance) || 0,
           mealAllowance: Number(formState.mealAllowance) || 0,
-          serviceCharge: Number(formState.serviceCharge) || 0,
+          serviceCharge: 0,
           notes: formState.notes
         },
         managerPin
@@ -188,15 +188,20 @@ export default function PayrollPayslipTab({ adminAuth, globalVenue = 'ALL' }) {
   };
 
   const handleDeletePayslip = async (ps) => {
-    if (!ps?.id || !window.confirm(`Hapus slip gaji ${ps.staffName} (${ps.periodKey})?`)) return;
+    const targetId = ps?.savedId || ps?.id;
+    if (!ps?.isSaved || !targetId || !window.confirm(`Hapus slip tersimpan ${ps.staffName} (${ps.periodKey})?`)) return;
     try {
-      await deletePayslip(ps.id, managerPin);
+      await deletePayslip(targetId, managerPin);
       showToast(`Slip gaji ${ps.staffName} dihapus.`, 'success');
       await loadAll();
     } catch (e) {
       showToast(e.message || 'Gagal menghapus slip gaji', 'error');
     }
   };
+
+  const detailSnap = detailTarget ? (previewMap[getStaffKey(detailTarget)] || previewMap[detailTarget.id] || null) : null;
+  const db = detailSnap?.breakdown || {};
+  const dm = detailSnap?.metrics || {};
 
   return (
     <div className="space-y-4">
@@ -211,7 +216,7 @@ export default function PayrollPayslipTab({ adminAuth, globalVenue = 'ALL' }) {
               </span>
             </div>
             <p className="text-xs text-[#94a3b8]">
-              Rumus: <span className="text-[#cbd5e1]">(Gaji Pokok ÷ 26 × Hari Kerja)</span> + Tunjangan + Kehadiran + Uang Makan + SC + Poin − Telat − Kasbon.
+              Rumus: <span className="text-[#cbd5e1]">(Gaji Pokok ÷ 26 × Hari Kerja)</span> + Tunjangan + Kehadiran + Uang Makan + Poin − Telat − Kasbon. <span className="text-[#7fa7d6]">SC tidak termasuk gaji. Klik nama staf untuk lihat jejak perhitungan THP.</span>
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -247,7 +252,7 @@ export default function PayrollPayslipTab({ adminAuth, globalVenue = 'ALL' }) {
             { label: 'Staf Aktif', value: stats.total },
             { label: 'Sudah Ada Gaji', value: `${stats.configured} / ${stats.total}` },
             { label: 'Slip Terbit', value: `${stats.published} / ${stats.total}` },
-            { label: 'Total THP Terhitung', value: formatRp(stats.totalThp) }
+            { label: 'Total THP Estimasi', value: formatRp(stats.totalThp) }
           ].map((c) => (
             <div key={c.label} className="rounded-xl border border-[#242c38] bg-[#0f141c] p-3">
               <div className="text-[10.5px] font-semibold uppercase tracking-wide text-[#8292a8]">{c.label}</div>
@@ -280,10 +285,10 @@ export default function PayrollPayslipTab({ adminAuth, globalVenue = 'ALL' }) {
           <table className="w-full text-left text-xs">
             <thead className="bg-[#0f141c] border-b border-[#242c38] text-[#8ea0b8] uppercase text-[10.5px] tracking-wide">
               <tr>
-                <th className="py-3 px-3.5">Staf</th>
+                <th className="py-3 px-3.5">Staf (klik untuk detail THP)</th>
+                <th className="py-3 px-2.5 text-center">Hadir</th>
                 <th className="py-3 px-2.5 text-right">Gaji Pokok</th>
-                <th className="py-3 px-2.5 text-right">Tunjangan + Hadir + Makan</th>
-                <th className="py-3 px-2.5 text-right">SC Default</th>
+                <th className="py-3 px-2.5 text-right">Tunj. + Hadir + Makan</th>
                 <th className="py-3 px-2.5 text-center">Status Slip</th>
                 <th className="py-3 px-2.5 text-right">THP</th>
                 <th className="py-3 px-3.5 text-right">Aksi</th>
@@ -291,25 +296,37 @@ export default function PayrollPayslipTab({ adminAuth, globalVenue = 'ALL' }) {
             </thead>
             <tbody className="divide-y divide-[#1f2733]">
               {loading ? (
-                <tr><td colSpan={7} className="py-10 text-center text-[#8292a8]">Memuat data gaji...</td></tr>
+                <tr><td colSpan={7} className="py-10 text-center text-[#8292a8]">Menghitung live preview gaji...</td></tr>
               ) : filteredStaff.length === 0 ? (
                 <tr><td colSpan={7} className="py-10 text-center text-[#8292a8]">Tidak ada staf yang cocok.</td></tr>
               ) : filteredStaff.map((s) => {
                 const key = getStaffKey(s);
                 const prof = profiles[key] || profiles[s.id] || {};
-                const ps = payslipMap[key] || payslipMap[s.id] || null;
+                const ps = previewMap[key] || previewMap[s.id] || null;
                 const extraAllow = (Number(prof.allowance) || 0) + (Number(prof.attendanceAllowance) || 0) + (Number(prof.mealAllowance) || 0);
+                const hasBase = Number(prof.baseSalary) > 0;
                 return (
                   <tr key={key} className="hover:bg-[#19202c]">
                     <td className="py-2.5 px-3.5">
-                      <div className="font-semibold text-[#e6ecf5]">{s.name}</div>
-                      <div className="text-[10.5px] text-[#8292a8]">{s.venue} · {s.division || s.role} · {key}</div>
+                      <button
+                        type="button"
+                        onClick={() => setDetailTarget(s)}
+                        className="text-left group cursor-pointer"
+                      >
+                        <div className="font-semibold text-[#9ec4ed] group-hover:underline flex items-center gap-1.5">
+                          <span>{s.name}</span>
+                          <Calculator className="w-3 h-3 opacity-70" />
+                        </div>
+                        <div className="text-[10.5px] text-[#8292a8]">{s.venue} · {s.division || s.role} · {key}</div>
+                      </button>
+                    </td>
+                    <td className="py-2.5 px-2.5 text-center tabular-nums text-[#cbd5e1]">
+                      {ps?.metrics?.effectiveWorkDays ?? 0} hr
                     </td>
                     <td className="py-2.5 px-2.5 text-right tabular-nums text-[#cbd5e1]">
-                      {Number(prof.baseSalary) > 0 ? formatRp(prof.baseSalary) : <span className="text-[#eb7663]">Belum diisi</span>}
+                      {hasBase ? formatRp(prof.baseSalary) : <span className="text-[#eb7663]">Belum diisi</span>}
                     </td>
                     <td className="py-2.5 px-2.5 text-right tabular-nums text-[#94a3b8]">{formatRp(extraAllow)}</td>
-                    <td className="py-2.5 px-2.5 text-right tabular-nums text-[#94a3b8]">{formatRp(prof.serviceCharge || 0)}</td>
                     <td className="py-2.5 px-2.5 text-center">
                       {ps?.status === 'PUBLISHED' ? (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border border-[#3c638c] bg-[#17283b] text-[#9ec4ed]">
@@ -320,11 +337,15 @@ export default function PayrollPayslipTab({ adminAuth, globalVenue = 'ALL' }) {
                           <Clock className="w-3 h-3" /> Draft
                         </span>
                       ) : (
-                        <span className="text-[10.5px] text-[#64748b]">—</span>
+                        <span className="text-[10.5px] text-[#64748b]">Preview</span>
                       )}
                     </td>
                     <td className="py-2.5 px-2.5 text-right tabular-nums font-bold text-[#e6ecf5]">
-                      {ps?.breakdown?.thp != null ? formatRp(ps.breakdown.thp) : '—'}
+                      {hasBase && ps?.breakdown?.thp != null ? (
+                        <button type="button" onClick={() => setDetailTarget(s)} className="hover:underline cursor-pointer">
+                          {formatRp(ps.breakdown.thp)}
+                        </button>
+                      ) : '—'}
                     </td>
                     <td className="py-2.5 px-3.5 text-right">
                       <div className="inline-flex items-center gap-1.5">
@@ -335,11 +356,11 @@ export default function PayrollPayslipTab({ adminAuth, globalVenue = 'ALL' }) {
                         >
                           Atur / Terbitkan
                         </button>
-                        {ps && (
+                        {ps?.isSaved && (
                           <button
                             type="button"
                             onClick={() => handleDeletePayslip(ps)}
-                            title="Hapus slip periode ini"
+                            title="Hapus slip tersimpan periode ini"
                             className="p-1.5 rounded-lg border border-[#334155] text-[#94a3b8] hover:text-[#eb7663] cursor-pointer"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -355,6 +376,122 @@ export default function PayrollPayslipTab({ adminAuth, globalVenue = 'ALL' }) {
         </div>
       </div>
 
+      {detailTarget && detailSnap && (
+        <div className="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+          <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl border border-[#2b3545] bg-[#141922] p-5 space-y-4 text-xs text-[#e6ecf5]">
+            <div className="flex items-start justify-between gap-2 border-b border-[#242c38] pb-3">
+              <div>
+                <h3 className="text-base font-bold">Jejak Perhitungan Gaji — {detailTarget.name}</h3>
+                <p className="text-[11px] text-[#8ea0b8]">
+                  {detailTarget.venue} · {detailTarget.division || detailTarget.role} · Periode {periodKey} ({detailSnap.startDate} s/d {detailSnap.endDate})
+                </p>
+              </div>
+              <button type="button" onClick={() => setDetailTarget(null)} className="p-1.5 rounded-lg hover:bg-[#1e2633] text-[#94a3b8] cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="rounded-xl border border-[#242c38] bg-[#0f141c] p-3.5 space-y-2">
+              <div className="flex justify-between">
+                <span className="text-[#94a3b8]">Gaji Pokok ({formatRp(db.baseSalary)} ÷ {db.divisorDays || 26} hari)</span>
+                <span className="tabular-nums text-[#cbd5e1]">{formatRp(db.dailyRate)} / hari</span>
+              </div>
+              <div className="flex justify-between font-semibold">
+                <span className="text-[#cbd5e1]">× Hari Kerja Hadir ({dm.effectiveWorkDays ?? db.workDays ?? 0} hari)</span>
+                <span className="tabular-nums">{formatRp(db.grossByWorkDays)}</span>
+              </div>
+              <div className="flex justify-between text-[#94a3b8]">
+                <span>+ Tunjangan</span>
+                <span className="tabular-nums">{formatRp(db.allowance)}</span>
+              </div>
+              <div className="flex justify-between text-[#94a3b8]">
+                <span>+ Kehadiran</span>
+                <span className="tabular-nums">{formatRp(db.attendanceAllowance)}</span>
+              </div>
+              <div className="flex justify-between text-[#94a3b8]">
+                <span>+ Uang Makan</span>
+                <span className="tabular-nums">{formatRp(db.mealAllowance)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-[#94a3b8]">+/- Poin ({(db.totalPoints || 0) > 0 ? `+${db.totalPoints}` : (db.totalPoints || 0)} poin)</span>
+                <span className={`tabular-nums ${(db.pointAdjustment || 0) < 0 ? 'text-[#eb7663]' : 'text-[#9ec4ed]'}`}>
+                  {formatRp(db.pointAdjustment)}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-[#94a3b8]">− Potongan Telat ({db.totalLateMinutes || 0} menit)</span>
+                <span className="tabular-nums text-[#eb7663]">{formatRp(db.lateDeduction)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-[#94a3b8]">− Kasbon</span>
+                <span className="tabular-nums text-[#eb7663]">{(db.kasbon || 0) > 0 ? `-${formatRp(db.kasbon)}` : 'Rp 0'}</span>
+              </div>
+              <div className="pt-2.5 mt-1 border-t border-[#242c38] flex justify-between items-center text-sm font-bold">
+                <span>= Take Home Pay (THP)</span>
+                <span className="text-[#9ec4ed] tabular-nums">{formatRp(db.thp)}</span>
+              </div>
+            </div>
+
+            {(dm.lateItems?.length > 0 || dm.pointItems?.length > 0 || dm.unpaidLeaveItems?.length > 0) && (
+              <div className="space-y-3">
+                {dm.lateItems?.length > 0 && (
+                  <div className="rounded-xl border border-[#242c38] bg-[#0f141c] p-3 space-y-1.5">
+                    <div className="font-semibold text-[#cbd5e1]">Rincian Keterlambatan ({dm.lateItems.length}x)</div>
+                    {dm.lateItems.map((it, i) => (
+                      <div key={i} className="flex justify-between text-[11px] text-[#94a3b8]">
+                        <span>{it.date}{it.reason ? ` · ${it.reason}` : ''}</span>
+                        <span className="text-[#eb7663] tabular-nums">{it.minutes} mnt</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {dm.pointItems?.length > 0 && (
+                  <div className="rounded-xl border border-[#242c38] bg-[#0f141c] p-3 space-y-1.5">
+                    <div className="font-semibold text-[#cbd5e1]">Rincian Poin ({dm.pointItems.length} entri)</div>
+                    {dm.pointItems.map((it, i) => (
+                      <div key={i} className="flex justify-between gap-2 text-[11px] text-[#94a3b8]">
+                        <span className="truncate">{it.date} · {it.reason || '-'}</span>
+                        <span className={`tabular-nums shrink-0 ${it.points < 0 ? 'text-[#eb7663]' : 'text-[#9ec4ed]'}`}>
+                          {it.points > 0 ? `+${it.points}` : it.points}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {dm.unpaidLeaveItems?.length > 0 && (
+                  <div className="rounded-xl border border-[#242c38] bg-[#0f141c] p-3 space-y-1.5">
+                    <div className="font-semibold text-[#cbd5e1]">Izin / Sakit / Cuti Disetujui ({dm.unpaidLeaveDays} hari)</div>
+                    {dm.unpaidLeaveItems.map((it, i) => (
+                      <div key={i} className="flex justify-between gap-2 text-[11px] text-[#94a3b8]">
+                        <span>{it.startDate === it.endDate ? it.startDate : `${it.startDate} s/d ${it.endDate}`} · {it.kind}</span>
+                        <span className="tabular-nums shrink-0">{it.days} hr</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-[#242c38]">
+              <button
+                type="button"
+                onClick={() => setDetailTarget(null)}
+                className="px-3.5 py-2 rounded-xl border border-[#2b3545] text-xs font-semibold text-[#94a3b8] cursor-pointer"
+              >
+                Tutup
+              </button>
+              <button
+                type="button"
+                onClick={() => openEditor(detailTarget)}
+                className="px-3.5 py-2 rounded-xl bg-[#3b699e] hover:bg-[#4b7cb5] text-xs font-bold text-white cursor-pointer"
+              >
+                Atur / Terbitkan Slip
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {editingStaff && (
         <div className="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
           <div className="w-full max-w-lg rounded-2xl border border-[#2b3545] bg-[#141922] p-5 space-y-4">
@@ -369,7 +506,6 @@ export default function PayrollPayslipTab({ adminAuth, globalVenue = 'ALL' }) {
                 { key: 'allowance', label: 'Tunjangan (utuh)' },
                 { key: 'attendanceAllowance', label: 'Kehadiran (utuh)' },
                 { key: 'mealAllowance', label: 'Uang Makan (utuh)' },
-                { key: 'serviceCharge', label: 'Bonus Service Charge (utuh)' },
                 { key: 'kasbon', label: `Kasbon Periode ${periodKey}` }
               ].map((f) => (
                 <label key={f.key} className="space-y-1">

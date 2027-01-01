@@ -14231,7 +14231,7 @@ router.post('/payroll/profile/:staffId', requireFullManager, async (req, res) =>
     const allowance = Math.max(0, Math.round(Number(req.body?.allowance) || 0));
     const attendanceAllowance = Math.max(0, Math.round(Number(req.body?.attendanceAllowance) || 0));
     const mealAllowance = Math.max(0, Math.round(Number(req.body?.mealAllowance) || 0));
-    const serviceCharge = Math.max(0, Math.round(Number(req.body?.serviceCharge) || 0));
+    const serviceCharge = 0;
     const profiles = await loadPayrollProfiles();
     const actor = req.adminAuth?.reviewerName || req.body?.actor || 'Manager';
     profiles[staffId] = {
@@ -14250,11 +14250,57 @@ router.post('/payroll/profile/:staffId', requireFullManager, async (req, res) =>
       role: req.adminAuth?.role || 'MANAGER',
       action: 'PAYROLL_UPDATE',
       target: String(req.body?.staffName || staffId),
-      detail: `Update gaji pokok menjadi Rp ${baseSalary.toLocaleString('id-ID')} (Tunj: ${allowance.toLocaleString('id-ID')}, Hadir: ${attendanceAllowance.toLocaleString('id-ID')}, Makan: ${mealAllowance.toLocaleString('id-ID')}, SC: ${serviceCharge.toLocaleString('id-ID')})`
+      detail: `Update gaji pokok menjadi Rp ${baseSalary.toLocaleString('id-ID')} (Tunj: ${allowance.toLocaleString('id-ID')}, Hadir: ${attendanceAllowance.toLocaleString('id-ID')}, Makan: ${mealAllowance.toLocaleString('id-ID')})`
     }).catch(() => {});
     return res.json({ success: true, staffId, profile: profiles[staffId] });
   } catch (err) {
     return res.status(500).json({ error: 'Gagal menyimpan gaji pokok: ' + err.message });
+  }
+});
+
+router.get('/payroll/preview', requireFullManager, async (req, res) => {
+  try {
+    const periodKey = String(req.query?.periodKey || '').trim() || undefined;
+    const [sourceData, profiles, existingSlips] = await Promise.all([
+      loadPayrollSourceData(periodKey),
+      loadPayrollProfiles(),
+      loadPayslips()
+    ]);
+    const activeStaff = sourceData.staffList.filter((s) => s && s.is_active !== false && s.is_active !== 0);
+    const slipByStaff = new Map();
+    for (const ps of existingSlips) {
+      if (ps && ps.periodKey === sourceData.bounds.periodKey) {
+        if (ps.staffId) slipByStaff.set(String(ps.staffId), ps);
+        if (ps.staffUuid) slipByStaff.set(String(ps.staffUuid), ps);
+      }
+    }
+    const previews = activeStaff.map((staff) => {
+      const profile = findPayrollProfileForStaff(profiles, staff) || {};
+      const key = getPayrollStaffKey(staff);
+      const saved = slipByStaff.get(key) || slipByStaff.get(String(staff.id || '')) || null;
+      const snap = buildPayslipSnapshot({
+        staff,
+        baseSalary: Math.max(0, Math.round(Number(profile.baseSalary) || 0)),
+        allowance: Math.max(0, Math.round(Number(profile.allowance) || 0)),
+        attendanceAllowance: Math.max(0, Math.round(Number(profile.attendanceAllowance) || 0)),
+        mealAllowance: Math.max(0, Math.round(Number(profile.mealAllowance) || 0)),
+        serviceCharge: 0,
+        kasbon: Math.max(0, Math.round(Number(saved?.breakdown?.kasbon) || 0)),
+        notes: saved?.notes || profile?.notes || '',
+        status: saved?.status || 'PREVIEW',
+        actor: req.adminAuth?.reviewerName || 'Manager',
+        sourceData
+      });
+      return {
+        ...snap,
+        status: saved?.status || 'PREVIEW',
+        isSaved: Boolean(saved),
+        savedId: saved?.id || null
+      };
+    });
+    return res.json({ success: true, periodKey: sourceData.bounds.periodKey, previews });
+  } catch (err) {
+    return res.status(500).json({ error: 'Gagal menghitung preview gaji: ' + err.message });
   }
 });
 
@@ -14312,9 +14358,7 @@ router.post('/payroll/payslips', requireFullManager, async (req, res) => {
     const mealAllowance = mealAllowanceOverride != null
       ? Math.max(0, Math.round(Number(mealAllowanceOverride) || 0))
       : Math.max(0, Math.round(Number(profile?.mealAllowance) || 0));
-    const serviceCharge = serviceChargeOverride != null
-      ? Math.max(0, Math.round(Number(serviceChargeOverride) || 0))
-      : Math.max(0, Math.round(Number(profile?.serviceCharge) || 0));
+    const serviceCharge = 0;
     const actor = req.adminAuth?.reviewerName || 'Manager';
 
     const snapshot = buildPayslipSnapshot({
@@ -14379,7 +14423,7 @@ router.post('/payroll/payslips/publish-all', requireFullManager, async (req, res
           allowance: Math.max(0, Math.round(Number(profile?.allowance) || 0)),
           attendanceAllowance: Math.max(0, Math.round(Number(profile?.attendanceAllowance) || 0)),
           mealAllowance: Math.max(0, Math.round(Number(profile?.mealAllowance) || 0)),
-          serviceCharge: Math.max(0, Math.round(Number(profile?.serviceCharge) || 0)),
+          serviceCharge: 0,
           kasbon: Math.max(0, Math.round(Number(overrideKasbon) || 0)),
           notes: prev?.notes || '',
           status: 'PUBLISHED',

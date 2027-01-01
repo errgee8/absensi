@@ -2217,6 +2217,17 @@ export async function savePayrollProfile(staffId, payload, pin) {
   return data;
 }
 
+export async function getPayrollPreview(periodKey, pin) {
+  const qs = new URLSearchParams();
+  if (periodKey) qs.set('periodKey', periodKey);
+  const res = await fetchWithTimeout(`${API_BASE}/payroll/preview?${qs.toString()}`, {
+    headers: { 'x-manager-pin': String(pin || '') }
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Gagal menghitung preview gaji');
+  return data.previews || [];
+}
+
 export async function getPayslips({ periodKey = '', staffId = '' } = {}, pin) {
   const qs = new URLSearchParams();
   if (periodKey) qs.set('periodKey', periodKey);
