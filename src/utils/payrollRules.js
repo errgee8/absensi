@@ -595,10 +595,11 @@ export function computePayslipBreakdown({
   const rawAttendedDays = attendedDays != null && Number.isFinite(Number(attendedDays))
     ? Math.max(0, Number(attendedDays))
     : Math.max(0, rawWorkDays - safePaidLeaveDays);
-  const cappedWorkDays = cfg.capPaidDaysEnabled ? Math.min(cfg.maxPaidDays, rawWorkDays) : rawWorkDays;
+  const totalCoveredDays = rawWorkDays + safeApprovedUl;
+  const cappedWorkDays = cfg.capPaidDaysEnabled ? Math.min(cfg.maxPaidDays, totalCoveredDays) : totalCoveredDays;
   const safeWorkDays = Math.max(0, cappedWorkDays - safeApprovedUl);
   const safeAttendedDays = Math.max(0, safeWorkDays - safePaidLeaveDays);
-  const cappedDays = Math.max(0, rawWorkDays - cappedWorkDays);
+  const cappedDays = Math.max(0, rawWorkDays - safeWorkDays);
   const safeOvertimeMinutes = Math.max(0, Math.round(Number(overtimeMinutes) || 0));
   const overtimeHours = Number((safeOvertimeMinutes / 60).toFixed(2));
   const overtimePay = cfg.includeOvertime

@@ -273,4 +273,19 @@ test('computePayslipBreakdown prorates only baseSalary/26, adds allowances in fu
   assert.equal(alex.attendanceAllowance, 345000);
   assert.equal(alex.unpaidLeaveDeduction, -45000);
   assert.equal(alex.thp, 2855000);
+
+  // Made scenario: 25 attended + 2 approved sick (31-day month) -> ZERO double-deduction! Deducts exactly 2 days
+  const made = computePayslipBreakdown({
+    baseSalary: 1910000,
+    allowance: 500000,
+    attendanceAllowance: 390000,
+    workDays: 25,
+    attendedDays: 25,
+    approvedUnpaidLeaveDays: 2
+  });
+  assert.equal(made.workDays, 24);
+  assert.equal(made.attendedDays, 24);
+  assert.equal(made.unpaidLeaveDaysGap, 2);
+  assert.equal(made.unpaidLeaveDeduction, -176923);
+  assert.equal(made.thp, 2623077);
 });
