@@ -99,7 +99,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
     const unsub = subscribeRealtimeEvents((ev) => {
       if (ev === 'SHIFT_UPDATE') fetchCode();
     });
-    const timer = setInterval(fetchCode, 30000);
+    const timer = setInterval(fetchCode, 60000);
     return () => {
       active = false;
       if (typeof unsub === 'function') unsub();
@@ -909,7 +909,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
     };
     sendBeat();
     // 3-minute keepalive instead of 30s aggressive polling
-    const interval = setInterval(sendBeat, 45000);
+    const interval = setInterval(sendBeat, 180000);
     return () => clearInterval(interval);
   }, [adminAuth, isReadOnly]);
 

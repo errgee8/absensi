@@ -68,7 +68,7 @@ function BreakCodeCard({ staffId }) {
   useEffect(() => {
     if (!staffId) return;
     loadCode();
-    const timer = setInterval(loadCode, 20000);
+    const timer = setInterval(loadCode, 60000);
     const onVis = () => {
       if (!document.hidden) loadCode();
     };

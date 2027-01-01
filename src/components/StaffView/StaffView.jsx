@@ -132,7 +132,7 @@ export default function StaffView({
     };
     sendBeat();
     // 3-minute keepalive instead of 30s aggressive polling
-    const interval = setInterval(sendBeat, 45000);
+    const interval = setInterval(sendBeat, 180000);
     return () => clearInterval(interval);
   }, [loggedInStaff]);
 

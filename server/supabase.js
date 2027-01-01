@@ -858,7 +858,12 @@ export const cloudDb = {
   async getShifts({ startDate, endDate, venue, department, flagFilter, search } = {}) {
     if (!supabase) return null;
 
-    const currentMonthKey = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Makassar' }).format(new Date()).slice(0, 7);
+    const currentWitaDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Makassar' }).format(new Date());
+    const currentMonthKey = currentWitaDate.slice(0, 7);
+    const monthStartYmd = `${currentMonthKey}-01`;
+    const mainQueryCoversCurrentMonth =
+      (!startDate || startDate <= monthStartYmd) &&
+      (!endDate || endDate >= currentWitaDate);
 
     const [
       { data, error },
@@ -902,20 +907,23 @@ export const cloudDb = {
       }),
       this.getStaffProfilesMap().catch(() => ({})),
       this.getStaffPoints().catch(() => ([])),
-      fetchAllSupabasePages(() =>
-        supabase
-          .from('attendance_logs')
-          .select('staff_id, shift_date, flags, notes, status')
-          .gte('shift_date', `${currentMonthKey}-01`)
-          .order('shift_date', { ascending: false })
-      ),
+      mainQueryCoversCurrentMonth
+        ? Promise.resolve({ data: null })
+        : fetchAllSupabasePages(() =>
+            supabase
+              .from('attendance_logs')
+              .select('staff_id, shift_date, flags, notes, status')
+              .gte('shift_date', monthStartYmd)
+              .order('shift_date', { ascending: false })
+          ),
       this.getStaffDayAdjustments(currentMonthKey).catch(() => ([])),
       this.getLeaveRequests().catch(() => ([]))
     ]);
     if (error) throw error;
 
+    const monthlyStatsSource = mainQueryCoversCurrentMonth ? (data || []) : (monthLogsRes?.data || []);
     const monthlyStatsMap = {};
-    for (const row of (monthLogsRes?.data || [])) {
+    for (const row of monthlyStatsSource) {
       const sId = String(row.staff_id || '');
       const rDate = row.shift_date || '';
       if (rDate && rDate.startsWith(currentMonthKey)) {
