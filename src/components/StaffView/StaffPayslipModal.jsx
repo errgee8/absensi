@@ -128,14 +128,6 @@ export default function StaffPayslipModal({ isOpen, onClose, staff }) {
                         <span className="tabular-nums">{formatRp(b.mealAllowance)}</span>
                       </div>
                     )}
-                    {Number(b.pointAdjustment) !== 0 && (
-                      <div className="flex justify-between">
-                        <span className="text-[#8ea0b8]">Poin ({b.totalPoints > 0 ? `+${b.totalPoints}` : b.totalPoints})</span>
-                        <span className={`tabular-nums ${b.pointAdjustment < 0 ? 'text-[#eb7663]' : 'text-[#9ec4ed]'}`}>
-                          {formatRp(b.pointAdjustment)}
-                        </span>
-                      </div>
-                    )}
                     {Number(b.lateDeduction) !== 0 && (
                       <div className="flex justify-between">
                         <span className="text-[#8ea0b8]">Potongan Telat ({b.totalLateMinutes} mnt)</span>
@@ -160,6 +152,14 @@ export default function StaffPayslipModal({ isOpen, onClose, staff }) {
                     <span className="font-bold text-[#cbd5e1]">Total Diterima (THP)</span>
                     <span className="text-base font-bold text-[#e6ecf5] tabular-nums">{formatRp(b.thp)}</span>
                   </div>
+                  {Number(b.totalPoints || 0) !== 0 && (
+                    <div className="flex justify-between text-[11px] text-[#8292a8]">
+                      <span>Info Poin (tidak mempengaruhi THP)</span>
+                      <span className={`tabular-nums ${(b.totalPoints || 0) < 0 ? 'text-[#eb7663]' : 'text-[#9ec4ed]'}`}>
+                        {b.totalPoints > 0 ? `+${b.totalPoints}` : b.totalPoints} poin ({formatRp(b.pointAdjustment)})
+                      </span>
+                    </div>
+                  )}
 
                   {activeSlip.notes && (
                     <div className="pt-2 border-t border-[#1f2733] text-[11px] text-[#94a3b8]">

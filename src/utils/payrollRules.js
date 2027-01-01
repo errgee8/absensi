@@ -504,7 +504,7 @@ export function computePayslipBreakdown({
   const lateDeduction = computeLateDeduction(safeLateMins, { negative: true });
   const cutiDeduction = -(safePaidLeaveDays * CUTI_DEDUCTION_PER_DAY);
 
-  const thp = Math.max(0, grossByWorkDays + totalAllowances + pointAdjustment + lateDeduction + cutiDeduction - safeKasbon);
+  const thp = Math.max(0, grossByWorkDays + totalAllowances + lateDeduction + cutiDeduction - safeKasbon);
 
   return {
     baseSalary: safeBase,

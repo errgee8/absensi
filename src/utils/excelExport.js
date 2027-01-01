@@ -1712,7 +1712,7 @@ function buildManagerSalaryReviewSheet({
   });
 
   const periodLabel = periodStart && periodEnd ? `${periodStart} s/d ${periodEnd}` : 'Periode Berjalan';
-  ws.mergeCells('A1:U1');
+  ws.mergeCells('A1:S1');
   const titleCell = ws.getCell('A1');
   titleCell.value = `REVIEW GAJI & TAKE HOME PAY (THP) — ${periodLabel}`;
   titleCell.font = { name: 'Calibri', size: 14, bold: true, color: { argb: 'FFFFFFFF' } };
@@ -1720,9 +1720,9 @@ function buildManagerSalaryReviewSheet({
   titleCell.alignment = { vertical: 'middle', horizontal: 'left' };
   ws.getRow(1).height = 28;
 
-  ws.mergeCells('A2:U2');
+  ws.mergeCells('A2:S2');
   const subCell = ws.getCell('A2');
-  subCell.value = 'Rumus: (Gaji Pokok ÷ 26 × Hari Dibayar) + Tunjangan + Kehadiran + Uang Makan + Bonus/Pot. Poin - Pot. Telat - Pot. Cuti (15rb/hr) - Kasbon = THP | SC tidak termasuk gaji';
+  subCell.value = 'Rumus: (Gaji Pokok ÷ 26 × Hari Dibayar) + Tunjangan + Kehadiran + Uang Makan - Pot. Telat - Pot. Cuti (15rb/hr) - Kasbon = THP | Poin & SC dipisahkan dari THP';
   subCell.font = { name: 'Calibri', size: 9.5, italic: true, color: { argb: 'FFCBD5E1' } };
   subCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E293B' } };
   subCell.alignment = { vertical: 'middle', horizontal: 'left' };
@@ -1748,8 +1748,6 @@ function buildManagerSalaryReviewSheet({
     'Pot. Cuti (15rb/hr)',
     'Telat (Mnt)',
     'Pot. Telat',
-    'Poin (+/-)',
-    'Bonus/Pot. Poin',
     'Kasbon',
     'Take Home Pay (THP)'
   ];
@@ -1759,7 +1757,7 @@ function buildManagerSalaryReviewSheet({
   headerRow.height = 30;
   headerRow.eachCell((cell, colNumber) => {
     cell.font = { name: 'Calibri', size: 9.5, bold: true, color: { argb: 'FFFFFFFF' } };
-    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: colNumber === 21 ? 'FF1D4ED8' : 'FF1E3A8A' } };
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: colNumber === 19 ? 'FF1D4ED8' : 'FF1E3A8A' } };
     cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
     cell.border = {
       top: { style: 'thin', color: { argb: 'FF94A3B8' } },
@@ -1876,19 +1874,17 @@ function buildManagerSalaryReviewSheet({
       b.cutiDeduction,
       b.totalLateMinutes,
       b.lateDeduction,
-      b.totalPoints,
-      b.pointAdjustment,
       b.kasbon > 0 ? -b.kasbon : 0,
       b.thp
     ]);
     row.height = 20;
     const isAlt = idx % 2 === 1;
     row.eachCell((cell, colNumber) => {
-      cell.font = { name: 'Calibri', size: 9.5, bold: colNumber === 3 || colNumber === 21 };
+      cell.font = { name: 'Calibri', size: 9.5, bold: colNumber === 3 || colNumber === 19 };
       if (isAlt) {
         cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } };
       }
-      if (colNumber === 21) {
+      if (colNumber === 19) {
         cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFDBEAFE' } };
       }
       cell.border = {
@@ -1897,9 +1893,9 @@ function buildManagerSalaryReviewSheet({
         left: { style: 'thin', color: { argb: 'FFE2E8F0' } },
         right: { style: 'thin', color: { argb: 'FFE2E8F0' } }
       };
-      if ([1, 6, 7, 8, 16, 18].includes(colNumber)) {
+      if ([1, 6, 7, 8, 16].includes(colNumber)) {
         cell.alignment = { vertical: 'middle', horizontal: 'center' };
-      } else if ([9, 10, 11, 12, 13, 14, 15, 17, 19, 20, 21].includes(colNumber)) {
+      } else if ([9, 10, 11, 12, 13, 14, 15, 17, 18, 19].includes(colNumber)) {
         cell.alignment = { vertical: 'middle', horizontal: 'right' };
         cell.numFmt = rpFmt;
       } else {
@@ -1926,22 +1922,20 @@ function buildManagerSalaryReviewSheet({
     totals.cutiDed || 0,
     totals.lateMin,
     totals.lateDed,
-    '',
-    totals.ptAdj,
     totals.kasbon > 0 ? -totals.kasbon : 0,
     totals.thp
   ]);
   totalRow.height = 24;
   totalRow.eachCell((cell, colNumber) => {
     cell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF0F172A' } };
-    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: colNumber === 21 ? 'FFBFDBFE' : 'FFE2E8F0' } };
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: colNumber === 19 ? 'FFBFDBFE' : 'FFE2E8F0' } };
     cell.border = {
       top: { style: 'medium', color: { argb: 'FF0F172A' } },
       bottom: { style: 'double', color: { argb: 'FF0F172A' } },
       left: { style: 'thin', color: { argb: 'FF94A3B8' } },
       right: { style: 'thin', color: { argb: 'FF94A3B8' } }
     };
-    if ([9, 10, 11, 12, 13, 14, 15, 17, 19, 20, 21].includes(colNumber)) {
+    if ([9, 10, 11, 12, 13, 14, 15, 17, 18, 19].includes(colNumber)) {
       cell.alignment = { vertical: 'middle', horizontal: 'right' };
       cell.numFmt = rpFmt;
     } else if (colNumber === 16) {
@@ -1951,8 +1945,93 @@ function buildManagerSalaryReviewSheet({
     }
   });
 
-  const widths = [5, 16, 20, 14, 17, 12, 9, 12, 14, 16, 14, 13, 13, 13, 15, 10, 13, 9, 14, 13, 18];
+  const widths = [5, 16, 20, 14, 17, 12, 9, 12, 14, 16, 14, 13, 13, 13, 15, 10, 13, 13, 18];
   widths.forEach((w, i) => { ws.getColumn(i + 1).width = w; });
+}
+
+function buildSeparatePointsSheet({ workbook, staffList = [], pointsList = [], periodStart = '', periodEnd = '' }) {
+  const ws = workbook.addWorksheet('Rekap Poin', {
+    views: [{ state: 'frozen', ySplit: 4 }]
+  });
+  const periodLabel = periodStart && periodEnd ? `${periodStart} s/d ${periodEnd}` : 'Periode Berjalan';
+  ws.mergeCells('A1:H1');
+  const t = ws.getCell('A1');
+  t.value = `REKAP POIN STAF (TERPISAH DARI THP / GAJI) — ${periodLabel}`;
+  t.font = { name: 'Calibri', size: 13, bold: true, color: { argb: 'FFFFFFFF' } };
+  t.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F172A' } };
+  t.alignment = { vertical: 'middle', horizontal: 'left' };
+  ws.getRow(1).height = 26;
+
+  ws.mergeCells('A2:H2');
+  const s = ws.getCell('A2');
+  s.value = 'Catatan: Poin tidak memotong/menambah Gaji Pokok maupun THP. Disajikan terpisah untuk evaluasi performa & reward/sanksi.';
+  s.font = { name: 'Calibri', size: 9.5, italic: true, color: { argb: 'FFCBD5E1' } };
+  s.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E293B' } };
+  s.alignment = { vertical: 'middle', horizontal: 'left' };
+  ws.getRow(2).height = 18;
+  ws.getRow(3).height = 8;
+
+  const hr = ws.getRow(4);
+  hr.values = ['No.', 'Tanggal', 'ID Staff', 'Nama Staff', 'Outlet', 'Divisi', 'Poin (+/-)', 'Alasan / Keterangan'];
+  hr.height = 24;
+  hr.eachCell((cell) => {
+    cell.font = { name: 'Calibri', size: 9.5, bold: true, color: { argb: 'FFFFFFFF' } };
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E3A8A' } };
+    cell.alignment = { vertical: 'middle', horizontal: 'center' };
+  });
+
+  const rows = [];
+  for (const st of staffList) {
+    if (!st || st.is_active === false || st.is_active === 0 || String(st.division || '').toLowerCase().includes('view only')) continue;
+    const m = aggregatePeriodPayrollMetrics({
+      staff: st,
+      shifts: [],
+      leaveRequests: [],
+      points: pointsList,
+      dayAdjustments: [],
+      startDate: periodStart,
+      endDate: periodEnd
+    });
+    for (const it of m.pointItems || []) {
+      rows.push({
+        date: it.date,
+        id: st.legacy_code || st.id || '-',
+        name: st.name || '-',
+        venue: resolveExportPayrollVenue(st),
+        division: st.division || st.role || '-',
+        points: it.points,
+        reason: it.reason || '-'
+      });
+    }
+  }
+  rows.sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.name).localeCompare(String(b.name)));
+
+  let totalPts = 0;
+  rows.forEach((r, idx) => {
+    totalPts += Number(r.points || 0);
+    const row = ws.addRow([idx + 1, r.date, r.id, r.name, r.venue, r.division, r.points, r.reason]);
+    row.height = 19;
+    row.eachCell((cell, colNumber) => {
+      cell.font = { name: 'Calibri', size: 9.5, color: colNumber === 7 && r.points < 0 ? { argb: 'FFB91C1C' } : { argb: 'FF0F172A' }, bold: colNumber === 7 };
+      cell.alignment = { vertical: 'middle', horizontal: [1, 2, 7].includes(colNumber) ? 'center' : 'left' };
+      cell.border = {
+        top: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+        bottom: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+        left: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+        right: { style: 'thin', color: { argb: 'FFE2E8F0' } }
+      };
+    });
+  });
+
+  const tot = ws.addRow(['', '', '', `TOTAL (${rows.length} Entri Poin)`, '', '', totalPts, '']);
+  tot.height = 22;
+  tot.eachCell((cell, colNumber) => {
+    cell.font = { name: 'Calibri', size: 10, bold: true };
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2E8F0' } };
+    cell.alignment = { vertical: 'middle', horizontal: colNumber === 7 ? 'center' : 'left' };
+  });
+
+  [5, 13, 16, 20, 14, 17, 12, 48].forEach((w, i) => { ws.getColumn(i + 1).width = w; });
 }
 
 export async function exportMonthlyPayrollReport({
@@ -2169,6 +2248,13 @@ export async function exportMonthlyPayrollReport({
       payrollProfiles,
       payslips: Array.isArray(payslips) ? payslips : [],
       rosterAudit,
+      periodStart,
+      periodEnd
+    });
+    buildSeparatePointsSheet({
+      workbook,
+      staffList: visibleStaff,
+      pointsList: Array.isArray(pointsList) ? pointsList : [],
       periodStart,
       periodEnd
     });

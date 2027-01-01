@@ -188,7 +188,7 @@ test('computePayslipBreakdown prorates only baseSalary/26, adds allowances in fu
   assert.equal(full.pointDeduction, 0);
   assert.equal(full.lateDeduction, -150000);
   assert.equal(full.kasbon, 100000);
-  assert.equal(full.thp, 2370000);
+  assert.equal(full.thp, 2350000);
 
   const partial = computePayslipBreakdown({
     baseSalary: 2600000,

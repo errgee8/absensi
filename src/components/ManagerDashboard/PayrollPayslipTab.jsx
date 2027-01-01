@@ -216,7 +216,7 @@ export default function PayrollPayslipTab({ adminAuth, globalVenue = 'ALL' }) {
               </span>
             </div>
             <p className="text-xs text-[#94a3b8]">
-              Rumus: <span className="text-[#cbd5e1]">(Gaji Pokok ÷ 26 × Hari Kerja)</span> + Tunjangan + Kehadiran + Uang Makan + Poin − Telat − Kasbon. <span className="text-[#7fa7d6]">SC tidak termasuk gaji. Klik nama staf untuk lihat jejak perhitungan THP.</span>
+              Rumus: <span className="text-[#cbd5e1]">(Gaji Pokok ÷ 26 × Hari Dibayar)</span> + Tunjangan + Kehadiran + Uang Makan − Telat − Cuti (15rb/hr) − Kasbon. <span className="text-[#7fa7d6]">Poin &amp; SC tidak mempengaruhi THP.</span>
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -413,12 +413,6 @@ export default function PayrollPayslipTab({ adminAuth, globalVenue = 'ALL' }) {
                 <span className="tabular-nums">{formatRp(db.mealAllowance)}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-[#94a3b8]">+/- Poin ({(db.totalPoints || 0) > 0 ? `+${db.totalPoints}` : (db.totalPoints || 0)} poin)</span>
-                <span className={`tabular-nums ${(db.pointAdjustment || 0) < 0 ? 'text-[#eb7663]' : 'text-[#9ec4ed]'}`}>
-                  {formatRp(db.pointAdjustment)}
-                </span>
-              </div>
-              <div className="flex justify-between">
                 <span className="text-[#94a3b8]">− Potongan Telat ({db.totalLateMinutes || 0} menit)</span>
                 <span className="tabular-nums text-[#eb7663]">{formatRp(db.lateDeduction)}</span>
               </div>
@@ -435,6 +429,12 @@ export default function PayrollPayslipTab({ adminAuth, globalVenue = 'ALL' }) {
               <div className="pt-2.5 mt-1 border-t border-[#242c38] flex justify-between items-center text-sm font-bold">
                 <span>= Take Home Pay (THP)</span>
                 <span className="text-[#9ec4ed] tabular-nums">{formatRp(db.thp)}</span>
+              </div>
+              <div className="flex justify-between text-[11px] pt-1 text-[#8292a8]">
+                <span>Info Poin ({(db.totalPoints || 0) > 0 ? `+${db.totalPoints}` : (db.totalPoints || 0)} poin · di luar THP)</span>
+                <span className={`tabular-nums ${(db.pointAdjustment || 0) < 0 ? 'text-[#eb7663]' : 'text-[#9ec4ed]'}`}>
+                  {formatRp(db.pointAdjustment)}
+                </span>
               </div>
             </div>
 
