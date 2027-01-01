@@ -25,6 +25,7 @@ const StaffShiftDetailsModal = lazyWithRetry(() => import('./StaffShiftDetailsMo
 const StaffSopModal = lazyWithRetry(() => import('./StaffSopModal'));
 const StaffKudosModal = lazyWithRetry(() => import('./StaffKudosModal'));
 const StaffSuggestionModal = lazyWithRetry(() => import('./StaffSuggestionModal'));
+const StaffPayslipModal = lazyWithRetry(() => import('./StaffPayslipModal'));
 const ShiftClearedModal = lazyWithRetry(() => import('./ShiftClearedModal'));
 const TeamMomentsView = lazyWithRetry(() => import('./TeamMomentsView'));
 const ChristmasGreetingModal = lazyWithRetry(() => import('../Common/ChristmasGreetingModal'));
@@ -115,6 +116,7 @@ export default function StaffView({
   const [overtimeModalOpen, setOvertimeModalOpen] = useState(false);
   const [activeOvertime, setActiveOvertime] = useState(null);
   const [suggestionModalOpen, setSuggestionModalOpen] = useState(false);
+  const [payslipModalOpen, setPayslipModalOpen] = useState(false);
   const [blockWarningModal, setBlockWarningModal] = useState(null);
 
   // Live Presence Heartbeat for active logged-in staff (direct WebSocket via Supabase Presence)
@@ -609,6 +611,7 @@ export default function StaffView({
                 setKudosModalOpen(true);
               }}
               onOpenSuggestionModal={() => setSuggestionModalOpen(true)}
+              onOpenPayslipModal={() => setPayslipModalOpen(true)}
               onProfilePhotoUpdated={(url) =>
                 setLoggedInStaff((prev) => (prev ? { ...prev, profile_photo_url: url } : prev))
               }
@@ -913,6 +916,15 @@ export default function StaffView({
         <StaffSuggestionModal
           isOpen={suggestionModalOpen}
           onClose={() => setSuggestionModalOpen(false)}
+          staff={loggedInStaff}
+        />
+      )}
+
+      {/* Staff Personal Payslip Modal (Published Only) */}
+      {payslipModalOpen && loggedInStaff && (
+        <StaffPayslipModal
+          isOpen={payslipModalOpen}
+          onClose={() => setPayslipModalOpen(false)}
           staff={loggedInStaff}
         />
       )}

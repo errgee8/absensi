@@ -24,6 +24,7 @@ const LatenessReviewTab = lazyWithRetry(() => import('./LatenessReviewTab'));
 const StaffAuditTab = lazyWithRetry(() => import('./StaffAuditTab'));
 const RosterAuditTab = lazyWithRetry(() => import('./RosterAuditTab'));
 const ExecutiveAnalyticsTab = lazyWithRetry(() => import('./ExecutiveAnalyticsTab'));
+const PayrollPayslipTab = lazyWithRetry(() => import('./PayrollPayslipTab'));
 const MasterSettingsTab = lazyWithRetry(() => import('./MasterSettingsTab'));
 const FloorPlanTab = lazyWithRetry(() => import('./FloorPlanTab'));
 const LiveMapTab = lazyWithRetry(() => import('./LiveMapTab'));
@@ -32,13 +33,13 @@ import ManagerCommandPalette from './ManagerCommandPalette';
 import { ManagerModuleSkeleton } from '../Common/PortalWelcomeScreen';
 import '../../styles/managerMockup.css';
 import '../../styles/reatozTokens.css';
-import { getShifts, getShiftSchedules, getStaffList, getLeaveRequests, getAnnouncements, getAnnouncementReaders, getPoints, getStaffDayAdjustments, subscribeRealtimeEvents, sendPresenceHeartbeat, authorizeEarlyCheckout, getManagerOvertimeLogs, createManagerOvertimeLog, getRosterSwaps, getPendingRosterApprovals, getFloorPlanPendingCount, getManagerAlertsSummary, getRosterAudit, getStaffReports, getAdminStaffSuggestions, getManagerStaffBiodata, getSettings, getMasterSettings, getRosterWeek, getAdminStaffList, getStaffAuditTrail, getBreakAuthCode, triggerShiftReminders } from '../../utils/api';
+import { getShifts, getShiftSchedules, getStaffList, getLeaveRequests, getAnnouncements, getAnnouncementReaders, getPoints, getStaffDayAdjustments, subscribeRealtimeEvents, sendPresenceHeartbeat, authorizeEarlyCheckout, getManagerOvertimeLogs, createManagerOvertimeLog, getRosterSwaps, getPendingRosterApprovals, getFloorPlanPendingCount, getManagerAlertsSummary, getRosterAudit, getStaffReports, getAdminStaffSuggestions, getManagerStaffBiodata, getSettings, getMasterSettings, getRosterWeek, getAdminStaffList, getStaffAuditTrail, getBreakAuthCode, triggerShiftReminders, getPayrollProfiles, getPayslips } from '../../utils/api';
 import { getOperationalDateYMD, getOperationalYesterdayYMD, getWitaDateYMD, getAppNow, formatWitaDateTime, formatWitaTimeOnly, formatDuration } from '../../utils/time';
 import { resolveShift, computeShiftLateMinutes, computeEffectiveLateMinutes } from '../../utils/shiftResolver';
 import { readManagerCache, writeManagerCache, getManagerCacheStats } from '../../utils/managerLocalCache';
 import { subscribeDataMutated } from '../../utils/dataSync';
 import { showToast } from '../Common/Toast';
-import { Users, Clock, Radio, Building2, Sparkles, Eye, ShieldAlert, Trophy, FileText, Megaphone, Activity, Award, Unlock, AlertCircle, Star, RefreshCw, Timer, FileSpreadsheet, X, Calendar, ArrowLeftRight, TrendingUp, ChevronDown, ChevronUp, Sliders, Menu, HardDriveDownload, Printer, Bell, MoreHorizontal, Map as MapIcon, MapPin, Sun, Moon, LogOut, Search } from 'lucide-react';
+import { Users, Clock, Radio, Building2, Sparkles, Eye, ShieldAlert, Trophy, FileText, Megaphone, Activity, Award, Unlock, AlertCircle, Star, RefreshCw, Timer, FileSpreadsheet, X, Calendar, ArrowLeftRight, TrendingUp, ChevronDown, ChevronUp, Sliders, Menu, HardDriveDownload, Printer, Bell, MoreHorizontal, Map as MapIcon, MapPin, Sun, Moon, LogOut, Search, Wallet } from 'lucide-react';
 
 const MANAGER_UI_STORAGE_KEY = 'manager_ui_state';
 
@@ -48,10 +49,10 @@ function readManagerUiState(isReadOnly, isStrictViewOnly) {
     const raw = localStorage.getItem(MANAGER_UI_STORAGE_KEY);
     if (!raw) return fallback;
     const saved = JSON.parse(raw);
-    const allowedTabs = ['STAFF', 'ROSTER', 'AUDIT', 'LEAVE', 'OVERTIME', 'POINT', 'REPORTS', 'TOILET', 'QUIZ', 'FLOOR_PLAN', 'LIVE_MAP', 'ANALYTICS', 'SETTINGS'];
+    const allowedTabs = ['STAFF', 'ROSTER', 'AUDIT', 'LEAVE', 'OVERTIME', 'POINT', 'REPORTS', 'TOILET', 'QUIZ', 'FLOOR_PLAN', 'LIVE_MAP', 'ANALYTICS', 'PAYROLL', 'SETTINGS'];
     let activeTab = allowedTabs.includes(saved.activeTab) ? saved.activeTab : 'AUDIT';
-    if (isReadOnly && (activeTab === 'SETTINGS' || activeTab === 'ANALYTICS')) activeTab = 'AUDIT';
-    if (isStrictViewOnly && activeTab === 'ANALYTICS') activeTab = 'AUDIT';
+    if (isReadOnly && (activeTab === 'SETTINGS' || activeTab === 'ANALYTICS' || activeTab === 'PAYROLL')) activeTab = 'AUDIT';
+    if (isStrictViewOnly && (activeTab === 'ANALYTICS' || activeTab === 'PAYROLL')) activeTab = 'AUDIT';
     let staffHubTab = ['DIRECTORY', 'JEJAK'].includes(saved.staffHubTab) ? saved.staffHubTab : 'DIRECTORY';
     if (!isReadOnly && saved.staffHubTab === 'MANAGE') staffHubTab = 'MANAGE';
     const rosterHubTab = ['SUMMARY', 'ROSTER', 'PENDING_APPROVALS', 'BRIEFING', 'AUDIT', 'SWAPS', 'SCHEDULES'].includes(saved.rosterHubTab) ? saved.rosterHubTab : 'ROSTER';
@@ -1004,14 +1005,19 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
       if (!monthKeys.includes(endYm)) monthKeys.push(endYm);
       yearKeys.add(endDate.slice(0, 4));
 
-      const [monthShifts, allStaffList, leaveResults, adjResults, overtimeData, rosterAudit, biodataMap] = await Promise.all([
+      const isFullManagerExport = !isReadOnly && !isStrictViewOnly && adminAuth?.role === 'MANAGER';
+      const mgrPinForExport = adminAuth?.pin || sessionStorage.getItem('manager_pin') || '';
+      const [monthShifts, allStaffList, leaveResults, adjResults, overtimeData, rosterAudit, biodataMap, payrollProfiles, exportPayslips, exportPointsRes] = await Promise.all([
         getShifts({ startDate, endDate }),
         getStaffList('ALL'),
         Promise.all(Array.from(yearKeys).map((yr) => getLeaveRequests({ year: yr }).catch(() => []))),
         Promise.all(monthKeys.map((ym) => getStaffDayAdjustments(ym).catch(() => ({ adjustments: [] })))),
         getManagerOvertimeLogs().catch(() => ({ logs: [] })),
         getRosterAudit({ startDate, endDate, venue: 'ALL', division: 'ALL' }).catch(() => null),
-        getManagerStaffBiodata().catch(() => ({}))
+        getManagerStaffBiodata().catch(() => ({})),
+        isFullManagerExport ? getPayrollProfiles(mgrPinForExport).catch(() => null) : Promise.resolve(null),
+        isFullManagerExport ? getPayslips({ periodKey: startDate.slice(0, 7) }, mgrPinForExport).catch(() => []) : Promise.resolve([]),
+        isFullManagerExport ? getPoints({ cycleKey: 'ALL' }).catch(() => ({ points: [] })) : Promise.resolve({ points: [] })
       ]);
 
       const allLeaveRequests = leaveResults.flat();
@@ -1042,7 +1048,11 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
         periodEnd: endDate,
         exportTimestamp,
         rosterAudit,
-        biodataMap: biodataMap || {}, exportConfig
+        biodataMap: biodataMap || {},
+        exportConfig,
+        payrollProfiles,
+        payslips: exportPayslips || [],
+        pointsList: Array.isArray(exportPointsRes?.points) ? exportPointsRes.points : (Array.isArray(exportPointsRes) ? exportPointsRes : [])
       });
     } catch (err) {
       console.error('Failed to export Excel payroll recap:', err);
@@ -1426,6 +1436,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
                   label: 'Sistem',
                   items: [
                     ...(!isStrictViewOnly ? [{ id: 'ANALYTICS', icon: TrendingUp, label: 'Executive Analytics' }] : []),
+                    ...(!isReadOnly && !isStrictViewOnly && adminAuth?.role === 'MANAGER' ? [{ id: 'PAYROLL', icon: Wallet, label: 'Slip Gaji' }] : []),
                     { id: 'SETTINGS', icon: Sliders, label: 'Pengaturan' }
                   ]
                 }]
@@ -2638,6 +2649,13 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
         {!isReadOnly && !isStrictViewOnly && visitedTabs.has('ANALYTICS') && (
           <div className={activeTab === 'ANALYTICS' ? 'block' : 'hidden'}>
             <ExecutiveAnalyticsTab globalVenue={venue} adminAuth={adminAuth} onNavigate={(tab) => setActiveTab(tab)} />
+          </div>
+        )}
+
+        {/* Tab: FULL MANAGER / OWNER ONLY — SLIP GAJI & DATA GAJI */}
+        {!isReadOnly && !isStrictViewOnly && adminAuth?.role === 'MANAGER' && visitedTabs.has('PAYROLL') && (
+          <div className={activeTab === 'PAYROLL' ? 'block' : 'hidden'}>
+            <PayrollPayslipTab adminAuth={adminAuth} globalVenue={venue} />
           </div>
         )}
 

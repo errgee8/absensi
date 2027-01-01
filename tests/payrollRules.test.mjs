@@ -169,7 +169,7 @@ test('aggregatePeriodPayrollMetrics enforces SPLIT=1, early checkout=1, flex 9h>
   assert.equal(metrics.workDayItems.length, 4);
 });
 
-test('computePayslipBreakdown calculates dailyRate/26, accumulated late, point bonus/deduction, kasbon, and THP floor', () => {
+test('computePayslipBreakdown prorates only baseSalary/26, adds allowances in full, and applies points/late/kasbon', () => {
   const full = computePayslipBreakdown({
     baseSalary: 2600000,
     workDays: 26,
@@ -180,11 +180,27 @@ test('computePayslipBreakdown calculates dailyRate/26, accumulated late, point b
   assert.equal(full.divisorDays, PAYROLL_DIVISOR_DAYS);
   assert.equal(full.dailyRate, 100000);
   assert.equal(full.grossByWorkDays, 2600000);
+  assert.equal(full.totalAllowances, 0);
   assert.equal(full.pointBonus, 20000);
   assert.equal(full.pointDeduction, 0);
   assert.equal(full.lateDeduction, -150000);
   assert.equal(full.kasbon, 100000);
   assert.equal(full.thp, 2370000);
+
+  const partial = computePayslipBreakdown({
+    baseSalary: 2600000,
+    allowance: 500000,
+    attendanceAllowance: 390000,
+    mealAllowance: 390000,
+    serviceCharge: 850000,
+    workDays: 20,
+    totalPoints: 0,
+    totalLateMinutes: 0,
+    kasbon: 0
+  });
+  assert.equal(partial.grossByWorkDays, 2000000);
+  assert.equal(partial.totalAllowances, 2130000);
+  assert.equal(partial.thp, 4130000);
 
   const neg = computePayslipBreakdown({
     baseSalary: 2600000,

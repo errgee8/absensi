@@ -269,6 +269,17 @@ async function requireManager(req, res, next) {
   return next();
 }
 
+async function requireFullManager(req, res, next) {
+  const pin = extractManagerPin(req);
+  const auth = await verifyManagementAuth(pin);
+  if (!auth.authorized || auth.role !== 'MANAGER') {
+    return res.status(403).json({ error: 'Akses ditolak: Khusus Full Manager / Owner.' });
+  }
+  req.managerAuth = auth;
+  req.adminAuth = auth;
+  return next();
+}
+
 async function requireManagerOrCaptain(req, res, next) {
   const mgrPin = extractManagerPin(req);
   if (mgrPin) {
@@ -14142,7 +14153,7 @@ async function loadPayrollSourceData(periodKey) {
   return { bounds, staffList, shifts, leaveRequests, points, dayAdjustments, flexibleStaffIds };
 }
 
-function buildPayslipSnapshot({ staff, baseSalary, kasbon = 0, notes = '', status = 'DRAFT', actor = 'Manager', sourceData }) {
+function buildPayslipSnapshot({ staff, baseSalary, allowance = 0, attendanceAllowance = 0, mealAllowance = 0, serviceCharge = 0, kasbon = 0, notes = '', status = 'DRAFT', actor = 'Manager', sourceData }) {
   const { bounds, shifts, leaveRequests, points, dayAdjustments, flexibleStaffIds } = sourceData;
   const metrics = aggregatePeriodPayrollMetrics({
     staff,
@@ -14156,6 +14167,10 @@ function buildPayslipSnapshot({ staff, baseSalary, kasbon = 0, notes = '', statu
   });
   const breakdown = computePayslipBreakdown({
     baseSalary,
+    allowance,
+    attendanceAllowance,
+    mealAllowance,
+    serviceCharge,
     workDays: metrics.effectiveWorkDays,
     totalPoints: metrics.accumulatedPoints,
     totalLateMinutes: metrics.accumulatedLateMinutes,
@@ -14184,7 +14199,7 @@ function buildPayslipSnapshot({ staff, baseSalary, kasbon = 0, notes = '', statu
   };
 }
 
-router.get('/payroll/profiles', requireManager, async (req, res) => {
+router.get('/payroll/profiles', requireFullManager, async (req, res) => {
   try {
     const profiles = await loadPayrollProfiles();
     return res.json({ success: true, profiles });
@@ -14193,18 +14208,18 @@ router.get('/payroll/profiles', requireManager, async (req, res) => {
   }
 });
 
-router.get('/payroll/profile/:staffId', requireManager, async (req, res) => {
+router.get('/payroll/profile/:staffId', requireFullManager, async (req, res) => {
   try {
     const staffId = String(req.params.staffId || '').trim();
     const profiles = await loadPayrollProfiles();
-    const profile = profiles[staffId] || { baseSalary: 0, updatedAt: null, updatedBy: null };
+    const profile = profiles[staffId] || { baseSalary: 0, allowance: 0, attendanceAllowance: 0, mealAllowance: 0, serviceCharge: 0, updatedAt: null, updatedBy: null };
     return res.json({ success: true, staffId, profile });
   } catch (err) {
     return res.status(500).json({ error: 'Gagal memuat profil gaji staf: ' + err.message });
   }
 });
 
-router.post('/payroll/profile/:staffId', requireManager, async (req, res) => {
+router.post('/payroll/profile/:staffId', requireFullManager, async (req, res) => {
   try {
     const staffId = String(req.params.staffId || '').trim();
     if (!staffId) return res.status(400).json({ error: 'staffId wajib disertakan.' });
@@ -14213,10 +14228,18 @@ router.post('/payroll/profile/:staffId', requireManager, async (req, res) => {
       return res.status(400).json({ error: 'Gaji pokok harus berupa angka >= 0.' });
     }
     const baseSalary = Math.round(rawBase);
+    const allowance = Math.max(0, Math.round(Number(req.body?.allowance) || 0));
+    const attendanceAllowance = Math.max(0, Math.round(Number(req.body?.attendanceAllowance) || 0));
+    const mealAllowance = Math.max(0, Math.round(Number(req.body?.mealAllowance) || 0));
+    const serviceCharge = Math.max(0, Math.round(Number(req.body?.serviceCharge) || 0));
     const profiles = await loadPayrollProfiles();
     const actor = req.adminAuth?.reviewerName || req.body?.actor || 'Manager';
     profiles[staffId] = {
       baseSalary,
+      allowance,
+      attendanceAllowance,
+      mealAllowance,
+      serviceCharge,
       notes: String(req.body?.notes || '').trim(),
       updatedAt: new Date().toISOString(),
       updatedBy: actor
@@ -14227,7 +14250,7 @@ router.post('/payroll/profile/:staffId', requireManager, async (req, res) => {
       role: req.adminAuth?.role || 'MANAGER',
       action: 'PAYROLL_UPDATE',
       target: String(req.body?.staffName || staffId),
-      detail: `Update gaji pokok menjadi Rp ${baseSalary.toLocaleString('id-ID')}`
+      detail: `Update gaji pokok menjadi Rp ${baseSalary.toLocaleString('id-ID')} (Tunj: ${allowance.toLocaleString('id-ID')}, Hadir: ${attendanceAllowance.toLocaleString('id-ID')}, Makan: ${mealAllowance.toLocaleString('id-ID')}, SC: ${serviceCharge.toLocaleString('id-ID')})`
     }).catch(() => {});
     return res.json({ success: true, staffId, profile: profiles[staffId] });
   } catch (err) {
@@ -14235,7 +14258,7 @@ router.post('/payroll/profile/:staffId', requireManager, async (req, res) => {
   }
 });
 
-router.get('/payroll/payslips', requireManager, async (req, res) => {
+router.get('/payroll/payslips', requireFullManager, async (req, res) => {
   try {
     const { periodKey, staffId } = req.query || {};
     let list = await loadPayslips();
@@ -14251,9 +14274,20 @@ router.get('/payroll/payslips', requireManager, async (req, res) => {
   }
 });
 
-router.post('/payroll/payslips', requireManager, async (req, res) => {
+router.post('/payroll/payslips', requireFullManager, async (req, res) => {
   try {
-    const { staffId, periodKey, kasbon = 0, notes = '', status = 'DRAFT', baseSalaryOverride } = req.body || {};
+    const {
+      staffId,
+      periodKey,
+      kasbon = 0,
+      notes = '',
+      status = 'DRAFT',
+      baseSalaryOverride,
+      allowanceOverride,
+      attendanceAllowanceOverride,
+      mealAllowanceOverride,
+      serviceChargeOverride
+    } = req.body || {};
     if (!staffId) return res.status(400).json({ error: 'staffId wajib disertakan.' });
     const safeKasbon = Math.max(0, Math.round(Number(kasbon) || 0));
     const sourceData = await loadPayrollSourceData(periodKey);
@@ -14269,11 +14303,27 @@ router.post('/payroll/payslips', requireManager, async (req, res) => {
     const baseSalary = baseSalaryOverride != null
       ? Math.max(0, Math.round(Number(baseSalaryOverride) || 0))
       : Math.max(0, Math.round(Number(profile?.baseSalary) || 0));
+    const allowance = allowanceOverride != null
+      ? Math.max(0, Math.round(Number(allowanceOverride) || 0))
+      : Math.max(0, Math.round(Number(profile?.allowance) || 0));
+    const attendanceAllowance = attendanceAllowanceOverride != null
+      ? Math.max(0, Math.round(Number(attendanceAllowanceOverride) || 0))
+      : Math.max(0, Math.round(Number(profile?.attendanceAllowance) || 0));
+    const mealAllowance = mealAllowanceOverride != null
+      ? Math.max(0, Math.round(Number(mealAllowanceOverride) || 0))
+      : Math.max(0, Math.round(Number(profile?.mealAllowance) || 0));
+    const serviceCharge = serviceChargeOverride != null
+      ? Math.max(0, Math.round(Number(serviceChargeOverride) || 0))
+      : Math.max(0, Math.round(Number(profile?.serviceCharge) || 0));
     const actor = req.adminAuth?.reviewerName || 'Manager';
 
     const snapshot = buildPayslipSnapshot({
       staff,
       baseSalary,
+      allowance,
+      attendanceAllowance,
+      mealAllowance,
+      serviceCharge,
       kasbon: safeKasbon,
       notes,
       status: status === 'PUBLISHED' ? 'PUBLISHED' : 'DRAFT',
@@ -14302,7 +14352,7 @@ router.post('/payroll/payslips', requireManager, async (req, res) => {
   }
 });
 
-router.post('/payroll/payslips/publish-all', requireManager, async (req, res) => {
+router.post('/payroll/payslips/publish-all', requireFullManager, async (req, res) => {
   try {
     const { periodKey, kasbonMap = {} } = req.body || {};
     const sourceData = await loadPayrollSourceData(periodKey);
@@ -14326,6 +14376,10 @@ router.post('/payroll/payslips/publish-all', requireManager, async (req, res) =>
         buildPayslipSnapshot({
           staff,
           baseSalary,
+          allowance: Math.max(0, Math.round(Number(profile?.allowance) || 0)),
+          attendanceAllowance: Math.max(0, Math.round(Number(profile?.attendanceAllowance) || 0)),
+          mealAllowance: Math.max(0, Math.round(Number(profile?.mealAllowance) || 0)),
+          serviceCharge: Math.max(0, Math.round(Number(profile?.serviceCharge) || 0)),
           kasbon: Math.max(0, Math.round(Number(overrideKasbon) || 0)),
           notes: prev?.notes || '',
           status: 'PUBLISHED',
@@ -14363,7 +14417,7 @@ router.post('/payroll/payslips/publish-all', requireManager, async (req, res) =>
   }
 });
 
-router.delete('/payroll/payslips/:id', requireManager, async (req, res) => {
+router.delete('/payroll/payslips/:id', requireFullManager, async (req, res) => {
   try {
     const id = String(req.params.id || '').trim();
     const existing = await loadPayslips();

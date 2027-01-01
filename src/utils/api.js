@@ -2196,3 +2196,78 @@ export async function syncFloorPlanFromRoster({
   invalidateAndBroadcast(['FLOOR_PLAN', 'ROSTER'], { floor, date, shift });
   return data;
 }
+
+export async function getPayrollProfiles(pin) {
+  const res = await fetchWithTimeout(`${API_BASE}/payroll/profiles`, {
+    headers: { 'x-manager-pin': String(pin || '') }
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Gagal memuat profil gaji');
+  return data.profiles || {};
+}
+
+export async function savePayrollProfile(staffId, payload, pin) {
+  const res = await fetchWithTimeout(`${API_BASE}/payroll/profile/${encodeURIComponent(staffId)}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-manager-pin': String(pin || '') },
+    body: JSON.stringify(payload)
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Gagal menyimpan profil gaji');
+  return data;
+}
+
+export async function getPayslips({ periodKey = '', staffId = '' } = {}, pin) {
+  const qs = new URLSearchParams();
+  if (periodKey) qs.set('periodKey', periodKey);
+  if (staffId) qs.set('staffId', staffId);
+  const res = await fetchWithTimeout(`${API_BASE}/payroll/payslips?${qs.toString()}`, {
+    headers: { 'x-manager-pin': String(pin || '') }
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Gagal memuat daftar slip gaji');
+  return data.payslips || [];
+}
+
+export async function savePayslip(payload, pin) {
+  const res = await fetchWithTimeout(`${API_BASE}/payroll/payslips`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-manager-pin': String(pin || '') },
+    body: JSON.stringify(payload)
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Gagal menyimpan slip gaji');
+  return data.payslip;
+}
+
+export async function publishAllPayslips({ periodKey, kasbonMap = {} }, pin) {
+  const res = await fetchWithTimeout(`${API_BASE}/payroll/payslips/publish-all`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-manager-pin': String(pin || '') },
+    body: JSON.stringify({ periodKey, kasbonMap })
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Gagal menerbitkan slip gaji massal');
+  return data;
+}
+
+export async function deletePayslip(id, pin) {
+  const res = await fetchWithTimeout(`${API_BASE}/payroll/payslips/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+    headers: { 'x-manager-pin': String(pin || '') }
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Gagal menghapus slip gaji');
+  return data;
+}
+
+export async function getMyPayslips(staffPin) {
+  const res = await fetchWithTimeout(`${API_BASE}/payroll/my-payslips`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ pin: String(staffPin || '') })
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Gagal memuat slip gaji pribadi');
+  return data.payslips || [];
+}

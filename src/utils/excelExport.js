@@ -8,6 +8,8 @@ import {
   computeLateDeduction,
   isLateFullyExcused,
   getShiftEffectiveLateMinutes,
+  computePayslipBreakdown,
+  aggregatePeriodPayrollMetrics,
   isExcludedTestAccount,
   resolveExportPayrollVenue
 } from './payrollRules.js';
@@ -1691,6 +1693,267 @@ function buildVisualRosterSheet({
  * - Sheet 4: Rincian Izin & Cuti (Detailed leave requests, category, dates, days, written reason, review status)
  * - Sheet 5: Rincian Shift Selesai (Completed shifts log month-to-date, strictly no in-progress)
  */
+function buildManagerSalaryReviewSheet({
+  workbook,
+  staffList = [],
+  shifts = [],
+  leaveRequests = [],
+  dayAdjustments = [],
+  pointsList = [],
+  payrollProfiles = null,
+  payslips = [],
+  rosterAudit = null,
+  periodStart = '',
+  periodEnd = ''
+}) {
+  if (!payrollProfiles || typeof payrollProfiles !== 'object') return;
+  const ws = workbook.addWorksheet('Review Gaji & THP', {
+    views: [{ state: 'frozen', ySplit: 4, xSplit: 3 }]
+  });
+
+  const periodLabel = periodStart && periodEnd ? `${periodStart} s/d ${periodEnd}` : 'Periode Berjalan';
+  ws.mergeCells('A1:U1');
+  const titleCell = ws.getCell('A1');
+  titleCell.value = `REVIEW GAJI & TAKE HOME PAY (THP) — ${periodLabel}`;
+  titleCell.font = { name: 'Calibri', size: 14, bold: true, color: { argb: 'FFFFFFFF' } };
+  titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F172A' } };
+  titleCell.alignment = { vertical: 'middle', horizontal: 'left' };
+  ws.getRow(1).height = 28;
+
+  ws.mergeCells('A2:U2');
+  const subCell = ws.getCell('A2');
+  subCell.value = 'Rumus: (Gaji Pokok ÷ 26 × Hari Kerja Hadir) + Tunjangan + Kehadiran + Uang Makan + Bonus SC + Bonus/Pot. Poin - Pot. Telat - Kasbon = THP | KHUSUS FULL MANAGER / OWNER';
+  subCell.font = { name: 'Calibri', size: 9.5, italic: true, color: { argb: 'FFCBD5E1' } };
+  subCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E293B' } };
+  subCell.alignment = { vertical: 'middle', horizontal: 'left' };
+  ws.getRow(2).height = 18;
+
+  ws.getRow(3).height = 8;
+
+  const headers = [
+    'No.',
+    'ID Staff',
+    'Nama Staff',
+    'Outlet',
+    'Divisi',
+    'Expected (Roster)',
+    'Hadir',
+    'Unpaid Leave (Hari)',
+    'Gaji Pokok',
+    'Prorata Pokok (÷26×Hadir)',
+    'Pot. Unpaid Leave',
+    'Tunjangan',
+    'Kehadiran',
+    'Uang Makan',
+    'Bonus SC',
+    'Telat (Mnt)',
+    'Pot. Telat',
+    'Poin (+/-)',
+    'Bonus/Pot. Poin',
+    'Kasbon',
+    'Take Home Pay (THP)'
+  ];
+
+  const headerRow = ws.getRow(4);
+  headerRow.values = headers;
+  headerRow.height = 30;
+  headerRow.eachCell((cell, colNumber) => {
+    cell.font = { name: 'Calibri', size: 9.5, bold: true, color: { argb: 'FFFFFFFF' } };
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: colNumber === 21 ? 'FF1D4ED8' : 'FF1E3A8A' } };
+    cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+    cell.border = {
+      top: { style: 'thin', color: { argb: 'FF94A3B8' } },
+      bottom: { style: 'thin', color: { argb: 'FF94A3B8' } },
+      left: { style: 'thin', color: { argb: 'FF94A3B8' } },
+      right: { style: 'thin', color: { argb: 'FF94A3B8' } }
+    };
+  });
+
+  const rosterByStaffKey = new Map();
+  const auditRows = Array.isArray(rosterAudit?.staffSummary) ? rosterAudit.staffSummary : (Array.isArray(rosterAudit?.rows) ? rosterAudit.rows : []);
+  for (const r of auditRows) {
+    for (const k of [r?.staff_id, r?.staffId, r?.legacy_code, r?.id, r?.uuid, r?.staff_name, r?.name]) {
+      if (k) rosterByStaffKey.set(String(k).trim().toLowerCase(), r);
+    }
+  }
+
+  const slipByStaffKey = new Map();
+  for (const ps of Array.isArray(payslips) ? payslips : []) {
+    if (ps?.staffId) slipByStaffKey.set(String(ps.staffId).trim().toUpperCase(), ps);
+    if (ps?.staffUuid) slipByStaffKey.set(String(ps.staffUuid).trim().toUpperCase(), ps);
+  }
+
+  const getProfile = (s) => {
+    for (const k of [s?.legacy_code, s?.id, s?.uuid, s?.code]) {
+      if (k && payrollProfiles[String(k)]) return payrollProfiles[String(k)];
+    }
+    return null;
+  };
+
+  const activeList = (staffList || []).filter((s) => s && s.is_active !== false && s.is_active !== 0 && !String(s.division || '').toLowerCase().includes('view only'));
+  activeList.sort((a, b) =>
+    resolveExportPayrollVenue(a).localeCompare(resolveExportPayrollVenue(b)) ||
+    String(a.division || '').localeCompare(String(b.division || '')) ||
+    String(a.name || '').localeCompare(String(b.name || ''))
+  );
+
+  const rpFmt = '#,##0;(#,##0);"-"';
+  let totals = {
+    base: 0, prorata: 0, unpaidDed: 0, allowance: 0, attend: 0, meal: 0, sc: 0, lateMin: 0, lateDed: 0, ptAdj: 0, kasbon: 0, thp: 0
+  };
+
+  activeList.forEach((s, idx) => {
+    const prof = getProfile(s) || {};
+    const slip = slipByStaffKey.get(String(s.legacy_code || '').toUpperCase()) || slipByStaffKey.get(String(s.id || '').toUpperCase()) || null;
+    const metrics = aggregatePeriodPayrollMetrics({
+      staff: s,
+      shifts,
+      leaveRequests,
+      points: pointsList,
+      dayAdjustments,
+      startDate: periodStart,
+      endDate: periodEnd
+    });
+
+    const rosterRow =
+      rosterByStaffKey.get(String(s.legacy_code || '').trim().toLowerCase()) ||
+      rosterByStaffKey.get(String(s.id || '').trim().toLowerCase()) ||
+      rosterByStaffKey.get(String(s.name || '').trim().toLowerCase()) ||
+      null;
+    const expectedDays = rosterRow?.expectedDays ?? rosterRow?.expected_days ?? null;
+    const gap = computeUnpaidLeaveGap({
+      expectedDays,
+      actualDays: metrics.effectiveWorkDays,
+      leaveDays: metrics.unpaidLeaveDays,
+      alpaDays: rosterRow?.alpaDays ?? 0,
+      backupDays: rosterRow?.backupDays ?? 0
+    });
+
+    const kasbonVal = Math.max(0, Math.round(Number(slip?.breakdown?.kasbon || 0)));
+    const b = computePayslipBreakdown({
+      baseSalary: prof.baseSalary || 0,
+      allowance: prof.allowance || 0,
+      attendanceAllowance: prof.attendanceAllowance || 0,
+      mealAllowance: prof.mealAllowance || 0,
+      serviceCharge: prof.serviceCharge || 0,
+      workDays: metrics.effectiveWorkDays,
+      totalPoints: metrics.accumulatedPoints,
+      totalLateMinutes: metrics.accumulatedLateMinutes,
+      kasbon: kasbonVal
+    });
+
+    const unpaidDed = b.baseSalary > 0 ? Math.min(0, b.grossByWorkDays - b.baseSalary) : 0;
+
+    totals.base += b.baseSalary;
+    totals.prorata += b.grossByWorkDays;
+    totals.unpaidDed += unpaidDed;
+    totals.allowance += b.allowance;
+    totals.attend += b.attendanceAllowance;
+    totals.meal += b.mealAllowance;
+    totals.sc += b.serviceCharge;
+    totals.lateMin += b.totalLateMinutes;
+    totals.lateDed += b.lateDeduction;
+    totals.ptAdj += b.pointAdjustment;
+    totals.kasbon += b.kasbon;
+    totals.thp += b.thp;
+
+    const row = ws.addRow([
+      idx + 1,
+      s.legacy_code || s.id || '-',
+      s.name || '-',
+      resolveExportPayrollVenue(s),
+      s.division || s.role || '-',
+      gap.hasRoster ? gap.expectedDays : '-',
+      metrics.effectiveWorkDays,
+      gap.unpaidDays,
+      b.baseSalary,
+      b.grossByWorkDays,
+      unpaidDed,
+      b.allowance,
+      b.attendanceAllowance,
+      b.mealAllowance,
+      b.serviceCharge,
+      b.totalLateMinutes,
+      b.lateDeduction,
+      b.totalPoints,
+      b.pointAdjustment,
+      b.kasbon > 0 ? -b.kasbon : 0,
+      b.thp
+    ]);
+    row.height = 20;
+    const isAlt = idx % 2 === 1;
+    row.eachCell((cell, colNumber) => {
+      cell.font = { name: 'Calibri', size: 9.5, bold: colNumber === 3 || colNumber === 21 };
+      if (isAlt) {
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } };
+      }
+      if (colNumber === 21) {
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFDBEAFE' } };
+      }
+      cell.border = {
+        top: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+        bottom: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+        left: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+        right: { style: 'thin', color: { argb: 'FFE2E8F0' } }
+      };
+      if ([1, 6, 7, 8, 16, 18].includes(colNumber)) {
+        cell.alignment = { vertical: 'middle', horizontal: 'center' };
+      } else if ([9, 10, 11, 12, 13, 14, 15, 17, 19, 20, 21].includes(colNumber)) {
+        cell.alignment = { vertical: 'middle', horizontal: 'right' };
+        cell.numFmt = rpFmt;
+      } else {
+        cell.alignment = { vertical: 'middle', horizontal: 'left' };
+      }
+    });
+  });
+
+  const totalRow = ws.addRow([
+    '',
+    '',
+    `TOTAL (${activeList.length} Staf Aktif)`,
+    '',
+    '',
+    '',
+    '',
+    '',
+    totals.base,
+    totals.prorata,
+    totals.unpaidDed,
+    totals.allowance,
+    totals.attend,
+    totals.meal,
+    totals.sc,
+    totals.lateMin,
+    totals.lateDed,
+    '',
+    totals.ptAdj,
+    totals.kasbon > 0 ? -totals.kasbon : 0,
+    totals.thp
+  ]);
+  totalRow.height = 24;
+  totalRow.eachCell((cell, colNumber) => {
+    cell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF0F172A' } };
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: colNumber === 21 ? 'FFBFDBFE' : 'FFE2E8F0' } };
+    cell.border = {
+      top: { style: 'medium', color: { argb: 'FF0F172A' } },
+      bottom: { style: 'double', color: { argb: 'FF0F172A' } },
+      left: { style: 'thin', color: { argb: 'FF94A3B8' } },
+      right: { style: 'thin', color: { argb: 'FF94A3B8' } }
+    };
+    if ([9, 10, 11, 12, 13, 14, 15, 17, 19, 20, 21].includes(colNumber)) {
+      cell.alignment = { vertical: 'middle', horizontal: 'right' };
+      cell.numFmt = rpFmt;
+    } else if (colNumber === 16) {
+      cell.alignment = { vertical: 'middle', horizontal: 'center' };
+    } else {
+      cell.alignment = { vertical: 'middle', horizontal: 'left' };
+    }
+  });
+
+  const widths = [5, 16, 20, 14, 17, 12, 9, 12, 14, 16, 14, 13, 13, 13, 13, 10, 13, 9, 14, 13, 18];
+  widths.forEach((w, i) => { ws.getColumn(i + 1).width = w; });
+}
+
 export async function exportMonthlyPayrollReport({
   shifts = [],
   allStaff = [],
@@ -1704,7 +1967,10 @@ export async function exportMonthlyPayrollReport({
   exportTimestamp = '',
   rosterAudit = null,
   biodataMap = {},
-  exportConfig = null
+  exportConfig = null,
+  payrollProfiles = null,
+  payslips = [],
+  pointsList = []
 }) {
   const cfg = !exportConfig || exportConfig.include_all
     ? {
@@ -1887,6 +2153,23 @@ export async function exportMonthlyPayrollReport({
       venueFilter: 'ALL',
       refDateYmd: periodEnd,
       exportConfig: cfg
+    });
+  }
+
+  // Sheet 8 (Full Manager / Owner Only): Review Gaji & Take Home Pay (THP)
+  if (payrollProfiles && typeof payrollProfiles === 'object') {
+    buildManagerSalaryReviewSheet({
+      workbook,
+      staffList: visibleStaff,
+      shifts: completedShifts,
+      leaveRequests,
+      dayAdjustments,
+      pointsList: Array.isArray(pointsList) ? pointsList : [],
+      payrollProfiles,
+      payslips: Array.isArray(payslips) ? payslips : [],
+      rosterAudit,
+      periodStart,
+      periodEnd
     });
   }
 

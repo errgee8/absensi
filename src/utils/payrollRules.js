@@ -443,6 +443,10 @@ export function aggregatePeriodPayrollMetrics({
 
 export function computePayslipBreakdown({
   baseSalary = 0,
+  allowance = 0,
+  attendanceAllowance = 0,
+  mealAllowance = 0,
+  serviceCharge = 0,
   workDays = 0,
   totalPoints = 0,
   totalLateMinutes = 0,
@@ -450,6 +454,10 @@ export function computePayslipBreakdown({
   divisorDays = PAYROLL_DIVISOR_DAYS
 } = {}) {
   const safeBase = Math.max(0, Math.round(Number(baseSalary) || 0));
+  const safeAllowance = Math.max(0, Math.round(Number(allowance) || 0));
+  const safeAttendanceAllowance = Math.max(0, Math.round(Number(attendanceAllowance) || 0));
+  const safeMealAllowance = Math.max(0, Math.round(Number(mealAllowance) || 0));
+  const safeServiceCharge = Math.max(0, Math.round(Number(serviceCharge) || 0));
   const safeDivisor = Math.max(1, Number(divisorDays) || PAYROLL_DIVISOR_DAYS);
   const safeWorkDays = Math.max(0, Number(workDays) || 0);
   const safePoints = Number(totalPoints) || 0;
@@ -458,15 +466,21 @@ export function computePayslipBreakdown({
 
   const dailyRateExact = safeBase / safeDivisor;
   const grossByWorkDays = Math.round(dailyRateExact * safeWorkDays);
+  const totalAllowances = safeAllowance + safeAttendanceAllowance + safeMealAllowance + safeServiceCharge;
   const pointAdjustment = computePointAdjustment(safePoints);
   const pointBonus = pointAdjustment > 0 ? pointAdjustment : 0;
   const pointDeduction = pointAdjustment < 0 ? pointAdjustment : 0;
   const lateDeduction = computeLateDeduction(safeLateMins, { negative: true });
 
-  const thp = Math.max(0, grossByWorkDays + pointAdjustment + lateDeduction - safeKasbon);
+  const thp = Math.max(0, grossByWorkDays + totalAllowances + pointAdjustment + lateDeduction - safeKasbon);
 
   return {
     baseSalary: safeBase,
+    allowance: safeAllowance,
+    attendanceAllowance: safeAttendanceAllowance,
+    mealAllowance: safeMealAllowance,
+    serviceCharge: safeServiceCharge,
+    totalAllowances,
     divisorDays: safeDivisor,
     dailyRate: Math.round(dailyRateExact),
     workDays: safeWorkDays,
