@@ -239,4 +239,19 @@ test('computePayslipBreakdown prorates only baseSalary/26, adds allowances in fu
   assert.equal(jessica.overtimeHours, 2);
   assert.equal(jessica.overtimePay, 30000);
   assert.equal(jessica.thp, 2830000);
+
+  // Andre scenario: 27 attended days, 2 approved sick days -> min(26, 27) - 2 = 24 paid days
+  const andre = computePayslipBreakdown({
+    baseSalary: 1910000,
+    allowance: 500000,
+    attendanceAllowance: 390000,
+    workDays: 27,
+    attendedDays: 27,
+    approvedUnpaidLeaveDays: 2
+  });
+  assert.equal(andre.workDays, 24);
+  assert.equal(andre.attendedDays, 24);
+  assert.equal(andre.grossByWorkDays, 1763077);
+  assert.equal(andre.attendanceAllowance, 360000);
+  assert.equal(andre.thp, 2623077);
 });

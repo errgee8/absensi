@@ -407,6 +407,9 @@ export function aggregatePeriodPayrollMetrics({
 
   let unpaidLeaveDays = 0;
   let paidLeaveDays = 0;
+  const approvedUnpaidLeaveDates = new Set();
+  const rejectedAlphaDates = new Set();
+  const rejectedWorkedDates = new Set();
   const unpaidLeaveItems = [];
   const paidLeaveItems = [];
   for (const lv of Array.isArray(leaveRequests) ? leaveRequests : []) {
@@ -421,24 +424,49 @@ export function aggregatePeriodPayrollMetrics({
     const diffMs = Date.parse(`${effEnd}T00:00:00Z`) - Date.parse(`${effStart}T00:00:00Z`);
     const days = Math.max(1, Math.round(diffMs / 86400000) + 1);
     const lvStatus = String(lv.status || 'PENDING').toUpperCase();
+    const isPaid = isPaidLeaveRequest(lv);
     const item = {
       startDate: effStart,
       endDate: effEnd,
       days,
       kind: getLeaveKindLabel(lv),
       status: lvStatus,
-      reason: String(lv.reason || lv.manager_notes || '').trim()
+      reason: String(lv.reason || lv.manager_notes || '').trim(),
+      alphaDates: [],
+      workedDates: []
     };
-    if (isPaidLeaveRequest(lv)) {
+    if (isPaid) {
       if (lvStatus === 'APPROVED' || lvStatus === 'ADJUSTED') {
         paidLeaveDays += days;
         paidLeaveItems.push(item);
       }
       continue;
     }
+
+    const startMs = Date.parse(`${effStart}T00:00:00Z`);
+    for (let i = 0; i < days; i++) {
+      const dStr = new Date(startMs + i * 86400000).toISOString().slice(0, 10);
+      if (lvStatus === 'APPROVED' || lvStatus === 'ADJUSTED') {
+        approvedUnpaidLeaveDates.add(dStr);
+      } else if (lvStatus === 'REJECTED') {
+        const dayRows = shiftsByDate.get(dStr) || [];
+        const dayDur = dayRows.reduce((sum, sh) => sum + computeShiftDurationMinutes(sh), 0);
+        const workedFull = dayRows.length > 0 && (dayDur >= FLEXIBLE_9H_MIN_MINUTES || dayRows.some((sh) => isAuthorizedEarlyCheckout(sh)));
+        if (workedFull) {
+          rejectedWorkedDates.add(dStr);
+          item.workedDates.push(dStr);
+        } else {
+          rejectedAlphaDates.add(dStr);
+          item.alphaDates.push(dStr);
+        }
+      }
+    }
+
     unpaidLeaveDays += days;
     unpaidLeaveItems.push(item);
   }
+  const approvedUnpaidLeaveDays = approvedUnpaidLeaveDates.size;
+  const rejectedAlphaDays = rejectedAlphaDates.size;
 
   let accumulatedPoints = 0;
   const pointItems = [];
@@ -513,6 +541,8 @@ export function aggregatePeriodPayrollMetrics({
     effectiveWorkDays,
     paidLeaveDays,
     paidWorkDays,
+    approvedUnpaidLeaveDays,
+    rejectedAlphaDays,
     overtimeMinutes,
     overtimeHours,
     splitDays,
@@ -541,6 +571,7 @@ export function computePayslipBreakdown({
   workDays = 0,
   attendedDays = null,
   paidLeaveDays = 0,
+  approvedUnpaidLeaveDays = 0,
   overtimeMinutes = 0,
   totalPoints = 0,
   totalLateMinutes = 0,
@@ -560,12 +591,15 @@ export function computePayslipBreakdown({
   const safeDivisor = cfg.divisorDays;
   const rawWorkDays = Math.max(0, Number(workDays) || 0);
   const safePaidLeaveDays = Math.max(0, Number(paidLeaveDays) || 0);
+  const safeApprovedUl = Math.max(0, Number(approvedUnpaidLeaveDays) || 0);
   const rawAttendedDays = attendedDays != null && Number.isFinite(Number(attendedDays))
     ? Math.max(0, Number(attendedDays))
     : Math.max(0, rawWorkDays - safePaidLeaveDays);
-  const safeWorkDays = cfg.capPaidDaysEnabled ? Math.min(cfg.maxPaidDays, rawWorkDays) : rawWorkDays;
-  const safeAttendedDays = cfg.capPaidDaysEnabled ? Math.min(cfg.maxPaidDays, rawAttendedDays) : rawAttendedDays;
-  const cappedDays = Math.max(0, rawWorkDays - safeWorkDays);
+  const cappedWorkDays = cfg.capPaidDaysEnabled ? Math.min(cfg.maxPaidDays, rawWorkDays) : rawWorkDays;
+  const cappedAttendedDays = cfg.capPaidDaysEnabled ? Math.min(cfg.maxPaidDays, rawAttendedDays) : rawAttendedDays;
+  const safeWorkDays = Math.max(0, cappedWorkDays - safeApprovedUl);
+  const safeAttendedDays = Math.max(0, cappedAttendedDays - safeApprovedUl);
+  const cappedDays = Math.max(0, rawWorkDays - cappedWorkDays);
   const safeOvertimeMinutes = Math.max(0, Math.round(Number(overtimeMinutes) || 0));
   const overtimeHours = Number((safeOvertimeMinutes / 60).toFixed(2));
   const overtimePay = cfg.includeOvertime
@@ -613,6 +647,7 @@ export function computePayslipBreakdown({
     dailyRate: Math.round(dailyRateExact),
     workDays: safeWorkDays,
     paidLeaveDays: safePaidLeaveDays,
+    approvedUnpaidLeaveDays: safeApprovedUl,
     cutiDeduction,
     grossByWorkDays,
     totalPoints: safePoints,

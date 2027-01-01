@@ -1724,7 +1724,7 @@ function buildManagerSalaryReviewSheet({
 
   ws.mergeCells('A2:U2');
   const subCell = ws.getCell('A2');
-  subCell.value = 'Rumus: (Pokok ÷ Pembagi × Hari Dibayar) + Tunjangan + Kehadiran + Makan + Lembur - Pot. Telat - Kasbon = THP | Poin & SC dipisahkan dari THP';
+  subCell.value = 'Rumus: [min(Maks, Hari Dibayar) - Izin ACC] × (Pokok ÷ Pembagi) + Tunjangan + Kehadiran + Makan + Lembur - Pot. Telat - Kasbon = THP | Poin & SC di luar THP';
   subCell.font = { name: 'Calibri', size: 9.5, italic: true, color: { argb: 'FFCBD5E1' } };
   subCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E293B' } };
   subCell.alignment = { vertical: 'middle', horizontal: 'left' };
@@ -1842,6 +1842,7 @@ function buildManagerSalaryReviewSheet({
       workDays: metrics.paidWorkDays ?? metrics.effectiveWorkDays,
       attendedDays: metrics.effectiveWorkDays,
       paidLeaveDays: metrics.paidLeaveDays || 0,
+      approvedUnpaidLeaveDays: metrics.approvedUnpaidLeaveDays || 0,
       overtimeMinutes: metrics.overtimeMinutes || 0,
       totalPoints: metrics.accumulatedPoints,
       totalLateMinutes: metrics.accumulatedLateMinutes,

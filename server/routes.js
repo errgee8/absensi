@@ -14192,6 +14192,7 @@ function buildPayslipSnapshot({ staff, baseSalary, allowance = 0, attendanceAllo
     workDays: metrics.paidWorkDays ?? metrics.effectiveWorkDays,
     attendedDays: metrics.effectiveWorkDays,
     paidLeaveDays: metrics.paidLeaveDays || 0,
+    approvedUnpaidLeaveDays: metrics.approvedUnpaidLeaveDays || 0,
     overtimeMinutes: metrics.overtimeMinutes || 0,
     totalPoints: metrics.accumulatedPoints,
     totalLateMinutes: metrics.accumulatedLateMinutes,

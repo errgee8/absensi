@@ -232,7 +232,7 @@ export default function PayrollPayslipTab({ adminAuth, globalVenue = 'ALL' }) {
               </span>
             </div>
             <p className="text-xs text-[#94a3b8]">
-              Rumus: <span className="text-[#cbd5e1]">(Pokok ÷ {payrollConfig?.divisorDays ?? 26} × Hari{payrollConfig?.capPaidDaysEnabled !== false ? `, maks ${payrollConfig?.maxPaidDays ?? 26}` : ''})</span> + Tunjangan + Kehadiran + Makan{payrollConfig?.includeOvertime !== false ? ` + Lembur (${formatRp(payrollConfig?.overtimeRatePerHour ?? 15000)}/jam)` : ''} − Telat − Kasbon. <span className="text-[#7fa7d6]">Atur di Pengaturan → Slip Gaji.</span>
+              Rumus: <span className="text-[#cbd5e1]">[min({payrollConfig?.maxPaidDays ?? 26}, Hari) − Izin ACC] × (Pokok ÷ {payrollConfig?.divisorDays ?? 26})</span> + Tunjangan + Kehadiran + Makan{payrollConfig?.includeOvertime !== false ? ` + Lembur (${formatRp(payrollConfig?.overtimeRatePerHour ?? 15000)}/jam)` : ''} − Telat − Kasbon. <span className="text-[#7fa7d6]">Atur di Pengaturan → Slip Gaji.</span>
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -430,7 +430,8 @@ export default function PayrollPayslipTab({ adminAuth, globalVenue = 'ALL' }) {
                 <span className="text-[#cbd5e1]">
                   × Hari Dibayar ({db.workDays ?? dm.paidWorkDays ?? 0} hr
                   {(db.cappedDays || 0) > 0 ? ` · dibatasi dari ${db.rawWorkDays} hr` : ''}
-                  {dm.paidLeaveDays > 0 ? ` · termasuk ${dm.paidLeaveDays} hr Cuti` : ''})
+                  {(db.approvedUnpaidLeaveDays || 0) > 0 ? ` · −${db.approvedUnpaidLeaveDays} hr Izin ACC` : ''}
+                  {dm.paidLeaveDays > 0 ? ` · +${dm.paidLeaveDays} hr Cuti` : ''})
                 </span>
                 <span className="tabular-nums">{formatRp(db.grossByWorkDays)}</span>
               </div>
@@ -524,9 +525,17 @@ export default function PayrollPayslipTab({ adminAuth, globalVenue = 'ALL' }) {
                   <div className="rounded-xl border border-[#242c38] bg-[#0f141c] p-3 space-y-1.5">
                     <div className="font-semibold text-[#cbd5e1]">Izin / Sakit — Unpaid Leave ({dm.unpaidLeaveDays} hari)</div>
                     {dm.unpaidLeaveItems.map((it, i) => (
-                      <div key={i} className="flex justify-between gap-2 text-[11px] text-[#94a3b8]">
-                        <span>{it.startDate === it.endDate ? it.startDate : `${it.startDate} s/d ${it.endDate}`} · {it.kind} ({it.status})</span>
-                        <span className="tabular-nums shrink-0 text-[#eb7663]">{it.days} hr</span>
+                      <div key={i} className="space-y-0.5 text-[11px] text-[#94a3b8]">
+                        <div className="flex justify-between gap-2">
+                          <span>{it.startDate === it.endDate ? it.startDate : `${it.startDate} s/d ${it.endDate}`} · {it.kind} ({it.status})</span>
+                          <span className="tabular-nums shrink-0 text-[#eb7663]">{it.days} hr</span>
+                        </div>
+                        {it.alphaDates?.length > 0 && (
+                          <div className="text-[10px] text-[#eb7663] pl-2">ALPHA (tidak hadir): {it.alphaDates.join(', ')}</div>
+                        )}
+                        {it.workedDates?.length > 0 && (
+                          <div className="text-[10px] text-[#9ec4ed] pl-2">Tetap masuk ≥9 jam (1 hr kerja): {it.workedDates.join(', ')}</div>
+                        )}
                       </div>
                     ))}
                   </div>
