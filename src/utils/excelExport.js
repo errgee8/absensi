@@ -663,10 +663,11 @@ function buildVenuePayrollSheet({
 
       const lateColLetter = colByKey.get('late_mins')?.letter || 'F';
 
+      const isStaffInactive = metric.staff.is_active === false || metric.staff.is_active === 0;
       const rowByKey = {
         no: globalStaffNumber++,
         staff_id: metric.staffCode,
-        name: metric.staff.name || '-',
+        name: isStaffInactive ? `${metric.staff.name || '-'} (Non-Aktif)` : (metric.staff.name || '-'),
         role: metric.role,
         expected_days: metric.expectedDays != null ? `${metric.expectedDays} Hari` : '-',
         work_days: workDaysText,
@@ -2208,12 +2209,24 @@ export async function exportMonthlyPayrollReport({
       s.checkin_time
   );
 
-  // Exclude test accounts from all sheets/subtotals (do not delete data in DB)
   const visibleStaff = (allStaff || []).filter((s) => !isExcludedTestAccount(s));
 
-  // Separate staff by export payroll venue (Anang & Emil -> JP Karaoke)
-  const jpStaff = visibleStaff.filter((s) => resolveExportPayrollVenue(s) === 'JP Karaoke');
-  const lcStaff = visibleStaff.filter((s) => resolveExportPayrollVenue(s) !== 'JP Karaoke');
+  const shiftStaffKeySet = new Set();
+  for (const sh of completedShifts) {
+    for (const k of [sh?.staff_id, sh?.staff_uuid, sh?.staff_legacy_code]) {
+      if (k) shiftStaffKeySet.add(String(k).trim().toUpperCase());
+    }
+  }
+  const payrollVisibleStaff = visibleStaff.filter((s) => {
+    const isActive = s.is_active !== false && s.is_active !== 0;
+    if (isActive) return true;
+    return [s.legacy_code, s.id, s.uuid, s.code]
+      .filter(Boolean)
+      .some((k) => shiftStaffKeySet.has(String(k).trim().toUpperCase()));
+  });
+
+  const jpStaff = payrollVisibleStaff.filter((s) => resolveExportPayrollVenue(s) === 'JP Karaoke');
+  const lcStaff = payrollVisibleStaff.filter((s) => resolveExportPayrollVenue(s) !== 'JP Karaoke');
 
   // Sort staff within division
   const divisionOrderJP = ['Server', 'Cashier', 'Cleaning Service', 'Storage Staff', 'Management'];

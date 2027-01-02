@@ -1009,7 +1009,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
       const mgrPinForExport = adminAuth?.pin || sessionStorage.getItem('manager_pin') || '';
       const [monthShifts, allStaffList, leaveResults, adjResults, overtimeData, rosterAudit, biodataMap, payrollProfiles, exportPayslips, exportPointsRes, flexSettings] = await Promise.all([
         getShifts({ startDate, endDate }),
-        getStaffList('ALL'),
+        getAdminStaffList(mgrPinForExport).catch(() => getStaffList('ALL')),
         Promise.all(Array.from(yearKeys).map((yr) => getLeaveRequests({ year: yr }).catch(() => []))),
         Promise.all(monthKeys.map((ym) => getStaffDayAdjustments(ym).catch(() => ({ adjustments: [] })))),
         getManagerOvertimeLogs().catch(() => ({ logs: [] })),

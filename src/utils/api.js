@@ -115,8 +115,9 @@ export async function getStaffList(venue = 'ALL', options = {}) {
   return data;
 }
 
-export async function getAdminStaffList() {
-  const res = await fetchWithTimeout(`${API_BASE}/staff/admin`);
+export async function getAdminStaffList(pin = '') {
+  const headers = pin ? { 'x-manager-pin': String(pin) } : undefined;
+  const res = await fetchWithTimeout(`${API_BASE}/staff/admin`, headers ? { headers } : undefined);
   if (!res.ok) throw new Error('Failed to load admin staff roster');
   return res.json();
 }
