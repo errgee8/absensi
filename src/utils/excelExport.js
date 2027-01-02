@@ -16,6 +16,34 @@ import {
   resolveExportPayrollVenue
 } from './payrollRules.js';
 
+const EXCEL_EDIT_PROTECT_PASSWORD =
+  (typeof import.meta !== 'undefined' && import.meta.env?.VITE_EXCEL_PROTECT_PASSWORD) || '080894';
+
+export async function protectWorkbookForReadOnly(workbook) {
+  if (!workbook || !Array.isArray(workbook.worksheets)) return workbook;
+  const opts = {
+    selectLockedCells: true,
+    selectUnlockedCells: true,
+    formatCells: false,
+    formatColumns: false,
+    formatRows: false,
+    insertColumns: false,
+    insertRows: false,
+    insertHyperlinks: false,
+    deleteColumns: false,
+    deleteRows: false,
+    sort: true,
+    autoFilter: true,
+    pivotTables: false,
+    objects: false,
+    scenarios: false
+  };
+  for (const ws of workbook.worksheets) {
+    await ws.protect(EXCEL_EDIT_PROTECT_PASSWORD, opts);
+  }
+  return workbook;
+}
+
 /**
  * Maps standard English/ISO weekday to Indonesian abbreviation.
  */
@@ -2360,6 +2388,8 @@ export async function exportMonthlyPayrollReport({
     });
   }
 
+  await protectWorkbookForReadOnly(workbook);
+
   // Generate buffer and trigger browser download
   const buffer = await workbook.xlsx.writeBuffer();
   if (typeof window !== 'undefined' && window.URL && window.document) {
@@ -2578,6 +2608,7 @@ export async function exportStaffBiodataExcel({ staffList = [], biodataMap = {},
   const dateTag = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Makassar' }).format(new Date());
   addBiodataSheetToWorkbook(workbook, { staffList, biodataMap, venueFilter, refDateYmd: dateTag });
 
+  await protectWorkbookForReadOnly(workbook);
   const buffer = await workbook.xlsx.writeBuffer();
   const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
   const url = window.URL.createObjectURL(blob);

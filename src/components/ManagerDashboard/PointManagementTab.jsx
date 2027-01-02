@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { isPointPlus } from '../../utils/pointsHelper';
 import ExcelJS from 'exceljs';
+import { protectWorkbookForReadOnly } from '../../utils/excelExport';
 import {
   AlertTriangle,
   Award,
@@ -526,6 +527,7 @@ export default function PointManagementTab({ adminAuth, isReadOnly = false, canD
         col.width = idx === 7 ? 38 : idx === 1 || idx === 10 ? 24 : 18;
       });
 
+      await protectWorkbookForReadOnly(workbook);
       const buffer = await workbook.xlsx.writeBuffer();
       const blob = new Blob([buffer], {
         type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
