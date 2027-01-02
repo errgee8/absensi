@@ -33,7 +33,7 @@ import ManagerCommandPalette from './ManagerCommandPalette';
 import { ManagerModuleSkeleton } from '../Common/PortalWelcomeScreen';
 import '../../styles/managerMockup.css';
 import '../../styles/reatozTokens.css';
-import { getShifts, getShiftSchedules, getStaffList, getLeaveRequests, getAnnouncements, getAnnouncementReaders, getPoints, getStaffDayAdjustments, subscribeRealtimeEvents, sendPresenceHeartbeat, authorizeEarlyCheckout, getManagerOvertimeLogs, createManagerOvertimeLog, getRosterSwaps, getPendingRosterApprovals, getFloorPlanPendingCount, getManagerAlertsSummary, getRosterAudit, getStaffReports, getAdminStaffSuggestions, getManagerStaffBiodata, getSettings, getMasterSettings, getRosterWeek, getAdminStaffList, getStaffAuditTrail, getBreakAuthCode, triggerShiftReminders, getPayrollProfiles, getPayslips } from '../../utils/api';
+import { getShifts, getShiftSchedules, getStaffList, getLeaveRequests, getAnnouncements, getAnnouncementReaders, getPoints, getStaffDayAdjustments, subscribeRealtimeEvents, sendPresenceHeartbeat, authorizeEarlyCheckout, getManagerOvertimeLogs, createManagerOvertimeLog, getRosterSwaps, getPendingRosterApprovals, getFloorPlanPendingCount, getManagerAlertsSummary, getRosterAudit, getStaffReports, getAdminStaffSuggestions, getManagerStaffBiodata, getSettings, getMasterSettings, getRosterWeek, getAdminStaffList, getStaffAuditTrail, getBreakAuthCode, triggerShiftReminders, getPayrollProfiles, getPayslips, getFlexible9hSettings } from '../../utils/api';
 import { getOperationalDateYMD, getOperationalYesterdayYMD, getWitaDateYMD, getAppNow, formatWitaDateTime, formatWitaTimeOnly, formatDuration } from '../../utils/time';
 import { resolveShift, computeShiftLateMinutes, computeEffectiveLateMinutes } from '../../utils/shiftResolver';
 import { readManagerCache, writeManagerCache, getManagerCacheStats } from '../../utils/managerLocalCache';
@@ -1007,7 +1007,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
 
       const isFullManagerExport = !isReadOnly && !isStrictViewOnly && adminAuth?.role === 'MANAGER';
       const mgrPinForExport = adminAuth?.pin || sessionStorage.getItem('manager_pin') || '';
-      const [monthShifts, allStaffList, leaveResults, adjResults, overtimeData, rosterAudit, biodataMap, payrollProfiles, exportPayslips, exportPointsRes] = await Promise.all([
+      const [monthShifts, allStaffList, leaveResults, adjResults, overtimeData, rosterAudit, biodataMap, payrollProfiles, exportPayslips, exportPointsRes, flexSettings] = await Promise.all([
         getShifts({ startDate, endDate }),
         getStaffList('ALL'),
         Promise.all(Array.from(yearKeys).map((yr) => getLeaveRequests({ year: yr }).catch(() => []))),
@@ -1017,7 +1017,8 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
         getManagerStaffBiodata().catch(() => ({})),
         isFullManagerExport ? getPayrollProfiles(mgrPinForExport).catch(() => null) : Promise.resolve(null),
         isFullManagerExport ? getPayslips({ periodKey: startDate.slice(0, 7) }, mgrPinForExport).catch(() => []) : Promise.resolve([]),
-        isFullManagerExport ? getPoints({ cycleKey: 'ALL' }).catch(() => ({ points: [] })) : Promise.resolve({ points: [] })
+        isFullManagerExport ? getPoints({ cycleKey: 'ALL' }).catch(() => ({ points: [] })) : Promise.resolve({ points: [] }),
+        getFlexible9hSettings().catch(() => ({ eligibleStaffIds: [] }))
       ]);
 
       const allLeaveRequests = leaveResults.flat();
@@ -1053,7 +1054,8 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
         payrollProfiles,
         payslips: exportPayslips || [],
         pointsList: Array.isArray(exportPointsRes?.points) ? exportPointsRes.points : (Array.isArray(exportPointsRes) ? exportPointsRes : []),
-        payrollConfig: masterSettings || cachedMaster || null
+        payrollConfig: masterSettings || cachedMaster || null,
+        flexibleStaffIds: Array.isArray(flexSettings?.eligibleStaffIds) ? flexSettings.eligibleStaffIds : []
       });
     } catch (err) {
       console.error('Failed to export Excel payroll recap:', err);

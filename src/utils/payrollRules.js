@@ -88,8 +88,10 @@ export function computeUnpaidLeaveGap({
   };
 }
 
-export function computeLateDeduction(totalLateMinutes, { negative = false } = {}) {
-  const amount = Math.floor(Math.max(0, Number(totalLateMinutes || 0)) / 10) * 50000;
+export function computeLateDeduction(totalLateMinutes, { negative = false, intervalMinutes = 10, amountRp = 50000 } = {}) {
+  const interval = Math.max(1, Number(intervalMinutes) || 10);
+  const rate = Math.max(0, Number(amountRp) || 0);
+  const amount = Math.floor(Math.max(0, Number(totalLateMinutes || 0)) / interval) * rate;
   return negative ? -amount : amount;
 }
 
@@ -102,6 +104,7 @@ export function computePointAdjustment(totalPoints) {
 
 export const PAYROLL_DIVISOR_DAYS = 26;
 export const FLEXIBLE_9H_MIN_MINUTES = 540;
+export const FLEXIBLE_9H_GRACE_MINUTES = 10;
 export const CUTI_DEDUCTION_PER_DAY = 15000;
 export const DEFAULT_OVERTIME_RATE_PER_HOUR = 15000;
 
@@ -253,14 +256,25 @@ export function getShiftEffectiveLateMinutes(shift) {
   const isPartial = lateStatus === 'PARTIAL_APPROVED' || flags.some((f) => f.toUpperCase() === 'FLAG_LATE_PARTIAL');
 
   if (isPartial) {
-    const rem = Number(notes.late_remaining_minutes ?? shift.late_remaining_minutes);
-    if (Number.isFinite(rem) && rem >= 0) return Math.round(rem);
-    const orig = Number(notes.late_original_minutes ?? shift.late_minutes ?? shift.effective_late_minutes ?? 0);
-    const excused = Number(notes.late_excused_minutes ?? 0);
+    const remRaw = shift.late_remaining_minutes ?? notes.late_remaining_minutes;
+    if (remRaw != null && remRaw !== '') {
+      const rem = Number(remRaw);
+      if (Number.isFinite(rem) && rem >= 0) return Math.round(rem);
+    }
+    const orig = Number(shift.late_original_minutes ?? notes.late_original_minutes ?? shift.late_minutes ?? shift.effective_late_minutes ?? 0);
+    const excused = Number(shift.late_excused_minutes ?? notes.late_excused_minutes ?? 0);
     return Math.max(0, Math.round(orig - excused));
   }
 
-  const raw = Number(shift.effective_late_minutes ?? shift.late_minutes ?? notes.late_original_minutes ?? 0);
+  const raw = Number(
+    shift.effective_late_minutes ??
+    shift.late_minutes ??
+    shift.late_remaining_minutes ??
+    notes.late_remaining_minutes ??
+    shift.late_original_minutes ??
+    notes.late_original_minutes ??
+    0
+  );
   return Number.isFinite(raw) && raw > 0 ? Math.round(raw) : 0;
 }
 
@@ -383,7 +397,7 @@ export function aggregatePeriodPayrollMetrics({
     const isFlexDay = dayShifts.some((sh) => isFlexible9hShift(sh, flexibleStaffIds));
     const totalDayDurationMins = dayShifts.reduce((sum, sh) => sum + computeShiftDurationMinutes(sh), 0);
 
-    if (isFlexDay && !hasAuthorizedEarly && totalDayDurationMins < FLEXIBLE_9H_MIN_MINUTES) {
+    if (isFlexDay && !hasAuthorizedEarly && totalDayDurationMins < (FLEXIBLE_9H_MIN_MINUTES - FLEXIBLE_9H_GRACE_MINUTES)) {
       flexibleIncompleteDays += 1;
       flexibleIncompleteItems.push({
         date: d,
@@ -473,7 +487,7 @@ export function aggregatePeriodPayrollMetrics({
   for (const pt of Array.isArray(points) ? points : []) {
     if (!matchesStaff(pt, idSet, staffNameLower)) continue;
     const ptStatus = String(pt.status || '').trim().toUpperCase();
-    if (ptStatus === 'REVOKED' || ptStatus === 'DELETED') continue;
+    if (ptStatus !== 'ACKNOWLEDGED') continue;
     const pDate = String(pt.wita_date || pt.point_date || pt.date || pt.created_at || '').slice(0, 10);
     if (pDate && ((sDate && pDate < sDate) || (eDate && pDate > eDate))) continue;
     const rawVal = Number(pt.points ?? pt.value ?? pt.amount ?? 0);
@@ -577,14 +591,15 @@ export function computePayslipBreakdown({
   totalLateMinutes = 0,
   kasbon = 0,
   divisorDays = null,
-  payrollConfig = null
+  payrollConfig = null,
+  prorateAllowance = false
 } = {}) {
   const cfg = normalizePayrollConfig({
     ...(payrollConfig || {}),
     ...(divisorDays != null ? { payroll_divisor_days: divisorDays } : {})
   });
   const safeBase = Math.max(0, Math.round(Number(baseSalary) || 0));
-  const safeAllowance = Math.max(0, Math.round(Number(allowance) || 0));
+  const safeAllowanceBase = Math.max(0, Math.round(Number(allowance) || 0));
   const safeAttendanceAllowanceBase = Math.max(0, Math.round(Number(attendanceAllowance) || 0));
   const safeMealAllowance = Math.max(0, Math.round(Number(mealAllowance) || 0));
   const safeServiceCharge = Math.max(0, Math.round(Number(serviceCharge) || 0));
@@ -611,9 +626,16 @@ export function computePayslipBreakdown({
 
   const dailyRateExact = safeBase / safeDivisor;
   const grossByWorkDays = Math.round(dailyRateExact * safeWorkDays);
+  const safeProrateAllowance = Boolean(prorateAllowance);
+  const allowanceEarned = safeProrateAllowance
+    ? Math.round((safeAllowanceBase / safeDivisor) * safeWorkDays)
+    : safeAllowanceBase;
+  const allowanceUnpaidDeduction = safeProrateAllowance
+    ? Math.min(0, allowanceEarned - safeAllowanceBase)
+    : 0;
   const dailyAttendanceRateExact = safeAttendanceAllowanceBase / safeDivisor;
   const attendanceAllowanceEarned = Math.round(dailyAttendanceRateExact * safeAttendedDays);
-  const totalAllowances = safeAllowance + attendanceAllowanceEarned + safeMealAllowance + safeServiceCharge;
+  const totalAllowances = allowanceEarned + attendanceAllowanceEarned + safeMealAllowance + safeServiceCharge;
   const pointAdjustment = computePointAdjustment(safePoints);
   const pointBonus = pointAdjustment > 0 ? pointAdjustment : 0;
   const pointDeduction = pointAdjustment < 0 ? pointAdjustment : 0;
@@ -621,10 +643,10 @@ export function computePayslipBreakdown({
   const cutiDeduction = 0;
   const pointInThp = cfg.includePointsInThp ? pointAdjustment : 0;
 
-  const expectedTotalSalary = safeBase + safeAllowance + safeAttendanceAllowanceBase + safeMealAllowance + safeServiceCharge;
+  const expectedTotalSalary = safeBase + safeAllowanceBase + safeAttendanceAllowanceBase + safeMealAllowance + safeServiceCharge;
   const baseUnpaidDeduction = Math.min(0, grossByWorkDays - safeBase);
   const attendanceUnpaidDeduction = Math.min(0, attendanceAllowanceEarned - safeAttendanceAllowanceBase);
-  const unpaidLeaveDeduction = baseUnpaidDeduction + attendanceUnpaidDeduction;
+  const unpaidLeaveDeduction = baseUnpaidDeduction + allowanceUnpaidDeduction + attendanceUnpaidDeduction;
   const unpaidLeaveDaysGap = Math.max(0, safeDivisor - safeWorkDays);
   const attendanceLeaveDaysGap = Math.max(0, safeDivisor - safeAttendedDays);
 
@@ -632,7 +654,10 @@ export function computePayslipBreakdown({
 
   return {
     baseSalary: safeBase,
-    allowance: safeAllowance,
+    allowanceBase: safeAllowanceBase,
+    allowance: allowanceEarned,
+    allowanceUnpaidDeduction,
+    prorateAllowance: safeProrateAllowance,
     attendanceAllowanceBase: safeAttendanceAllowanceBase,
     dailyAttendanceRate: Math.round(dailyAttendanceRateExact),
     rawAttendedDays,

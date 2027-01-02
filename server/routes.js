@@ -3268,7 +3268,7 @@ router.post('/checkin', async (req, res) => {
   const distance = calculateDistanceMeters(userLat, userLng, venueLat, venueLng);
 
   // Hard-block check-in outside geofence radius (kecuali Hendy/Hendi dan Doni)
-  const geoExemptCodes = new Set(['JP-SER-8978737', 'LC-SER-7857276']);
+  const geoExemptCodes = new Set(['JP-SER-8978737', 'LC-SER-7857276', 'JP-MAN-5613695', 'JP-ASS-1907860', 'JP-ASS-2071819']);
   const geoExemptNames = new Set(['hendy', 'hendi', 'doni']);
   const isGeoExempt =
     geoExemptCodes.has(String(staff.legacy_code || staff.id || '').toUpperCase()) ||
@@ -14202,7 +14202,8 @@ function buildPayslipSnapshot({ staff, baseSalary, allowance = 0, attendanceAllo
     totalPoints: metrics.accumulatedPoints,
     totalLateMinutes: metrics.accumulatedLateMinutes,
     kasbon,
-    payrollConfig
+    payrollConfig,
+    prorateAllowance: staff?.is_active === false || staff?.is_active === 0
   });
   const staffKey = getPayrollStaffKey(staff);
   const nowIso = new Date().toISOString();

@@ -10,6 +10,7 @@ import {
   getShiftEffectiveLateMinutes,
   computePayslipBreakdown,
   aggregatePeriodPayrollMetrics,
+  normalizePayrollConfig,
   isExcludedTestAccount,
   resolveExportPayrollVenue
 } from './payrollRules.js';
@@ -143,8 +144,10 @@ function buildVenuePayrollSheet({
   exportTimestamp = '',
   rosterAudit = null,
   biodataMap = {},
-  exportConfig = {}
+  exportConfig = {},
+  payrollConfig = null
 }) {
+  const pCfg = normalizePayrollConfig(payrollConfig);
   const cfg = exportConfig?.include_all
     ? {
         include_deductions: true,
@@ -330,7 +333,9 @@ function buildVenuePayrollSheet({
 
     (leaveRequests || []).forEach((req) => {
       if (!matchesStaff(req)) return;
-      if (!isUnpaidLeaveRequest(req, { includeAdjusted: true })) return;
+      const lvStatus = String(req.status || '').trim().toUpperCase();
+      if (lvStatus !== 'APPROVED' && lvStatus !== 'ADJUSTED') return;
+      if (!isUnpaidLeaveRequest(req)) return;
 
       const sYmd = String(req.approved_start_date || req.start_date || '').slice(0, 10);
       const eYmd = String(req.approved_end_date || req.end_date || sYmd).slice(0, 10);
@@ -386,7 +391,11 @@ function buildVenuePayrollSheet({
     });
 
     // 5. Late Deduction only (poin tidak memengaruhi gaji — poin hanya untuk SC)
-    const lateDeduction = computeLateDeduction(totalLateMinutes, { negative: true });
+    const lateDeduction = computeLateDeduction(totalLateMinutes, {
+      negative: true,
+      intervalMinutes: pCfg.latePenaltyIntervalMinutes,
+      amountRp: pCfg.latePenaltyAmountRp
+    });
 
     let statusLabel = lateDeduction < 0 ? 'Ada Potongan Telat' : 'Normal';
     let statusBg = lateDeduction < 0 ? 'FFFEF3C7' : 'FFDCFCE7';
@@ -1701,6 +1710,7 @@ function buildManagerSalaryReviewSheet({
   dayAdjustments = [],
   pointsList = [],
   overtimeLogs = [],
+  flexibleStaffIds = [],
   payrollProfiles = null,
   payslips = [],
   rosterAudit = null,
@@ -1714,7 +1724,7 @@ function buildManagerSalaryReviewSheet({
   });
 
   const periodLabel = periodStart && periodEnd ? `${periodStart} s/d ${periodEnd}` : 'Periode Berjalan';
-  ws.mergeCells('A1:U1');
+  ws.mergeCells('A1:T1');
   const titleCell = ws.getCell('A1');
   titleCell.value = `REVIEW GAJI & TAKE HOME PAY (THP) — ${periodLabel}`;
   titleCell.font = { name: 'Calibri', size: 14, bold: true, color: { argb: 'FFFFFFFF' } };
@@ -1722,9 +1732,9 @@ function buildManagerSalaryReviewSheet({
   titleCell.alignment = { vertical: 'middle', horizontal: 'left' };
   ws.getRow(1).height = 28;
 
-  ws.mergeCells('A2:U2');
+  ws.mergeCells('A2:T2');
   const subCell = ws.getCell('A2');
-  subCell.value = 'Rumus: [min(Maks, Hari Dibayar) - Izin ACC] × (Pokok ÷ Pembagi) + Tunjangan + Kehadiran + Makan + Lembur - Pot. Telat - Kasbon = THP | Poin & SC di luar THP';
+  subCell.value = 'Rumus: Gaji Pokok + Tunjangan + Kehadiran (Full) + Uang Makan + Pot. Unpaid Leave (Pokok+Hadir; Non-Aktif ikut Tunj.) + Upah Lembur + Pot. Telat - Kasbon = THP | Poin & SC di luar THP';
   subCell.font = { name: 'Calibri', size: 9.5, italic: true, color: { argb: 'FFCBD5E1' } };
   subCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E293B' } };
   subCell.alignment = { vertical: 'middle', horizontal: 'left' };
@@ -1743,13 +1753,12 @@ function buildManagerSalaryReviewSheet({
     'Unpaid Leave (Hari)',
     'Gaji Pokok',
     'Prorata Pokok',
-    'Pot. Unpaid Leave',
     'Tunjangan',
-    'Kehadiran',
+    'Kehadiran (Full)',
     'Uang Makan',
+    'Pot. Unpaid Leave',
     'Jam Lembur',
     'Upah Lembur',
-    'Pot. Cuti (15rb/hr)',
     'Telat (Mnt)',
     'Pot. Telat',
     'Kasbon',
@@ -1761,7 +1770,7 @@ function buildManagerSalaryReviewSheet({
   headerRow.height = 30;
   headerRow.eachCell((cell, colNumber) => {
     cell.font = { name: 'Calibri', size: 9.5, bold: true, color: { argb: 'FFFFFFFF' } };
-    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: colNumber === 21 ? 'FF1D4ED8' : 'FF1E3A8A' } };
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: colNumber === 20 ? 'FF1D4ED8' : 'FF1E3A8A' } };
     cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
     cell.border = {
       top: { style: 'thin', color: { argb: 'FF94A3B8' } },
@@ -1792,19 +1801,39 @@ function buildManagerSalaryReviewSheet({
     return null;
   };
 
-  const activeList = (staffList || []).filter((s) => s && s.is_active !== false && s.is_active !== 0 && !String(s.division || '').toLowerCase().includes('view only'));
-  activeList.sort((a, b) =>
-    resolveExportPayrollVenue(a).localeCompare(resolveExportPayrollVenue(b)) ||
-    String(a.division || '').localeCompare(String(b.division || '')) ||
-    String(a.name || '').localeCompare(String(b.name || ''))
-  );
+  const shiftStaffKeySet = new Set();
+  for (const sh of Array.isArray(shifts) ? shifts : []) {
+    const d = String(sh?.date || sh?.shift_date || sh?.checkin_time || sh?.check_in_time || '').slice(0, 10);
+    if (!d || (periodStart && d < periodStart) || (periodEnd && d > periodEnd)) continue;
+    for (const k of [sh?.staff_id, sh?.staff_uuid, sh?.staff_legacy_code]) {
+      if (k) shiftStaffKeySet.add(String(k).trim().toUpperCase());
+    }
+  }
+
+  const activeList = (staffList || []).filter((s) => {
+    if (!s || String(s.division || '').toLowerCase().includes('view only')) return false;
+    const isActive = s.is_active !== false && s.is_active !== 0;
+    if (isActive) return true;
+    return [s.legacy_code, s.id, s.uuid, s.code].filter(Boolean).some((k) => shiftStaffKeySet.has(String(k).trim().toUpperCase()));
+  });
+  activeList.sort((a, b) => {
+    const aAct = a.is_active !== false && a.is_active !== 0 ? 0 : 1;
+    const bAct = b.is_active !== false && b.is_active !== 0 ? 0 : 1;
+    return (
+      aAct - bAct ||
+      resolveExportPayrollVenue(a).localeCompare(resolveExportPayrollVenue(b)) ||
+      String(a.division || '').localeCompare(String(b.division || '')) ||
+      String(a.name || '').localeCompare(String(b.name || ''))
+    );
+  });
 
   const rpFmt = '#,##0;(#,##0);"-"';
   let totals = {
-    base: 0, prorata: 0, unpaidDed: 0, allowance: 0, attend: 0, meal: 0, sc: 0, lateMin: 0, lateDed: 0, ptAdj: 0, kasbon: 0, thp: 0
+    base: 0, prorata: 0, unpaidDed: 0, allowance: 0, attendBase: 0, meal: 0, otHrs: 0, otPay: 0, lateMin: 0, lateDed: 0, kasbon: 0, thp: 0
   };
 
   activeList.forEach((s, idx) => {
+    const isInactive = s.is_active === false || s.is_active === 0;
     const prof = getProfile(s) || {};
     const slip = slipByStaffKey.get(String(s.legacy_code || '').toUpperCase()) || slipByStaffKey.get(String(s.id || '').toUpperCase()) || null;
     const metrics = aggregatePeriodPayrollMetrics({
@@ -1814,6 +1843,7 @@ function buildManagerSalaryReviewSheet({
       points: pointsList,
       overtimeLogs,
       dayAdjustments,
+      flexibleStaffIds,
       startDate: periodStart,
       endDate: periodEnd
     });
@@ -1847,30 +1877,31 @@ function buildManagerSalaryReviewSheet({
       totalPoints: metrics.accumulatedPoints,
       totalLateMinutes: metrics.accumulatedLateMinutes,
       kasbon: kasbonVal,
-      payrollConfig
+      payrollConfig,
+      prorateAllowance: isInactive
     });
 
-    const unpaidDed = b.baseSalary > 0 ? Math.min(0, b.grossByWorkDays - b.baseSalary) : 0;
+    const unpaidDed = b.unpaidLeaveDeduction;
+    const allowanceFull = b.allowanceBase ?? b.allowance;
 
     totals.base += b.baseSalary;
     totals.prorata += b.grossByWorkDays;
     totals.unpaidDed += unpaidDed;
-    totals.allowance += b.allowance;
-    totals.attend += b.attendanceAllowance;
+    totals.allowance += allowanceFull;
+    totals.attendBase += b.attendanceAllowanceBase;
     totals.meal += b.mealAllowance;
-    totals.otHrs = (totals.otHrs || 0) + b.overtimeHours;
-    totals.otPay = (totals.otPay || 0) + b.overtimePay;
-    totals.cutiDed = (totals.cutiDed || 0) + b.cutiDeduction;
+    totals.otHrs += b.overtimeHours;
+    totals.otPay += b.overtimePay;
     totals.lateMin += b.totalLateMinutes;
     totals.lateDed += b.lateDeduction;
-    totals.ptAdj += b.pointAdjustment;
     totals.kasbon += b.kasbon;
     totals.thp += b.thp;
 
+    const displayName = isInactive ? `${s.name || '-'} (Non-Aktif)` : (s.name || '-');
     const row = ws.addRow([
       idx + 1,
       s.legacy_code || s.id || '-',
-      s.name || '-',
+      displayName,
       resolveExportPayrollVenue(s),
       s.division || s.role || '-',
       gap.hasRoster ? gap.expectedDays : '-',
@@ -1878,13 +1909,12 @@ function buildManagerSalaryReviewSheet({
       gap.unpaidDays,
       b.baseSalary,
       b.grossByWorkDays,
-      unpaidDed,
-      b.allowance,
-      b.attendanceAllowance,
+      allowanceFull,
+      b.attendanceAllowanceBase,
       b.mealAllowance,
+      unpaidDed,
       b.overtimeHours,
       b.overtimePay,
-      b.cutiDeduction,
       b.totalLateMinutes,
       b.lateDeduction,
       b.kasbon > 0 ? -b.kasbon : 0,
@@ -1893,12 +1923,14 @@ function buildManagerSalaryReviewSheet({
     row.height = 20;
     const isAlt = idx % 2 === 1;
     row.eachCell((cell, colNumber) => {
-      cell.font = { name: 'Calibri', size: 9.5, bold: colNumber === 3 || colNumber === 21 };
-      if (isAlt) {
+      cell.font = { name: 'Calibri', size: 9.5, bold: colNumber === 3 || colNumber === 20, italic: isInactive && colNumber === 3 };
+      if (isInactive) {
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEF9C3' } };
+      } else if (isAlt) {
         cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } };
       }
-      if (colNumber === 21) {
-        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFDBEAFE' } };
+      if (colNumber === 20) {
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: isInactive ? 'FFFDE68A' : 'FFDBEAFE' } };
       }
       cell.border = {
         top: { style: 'thin', color: { argb: 'FFE2E8F0' } },
@@ -1906,9 +1938,9 @@ function buildManagerSalaryReviewSheet({
         left: { style: 'thin', color: { argb: 'FFE2E8F0' } },
         right: { style: 'thin', color: { argb: 'FFE2E8F0' } }
       };
-      if ([1, 6, 7, 8, 15, 18].includes(colNumber)) {
+      if ([1, 6, 7, 8, 15, 17].includes(colNumber)) {
         cell.alignment = { vertical: 'middle', horizontal: 'center' };
-      } else if ([9, 10, 11, 12, 13, 14, 16, 17, 19, 20, 21].includes(colNumber)) {
+      } else if ([9, 10, 11, 12, 13, 14, 16, 18, 19, 20].includes(colNumber)) {
         cell.alignment = { vertical: 'middle', horizontal: 'right' };
         cell.numFmt = rpFmt;
       } else {
@@ -1917,10 +1949,14 @@ function buildManagerSalaryReviewSheet({
     });
   });
 
+  const inactiveCount = activeList.filter((s) => s.is_active === false || s.is_active === 0).length;
+  const totalLabel = inactiveCount > 0
+    ? `TOTAL (${activeList.length - inactiveCount} Aktif + ${inactiveCount} Non-Aktif)`
+    : `TOTAL (${activeList.length} Staf Aktif)`;
   const totalRow = ws.addRow([
     '',
     '',
-    `TOTAL (${activeList.length} Staf Aktif)`,
+    totalLabel,
     '',
     '',
     '',
@@ -1928,13 +1964,12 @@ function buildManagerSalaryReviewSheet({
     '',
     totals.base,
     totals.prorata,
-    totals.unpaidDed,
     totals.allowance,
-    totals.attend,
+    totals.attendBase,
     totals.meal,
+    totals.unpaidDed,
     Number((totals.otHrs || 0).toFixed(2)),
     totals.otPay || 0,
-    totals.cutiDed || 0,
     totals.lateMin,
     totals.lateDed,
     totals.kasbon > 0 ? -totals.kasbon : 0,
@@ -1943,24 +1978,24 @@ function buildManagerSalaryReviewSheet({
   totalRow.height = 24;
   totalRow.eachCell((cell, colNumber) => {
     cell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF0F172A' } };
-    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: colNumber === 21 ? 'FFBFDBFE' : 'FFE2E8F0' } };
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: colNumber === 20 ? 'FFBFDBFE' : 'FFE2E8F0' } };
     cell.border = {
       top: { style: 'medium', color: { argb: 'FF0F172A' } },
       bottom: { style: 'double', color: { argb: 'FF0F172A' } },
       left: { style: 'thin', color: { argb: 'FF94A3B8' } },
       right: { style: 'thin', color: { argb: 'FF94A3B8' } }
     };
-    if ([9, 10, 11, 12, 13, 14, 16, 17, 19, 20, 21].includes(colNumber)) {
+    if ([9, 10, 11, 12, 13, 14, 16, 18, 19, 20].includes(colNumber)) {
       cell.alignment = { vertical: 'middle', horizontal: 'right' };
       cell.numFmt = rpFmt;
-    } else if ([15, 18].includes(colNumber)) {
+    } else if ([15, 17].includes(colNumber)) {
       cell.alignment = { vertical: 'middle', horizontal: 'center' };
     } else {
       cell.alignment = { vertical: 'middle', horizontal: 'left' };
     }
   });
 
-  const widths = [5, 16, 20, 14, 17, 12, 9, 12, 14, 15, 14, 13, 13, 13, 11, 13, 15, 10, 13, 13, 18];
+  const widths = [5, 16, 26, 14, 17, 12, 9, 12, 14, 15, 13, 15, 13, 16, 11, 13, 10, 13, 13, 18];
   widths.forEach((w, i) => { ws.getColumn(i + 1).width = w; });
 }
 
@@ -2066,7 +2101,8 @@ export async function exportMonthlyPayrollReport({
   payrollProfiles = null,
   payslips = [],
   pointsList = [],
-  payrollConfig = null
+  payrollConfig = null,
+  flexibleStaffIds = []
 }) {
   const cfg = !exportConfig || exportConfig.include_all
     ? {
@@ -2161,7 +2197,8 @@ export async function exportMonthlyPayrollReport({
       exportTimestamp,
       rosterAudit,
       biodataMap,
-      exportConfig: cfg
+      exportConfig: cfg,
+      payrollConfig
     });
   }
 
@@ -2189,7 +2226,8 @@ export async function exportMonthlyPayrollReport({
       exportTimestamp,
       rosterAudit,
       biodataMap,
-      exportConfig: cfg
+      exportConfig: cfg,
+      payrollConfig
     });
   }
 
@@ -2262,6 +2300,7 @@ export async function exportMonthlyPayrollReport({
       dayAdjustments,
       pointsList: Array.isArray(pointsList) ? pointsList : [],
       overtimeLogs: Array.isArray(overtimeLogs) ? overtimeLogs : [],
+      flexibleStaffIds: Array.isArray(flexibleStaffIds) ? flexibleStaffIds : [],
       payrollProfiles,
       payslips: Array.isArray(payslips) ? payslips : [],
       rosterAudit,
@@ -2300,7 +2339,8 @@ export async function exportMonthlyPayrollReport({
       periodEnd,
       exportTimestamp,
       biodataMap,
-      exportConfig: cfg
+      exportConfig: cfg,
+      payrollConfig
     });
   }
 

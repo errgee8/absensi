@@ -124,6 +124,8 @@ test('fully excused late check-in counts as 0 minutes; partial keeps remaining m
     notes: JSON.stringify({ late_status: 'PARTIAL_APPROVED', late_original_minutes: 30, late_excused_minutes: 15, late_remaining_minutes: 15 })
   }), 15);
   assert.equal(getShiftEffectiveLateMinutes({ late_minutes: 15 }), 15);
+  assert.equal(getShiftEffectiveLateMinutes({ late_status: 'REJECTED', late_remaining_minutes: 7, notes: null }), 7);
+  assert.equal(getShiftEffectiveLateMinutes({ late_status: 'PARTIAL_APPROVED', late_original_minutes: 30, late_excused_minutes: 15, notes: null }), 15);
 });
 
 test('aggregatePeriodPayrollMetrics enforces SPLIT=1, early checkout=1, flex 9h>=540, and accumulates late & points', () => {
@@ -133,7 +135,7 @@ test('aggregatePeriodPayrollMetrics enforces SPLIT=1, early checkout=1, flex 9h>
     { staff_id: 'u1', shift_date: '2026-12-01', shift_label: 'SPLIT', late_minutes: 0, duration_minutes: 300 },
     { staff_id: 'u1', shift_date: '2026-12-02', late_minutes: 15, notes: JSON.stringify({ early_checkout_authorized: true }), duration_minutes: 300 },
     { staff_id: 'u1', shift_date: '2026-12-03', late_minutes: 40, notes: JSON.stringify({ late_status: 'APPROVED' }), duration_minutes: 540 },
-    { staff_id: 'u1', shift_date: '2026-12-04', shift_number: 99, duration_minutes: FLEXIBLE_9H_MIN_MINUTES },
+    { staff_id: 'u1', shift_date: '2026-12-04', shift_number: 99, duration_minutes: FLEXIBLE_9H_MIN_MINUTES - 10 },
     { staff_id: 'u1', shift_date: '2026-12-05', shift_number: 99, duration_minutes: 500 }
   ];
   const leaveRequests = [
@@ -141,10 +143,11 @@ test('aggregatePeriodPayrollMetrics enforces SPLIT=1, early checkout=1, flex 9h>
     { staff_id: 'u1', category: 'IZIN_PULANG_AWAL', status: 'APPROVED', start_date: '2026-12-02', end_date: '2026-12-02' }
   ];
   const points = [
-    { staff_id: 'u1', point_date: '2026-12-02', points: 2, point_type: 'PLUS' },
-    { staff_id: 'u1', point_date: '2026-12-04', points: 1, point_type: 'PLUS' },
-    { staff_id: 'u1', point_date: '2026-12-05', points: 1, point_type: 'VIOLATION' },
-    { staff_id: 'u1', point_date: '2026-12-06', points: 2, point_type: 'MINUS' }
+    { staff_id: 'u1', point_date: '2026-12-02', points: 2, point_type: 'PLUS', status: 'ACKNOWLEDGED' },
+    { staff_id: 'u1', point_date: '2026-12-04', points: 1, point_type: 'PLUS', status: 'ACKNOWLEDGED' },
+    { staff_id: 'u1', point_date: '2026-12-05', points: 1, point_type: 'VIOLATION', status: 'ACKNOWLEDGED' },
+    { staff_id: 'u1', point_date: '2026-12-06', points: 2, point_type: 'MINUS', status: 'ACKNOWLEDGED' },
+    { staff_id: 'u1', point_date: '2026-12-07', points: 5, point_type: 'VIOLATION', status: 'PENDING' }
   ];
   const metrics = aggregatePeriodPayrollMetrics({
     staff,
@@ -288,4 +291,38 @@ test('computePayslipBreakdown prorates only baseSalary/26, adds allowances in fu
   assert.equal(made.unpaidLeaveDaysGap, 2);
   assert.equal(made.unpaidLeaveDeduction, -176923);
   assert.equal(made.thp, 2623077);
+
+  // Inactive staff prorateAllowance: Dein 15/26, Yohan 8/26, Arif 9/26
+  const dein = computePayslipBreakdown({
+    baseSalary: 1910000,
+    allowance: 500000,
+    attendanceAllowance: 390000,
+    workDays: 15,
+    attendedDays: 15,
+    prorateAllowance: true
+  });
+  assert.equal(dein.allowanceBase, 500000);
+  assert.equal(dein.allowance, 288462);
+  assert.equal(dein.expectedTotalSalary + dein.unpaidLeaveDeduction, dein.thp);
+  assert.equal(dein.thp, 1615385);
+
+  const yohan = computePayslipBreakdown({
+    baseSalary: 2865000,
+    allowance: 500000,
+    attendanceAllowance: 780000,
+    workDays: 8,
+    attendedDays: 8,
+    prorateAllowance: true
+  });
+  assert.equal(yohan.thp, 1275384);
+
+  const arif = computePayslipBreakdown({
+    baseSalary: 1910000,
+    allowance: 500000,
+    attendanceAllowance: 390000,
+    workDays: 9,
+    attendedDays: 9,
+    prorateAllowance: true
+  });
+  assert.equal(arif.thp, 969231);
 });
