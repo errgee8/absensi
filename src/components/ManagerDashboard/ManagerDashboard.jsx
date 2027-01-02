@@ -1022,7 +1022,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
       ]);
 
       const allLeaveRequests = leaveResults.flat();
-      const mergedAdjustments = adjResults.flatMap((r) => r?.adjustments || []);
+      const mergedAdjustments = adjResults.flatMap((r) => (Array.isArray(r) ? r : (r?.adjustments || [])));
 
       // Strictly filter completed shifts only (strictly exclude ON_DUTY / IN_PROGRESS)
       const completedShifts = (monthShifts || []).filter(
@@ -1166,7 +1166,7 @@ export default function ManagerDashboard({ venueSettings, refreshSettings, admin
         shifts: completedShifts,
         allStaff: allStaffList || [],
         leaveRequests: leaveResults.flat() || [],
-        dayAdjustments: adjResults.flatMap((r) => r?.adjustments || []),
+        dayAdjustments: adjResults.flatMap((r) => (Array.isArray(r) ? r : (r?.adjustments || []))),
         overtimeLogs: overtimeData?.logs || [],
         staffPointTotals: [],
         schedules: schedules || [],

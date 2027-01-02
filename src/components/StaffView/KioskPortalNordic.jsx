@@ -55,6 +55,13 @@ function formatBreakElapsed(sec) {
   return `${m}:${s}`;
 }
 
+function formatWorkHoursShort(totalMins) {
+  const m = Math.max(0, Math.round(Number(totalMins) || 0));
+  const h = Math.floor(m / 60);
+  const rem = m % 60;
+  return `${h}j ${rem}m`;
+}
+
 function BreakCodeCard({ staffId }) {
   const [info, setInfo] = useState(null);
 
@@ -426,8 +433,18 @@ export default function KioskPortalNordic({
   const piketLabel = todayRosterEntry?.piket || todayRosterEntry?.note || myStation?.note || '-';
   const divisionLabel = `${staff?.venue || '-'} · ${staff?.division || staff?.role || 'Staff'}`;
 
-  const shiftAllowsBreak = isLuckyCat || staff?.allows_break === 1 || activeShift?.allows_break === 1;
-  const canStartBreak = isOnDuty && !hasTakenBreak && shiftAllowsBreak;
+  const isMinimalMgmtAttendance =
+    ['JP-MAN-5613695', 'JP-ASS-1907860', 'JP-ASS-2071819'].includes(String(staff?.legacy_code || staff?.id || '').toUpperCase()) ||
+    String(staff?.division || '').trim().toLowerCase() === 'management';
+  const shiftAllowsBreak = !isMinimalMgmtAttendance && (isLuckyCat || staff?.allows_break === 1 || activeShift?.allows_break === 1);
+  const canStartBreak = !isMinimalMgmtAttendance && isOnDuty && !hasTakenBreak && shiftAllowsBreak;
+  const mgmtStats = {
+    workDays: Number(staff?.monthlyStats?.workDays ?? 0),
+    totalWorkMinutes: Number(staff?.monthlyStats?.totalWorkMinutes ?? 0),
+    absentDays: Number(staff?.monthlyStats?.absentDays ?? 0),
+    daysElapsed: Number(staff?.monthlyStats?.daysElapsed ?? 0),
+    monthKey: String(staff?.monthlyStats?.monthKey || '')
+  };
 
   const countdowns = useMemo(() => {
     const build = (targetDay) => {
@@ -592,11 +609,17 @@ export default function KioskPortalNordic({
             className="hidden md:inline-flex items-center p-1 rounded-full gap-1"
             style={{ background: 'var(--sp-surface)', border: '1px solid var(--sp-border)' }}
           >
-            {[
-              { id: 'HOME', label: 'Home', Icon: Home, dot: pendingPointsCount > 0 || pendingPeerSwaps.length > 0 },
-              { id: 'ACTIVITY', label: 'Aktivitas', Icon: Clock, dot: Boolean(activeOvertime) || leaveUpdateCount > 0 },
-              { id: 'PROFILE', label: 'Profil', Icon: User, dot: false }
-            ].map((t) => {
+            {(isMinimalMgmtAttendance
+              ? [
+                  { id: 'HOME', label: 'Home', Icon: Home, dot: false },
+                  { id: 'PROFILE', label: 'Profil', Icon: User, dot: false }
+                ]
+              : [
+                  { id: 'HOME', label: 'Home', Icon: Home, dot: pendingPointsCount > 0 || pendingPeerSwaps.length > 0 },
+                  { id: 'ACTIVITY', label: 'Aktivitas', Icon: Clock, dot: Boolean(activeOvertime) || leaveUpdateCount > 0 },
+                  { id: 'PROFILE', label: 'Profil', Icon: User, dot: false }
+                ]
+            ).map((t) => {
               const isAct = activeTab === t.id;
               return (
                 <button
@@ -666,7 +689,7 @@ export default function KioskPortalNordic({
               </span>
             </div>
 
-            {totalAlerts > 0 && (
+            {!isMinimalMgmtAttendance && totalAlerts > 0 && (
               <button
                 type="button"
                 onClick={handleNoticeClick}
@@ -686,7 +709,7 @@ export default function KioskPortalNordic({
               </button>
             )}
 
-            {(geoStatus === 'imprecise' || geoStatus === 'denied') && (
+            {!isMinimalMgmtAttendance && (geoStatus === 'imprecise' || geoStatus === 'denied') && (
               <div
                 className="w-full rounded-[18px] p-3.5 space-y-2"
                 style={{
@@ -743,7 +766,7 @@ export default function KioskPortalNordic({
               </div>
             )}
 
-            {!pushChecking && !pushSubscribed && (
+            {!isMinimalMgmtAttendance && !pushChecking && !pushSubscribed && (
               <div
                 className="w-full rounded-[18px] p-3.5 space-y-2.5 animate-pulse"
                 style={{
@@ -782,7 +805,7 @@ export default function KioskPortalNordic({
               </div>
             )}
 
-            {showBioWarning && (
+            {!isMinimalMgmtAttendance && showBioWarning && (
               <div
                 className="w-full rounded-[18px] p-4 space-y-3"
                 style={{
@@ -853,20 +876,23 @@ export default function KioskPortalNordic({
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <div className="font-mono text-[10px] uppercase tracking-[0.08em]" style={{ color: 'rgba(226,236,250,0.7)' }}>
-                    Jadwal Shift Hari Ini
+                    {isMinimalMgmtAttendance ? 'Absensi Management' : 'Jadwal Shift Hari Ini'}
                   </div>
                   <div className="text-[28px] font-bold tracking-[-0.03em] leading-tight mt-0.5" style={{ color: '#ffffff' }}>
-                    {isRosterOff ? 'OFF' : `${shiftStartLabel} – ${shiftEndLabel}`}
+                    {isMinimalMgmtAttendance
+                      ? '9 Jam Fleksibel'
+                      : (isRosterOff ? 'OFF' : `${shiftStartLabel} – ${shiftEndLabel}`)}
                   </div>
                 </div>
                 <span
                   className="px-2.5 py-1 rounded-full text-[11px] font-semibold shrink-0"
                   style={{ background: 'rgba(255,255,255,0.14)', color: '#ffffff' }}
                 >
-                  {shiftTypeLabel}
+                  {isMinimalMgmtAttendance ? 'Tanpa Istirahat' : shiftTypeLabel}
                 </span>
               </div>
 
+              {!isMinimalMgmtAttendance && (
               <div className="grid grid-cols-2 gap-2">
                 {[
                   { k: 'Divisi', v: staff?.division || staff?.role || '-' },
@@ -888,6 +914,7 @@ export default function KioskPortalNordic({
                   </div>
                 ))}
               </div>
+              )}
 
               {hasApprovedEarlyLeaveToday && (
                 <div className="text-[11px] font-semibold px-3 py-1.5 rounded-[10px]" style={{ background: 'rgba(140,224,173,0.16)', color: '#8ce0ad' }}>
@@ -932,12 +959,12 @@ export default function KioskPortalNordic({
                     <button
                       type="button"
                       onClick={() => onTriggerCamera?.(CAMERA_ACTIONS.CHECKOUT)}
-                      className="py-3 rounded-[15px] text-[13px] font-bold cursor-pointer active:scale-[0.98] transition"
+                      className={`${isMinimalMgmtAttendance ? 'col-span-2 py-3.5 text-[14px]' : 'py-3 text-[13px]'} rounded-[15px] font-bold cursor-pointer active:scale-[0.98] transition`}
                       style={{ background: '#ffffff', color: '#162e4d', border: 'none' }}
                     >
                       Check-Out
                     </button>
-                    {canStartBreak ? (
+                    {!isMinimalMgmtAttendance && (canStartBreak ? (
                       <button
                         type="button"
                         onClick={() => onTriggerCamera?.(CAMERA_ACTIONS.BREAK_START)}
@@ -955,35 +982,37 @@ export default function KioskPortalNordic({
                       >
                         Detail Shift
                       </button>
-                    )}
+                    ))}
                   </>
                 ) : (
                   <>
                     <button
                       type="button"
                       onClick={() => onTriggerCamera?.(CAMERA_ACTIONS.CHECKIN, detectedShift || {
-                        shift_name: shiftTypeLabel,
-                        start_time: shiftStartLabel,
-                        end_time: shiftEndLabel
+                        shift_name: isMinimalMgmtAttendance ? 'Shift Fleksibel 9 Jam (Tanpa Istirahat)' : shiftTypeLabel,
+                        start_time: isMinimalMgmtAttendance ? 'FLEXIBLE' : shiftStartLabel,
+                        end_time: isMinimalMgmtAttendance ? 'FLEXIBLE (9 Jam)' : shiftEndLabel
                       })}
-                      className="py-3 rounded-[15px] text-[13px] font-bold cursor-pointer active:scale-[0.98] transition"
+                      className={`${isMinimalMgmtAttendance ? 'col-span-2 py-3.5 text-[14px]' : 'py-3 text-[13px]'} rounded-[15px] font-bold cursor-pointer active:scale-[0.98] transition`}
                       style={{ background: '#ffffff', color: '#162e4d', border: 'none' }}
                     >
                       Check-In
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => onOpenShiftDetails?.()}
-                      className="py-3 rounded-[15px] text-[13px] font-semibold cursor-pointer active:scale-[0.98] transition"
-                      style={{ background: 'rgba(255,255,255,0.12)', color: '#ffffff', border: '1px solid rgba(255,255,255,0.24)' }}
-                    >
-                      Detail Shift
-                    </button>
+                    {!isMinimalMgmtAttendance && (
+                      <button
+                        type="button"
+                        onClick={() => onOpenShiftDetails?.()}
+                        className="py-3 rounded-[15px] text-[13px] font-semibold cursor-pointer active:scale-[0.98] transition"
+                        style={{ background: 'rgba(255,255,255,0.12)', color: '#ffffff', border: '1px solid rgba(255,255,255,0.24)' }}
+                      >
+                        Detail Shift
+                      </button>
+                    )}
                   </>
                 )}
               </div>
 
-              {showFloorPlanTile && (
+              {!isMinimalMgmtAttendance && showFloorPlanTile && (
                 <button
                   type="button"
                   onClick={onOpenFloorPlan}
@@ -995,18 +1024,79 @@ export default function KioskPortalNordic({
                 </button>
               )}
 
-              <button
-                type="button"
-                onClick={() => onOpenShiftDetails?.()}
-                className="w-full pt-2.5 flex items-center justify-between text-[11.5px] cursor-pointer"
-                style={{ borderTop: '1px solid rgba(255,255,255,0.12)', color: 'rgba(226,236,250,0.8)', background: 'transparent' }}
-              >
-                <span>{isLuckyCat ? 'Grace 10 menit · Break tersedia' : 'Grace 10 menit · JP No-Break'}</span>
-                <ChevronRight className="w-3.5 h-3.5" />
-              </button>
+              {isMinimalMgmtAttendance ? (
+                <div
+                  className="w-full pt-2.5 flex items-center justify-between text-[11.5px]"
+                  style={{ borderTop: '1px solid rgba(255,255,255,0.12)', color: 'rgba(226,236,250,0.82)' }}
+                >
+                  <span>9 jam fleksibel · Tanpa istirahat · Bebas geofence</span>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => onOpenShiftDetails?.()}
+                  className="w-full pt-2.5 flex items-center justify-between text-[11.5px] cursor-pointer"
+                  style={{ borderTop: '1px solid rgba(255,255,255,0.12)', color: 'rgba(226,236,250,0.8)', background: 'transparent' }}
+                >
+                  <span>{isLuckyCat ? 'Grace 10 menit · Break tersedia' : 'Grace 10 menit · JP No-Break'}</span>
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </button>
+              )}
             </section>
             </div>
 
+            {isMinimalMgmtAttendance ? (
+              <div className="lg:col-span-7 flex flex-col gap-3.5">
+                <div className="rounded-[24px] p-5 space-y-4" style={{ background: 'var(--sp-surface)', border: '1px solid var(--sp-border)' }}>
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <div className="text-[14.5px] font-bold" style={{ color: 'var(--sp-ink)' }}>
+                        Rekap Absensi Bulan Ini
+                      </div>
+                      <div className="text-[11.5px] mt-0.5" style={{ color: 'var(--sp-muted)' }}>
+                        Periode {mgmtStats.monthKey || '-'} · {mgmtStats.daysElapsed} hari berjalan
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2.5">
+                    <div className="rounded-[18px] p-3.5" style={{ background: 'var(--sp-soft)', border: '1px solid var(--sp-border)' }}>
+                      <div className="text-[11px] font-medium" style={{ color: 'var(--sp-muted)' }}>Hari Kerja</div>
+                      <div className="font-mono text-[22px] font-bold tabular-nums mt-1" style={{ color: 'var(--sp-ink)' }}>
+                        {mgmtStats.workDays}
+                      </div>
+                      <div className="text-[10.5px]" style={{ color: 'var(--sp-muted)' }}>hari</div>
+                    </div>
+
+                    <div className="rounded-[18px] p-3.5" style={{ background: 'var(--sp-soft)', border: '1px solid var(--sp-border)' }}>
+                      <div className="text-[11px] font-medium" style={{ color: 'var(--sp-muted)' }}>Jam Kerja</div>
+                      <div className="font-mono text-[20px] font-bold tabular-nums mt-1 leading-tight" style={{ color: 'var(--sp-accent)' }}>
+                        {formatWorkHoursShort(mgmtStats.totalWorkMinutes)}
+                      </div>
+                      <div className="text-[10.5px]" style={{ color: 'var(--sp-muted)' }}>total durasi</div>
+                    </div>
+
+                    <div className="rounded-[18px] p-3.5" style={{ background: 'var(--sp-soft)', border: '1px solid var(--sp-border)' }}>
+                      <div className="text-[11px] font-medium" style={{ color: 'var(--sp-muted)' }}>Tidak Masuk</div>
+                      <div className="font-mono text-[22px] font-bold tabular-nums mt-1" style={{ color: mgmtStats.absentDays > 0 ? '#f3a194' : 'var(--sp-ink)' }}>
+                        {mgmtStats.absentDays}
+                      </div>
+                      <div className="text-[10.5px]" style={{ color: 'var(--sp-muted)' }}>hari</div>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => onOpenAttendanceHistory?.(HISTORY_TABS.AUDIT)}
+                    className="w-full py-3 px-4 rounded-[15px] text-[12.5px] font-semibold flex items-center justify-center gap-2 cursor-pointer transition hover:opacity-90"
+                    style={{ background: 'var(--sp-soft)', color: 'var(--sp-accent)', border: '1px solid var(--sp-border)' }}
+                  >
+                    <Clock className="w-4 h-4" />
+                    <span>Lihat Riwayat Absen</span>
+                  </button>
+                </div>
+              </div>
+            ) : (
             <div className="lg:col-span-7 flex flex-col gap-3.5">
             <div className="order-2 lg:order-1 grid grid-cols-2 gap-2.5 lg:gap-3.5">
               {[
@@ -1181,6 +1271,7 @@ export default function KioskPortalNordic({
               <BreakCodeCard staffId={staff?.id} />
             </div>
             </div>
+            )}
           </div>
         )}
 
@@ -1289,12 +1380,15 @@ export default function KioskPortalNordic({
             </div>
 
             <div className="rounded-[22px] overflow-hidden" style={{ background: 'var(--sp-surface)', border: '1px solid var(--sp-border)' }}>
-              {[
-                ...(onOpenSopModal ? [{ label: 'SOP & Aturan Divisi', sub: 'Panduan kerja terbaru', Icon: BookOpen, onClick: onOpenSopModal, tour: 'sop' }] : []),
-                { label: 'Panduan & Walkthrough', sub: 'Tur fitur aplikasi', Icon: Compass, onClick: () => { setActiveTab('HOME'); setTimeout(() => setShowTour(true), 120); } },
-                { label: 'Riwayat Kehadiran', sub: 'Absen, telat & alpa', Icon: Clock, onClick: () => onOpenAttendanceHistory?.(HISTORY_TABS.LATE) },
-                { label: 'Riwayat Poin', sub: 'Bonus & sanggahan poin', Icon: Award, onClick: onOpenPointHistory }
-              ].map((row, idx) => (
+              {(isMinimalMgmtAttendance
+                ? [{ label: 'Riwayat Kehadiran', sub: 'Hari kerja, jam kerja & tidak masuk', Icon: Clock, onClick: () => onOpenAttendanceHistory?.(HISTORY_TABS.AUDIT) }]
+                : [
+                    ...(onOpenSopModal ? [{ label: 'SOP & Aturan Divisi', sub: 'Panduan kerja terbaru', Icon: BookOpen, onClick: onOpenSopModal, tour: 'sop' }] : []),
+                    { label: 'Panduan & Walkthrough', sub: 'Tur fitur aplikasi', Icon: Compass, onClick: () => { setActiveTab('HOME'); setTimeout(() => setShowTour(true), 120); } },
+                    { label: 'Riwayat Kehadiran', sub: 'Absen, telat & alpa', Icon: Clock, onClick: () => onOpenAttendanceHistory?.(HISTORY_TABS.LATE) },
+                    { label: 'Riwayat Poin', sub: 'Bonus & sanggahan poin', Icon: Award, onClick: onOpenPointHistory }
+                  ]
+              ).map((row, idx) => (
                 <button
                   key={row.label}
                   type="button"
@@ -1432,14 +1526,20 @@ export default function KioskPortalNordic({
 
       <nav className="md:hidden fixed left-1/2 -translate-x-1/2 bottom-4 z-30 w-[calc(100%-28px)] max-w-[428px]">
         <div
-          className="p-1.5 rounded-full grid grid-cols-3 gap-1 shadow-2xl"
+          className={`p-1.5 rounded-full grid ${isMinimalMgmtAttendance ? 'grid-cols-2' : 'grid-cols-3'} gap-1 shadow-2xl`}
           style={{ background: 'var(--sp-surface)', border: '1px solid var(--sp-border)' }}
         >
-          {[
-            { id: 'HOME', label: 'Home', Icon: Home, dot: pendingPointsCount > 0 || pendingPeerSwaps.length > 0 },
-            { id: 'ACTIVITY', label: 'Aktivitas', Icon: Clock, dot: Boolean(activeOvertime) || leaveUpdateCount > 0 },
-            { id: 'PROFILE', label: 'Profil', Icon: User, dot: false }
-          ].map((t) => {
+          {(isMinimalMgmtAttendance
+            ? [
+                { id: 'HOME', label: 'Home', Icon: Home, dot: false },
+                { id: 'PROFILE', label: 'Profil', Icon: User, dot: false }
+              ]
+            : [
+                { id: 'HOME', label: 'Home', Icon: Home, dot: pendingPointsCount > 0 || pendingPeerSwaps.length > 0 },
+                { id: 'ACTIVITY', label: 'Aktivitas', Icon: Clock, dot: Boolean(activeOvertime) || leaveUpdateCount > 0 },
+                { id: 'PROFILE', label: 'Profil', Icon: User, dot: false }
+              ]
+          ).map((t) => {
             const isAct = activeTab === t.id;
             return (
               <button

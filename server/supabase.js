@@ -2338,7 +2338,7 @@ export const cloudDb = {
       const endDate = `${yearMonthStr}-${String(lastDay).padStart(2, '0')}`;
       const { data: logs, error } = await supabase
         .from('attendance_logs')
-        .select('shift_date, status, flags, notes')
+        .select('shift_date, status, flags, notes, duration_minutes, check_in_time, check_out_time')
         .eq('staff_id', staffUuid)
         .gte('shift_date', startDate)
         .lte('shift_date', endDate);
@@ -2346,9 +2346,20 @@ export const cloudDb = {
 
       const workDates = new Set();
       let lateCount = 0;
+      let totalWorkMinutes = 0;
 
       for (const row of logs || []) {
         if (row.shift_date) workDates.add(row.shift_date);
+
+        const explicitDur = Number(row.duration_minutes);
+        if (Number.isFinite(explicitDur) && explicitDur > 0) {
+          totalWorkMinutes += Math.round(explicitDur);
+        } else if (row.check_in_time && row.check_out_time) {
+          const diffMs = Date.parse(row.check_out_time) - Date.parse(row.check_in_time);
+          if (Number.isFinite(diffMs) && diffMs > 0) {
+            totalWorkMinutes += Math.round(diffMs / 60000);
+          }
+        }
 
         let flags = [];
         if (Array.isArray(row.flags)) {
@@ -2379,9 +2390,18 @@ export const cloudDb = {
         }
       }
 
+      const todayWita = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Makassar' }).format(new Date());
+      const daysElapsed = todayWita.startsWith(yearMonthStr)
+        ? Math.min(lastDay, Math.max(1, Number(todayWita.slice(8, 10)) || 1))
+        : lastDay;
+      const absentDays = Math.max(0, daysElapsed - workDates.size);
+
       return {
         workDays: workDates.size,
         lateCount,
+        totalWorkMinutes,
+        daysElapsed,
+        absentDays,
         monthKey: yearMonthStr
       };
     } catch (e) {

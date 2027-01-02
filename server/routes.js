@@ -1745,17 +1745,26 @@ router.post('/staff/verify-pin', async (req, res) => {
   const currentOpDate = getOperationalDateYMD(new Date());
 
   // Fast SQLite local calculation as immediate baseline
-  let monthlyStats = { workDays: 0, lateCount: 0, monthKey: currentYearMonth };
+  const localWitaDay = Number(currentOpDate.slice(8, 10)) || 1;
+  let monthlyStats = { workDays: 0, lateCount: 0, totalWorkMinutes: 0, daysElapsed: localWitaDay, absentDays: localWitaDay, monthKey: currentYearMonth };
   try {
     const sqlLogs = db.prepare(`
-      SELECT date, flags, notes
+      SELECT date, flags, notes, duration_minutes, checkin_time, checkout_time
       FROM shifts
       WHERE (staff_id = ? OR staff_id = ?) AND date >= ? AND date <= ?
     `).all(staff.id, staff.uuid || staff.id, `${currentYearMonth}-01`, `${currentYearMonth}-31`);
     const workDates = new Set();
     let lateCount = 0;
+    let totalWorkMinutes = 0;
     for (const row of sqlLogs) {
       if (row.date) workDates.add(row.date);
+      const explicitDur = Number(row.duration_minutes);
+      if (Number.isFinite(explicitDur) && explicitDur > 0) {
+        totalWorkMinutes += Math.round(explicitDur);
+      } else if (row.checkin_time && row.checkout_time) {
+        const diffMs = Date.parse(row.checkout_time) - Date.parse(row.checkin_time);
+        if (Number.isFinite(diffMs) && diffMs > 0) totalWorkMinutes += Math.round(diffMs / 60000);
+      }
       let rowFlags = [];
       try { rowFlags = JSON.parse(row.flags || '[]'); } catch {}
       let rowNotes = {};
@@ -1776,7 +1785,14 @@ router.post('/staff/verify-pin', async (req, res) => {
         lateCount += 1;
       }
     }
-    monthlyStats = { workDays: workDates.size, lateCount, monthKey: currentYearMonth };
+    monthlyStats = {
+      workDays: workDates.size,
+      lateCount,
+      totalWorkMinutes,
+      daysElapsed: localWitaDay,
+      absentDays: Math.max(0, localWitaDay - workDates.size),
+      monthKey: currentYearMonth
+    };
   } catch {}
 
   // Fetch Cloud active shift helper (parallelized, awaits cutoff auto-close first to prevent stale yesterday shift)
@@ -1885,16 +1901,21 @@ router.post('/staff/verify-pin', async (req, res) => {
     staff.shift_start === 'FLEXIBLE'
   );
 
+  const isMgmtNoBreakAccount =
+    staff.division === 'Management' ||
+    (staff.role && String(staff.role).toLowerCase().includes('manager')) ||
+    ['JP-MAN-5613695', 'JP-ASS-1907860', 'JP-ASS-2071819'].includes(String(staff.legacy_code || staff.id || '').toUpperCase());
+
   const flex9hSchedule = {
     id: 'sched_flex_9h',
     venue: staff.venue,
     division: staff.division,
     shift_number: 99,
-    name: 'Shift Fleksibel 9 Jam (HOD)',
+    name: isMgmtNoBreakAccount ? 'Shift Fleksibel 9 Jam (Tanpa Istirahat)' : 'Shift Fleksibel 9 Jam (HOD)',
     start_time: 'FLEXIBLE',
     end_time: 'FLEXIBLE (9 Jam)',
     is_flexible_checkout: 1,
-    allows_break: 1,
+    allows_break: isMgmtNoBreakAccount ? 0 : 1,
     max_break_end: null,
     break_start_time: null,
     standard_hours: 9
@@ -1976,7 +1997,7 @@ router.post('/staff/verify-pin', async (req, res) => {
   }
 
   const isLuckyCatVenue = (normVenue || '').toLowerCase().includes('luckycat');
-  const staffAllowsBreak = (detectedShift?.allows_break !== 0 && detectedShift?.allows_break !== false) || isLuckyCatVenue || staff.allows_break === 1;
+  const staffAllowsBreak = !isMgmtNoBreakAccount && ((detectedShift?.allows_break !== 0 && detectedShift?.allows_break !== false) || isLuckyCatVenue || staff.allows_break === 1);
 
   // Resolve Custom Profile Photo & Official Biometric Reference
   const profilesMap = { ...(getSetting('staff_profiles') || {}), ...(cProfiles || {}) };
@@ -3321,9 +3342,13 @@ router.post('/checkin', async (req, res) => {
   );
 
   if (isFlex9h) {
+    const isMgmtCheckin =
+      staff.division === 'Management' ||
+      (staff.role && String(staff.role).toLowerCase().includes('manager')) ||
+      ['JP-MAN-5613695', 'JP-ASS-1907860', 'JP-ASS-2071819'].includes(String(staff.legacy_code || staff.id || '').toUpperCase());
     scheduledStart = 'FLEXIBLE';
     shiftNumber = 99;
-    shiftName = 'Shift Fleksibel 9 Jam (HOD)';
+    shiftName = isMgmtCheckin ? 'Shift Fleksibel 9 Jam (Tanpa Istirahat)' : 'Shift Fleksibel 9 Jam (HOD)';
     try {
       const cinDate = new Date(checkinTime);
       const targetEnd = new Date(cinDate.getTime() + 9 * 60 * 60 * 1000);
