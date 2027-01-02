@@ -733,7 +733,8 @@ export function computeRosterAudit({
   shifts = [],
   leaves = [],
   allWeeks = {},
-  schedules = []
+  schedules = [],
+  defaultExpectedDays = 26
 }) {
   const eligibleStaff = (staffList || []).filter((st) => !isRosterExcludedStaff(st));
   const schedById = new Map((schedules || []).map((s) => [String(s.id), s]));
@@ -1003,9 +1004,10 @@ export function computeRosterAudit({
       }
     }
 
+    const fallbackExpected = Math.max(1, Math.round(Number(defaultExpectedDays) || 26));
     const effectiveExpectedDays =
       dates.length >= 25 && (rosterEntryCount <= 5 || expectedDays === 0)
-        ? 26
+        ? fallbackExpected
         : expectedDays;
 
     if (effectiveExpectedDays > 0 && alpaDays === 0 && backupDays === 0 && diffShiftDays === 0) {

@@ -177,7 +177,7 @@ function buildVenuePayrollSheet({
   payrollConfig = null,
   flexibleStaffIds = []
 }) {
-  const pCfg = normalizePayrollConfig(payrollConfig);
+  const pCfg = normalizePayrollConfig(payrollConfig, String(periodStart || '').slice(0, 7));
   const flexIdSet = new Set((Array.isArray(flexibleStaffIds) ? flexibleStaffIds : []).map((id) => String(id).trim().toUpperCase()));
   const cfg = exportConfig?.include_all
     ? {
@@ -1903,7 +1903,7 @@ function buildManagerSalaryReviewSheet({
       rosterByStaffKey.get(String(s.id || '').trim().toLowerCase()) ||
       rosterByStaffKey.get(String(s.name || '').trim().toLowerCase()) ||
       null;
-    const pCfg = normalizePayrollConfig(payrollConfig);
+    const pCfg = normalizePayrollConfig(payrollConfig, String(periodStart || '').slice(0, 7));
     const periodSpanDays = (periodStart && periodEnd)
       ? Math.max(1, Math.round((Date.parse(`${periodEnd}T00:00:00Z`) - Date.parse(`${periodStart}T00:00:00Z`)) / 86400000) + 1)
       : 30;
@@ -1936,7 +1936,7 @@ function buildManagerSalaryReviewSheet({
       totalPoints: metrics.accumulatedPoints,
       totalLateMinutes: metrics.accumulatedLateMinutes,
       kasbon: kasbonVal,
-      payrollConfig,
+      payrollConfig: pCfg,
       prorateAllowance: isInactive
     });
 

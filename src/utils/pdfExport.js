@@ -99,7 +99,7 @@ export async function exportAttendancePdfReport({
   payrollConfig = null,
   flexibleStaffIds = []
 }) {
-  const pCfg = normalizePayrollConfig(payrollConfig);
+  const pCfg = normalizePayrollConfig(payrollConfig, String(periodStart || '').slice(0, 7));
   const flexIdSet = new Set((Array.isArray(flexibleStaffIds) ? flexibleStaffIds : []).map((id) => String(id).trim().toUpperCase()));
   const periodSpanDays = (periodStart && periodEnd)
     ? Math.max(1, Math.round((Date.parse(`${periodEnd}T00:00:00Z`) - Date.parse(`${periodStart}T00:00:00Z`)) / 86400000) + 1)

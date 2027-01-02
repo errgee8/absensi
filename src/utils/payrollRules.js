@@ -177,18 +177,41 @@ export const DEFAULT_PAYROLL_CONFIG = {
   includePointsInThp: false
 };
 
-export function normalizePayrollConfig(masterSettings = null) {
+export function normalizePayrollConfig(masterSettings = null, periodKey = '') {
   const s = masterSettings && typeof masterSettings === 'object' ? masterSettings : {};
   const toNum = (v, fb, min = 0) => {
     const n = Number(v);
     return Number.isFinite(n) && n >= min ? n : fb;
   };
+  const rawOverrides = s.payroll_period_overrides && typeof s.payroll_period_overrides === 'object'
+    ? s.payroll_period_overrides
+    : (s.periodOverrides && typeof s.periodOverrides === 'object' ? s.periodOverrides : {});
+  const periodOverrides = {};
+  for (const [k, v] of Object.entries(rawOverrides)) {
+    const pk = String(k || '').trim().slice(0, 7);
+    if (!/^\d{4}-\d{2}$/.test(pk) || !v || typeof v !== 'object') continue;
+    const divVal = v.divisorDays ?? v.divisor_days ?? v.workingDays;
+    const maxVal = v.maxPaidDays ?? v.max_paid_days ?? v.workingDays ?? divVal;
+    const dNum = Number(divVal);
+    const mNum = Number(maxVal);
+    if ((Number.isFinite(dNum) && dNum >= 1) || (Number.isFinite(mNum) && mNum >= 1)) {
+      periodOverrides[pk] = {
+        divisorDays: Number.isFinite(dNum) && dNum >= 1 ? Math.min(31, Math.round(dNum)) : undefined,
+        maxPaidDays: Number.isFinite(mNum) && mNum >= 1 ? Math.min(31, Math.round(mNum)) : undefined
+      };
+    }
+  }
+  const cleanPeriod = String(periodKey || s.periodKey || '').trim().slice(0, 7);
+  const ov = /^\d{4}-\d{2}$/.test(cleanPeriod) ? periodOverrides[cleanPeriod] : null;
+  const baseDivisor = Math.max(1, Math.round(toNum(s.payroll_divisor_days ?? s.divisorDays, DEFAULT_PAYROLL_CONFIG.divisorDays, 1)));
+  const baseMaxPaid = Math.max(1, Math.round(toNum(s.payroll_max_paid_days ?? s.maxPaidDays, DEFAULT_PAYROLL_CONFIG.maxPaidDays, 1)));
+
   return {
-    divisorDays: Math.max(1, Math.round(toNum(s.payroll_divisor_days ?? s.divisorDays, DEFAULT_PAYROLL_CONFIG.divisorDays, 1))),
+    divisorDays: ov?.divisorDays ?? baseDivisor,
     capPaidDaysEnabled: s.payroll_cap_paid_days_enabled !== undefined
       ? Boolean(s.payroll_cap_paid_days_enabled)
       : (s.capPaidDaysEnabled !== undefined ? Boolean(s.capPaidDaysEnabled) : DEFAULT_PAYROLL_CONFIG.capPaidDaysEnabled),
-    maxPaidDays: Math.max(1, Math.round(toNum(s.payroll_max_paid_days ?? s.maxPaidDays, DEFAULT_PAYROLL_CONFIG.maxPaidDays, 1))),
+    maxPaidDays: ov?.maxPaidDays ?? baseMaxPaid,
     includeOvertime: s.payroll_include_overtime !== undefined
       ? Boolean(s.payroll_include_overtime)
       : (s.includeOvertime !== undefined ? Boolean(s.includeOvertime) : DEFAULT_PAYROLL_CONFIG.includeOvertime),
@@ -197,7 +220,9 @@ export function normalizePayrollConfig(masterSettings = null) {
     latePenaltyAmountRp: Math.round(toNum(s.late_penalty_amount_rp ?? s.latePenaltyAmountRp, DEFAULT_PAYROLL_CONFIG.latePenaltyAmountRp, 0)),
     includePointsInThp: s.payroll_include_points_in_thp !== undefined
       ? Boolean(s.payroll_include_points_in_thp)
-      : Boolean(s.includePointsInThp)
+      : Boolean(s.includePointsInThp),
+    periodKey: /^\d{4}-\d{2}$/.test(cleanPeriod) ? cleanPeriod : null,
+    periodOverrides
   };
 }
 

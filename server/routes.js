@@ -11429,11 +11429,12 @@ router.get('/roster/audit', async (req, res) => {
     const venueFilter = req.query.venue || 'ALL';
     const divisionFilter = req.query.division || 'ALL';
 
-    const [allStaff, schedules, allWeeks, staffBlocksMap] = await Promise.all([
+    const [allStaff, schedules, allWeeks, staffBlocksMap, masterSettings] = await Promise.all([
       loadAllActiveStaffBasic(),
       loadLiveSchedulesWithFloors(),
       getAllRosterWeeks(),
-      readStaffBlocks().catch(() => ({}))
+      readStaffBlocks().catch(() => ({})),
+      readMasterSettings().catch(() => null)
     ]);
 
     const staffList = allStaff.filter((s) => {
@@ -11479,6 +11480,7 @@ router.get('/roster/audit', async (req, res) => {
       leaves = getSetting('leave_requests') || [];
     }
 
+    const auditPayrollCfg = normalizePayrollConfig(masterSettings, String(startDate || '').slice(0, 7));
     const audit = computeRosterAudit({
       startDate,
       endDate,
@@ -11486,7 +11488,8 @@ router.get('/roster/audit', async (req, res) => {
       shifts,
       leaves,
       allWeeks,
-      schedules
+      schedules,
+      defaultExpectedDays: auditPayrollCfg.divisorDays
     });
 
     if (audit && Array.isArray(audit.rows) && staffBlocksMap && Object.keys(staffBlocksMap).length > 0) {
@@ -14243,7 +14246,7 @@ async function loadPayrollSourceData(periodKey) {
     } catch {}
   }
 
-  const payrollConfig = normalizePayrollConfig(masterSettings);
+  const payrollConfig = normalizePayrollConfig(masterSettings, bounds.periodKey);
   return { bounds, staffList, shifts, leaveRequests, points, overtimeLogs, dayAdjustments, flexibleStaffIds, payrollConfig };
 }
 

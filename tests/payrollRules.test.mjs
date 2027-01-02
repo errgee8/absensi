@@ -14,6 +14,7 @@ import {
   FLEXIBLE_9H_MIN_MINUTES,
   resolveEffectiveExpectedDays,
   findOverlappingActiveLeave,
+  normalizePayrollConfig,
   getMonthPeriodBounds,
   isLateFullyExcused,
   getShiftEffectiveLateMinutes,
@@ -367,4 +368,22 @@ test('findOverlappingActiveLeave blocks duplicate active dates and allows resubm
   assert.equal(findOverlappingActiveLeave({ existingRequests: existing, staff, startDate: '2026-12-15', endDate: '2026-12-16' })?.id, 'r2');
   assert.equal(findOverlappingActiveLeave({ existingRequests: existing, staff, startDate: '2026-12-22', endDate: '2026-12-22' })?.id, 'r3');
   assert.equal(findOverlappingActiveLeave({ existingRequests: existing, staff, startDate: '2026-12-16', endDate: '2026-12-19' }), null);
+});
+
+test('normalizePayrollConfig applies per-month override without affecting other months', () => {
+  const ms = {
+    payroll_divisor_days: 26,
+    payroll_max_paid_days: 26,
+    payroll_overtime_rate_per_hour: 20000,
+    payroll_period_overrides: {
+      '2026-12': { divisorDays: 27, maxPaidDays: 27 }
+    }
+  };
+  const dec = normalizePayrollConfig(ms, '2026-12');
+  const jan = normalizePayrollConfig(ms, '2027-01');
+  assert.equal(dec.divisorDays, 27);
+  assert.equal(dec.maxPaidDays, 27);
+  assert.equal(dec.overtimeRatePerHour, 20000);
+  assert.equal(jan.divisorDays, 26);
+  assert.equal(jan.maxPaidDays, 26);
 });

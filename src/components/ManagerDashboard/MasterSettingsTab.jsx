@@ -149,6 +149,8 @@ export default function MasterSettingsTab({ adminAuth }) {
   const [breakStaffSearch, setBreakStaffSearch] = useState('');
   const [savingBreakAuth, setSavingBreakAuth] = useState(false);
   const [initialBreakSnapshot, setInitialBreakSnapshot] = useState('');
+  const [ovMonth, setOvMonth] = useState('2026-12');
+  const [ovDays, setOvDays] = useState(27);
 
   const getEffectivePin = () =>
     adminAuth?.pin || sessionStorage.getItem('manager_pin') || '';
@@ -750,6 +752,66 @@ export default function MasterSettingsTab({ adminAuth }) {
                 </SettingRow>
                 <SettingRow title="Maksimal Hari Dibayar / Bulan" description="Batas atas hari kerja dibayar ketika fitur batas aktif (default: 26 hari).">
                   <NumberUnit value={settings.payroll_max_paid_days ?? 26} onChange={(v) => updateField('payroll_max_paid_days', v)} min={1} max={31} unit="hari" width="w-16" />
+                </SettingRow>
+                <SettingRow
+                  title="Override Hari Kerja per Bulan"
+                  description="Mengatur pembagi gaji pokok, uang kehadiran, & batas maksimal hari dibayar khusus untuk bulan tertentu (mis. 2026-12 = 27 hari)."
+                >
+                  <div className="flex flex-col items-end gap-2 w-full sm:w-auto">
+                    <div className="flex flex-wrap items-center justify-end gap-1.5">
+                      <input
+                        type="month"
+                        value={ovMonth}
+                        onChange={(e) => setOvMonth(e.target.value)}
+                        className="px-2 py-1 rounded-lg bg-[#0e1218] border border-[#2b3545] text-xs font-semibold text-[#e6ecf5]"
+                      />
+                      <NumberUnit value={ovDays} onChange={(v) => setOvDays(v)} min={1} max={31} unit="hari" width="w-14" />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const pk = String(ovMonth || '').trim().slice(0, 7);
+                          const d = Math.min(31, Math.max(1, Math.round(Number(ovDays) || 26)));
+                          if (!/^\d{4}-\d{2}$/.test(pk)) return;
+                          const prevMap = (settings.payroll_period_overrides && typeof settings.payroll_period_overrides === 'object')
+                            ? settings.payroll_period_overrides
+                            : {};
+                          updateField('payroll_period_overrides', {
+                            ...prevMap,
+                            [pk]: { divisorDays: d, maxPaidDays: d }
+                          });
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-[#3b699e] hover:bg-[#4b7cb5] text-white text-xs font-bold cursor-pointer"
+                      >
+                        Terapkan
+                      </button>
+                    </div>
+                    {settings.payroll_period_overrides && Object.keys(settings.payroll_period_overrides).length > 0 && (
+                      <div className="flex flex-wrap justify-end gap-1.5">
+                        {Object.entries(settings.payroll_period_overrides)
+                          .sort(([a], [b]) => b.localeCompare(a))
+                          .map(([pk, ov]) => (
+                            <span
+                              key={pk}
+                              className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold border border-[#3c638c] bg-[#17283b] text-[#9ec4ed]"
+                            >
+                              {pk}: {ov?.divisorDays ?? ov?.maxPaidDays ?? 26} hr
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const nextMap = { ...(settings.payroll_period_overrides || {}) };
+                                  delete nextMap[pk];
+                                  updateField('payroll_period_overrides', nextMap);
+                                }}
+                                className="text-[#94a3b8] hover:text-[#eb7663] cursor-pointer leading-none"
+                                title={`Hapus override ${pk}`}
+                              >
+                                ×
+                              </button>
+                            </span>
+                          ))}
+                      </div>
+                    )}
+                  </div>
                 </SettingRow>
                 <SettingRow title="Masukkan Lembur ke Slip Gaji" description="Menjumlahkan lembur berstatus APPROVED / PARTIAL ke dalam THP.">
                   <Toggle checked={settings.payroll_include_overtime !== false} onChange={(v) => updateField('payroll_include_overtime', v)} />
