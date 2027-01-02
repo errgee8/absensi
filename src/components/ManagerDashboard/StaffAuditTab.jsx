@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { isPointPlus, getSignedPointValue } from '../../utils/pointsHelper';
-import { isUnpaidLeaveRequest, computeEffectiveWorkDays } from '../../utils/payrollRules';
+import { isUnpaidLeaveRequest, computeEffectiveWorkDays, getShiftEffectiveLateMinutes } from '../../utils/payrollRules';
 import {
   Search,
   Calendar,
@@ -348,22 +348,17 @@ export default function StaffAuditTab({
         const isExcused =
           s.late_status === 'APPROVED' ||
           s.late_status === 'CLEARED_BY_MANAGER' ||
+          s.late_status === 'EXCUSED' ||
+          s.late_status === 'WAIVED' ||
           flags.includes('FLAG_LATE_EXCUSED');
         const isPartial =
-          s.late_status === 'PARTIAL_APPROVED' || flags.includes('FLAG_LATE_PARTIAL');
+          !isExcused && (s.late_status === 'PARTIAL_APPROVED' || flags.includes('FLAG_LATE_PARTIAL'));
         const rawLate = computeShiftLateMinutes(s, schedules, info);
         const beyondGrace = rawLate > 10 ? rawLate - 10 : 0;
-        let effectiveLate = 0;
-        if (!isExcused) {
-          if (isPartial) {
-            effectiveLate =
-              s.late_remaining_minutes != null
-                ? Number(s.late_remaining_minutes)
-                : Math.max(0, beyondGrace - Number(s.late_excused_minutes || 0));
-          } else if (rawLate > 10 || flags.some((f) => String(f).toLowerCase().includes('late'))) {
-            effectiveLate = beyondGrace > 0 ? beyondGrace : 5;
-          }
-        }
+        const effectiveLate = getShiftEffectiveLateMinutes({
+          ...s,
+          late_minutes: beyondGrace > 0 ? beyondGrace : (s.late_minutes ?? s.late_original_minutes ?? 0)
+        });
         return {
           ...s,
           _info: info,
@@ -400,9 +395,24 @@ export default function StaffAuditTab({
     const staffLeave = (leaveRequests || [])
       .filter((lr) => matches(lr) && inRange(lr.start_date || lr.date || lr.created_at))
       .sort((a, b) => String(b.start_date || '').localeCompare(String(a.start_date || '')));
-    const approvedLeaveDays = staffLeave
-      .filter((lr) => isUnpaidLeaveRequest(lr))
-      .reduce((sum, lr) => sum + Number(lr.total_days || lr.days || 1), 0);
+    const approvedLeaveDates = new Set();
+    staffLeave.forEach((lr) => {
+      const lvStatus = String(lr.status || '').trim().toUpperCase();
+      if (lvStatus !== 'APPROVED' && lvStatus !== 'ADJUSTED') return;
+      if (!isUnpaidLeaveRequest(lr)) return;
+      const sd = String(lr.approved_start_date || lr.start_date || lr.date || '').slice(0, 10);
+      const ed = String(lr.approved_end_date || lr.end_date || sd).slice(0, 10);
+      if (!sd) return;
+      const effStart = startDate && sd < startDate ? startDate : sd;
+      const effEnd = endDate && ed > endDate ? endDate : ed;
+      if (effEnd < effStart) return;
+      const span = Math.max(1, Math.round((Date.parse(`${effEnd}T00:00:00Z`) - Date.parse(`${effStart}T00:00:00Z`)) / 86400000) + 1);
+      const startMs = Date.parse(`${effStart}T00:00:00Z`);
+      for (let i = 0; i < span; i++) {
+        approvedLeaveDates.add(new Date(startMs + i * 86400000).toISOString().slice(0, 10));
+      }
+    });
+    const approvedLeaveDays = approvedLeaveDates.size;
 
     // 5. Points (filtered by range + cumulative total)
     const allStaffPoints = (pointsData || [])

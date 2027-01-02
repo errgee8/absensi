@@ -15,7 +15,8 @@ import {
   getMonthPeriodBounds,
   aggregatePeriodPayrollMetrics,
   computePayslipBreakdown,
-  normalizePayrollConfig
+  normalizePayrollConfig,
+  findOverlappingActiveLeave
 } from '../src/utils/payrollRules.js';
 import { isPointPlus } from './metricsHelper.js';
 import { getVapidPublicKey, savePushSubscription, sendPushNotification, getSubscriptions } from './push.js';
@@ -6043,6 +6044,14 @@ router.post('/leave-requests', async (req, res) => {
 
   if (!staffId) return res.status(400).json({ error: 'ID Staf wajib dicantumkan.' });
   if (!startDate || !endDate) return res.status(400).json({ error: 'Tanggal mulai dan selesai cuti/izin wajib diisi.' });
+  const cleanStartDate = String(startDate).trim().slice(0, 10);
+  const cleanEndDate = String(endDate).trim().slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(cleanStartDate) || !/^\d{4}-\d{2}-\d{2}$/.test(cleanEndDate)) {
+    return res.status(400).json({ error: 'Format tanggal tidak valid. Gunakan format YYYY-MM-DD.' });
+  }
+  if (cleanEndDate < cleanStartDate) {
+    return res.status(400).json({ error: 'Tanggal selesai tidak boleh lebih awal dari tanggal mulai.' });
+  }
   if (!reason || !reason.trim()) return res.status(400).json({ error: 'Alasan permohonan cuti/izin wajib diisi.' });
 
   // Verify staff
@@ -6059,6 +6068,34 @@ router.post('/leave-requests', async (req, res) => {
   // Verify staff PIN
   if (pin && staff.pin && staff.pin.trim() !== pin.trim()) {
     return res.status(401).json({ error: 'PIN Rahasia salah. Pengajuan tidak sah.' });
+  }
+
+  let existingLeaves = [];
+  if (isSupabaseConfigured) {
+    try {
+      existingLeaves = (await cloudDb.getLeaveRequests({})) || [];
+    } catch {}
+  }
+  if (!Array.isArray(existingLeaves) || existingLeaves.length === 0) {
+    try {
+      existingLeaves = db.prepare('SELECT * FROM leave_requests').all() || [];
+    } catch {}
+  }
+  const overlappingLeave = findOverlappingActiveLeave({
+    existingRequests: existingLeaves,
+    staff: { ...staff, id: staff.id || staffId },
+    startDate: cleanStartDate,
+    endDate: cleanEndDate
+  });
+  if (overlappingLeave) {
+    const ovStart = String(overlappingLeave.approved_start_date || overlappingLeave.start_date || '').slice(0, 10);
+    const ovEnd = String(overlappingLeave.approved_end_date || overlappingLeave.end_date || ovStart).slice(0, 10);
+    const ovRange = ovEnd && ovEnd !== ovStart ? `${ovStart} s/d ${ovEnd}` : ovStart;
+    const ovStatus = String(overlappingLeave.status || 'PENDING').toUpperCase();
+    const ovLabel = overlappingLeave.category || overlappingLeave.type || 'IZIN';
+    return res.status(409).json({
+      error: `Anda sudah memiliki pengajuan ${ovLabel} (${ovStatus}) pada tanggal ${ovRange}. Setiap staf hanya boleh mengajukan 1 izin/cuti untuk tanggal yang sama. Pengajuan ulang hanya bisa dilakukan jika pengajuan sebelumnya ditolak.`
+    });
   }
 
   const currentYear = new Date().getFullYear();
@@ -8848,10 +8885,13 @@ router.get('/staff/:id/public-profile', async (req, res) => {
     if (typeof workDays !== 'number' || workDays === 0) {
       if (isSupabaseConfigured && isValidUuid(staffUuid)) {
         try {
-          const { data: logs } = await supabase
-            .from('attendance_logs')
-            .select('shift_date')
-            .eq('staff_id', staffUuid);
+          const { data: logs } = await fetchAllSupabasePages(() =>
+            supabase
+              .from('attendance_logs')
+              .select('shift_date')
+              .eq('staff_id', staffUuid)
+              .order('shift_date', { ascending: true })
+          );
           if (logs && logs.length > 0) {
             const uniqueDays = new Set(logs.map((l) => l.shift_date).filter(Boolean));
             workDays = uniqueDays.size;
@@ -11405,11 +11445,16 @@ router.get('/roster/audit', async (req, res) => {
     let shifts = [];
     if (isSupabaseConfigured) {
       try {
-        const { data } = await supabase
-          .from('attendance_logs')
-          .select('id, staff_id, shift_date, status, notes')
-          .gte('shift_date', startDate)
-          .lte('shift_date', endDate);
+        const { data, error: attErr } = await fetchAllSupabasePages(() =>
+          supabase
+            .from('attendance_logs')
+            .select('id, staff_id, shift_date, status, notes')
+            .gte('shift_date', startDate)
+            .lte('shift_date', endDate)
+            .order('shift_date', { ascending: true })
+            .order('id', { ascending: true })
+        );
+        if (attErr) throw attErr;
         if (Array.isArray(data)) {
           shifts = data.map((r) => {
             let n = {};
@@ -11417,7 +11462,9 @@ router.get('/roster/audit', async (req, res) => {
             return { ...r, date: r.shift_date, scheduled_start: n.scheduled_start || null };
           });
         }
-      } catch {}
+      } catch (attErr) {
+        console.warn('roster audit attendance_logs fetch err:', attErr.message);
+      }
     } else {
       shifts = db.prepare('SELECT id, staff_id, date, scheduled_start, status FROM shifts WHERE date >= ? AND date <= ?').all(startDate, endDate);
     }

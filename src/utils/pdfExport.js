@@ -5,6 +5,9 @@ import {
   computeEffectiveWorkDays,
   computeUnpaidLeaveGap,
   computeLateDeduction,
+  getShiftEffectiveLateMinutes,
+  normalizePayrollConfig,
+  resolveEffectiveExpectedDays,
   isExcludedTestAccount,
   resolveExportPayrollVenue
 } from './payrollRules';
@@ -24,25 +27,13 @@ function truncateText(str, maxChars) {
 }
 
 function getEffectiveShiftLate(shift, schedules) {
-  const flags = Array.isArray(shift.flags) ? shift.flags : [];
-  const isExcused =
-    shift.late_status === 'APPROVED' ||
-    shift.late_status === 'EXCUSED' ||
-    shift.late_status === 'CLEARED_BY_MANAGER' ||
-    flags.includes('FLAG_LATE_EXCUSED');
-  if (isExcused) return 0;
   const info = resolveShift(shift, schedules);
   const rawLate = computeShiftLateMinutes(shift, schedules, info);
   const beyondGrace = rawLate > 10 ? rawLate - 10 : 0;
-  if (shift.late_status === 'PARTIAL_APPROVED' || flags.includes('FLAG_LATE_PARTIAL')) {
-    return shift.late_remaining_minutes != null
-      ? Number(shift.late_remaining_minutes)
-      : Math.max(0, beyondGrace - Number(shift.late_excused_minutes || 0));
-  }
-  if (rawLate > 10 || flags.some((f) => String(f).toLowerCase().includes('late'))) {
-    return beyondGrace > 0 ? beyondGrace : 5;
-  }
-  return 0;
+  return getShiftEffectiveLateMinutes({
+    ...shift,
+    late_minutes: beyondGrace > 0 ? beyondGrace : (shift.late_minutes ?? shift.late_original_minutes ?? 0)
+  });
 }
 
 function buildPdfDocument(pageStreams) {
@@ -104,8 +95,15 @@ export async function exportAttendancePdfReport({
   exportTimestamp = '',
   venueFilter = 'ALL',
   exportConfig = {},
-  rosterAudit = null
+  rosterAudit = null,
+  payrollConfig = null,
+  flexibleStaffIds = []
 }) {
+  const pCfg = normalizePayrollConfig(payrollConfig);
+  const flexIdSet = new Set((Array.isArray(flexibleStaffIds) ? flexibleStaffIds : []).map((id) => String(id).trim().toUpperCase()));
+  const periodSpanDays = (periodStart && periodEnd)
+    ? Math.max(1, Math.round((Date.parse(`${periodEnd}T00:00:00Z`) - Date.parse(`${periodStart}T00:00:00Z`)) / 86400000) + 1)
+    : 30;
   const cfg = exportConfig?.include_all
     ? {
         include_deductions: true,
@@ -157,7 +155,10 @@ export async function exportAttendancePdfReport({
       const uniqueDates = new Set(stShifts.map((s) => s.shift_date || s.date).filter(Boolean));
       const adj = adjMap.get(sid) || adjMap.get(sleg) || 0;
       const workDays = computeEffectiveWorkDays(uniqueDates.size, adj);
-      const lateMins = stShifts.reduce((acc, s) => acc + getEffectiveShiftLate(s, schedules), 0);
+      const isFlexStaff =
+        String(st.division || '').toLowerCase().includes('management') ||
+        [sid, suuid, sleg].filter(Boolean).some((id) => flexIdSet.has(id));
+      const lateMins = isFlexStaff ? 0 : stShifts.reduce((acc, s) => acc + getEffectiveShiftLate(s, schedules), 0);
 
       const otMins = (overtimeLogs || [])
         .filter((o) => {
@@ -166,14 +167,23 @@ export async function exportAttendancePdfReport({
         })
         .reduce((acc, o) => acc + Number(o.approved_minutes ?? o.duration_minutes ?? 0), 0);
 
-      const approvedLeaveDays = (leaveRequests || [])
-        .filter((lr) => {
-          if (!isUnpaidLeaveRequest(lr)) return false;
-          const sd = String(lr.approved_start_date || lr.start_date || '').slice(0, 10);
-          const ed = String(lr.approved_end_date || lr.end_date || sd).slice(0, 10);
-          return matchRec(lr) && (!periodStart || ed >= periodStart) && (!periodEnd || sd <= periodEnd);
-        })
-        .reduce((acc, lr) => acc + Number(lr.approved_days ?? lr.total_days ?? 1), 0);
+      const approvedLeaveDates = new Set();
+      (leaveRequests || []).forEach((lr) => {
+        const lvStatus = String(lr.status || '').trim().toUpperCase();
+        if (lvStatus !== 'APPROVED' && lvStatus !== 'ADJUSTED') return;
+        if (!isUnpaidLeaveRequest(lr) || !matchRec(lr)) return;
+        const sd = String(lr.approved_start_date || lr.start_date || '').slice(0, 10);
+        const ed = String(lr.approved_end_date || lr.end_date || sd).slice(0, 10);
+        if (!sd || (periodStart && ed < periodStart) || (periodEnd && sd > periodEnd)) return;
+        const effStart = periodStart && sd < periodStart ? periodStart : sd;
+        const effEnd = periodEnd && ed > periodEnd ? periodEnd : ed;
+        const span = Math.max(1, Math.round((Date.parse(`${effEnd}T00:00:00Z`) - Date.parse(`${effStart}T00:00:00Z`)) / 86400000) + 1);
+        const startMs = Date.parse(`${effStart}T00:00:00Z`);
+        for (let i = 0; i < span; i++) {
+          approvedLeaveDates.add(new Date(startMs + i * 86400000).toISOString().slice(0, 10));
+        }
+      });
+      const approvedLeaveDays = approvedLeaveDates.size;
 
       const rosterRow = Array.isArray(rosterAudit?.rows)
         ? rosterAudit.rows.find((r) => {
@@ -182,9 +192,12 @@ export async function exportAttendancePdfReport({
             return (sid && rid === sid) || (suuid && rid === suuid) || (sleg && rid === sleg) || (sname && rname === sname);
           })
         : null;
-      const expectedDays = rosterRow != null && Number.isFinite(Number(rosterRow.expectedDays))
-        ? Number(rosterRow.expectedDays)
-        : null;
+      const expectedDays = resolveEffectiveExpectedDays({
+        rosterExpectedDays: rosterRow?.expectedDays ?? null,
+        rosterEntryCount: rosterRow?.rosterEntryCount ?? null,
+        periodDaysCount: periodSpanDays,
+        defaultDays: pCfg.divisorDays
+      });
       const leaveDays = computeUnpaidLeaveGap({
         expectedDays,
         actualDays: workDays,
@@ -194,7 +207,10 @@ export async function exportAttendancePdfReport({
       }).unpaidDays;
 
       const pts = 0;
-      const lateDed = computeLateDeduction(lateMins);
+      const lateDed = computeLateDeduction(lateMins, {
+        intervalMinutes: pCfg.latePenaltyIntervalMinutes,
+        amountRp: pCfg.latePenaltyAmountRp
+      });
       const totalDed = lateDed;
 
       return {

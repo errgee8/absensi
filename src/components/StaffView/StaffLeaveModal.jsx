@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { getLeaveRequests, getStaffLeaveBalance, submitLeaveRequest } from '../../utils/api';
 import { getOperationalDateYMD, formatWitaDateOnly } from '../../utils/time';
+import { findOverlappingActiveLeave } from '../../utils/payrollRules';
 import { stampPhotoWithAppTime, compressImageFile } from '../../utils/watermark';
 
 export default function StaffLeaveModal({ isOpen, onClose, staff, onRefreshShifts, onMarkViewed, activeShift, initialCategory }) {
@@ -232,12 +233,26 @@ export default function StaffLeaveModal({ isOpen, onClose, staff, onRefreshShift
   // Submit Cuti Form
   const handleSubmitCuti = async (e) => {
     e.preventDefault();
+    if (loading) return;
     setError(null);
     setSuccessMsg(null);
 
     const days = calculateDays(cutiStart, cutiEnd);
     if (days <= 0) {
       setError('Tanggal selesai tidak boleh lebih awal dari tanggal mulai.');
+      return;
+    }
+    const overlap = findOverlappingActiveLeave({
+      existingRequests: requests,
+      staff,
+      startDate: cutiStart,
+      endDate: cutiEnd
+    });
+    if (overlap) {
+      const ovStart = String(overlap.approved_start_date || overlap.start_date || '').slice(0, 10);
+      const ovEnd = String(overlap.approved_end_date || overlap.end_date || ovStart).slice(0, 10);
+      const ovRange = ovEnd && ovEnd !== ovStart ? `${ovStart} s/d ${ovEnd}` : ovStart;
+      setError(`Anda sudah memiliki pengajuan ${overlap.category || overlap.type || 'IZIN'} (${overlap.status || 'PENDING'}) pada tanggal ${ovRange}. Pengajuan ulang hanya bisa dilakukan jika pengajuan sebelumnya ditolak.`);
       return;
     }
     if (days > balance.remainingDays) {
@@ -280,6 +295,7 @@ export default function StaffLeaveModal({ isOpen, onClose, staff, onRefreshShift
   // Submit Izin Form
   const handleSubmitIzin = async (e) => {
     e.preventDefault();
+    if (loading) return;
     setError(null);
     setSuccessMsg(null);
 
@@ -302,6 +318,20 @@ export default function StaffLeaveModal({ isOpen, onClose, staff, onRefreshShift
         setError('Tanggal selesai tidak boleh lebih awal dari tanggal mulai.');
         return;
       }
+    }
+
+    const overlap = findOverlappingActiveLeave({
+      existingRequests: requests,
+      staff,
+      startDate: finalStart,
+      endDate: finalEnd
+    });
+    if (overlap) {
+      const ovStart = String(overlap.approved_start_date || overlap.start_date || '').slice(0, 10);
+      const ovEnd = String(overlap.approved_end_date || overlap.end_date || ovStart).slice(0, 10);
+      const ovRange = ovEnd && ovEnd !== ovStart ? `${ovStart} s/d ${ovEnd}` : ovStart;
+      setError(`Anda sudah memiliki pengajuan ${overlap.category || overlap.type || 'IZIN'} (${overlap.status || 'PENDING'}) pada tanggal ${ovRange}. Pengajuan ulang hanya bisa dilakukan jika pengajuan sebelumnya ditolak.`);
+      return;
     }
 
     if (!izinSelfie) {

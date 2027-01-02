@@ -232,7 +232,7 @@ export default function PayrollPayslipTab({ adminAuth, globalVenue = 'ALL' }) {
               </span>
             </div>
             <p className="text-xs text-[#94a3b8]">
-              Rumus: <span className="text-[#cbd5e1]">[min({payrollConfig?.maxPaidDays ?? 26}, Hari) − Izin ACC] × (Pokok ÷ {payrollConfig?.divisorDays ?? 26})</span> + Tunjangan + Kehadiran + Makan{payrollConfig?.includeOvertime !== false ? ` + Lembur (${formatRp(payrollConfig?.overtimeRatePerHour ?? 15000)}/jam)` : ''} − Telat − Kasbon. <span className="text-[#7fa7d6]">Atur di Pengaturan → Slip Gaji.</span>
+              Rumus: <span className="text-[#cbd5e1]">Pokok &amp; Kehadiran prorata ÷ {payrollConfig?.divisorDays ?? 26} × Hari Dibayar (maks {payrollConfig?.maxPaidDays ?? 26})</span> + Tunjangan (full) + Makan{payrollConfig?.includeOvertime !== false ? ` + Lembur (${formatRp(payrollConfig?.overtimeRatePerHour ?? 15000)}/jam)` : ''} − Telat − Kasbon. <span className="text-[#7fa7d6]">Atur di Pengaturan → Slip Gaji.</span>
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">

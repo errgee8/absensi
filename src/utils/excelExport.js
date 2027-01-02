@@ -174,9 +174,11 @@ function buildVenuePayrollSheet({
   rosterAudit = null,
   biodataMap = {},
   exportConfig = {},
-  payrollConfig = null
+  payrollConfig = null,
+  flexibleStaffIds = []
 }) {
   const pCfg = normalizePayrollConfig(payrollConfig);
+  const flexIdSet = new Set((Array.isArray(flexibleStaffIds) ? flexibleStaffIds : []).map((id) => String(id).trim().toUpperCase()));
   const cfg = exportConfig?.include_all
     ? {
         include_deductions: true,
@@ -274,6 +276,7 @@ function buildVenuePayrollSheet({
       defaultDays: pCfg.divisorDays
     });
     const isMgmt = (staff.division || '').toLowerCase().includes('management');
+    const isFlexStaff = isMgmt || [staff.id, staff.uuid, staff.legacy_code].filter(Boolean).some((id) => flexIdSet.has(String(id).trim().toUpperCase()));
 
     // 2. Late check-in occurrences, total late minutes, and special anomaly flags
     const lateOccurrences = [];
@@ -319,7 +322,7 @@ function buildVenuePayrollSheet({
       let isLate = false;
       let lateMinutes = 0;
 
-      if (!isMgmt && schedStart && schedStart.includes(':') && schedStart !== '00:00' && schedStart !== 'FLEXIBLE' && resolved?.shiftNumber !== 99) {
+      if (!isFlexStaff && schedStart && schedStart.includes(':') && schedStart !== '00:00' && schedStart !== 'FLEXIBLE' && resolved?.shiftNumber !== 99) {
         const [sh, sm] = schedStart.split(':').map(Number);
         const schedM = sh * 60 + sm;
         let diff = inWita.totalMinutes - schedM;
@@ -343,7 +346,7 @@ function buildVenuePayrollSheet({
       const isAcc = isLateFullyExcused(s);
       const isPartial = !isAcc && (lateStatus === 'PARTIAL_APPROVED' || flagsArr.includes('FLAG_LATE_PARTIAL'));
 
-      const effectiveLateMinutes = isMgmt
+      const effectiveLateMinutes = isFlexStaff
         ? 0
         : getShiftEffectiveLateMinutes({
             ...s,
@@ -363,7 +366,7 @@ function buildVenuePayrollSheet({
     });
 
     // 3. Leave / Sakit / Cuti / Alpha (Unpaid Leave = max(0, Expected - Actual))
-    let approvedLeaveDays = 0;
+    const approvedLeaveDates = new Set();
     const leaveDetails = [];
 
     (leaveRequests || []).forEach((req) => {
@@ -377,15 +380,27 @@ function buildVenuePayrollSheet({
       const overlapsRange = (!periodStart || eYmd >= periodStart) && (!periodEnd || sYmd <= periodEnd);
       if (!overlapsRange) return;
 
-      const days = Number(req.approved_days ?? req.requested_days ?? req.days ?? 1);
-      const kind = getLeaveKindLabel(req);
+      const effStart = periodStart && sYmd < periodStart ? periodStart : sYmd;
+      const effEnd = periodEnd && eYmd > periodEnd ? periodEnd : eYmd;
+      const spanDays = Math.max(1, Math.round((Date.parse(`${effEnd}T00:00:00Z`) - Date.parse(`${effStart}T00:00:00Z`)) / 86400000) + 1);
+      const startMs = Date.parse(`${effStart}T00:00:00Z`);
+      let addedDays = 0;
+      for (let i = 0; i < spanDays; i++) {
+        const dStr = new Date(startMs + i * 86400000).toISOString().slice(0, 10);
+        if (!approvedLeaveDates.has(dStr)) {
+          approvedLeaveDates.add(dStr);
+          addedDays++;
+        }
+      }
+      if (addedDays === 0) return;
 
-      approvedLeaveDays += days;
+      const kind = getLeaveKindLabel(req);
       const dateLabel = eYmd && eYmd !== sYmd
         ? `${formatWitaDateOnly(sYmd)}–${formatWitaDateOnly(eYmd)}`
         : formatWitaDateOnly(sYmd);
-      leaveDetails.push(`• ${dateLabel}: ${kind} (${days} hr - Unpaid)`);
+      leaveDetails.push(`• ${dateLabel}: ${kind} (${addedDays} hr - Unpaid)`);
     });
+    const approvedLeaveDays = approvedLeaveDates.size;
 
     const unpaidGap = computeUnpaidLeaveGap({
       expectedDays,
@@ -661,7 +676,7 @@ function buildVenuePayrollSheet({
         izin_detail: izinText,
         ot_total: otTotalText,
         ot_detail: otText,
-        late_deduction: { formula: `INT(${lateColLetter}${currentRowIdx}/10)*-50000`, result: metric.lateDeduction },
+        late_deduction: { formula: `INT(${lateColLetter}${currentRowIdx}/${pCfg.latePenaltyIntervalMinutes})*-${pCfg.latePenaltyAmountRp}`, result: metric.lateDeduction },
         status: statusVal
       };
 
@@ -2076,7 +2091,8 @@ function buildSeparatePointsSheet({ workbook, staffList = [], pointsList = [], p
 
   const rows = [];
   for (const st of staffList) {
-    if (!st || st.is_active === false || st.is_active === 0 || String(st.division || '').toLowerCase().includes('view only')) continue;
+    if (!st || String(st.division || '').toLowerCase().includes('view only')) continue;
+    const isInactive = st.is_active === false || st.is_active === 0;
     const m = aggregatePeriodPayrollMetrics({
       staff: st,
       shifts: [],
@@ -2090,7 +2106,7 @@ function buildSeparatePointsSheet({ workbook, staffList = [], pointsList = [], p
       rows.push({
         date: it.date,
         id: st.legacy_code || st.id || '-',
-        name: st.name || '-',
+        name: isInactive ? `${st.name || '-'} (Non-Aktif)` : (st.name || '-'),
         venue: resolveExportPayrollVenue(st),
         division: st.division || st.role || '-',
         points: it.points,
@@ -2242,7 +2258,8 @@ export async function exportMonthlyPayrollReport({
       rosterAudit,
       biodataMap,
       exportConfig: cfg,
-      payrollConfig
+      payrollConfig,
+      flexibleStaffIds
     });
   }
 
@@ -2271,7 +2288,8 @@ export async function exportMonthlyPayrollReport({
       rosterAudit,
       biodataMap,
       exportConfig: cfg,
-      payrollConfig
+      payrollConfig,
+      flexibleStaffIds
     });
   }
 
@@ -2384,7 +2402,8 @@ export async function exportMonthlyPayrollReport({
       exportTimestamp,
       biodataMap,
       exportConfig: cfg,
-      payrollConfig
+      payrollConfig,
+      flexibleStaffIds
     });
   }
 

@@ -936,10 +936,15 @@ export const cloudDb = {
         if (typeof row.notes === 'string' && row.notes.startsWith('{')) {
           try { parsedNotes = JSON.parse(row.notes); } catch {}
         }
-        const isLateExcused = parsedNotes.late_status === 'APPROVED' || parsedNotes.late_status === 'CLEARED_BY_MANAGER';
+        const isLateExcused =
+          parsedNotes.late_status === 'APPROVED' ||
+          parsedNotes.late_status === 'CLEARED_BY_MANAGER' ||
+          parsedNotes.late_status === 'WAIVED' ||
+          parsedNotes.late_status === 'EXCUSED';
 
         const fl = Array.isArray(row.flags) ? row.flags : (typeof row.flags === 'string' ? JSON.parse(row.flags || '[]') : []);
-        const hasUnexcusedLateFlag = fl.some(f => String(f).toLowerCase().includes('late') && !String(f).includes('EXCUSED'));
+        const hasExcusedFlag = fl.some((f) => String(f).toUpperCase().includes('FLAG_LATE_EXCUSED'));
+        const hasUnexcusedLateFlag = !hasExcusedFlag && fl.some(f => String(f).toLowerCase().includes('late') && !String(f).includes('EXCUSED'));
 
         if (!isLateExcused && hasUnexcusedLateFlag) {
           monthlyStatsMap[sId].lateCount++;
@@ -978,6 +983,11 @@ export const cloudDb = {
     const leaveDaysMap = {};
     const leaveCountMap = {};
     for (const lv of (leavesList || [])) {
+      const lvStatus = String(lv.status || '').trim().toUpperCase();
+      if (lvStatus !== 'APPROVED' && lvStatus !== 'ADJUSTED') continue;
+      const lvCat = String(lv.category || '').trim().toUpperCase();
+      const lvTyp = String(lv.type || '').trim().toUpperCase();
+      if (lvCat === 'CUTI' || lvTyp === 'CUTI' || lvCat === 'EARLY_DEPARTURE' || lvCat === 'IZIN_PULANG_AWAL' || lvTyp === 'PULANG_AWAL' || lvTyp === 'TELAT') continue;
       const sDate = lv.start_date || '';
       const eDate = lv.end_date || sDate;
       if (sDate.startsWith(currentMonthKey) || eDate.startsWith(currentMonthKey)) {

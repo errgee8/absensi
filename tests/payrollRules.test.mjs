@@ -13,6 +13,7 @@ import {
   PAYROLL_DIVISOR_DAYS,
   FLEXIBLE_9H_MIN_MINUTES,
   resolveEffectiveExpectedDays,
+  findOverlappingActiveLeave,
   getMonthPeriodBounds,
   isLateFullyExcused,
   getShiftEffectiveLateMinutes,
@@ -351,4 +352,19 @@ test('resolveEffectiveExpectedDays defaults to 26 when roster is empty/incomplet
   assert.equal(resolveEffectiveExpectedDays({ rosterExpectedDays: null, rosterEntryCount: null, periodDaysCount: 31 }), 26);
   assert.equal(resolveEffectiveExpectedDays({ rosterExpectedDays: 27, rosterEntryCount: 30, periodDaysCount: 31 }), 27);
   assert.equal(resolveEffectiveExpectedDays({ rosterExpectedDays: 15, rosterEntryCount: 18, periodDaysCount: 31 }), 15);
+});
+
+test('findOverlappingActiveLeave blocks duplicate active dates and allows resubmit after REJECTED', () => {
+  const staff = { id: 'uuid-galang', legacy_code: 'JP-STO-12', name: 'Galang' };
+  const existing = [
+    { id: 'r1', staff_id: 'JP-STO-12', staff_name: 'Galang', start_date: '2026-12-13', end_date: '2026-12-13', category: 'SAKIT', status: 'REJECTED' },
+    { id: 'r2', staff_id: 'JP-STO-12', staff_name: 'Galang', start_date: '2026-12-14', end_date: '2026-12-15', category: 'IZIN_BIASA', status: 'PENDING' },
+    { id: 'r3', staff_id: 'uuid-galang', staff_name: 'Galang', start_date: '2026-12-20', end_date: '2026-12-21', approved_start_date: '2026-12-20', approved_end_date: '2026-12-22', category: 'SAKIT', status: 'ADJUSTED' },
+    { id: 'r4', staff_id: 'JP-SER-01', staff_name: 'Other', start_date: '2026-12-13', end_date: '2026-12-13', category: 'SAKIT', status: 'APPROVED' }
+  ];
+
+  assert.equal(findOverlappingActiveLeave({ existingRequests: existing, staff, startDate: '2026-12-13', endDate: '2026-12-13' }), null);
+  assert.equal(findOverlappingActiveLeave({ existingRequests: existing, staff, startDate: '2026-12-15', endDate: '2026-12-16' })?.id, 'r2');
+  assert.equal(findOverlappingActiveLeave({ existingRequests: existing, staff, startDate: '2026-12-22', endDate: '2026-12-22' })?.id, 'r3');
+  assert.equal(findOverlappingActiveLeave({ existingRequests: existing, staff, startDate: '2026-12-16', endDate: '2026-12-19' }), null);
 });

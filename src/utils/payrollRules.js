@@ -31,6 +31,46 @@ export function isUnpaidLeaveRequest(req) {
   return true;
 }
 
+export function findOverlappingActiveLeave({
+  existingRequests = [],
+  staff = null,
+  startDate = '',
+  endDate = ''
+} = {}) {
+  const reqStart = String(startDate || '').slice(0, 10);
+  const reqEnd = String(endDate || reqStart).slice(0, 10);
+  if (!reqStart || !reqEnd) return null;
+
+  const idSet = new Set(
+    [staff?.id, staff?.uuid, staff?.legacy_code, staff?.code].filter(Boolean).map((v) => String(v).trim().toUpperCase())
+  );
+  const staffNameLower = String(staff?.name || '').trim().toLowerCase();
+
+  for (const lr of Array.isArray(existingRequests) ? existingRequests : []) {
+    if (!lr) continue;
+    const status = String(lr.status || 'PENDING').trim().toUpperCase();
+    if (status === 'REJECTED' || status === 'CANCELLED' || status === 'CANCELLED_SILENT') continue;
+
+    const lrIds = [lr.staff_id, lr.staffId, lr.staff_uuid, lr.legacy_code]
+      .filter(Boolean)
+      .map((v) => String(v).trim().toUpperCase());
+    const lrNameLower = String(lr.staff_name || lr.name || '').trim().toLowerCase();
+    const isSameStaff =
+      (idSet.size > 0 && lrIds.some((id) => idSet.has(id))) ||
+      (staffNameLower && lrNameLower && lrNameLower === staffNameLower);
+    if (!isSameStaff) continue;
+
+    const lrStart = String(lr.approved_start_date || lr.start_date || lr.date || '').slice(0, 10);
+    const lrEnd = String(lr.approved_end_date || lr.end_date || lrStart).slice(0, 10);
+    if (!lrStart || !lrEnd) continue;
+
+    if (reqStart <= lrEnd && reqEnd >= lrStart) {
+      return lr;
+    }
+  }
+  return null;
+}
+
 export function getLeaveKindLabel(req) {
   const cat = String(req?.category || '').trim().toUpperCase();
   const typ = String(req?.type || '').trim().toUpperCase();
@@ -286,9 +326,9 @@ export function getShiftEffectiveLateMinutes(shift) {
 
   const raw = Number(
     shift.effective_late_minutes ??
-    shift.late_minutes ??
     shift.late_remaining_minutes ??
     notes.late_remaining_minutes ??
+    shift.late_minutes ??
     shift.late_original_minutes ??
     notes.late_original_minutes ??
     0

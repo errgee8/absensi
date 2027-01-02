@@ -21,7 +21,14 @@ async function exportPayslipToGallery(slip) {
   if (Number(attendBase) > 0) rows.push([`+ Uang Kehadiran (${div} hr)`, formatRp(attendBase), '#cbd5e1']);
   if (Number(b.mealAllowance) > 0) rows.push(['+ Uang Makan', formatRp(b.mealAllowance), '#cbd5e1']);
   rows.push(['= Total Gaji (Expected)', formatRp(expectedTotal), '#9ec4ed']);
-  if (ulDed < 0) rows.push([`− Unpaid Leave (${b.unpaidLeaveDaysGap ?? 0} hr)`, formatRp(ulDed), '#eb7663']);
+  if (ulDed < 0) {
+    const ulGap = b.unpaidLeaveDaysGap ?? 0;
+    const attGap = b.attendanceLeaveDaysGap ?? ulGap;
+    const ulLabel = attGap !== ulGap
+      ? `− Unpaid Leave (Pokok ${ulGap} hr, Hadir ${attGap} hr)`
+      : `− Unpaid Leave (${ulGap} hr)`;
+    rows.push([ulLabel, formatRp(ulDed), '#eb7663']);
+  }
   if (Number(b.overtimePay) > 0) rows.push([`+ Lembur (${b.overtimeHours || 0} jam)`, formatRp(b.overtimePay), '#9ec4ed']);
   if (Number(b.lateDeduction) !== 0) rows.push([`− Potongan Telat (${b.totalLateMinutes || 0} mnt)`, formatRp(b.lateDeduction), '#eb7663']);
   if (Number(b.kasbon) > 0) rows.push(['− Kasbon', `-${formatRp(b.kasbon)}`, '#eb7663']);
