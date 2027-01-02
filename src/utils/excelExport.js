@@ -11,6 +11,7 @@ import {
   computePayslipBreakdown,
   aggregatePeriodPayrollMetrics,
   normalizePayrollConfig,
+  resolveEffectiveExpectedDays,
   isExcludedTestAccount,
   resolveExportPayrollVenue
 } from './payrollRules.js';
@@ -235,9 +236,15 @@ function buildVenuePayrollSheet({
     const rosterRow = Array.isArray(rosterAudit?.rows)
       ? rosterAudit.rows.find((r) => matchesStaff(r))
       : null;
-    const expectedDays = rosterRow != null && Number.isFinite(Number(rosterRow.expectedDays))
-      ? Number(rosterRow.expectedDays)
-      : null;
+    const periodSpanDays = (periodStart && periodEnd)
+      ? Math.max(1, Math.round((Date.parse(`${periodEnd}T00:00:00Z`) - Date.parse(`${periodStart}T00:00:00Z`)) / 86400000) + 1)
+      : 30;
+    const expectedDays = resolveEffectiveExpectedDays({
+      rosterExpectedDays: rosterRow?.expectedDays ?? null,
+      rosterEntryCount: rosterRow?.rosterEntryCount ?? null,
+      periodDaysCount: periodSpanDays,
+      defaultDays: pCfg.divisorDays
+    });
     const isMgmt = (staff.division || '').toLowerCase().includes('management');
 
     // 2. Late check-in occurrences, total late minutes, and special anomaly flags
@@ -1853,7 +1860,16 @@ function buildManagerSalaryReviewSheet({
       rosterByStaffKey.get(String(s.id || '').trim().toLowerCase()) ||
       rosterByStaffKey.get(String(s.name || '').trim().toLowerCase()) ||
       null;
-    const expectedDays = rosterRow?.expectedDays ?? rosterRow?.expected_days ?? null;
+    const pCfg = normalizePayrollConfig(payrollConfig);
+    const periodSpanDays = (periodStart && periodEnd)
+      ? Math.max(1, Math.round((Date.parse(`${periodEnd}T00:00:00Z`) - Date.parse(`${periodStart}T00:00:00Z`)) / 86400000) + 1)
+      : 30;
+    const expectedDays = resolveEffectiveExpectedDays({
+      rosterExpectedDays: rosterRow?.expectedDays ?? rosterRow?.expected_days ?? null,
+      rosterEntryCount: rosterRow?.rosterEntryCount ?? null,
+      periodDaysCount: periodSpanDays,
+      defaultDays: pCfg.divisorDays
+    });
     const gap = computeUnpaidLeaveGap({
       expectedDays,
       actualDays: metrics.effectiveWorkDays,

@@ -108,6 +108,24 @@ export const FLEXIBLE_9H_GRACE_MINUTES = 10;
 export const CUTI_DEDUCTION_PER_DAY = 15000;
 export const DEFAULT_OVERTIME_RATE_PER_HOUR = 15000;
 
+export function resolveEffectiveExpectedDays({
+  rosterExpectedDays = null,
+  rosterEntryCount = null,
+  periodDaysCount = 30,
+  defaultDays = PAYROLL_DIVISOR_DAYS
+} = {}) {
+  const fallback = Math.max(1, Math.round(Number(defaultDays) || PAYROLL_DIVISOR_DAYS));
+  const isFullMonthRange = Number(periodDaysCount || 30) >= 25;
+  if (isFullMonthRange && rosterEntryCount != null && Number(rosterEntryCount) <= 5) {
+    return fallback;
+  }
+  const num = Number(rosterExpectedDays);
+  if (rosterExpectedDays == null || !Number.isFinite(num) || num <= 0) {
+    return isFullMonthRange ? fallback : null;
+  }
+  return Math.round(num);
+}
+
 export const DEFAULT_PAYROLL_CONFIG = {
   divisorDays: 26,
   capPaidDaysEnabled: true,
@@ -613,7 +631,9 @@ export function computePayslipBreakdown({
   const totalCoveredDays = rawWorkDays + safeApprovedUl;
   const cappedWorkDays = cfg.capPaidDaysEnabled ? Math.min(cfg.maxPaidDays, totalCoveredDays) : totalCoveredDays;
   const safeWorkDays = Math.max(0, cappedWorkDays - safeApprovedUl);
-  const safeAttendedDays = Math.max(0, safeWorkDays - safePaidLeaveDays);
+  const totalAttendanceCovered = rawAttendedDays + safeApprovedUl;
+  const cappedAttendanceDays = cfg.capPaidDaysEnabled ? Math.min(cfg.maxPaidDays, totalAttendanceCovered) : totalAttendanceCovered;
+  const safeAttendedDays = Math.max(0, cappedAttendanceDays - safeApprovedUl);
   const cappedDays = Math.max(0, rawWorkDays - safeWorkDays);
   const safeOvertimeMinutes = Math.max(0, Math.round(Number(overtimeMinutes) || 0));
   const overtimeHours = Number((safeOvertimeMinutes / 60).toFixed(2));

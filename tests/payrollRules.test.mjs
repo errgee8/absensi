@@ -12,6 +12,7 @@ import {
   computePointAdjustment,
   PAYROLL_DIVISOR_DAYS,
   FLEXIBLE_9H_MIN_MINUTES,
+  resolveEffectiveExpectedDays,
   getMonthPeriodBounds,
   isLateFullyExcused,
   getShiftEffectiveLateMinutes,
@@ -261,7 +262,24 @@ test('computePayslipBreakdown prorates only baseSalary/26, adds allowances in fu
   assert.equal(andre.expectedTotalSalary + andre.unpaidLeaveDeduction, 2623077);
   assert.equal(andre.thp, 2623077);
 
-  // Alex scenario (Opsi 2): 24 attended + 3 approved Cuti -> Pokok capped at 26, Uang Kehadiran flat -3*15k = -45k
+  // Adis scenario: Expected 27, Hadir 23, Cuti 1, Sakit 3 -> Pokok (2.810.000/26)*23 = 2.485.769, Kehadiran (390.000/26)*23 = 345.000, Tunjangan FULL 300.000
+  const adis = computePayslipBreakdown({
+    baseSalary: 2810000,
+    allowance: 300000,
+    attendanceAllowance: 390000,
+    workDays: 24,
+    attendedDays: 23,
+    paidLeaveDays: 1,
+    approvedUnpaidLeaveDays: 3
+  });
+  assert.equal(adis.workDays, 23);
+  assert.equal(adis.attendedDays, 23);
+  assert.equal(adis.grossByWorkDays, 2485769);
+  assert.equal(adis.attendanceAllowance, 345000);
+  assert.equal(adis.allowance, 300000);
+  assert.equal(adis.thp, 3130769);
+
+  // Alex scenario: 24 attended + 3 approved Cuti -> Pokok capped at 26, Kehadiran = 24 * 15k = 360k
   const alex = computePayslipBreakdown({
     baseSalary: 2010000,
     allowance: 500000,
@@ -271,13 +289,13 @@ test('computePayslipBreakdown prorates only baseSalary/26, adds allowances in fu
     paidLeaveDays: 3
   });
   assert.equal(alex.workDays, 26);
-  assert.equal(alex.attendedDays, 23);
+  assert.equal(alex.attendedDays, 24);
   assert.equal(alex.grossByWorkDays, 2010000);
-  assert.equal(alex.attendanceAllowance, 345000);
-  assert.equal(alex.unpaidLeaveDeduction, -45000);
-  assert.equal(alex.thp, 2855000);
+  assert.equal(alex.attendanceAllowance, 360000);
+  assert.equal(alex.unpaidLeaveDeduction, -30000);
+  assert.equal(alex.thp, 2870000);
 
-  // Made scenario: 25 attended + 2 approved sick (31-day month) -> ZERO double-deduction! Deducts exactly 2 days
+  // Made scenario: 25 attended + 2 approved sick (31-day month) -> ZERO double-deduction! Both Pokok & Kehadiran = 24/26
   const made = computePayslipBreakdown({
     baseSalary: 1910000,
     allowance: 500000,
@@ -325,4 +343,12 @@ test('computePayslipBreakdown prorates only baseSalary/26, adds allowances in fu
     prorateAllowance: true
   });
   assert.equal(arif.thp, 969231);
+});
+
+test('resolveEffectiveExpectedDays defaults to 26 when roster is empty/incomplete (Gerry=1, Management=0)', () => {
+  assert.equal(resolveEffectiveExpectedDays({ rosterExpectedDays: 1, rosterEntryCount: 1, periodDaysCount: 31 }), 26);
+  assert.equal(resolveEffectiveExpectedDays({ rosterExpectedDays: 0, rosterEntryCount: 0, periodDaysCount: 31 }), 26);
+  assert.equal(resolveEffectiveExpectedDays({ rosterExpectedDays: null, rosterEntryCount: null, periodDaysCount: 31 }), 26);
+  assert.equal(resolveEffectiveExpectedDays({ rosterExpectedDays: 27, rosterEntryCount: 30, periodDaysCount: 31 }), 27);
+  assert.equal(resolveEffectiveExpectedDays({ rosterExpectedDays: 15, rosterEntryCount: 18, periodDaysCount: 31 }), 15);
 });

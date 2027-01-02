@@ -801,6 +801,7 @@ export function computeRosterAudit({
   const rows = eligibleStaff.map((st) => {
     const ids = [st.id, st.uuid, st.legacy_code].filter(Boolean).map(String);
     let expectedDays = 0;
+    let rosterEntryCount = 0;
     let realDays = 0;
     let offDays = 0;
     let alpaDays = 0;
@@ -872,6 +873,8 @@ export function computeRosterAudit({
         }
         continue;
       }
+
+      rosterEntryCount++;
 
       if (entry.isOff) {
         const isLeaveRoster = Boolean(entry.leaveType) || ['CUTI', 'IZIN', 'SAKIT'].includes(String(entry.label || '').toUpperCase());
@@ -1000,7 +1003,12 @@ export function computeRosterAudit({
       }
     }
 
-    if (expectedDays > 0 && alpaDays === 0 && backupDays === 0 && diffShiftDays === 0) {
+    const effectiveExpectedDays =
+      dates.length >= 25 && (rosterEntryCount <= 5 || expectedDays === 0)
+        ? 26
+        : expectedDays;
+
+    if (effectiveExpectedDays > 0 && alpaDays === 0 && backupDays === 0 && diffShiftDays === 0) {
       totalMatched++;
     }
 
@@ -1010,16 +1018,17 @@ export function computeRosterAudit({
       venue: st.venue,
       division: st.division,
       role: st.role,
-      expectedDays,
+      expectedDays: effectiveExpectedDays,
+      rosterEntryCount,
       realDays,
       offDays,
       alpaDays,
       leaveDays,
-      unpaidLeaveDays: Math.max(0, expectedDays - realDays),
-      extraOffDays: Math.max(0, realDays - expectedDays),
+      unpaidLeaveDays: Math.max(0, effectiveExpectedDays - realDays),
+      extraOffDays: Math.max(0, realDays - effectiveExpectedDays),
       backupDays,
       diffShiftDays,
-      diffDays: realDays - expectedDays,
+      diffDays: realDays - effectiveExpectedDays,
       findings,
       dailyMatrix
     };
